@@ -158,6 +158,20 @@ export function FleetTab() {
               <li>{t('ops.fleet.sum.min_version', { v: data.min_supported_version })}</li>
             ) : null}
           </ul>
+          {data.summary.versions.length > 0 ? (
+            // NFR-092 evidence ("100% of stations on the release channel", fleet board): how many
+            // active stations run each version.
+            <ul className="ops-summary" aria-label={t('ops.fleet.versions')}>
+              {data.summary.versions.map((v) => (
+                <li key={v.app_version ?? ''}>
+                  {t('ops.fleet.version_count', {
+                    v: v.app_version ?? t('ops.fleet.version_unknown'),
+                    n: f.number(v.stations),
+                  })}
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </>
       ) : null}
       <Table

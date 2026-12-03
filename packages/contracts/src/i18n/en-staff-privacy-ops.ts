@@ -78,6 +78,7 @@ export const enStaffPrivacyOps = {
   'prv.new.reference_required': 'Enter the request reference.',
   'prv.new.received': 'Received on',
   'prv.new.received_hint': 'The 30-day answer period starts on this date.',
+  'prv.new.received_future': 'The received date cannot be in the future.',
   'prv.new.note': 'Note',
   'prv.new.submit': 'Record request',
 
@@ -257,6 +258,9 @@ export const enStaffPrivacyOps = {
   'ops.fleet.sum.not_connected': '{n} not connected',
   'ops.fleet.sum.queued': '{n} scans waiting',
   'ops.fleet.sum.min_version': 'Oldest accepted version {v}',
+  'ops.fleet.versions': 'Versions in use (active stations)',
+  'ops.fleet.version_count': '{v}: {n}',
+  'ops.fleet.version_unknown': 'not reported',
   'ops.date': 'Date',
   'ops.from': 'From',
   'ops.to': 'To',

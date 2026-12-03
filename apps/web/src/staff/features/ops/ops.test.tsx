@@ -89,7 +89,7 @@ describe('Operations screen (WP-D8 ops, OPS-015, NFR-094)', () => {
     expect(within(schedules).getByText('Late')).toBeInTheDocument();
   });
 
-  it('TC-NFR-040 TC-OPS-012 the fleet marks outdated stations and the minimum version', async () => {
+  it('TC-NFR-040 TC-OPS-012 TC-NFR-038 the fleet marks outdated stations and the minimum version', async () => {
     const user = userEvent.setup();
     const m = signIn(meFor(['technical_admin']), {
       'GET /api/v1/ops/status': () => jsonResponse(status()),
@@ -130,6 +130,10 @@ describe('Operations screen (WP-D8 ops, OPS-015, NFR-094)', () => {
     const row = within(table).getByText('Back room').closest('tr')!;
     expect(within(row).getByText('Must update')).toBeInTheDocument();
     expect(within(row).getByText('1.2.0')).toBeInTheDocument();
+    // NFR-092 / TC-NFR-038: the fleet board shows how many active stations run each version.
+    const versions = screen.getByRole('list', { name: 'Versions in use (active stations)' });
+    expect(within(versions).getByText('1.4.0: 1')).toBeInTheDocument();
+    expect(within(versions).getByText('1.2.0: 1')).toBeInTheDocument();
 
     await user.click(screen.getByRole('checkbox', { name: 'Show revoked stations' }));
     await waitFor(() => {

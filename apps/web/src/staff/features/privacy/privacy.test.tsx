@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse, problemResponse } from '../../../test/helpers.tsx';
@@ -121,6 +121,40 @@ describe('Privacy requests (FR-113, NFR-061, WP-D8)', () => {
     expect(await screen.findByRole('heading', { name: /LTR-2026-17/ })).toBeInTheDocument();
   });
 
+  it('TC-FR-014 NFR-061 a received date in the future is refused; a past date starts the clock at the start of that Dhaka day', async () => {
+    const user = userEvent.setup();
+    const m = signIn(meFor(['hq_admin']), {
+      [LIST]: () => page(),
+      'GET /api/v1/students': () => page(student()),
+      'POST /api/v1/privacy-requests': () => jsonResponse(request(), 201),
+      [DETAIL]: () => jsonResponse(request()),
+    });
+    renderAt('/staff/privacy');
+    await user.click(await screen.findByRole('button', { name: 'New request' }));
+    const panel = await screen.findByRole('dialog', { name: 'New data-subject request' });
+    await user.type(within(panel).getByRole('searchbox', { name: /Student/ }), 'Ra');
+    await user.click(await within(panel).findByRole('button', { name: /Ayesha Rahman/ }));
+    await user.click(within(panel).getByRole('radio', { name: 'Erasure' }));
+    await user.click(within(panel).getByRole('radio', { name: 'Guardian' }));
+    await user.type(within(panel).getByRole('textbox', { name: /Request reference/ }), 'LTR-9');
+    const received = within(panel).getByLabelText(/Received on/);
+    const future = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+    fireEvent.change(received, { target: { value: future } });
+    await user.click(within(panel).getByRole('button', { name: 'Record request' }));
+    expect(
+      await within(panel).findByText('The received date cannot be in the future.'),
+    ).toBeInTheDocument();
+    expect(callsTo(m.calls, 'POST', '/privacy-requests')).toHaveLength(0);
+
+    fireEvent.change(received, { target: { value: '2026-11-20' } });
+    await user.click(within(panel).getByRole('button', { name: 'Record request' }));
+    await waitFor(() => expect(callsTo(m.calls, 'POST', '/privacy-requests')).toHaveLength(1));
+    expect(callsTo(m.calls, 'POST', '/privacy-requests')[0]!.body).toMatchObject({
+      type: 'erasure',
+      received_at: '2026-11-19T18:00:00.000Z',
+    });
+  });
+
   it('TC-FR-014 access export downloads the exact bytes with CSRF and then completes as exported', async () => {
     const user = userEvent.setup();
     const exported = request({ export_count: 1, last_exported_at: NOW, version: 2 });
@@ -202,7 +236,10 @@ describe('Privacy requests (FR-113, NFR-061, WP-D8)', () => {
     await user.type(within(dialog).getByRole('textbox', { name: /Type the student ID/ }), 'wrong');
     expect(within(dialog).getByText('This does not match the student ID.')).toBeInTheDocument();
     await user.clear(within(dialog).getByRole('textbox', { name: /Type the student ID/ }));
-    await user.type(within(dialog).getByRole('textbox', { name: /Type the student ID/ }), S1);
+    await user.type(
+      within(dialog).getByRole('textbox', { name: /Type the student ID/ }),
+      S1.toUpperCase(),
+    );
     expect(confirm).toBeDisabled();
     await user.click(within(dialog).getByRole('checkbox', { name: /cannot be undone/ }));
     expect(confirm).toBeEnabled();

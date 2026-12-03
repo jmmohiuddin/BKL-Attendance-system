@@ -29,6 +29,12 @@ export const QUIET_MS = 2 * 60_000;
 export const CHECK_INTERVAL_MS = 30 * 60_000;
 /** How often the policy is evaluated while an update waits. */
 export const EVALUATE_INTERVAL_MS = 30_000;
+/**
+ * Applying reloads the page. If the page is still here after this long, the activation did not
+ * happen (for example the waiting build was already taken over elsewhere): the station keeps running
+ * the current build and the next evaluation tries again, instead of staying "updating" for ever.
+ */
+export const APPLY_TIMEOUT_MS = 60_000;
 
 export type UpdateWaitReason =
   'not_running' | 'staff_mode' | 'in_flight' | 'recent_scan' | 'outside_window' | 'unsent_scans';
@@ -124,6 +130,7 @@ export class StationUpdater {
   private readonly unsubscribers: (() => void)[] = [];
   private flushing = false;
   private lastFlushAt = Number.NEGATIVE_INFINITY;
+  private applyTimer: ReturnType<typeof setTimeout> | null = null;
 
   private readonly source: UpdateSource;
   private readonly port: UpdatePort;
@@ -151,8 +158,10 @@ export class StationUpdater {
     for (const u of this.unsubscribers.splice(0)) u();
     if (this.evaluateTimer !== null) clearInterval(this.evaluateTimer);
     if (this.checkTimer !== null) clearInterval(this.checkTimer);
+    if (this.applyTimer !== null) clearTimeout(this.applyTimer);
     this.evaluateTimer = null;
     this.checkTimer = null;
+    this.applyTimer = null;
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -272,6 +281,14 @@ export class StationUpdater {
       // Activation failed: the current build keeps running; the next evaluation tries again.
       this.applying = false;
       this.publish(this.view.decision);
+      return;
     }
+    // Normally the page reloads before this fires.
+    if (this.applyTimer !== null) clearTimeout(this.applyTimer);
+    this.applyTimer = setTimeout(() => {
+      this.applyTimer = null;
+      this.applying = false;
+      this.publish(this.view.decision);
+    }, APPLY_TIMEOUT_MS);
   }
 }

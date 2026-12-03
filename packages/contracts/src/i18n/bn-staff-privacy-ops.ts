@@ -82,6 +82,7 @@ export const bnStaffPrivacyOps: Record<keyof typeof enStaffPrivacyOps, string> =
   'prv.new.reference_required': 'অনুরোধের রেফারেন্স লিখুন।',
   'prv.new.received': 'প্রাপ্তির তারিখ',
   'prv.new.received_hint': 'উত্তর দেওয়ার ৩০ দিন এই তারিখ থেকে গণনা হয়।',
+  'prv.new.received_future': 'প্রাপ্তির তারিখ ভবিষ্যতের হতে পারে না।',
   'prv.new.note': 'নোট',
   'prv.new.submit': 'অনুরোধ লিপিবদ্ধ করুন',
 
@@ -260,6 +261,9 @@ export const bnStaffPrivacyOps: Record<keyof typeof enStaffPrivacyOps, string> =
   'ops.fleet.sum.not_connected': '{n}টি সংযুক্ত নয়',
   'ops.fleet.sum.queued': '{n}টি স্ক্যান অপেক্ষায়',
   'ops.fleet.sum.min_version': 'গ্রহণযোগ্য সবচেয়ে পুরোনো সংস্করণ {v}',
+  'ops.fleet.versions': 'ব্যবহৃত সংস্করণ (সক্রিয় স্টেশন)',
+  'ops.fleet.version_count': '{v}: {n}',
+  'ops.fleet.version_unknown': 'জানানো হয়নি',
   'ops.date': 'তারিখ',
   'ops.from': 'শুরু',
   'ops.to': 'শেষ',

@@ -511,7 +511,8 @@ function AnonymiseDialog({
     try {
       const result = await privacyApi.anonymise(request.request_id, {
         counsel_reference: counsel.trim(),
-        confirm_student_id: request.student_id,
+        // The value the person typed: the server checks it against the request's student again.
+        confirm_student_id: retyped.trim().toLowerCase(),
         version: request.version,
       });
       reset();

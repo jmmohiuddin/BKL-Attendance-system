@@ -109,6 +109,10 @@ export function NewRequestPanel({
     submitted && note.trim().length > 0 && note.trim().length < 3
       ? t('adm.reason_length', { min: 3, max: 500 })
       : undefined;
+  // The received date is never in the future (the server refuses it too; NFR-061 clock start).
+  const receivedInFuture = received !== '' && received > today;
+  const receivedError =
+    submitted && receivedInFuture ? t('prv.new.received_future') : undefined;
   const serverFields = fieldErrorsOf(t, error);
 
   const submit = async () => {
@@ -116,6 +120,7 @@ export function NewRequestPanel({
     setError(null);
     if (!student || !type || !requester || reference.trim().length === 0) return;
     if (note.trim().length > 0 && note.trim().length < 3) return;
+    if (receivedInFuture) return;
     setBusy(true);
     try {
       const created = await privacyApi.create({
@@ -235,7 +240,7 @@ export function NewRequestPanel({
           hint={t('prv.new.received_hint')}
           value={received}
           max={today}
-          error={serverFields.received_at}
+          error={receivedError ?? serverFields.received_at}
           onChange={setReceived}
         />
         <TextField

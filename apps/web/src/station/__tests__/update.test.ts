@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StationSnapshot } from '../core/controller.ts';
 import {
+  APPLY_TIMEOUT_MS,
   CHECK_INTERVAL_MS,
   QUIET_MS,
   StationUpdater,
@@ -182,6 +183,23 @@ describe('StationUpdater (NFR-092 updates reach stations without center action)'
     expect(f.port.check).toHaveBeenCalledTimes(2);
     expect(f.port.apply).toHaveBeenCalledTimes(1);
     expect(f.flushOutbox).not.toHaveBeenCalled();
+    u.stop();
+  });
+
+  it('OPS-015 an activation that does not reload the page is retried instead of staying "updating"', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NIGHT);
+    const f = fakes({ ready: true });
+    const u = new StationUpdater(f.source, f.port);
+    u.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.port.apply).toHaveBeenCalledTimes(1);
+    expect(u.getView().applying).toBe(true);
+    // The page is still here: the waiting build did not take over.
+    await vi.advanceTimersByTimeAsync(APPLY_TIMEOUT_MS);
+    expect(u.getView().applying).toBe(false);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(f.port.apply).toHaveBeenCalledTimes(2);
     u.stop();
   });
 
