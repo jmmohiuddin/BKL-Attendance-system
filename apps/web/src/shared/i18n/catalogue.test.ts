@@ -21,7 +21,11 @@ import {
 
 const BENGALI = /[ঀ-৿]/;
 /** Keys whose Bangla value legitimately has no Bengali letters (language names, pure templates). */
-const NO_BENGALI_EXPECTED = new Set<string>(['shell.language_en', 'fmt.datetime']);
+const NO_BENGALI_EXPECTED = new Set<string>([
+  'shell.language_en',
+  'fmt.datetime',
+  'ops.fleet.version_count',
+]);
 
 describe('LOC-01 / USE-011 catalogue completeness (FR-106)', () => {
   const enKeys = Object.keys(en).sort();

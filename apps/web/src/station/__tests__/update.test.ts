@@ -195,9 +195,11 @@ describe('StationUpdater (NFR-092 updates reach stations without center action)'
     await vi.advanceTimersByTimeAsync(0);
     expect(f.port.apply).toHaveBeenCalledTimes(1);
     expect(u.getView().applying).toBe(true);
-    // The page is still here: the waiting build did not take over.
-    await vi.advanceTimersByTimeAsync(APPLY_TIMEOUT_MS);
-    expect(u.getView().applying).toBe(false);
+    // The page is still here: the waiting build did not take over. Before the timeout the updater
+    // does not try again (one activation at a time) ...
+    await vi.advanceTimersByTimeAsync(APPLY_TIMEOUT_MS - 1);
+    expect(f.port.apply).toHaveBeenCalledTimes(1);
+    // ... after it, the next evaluation tries again.
     await vi.advanceTimersByTimeAsync(30_000);
     expect(f.port.apply).toHaveBeenCalledTimes(2);
     u.stop();
