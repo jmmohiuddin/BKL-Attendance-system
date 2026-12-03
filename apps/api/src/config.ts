@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { registerKeyRing } from './core/crypto/index.ts';
 
 /**
  * Environment configuration (secrets only from the environment, SEC-022). Parsed once at start-up;
@@ -68,6 +69,18 @@ export const envSchema = z.object({
   SESSION_SECRET: base64Secret(32),
   CREDENTIAL_PEPPER: base64Secret(32),
   DATA_ENCRYPTION_KEY: base64Secret(32, 32),
+  // Key rotation window (OPS-012, runbook "Key and pepper rotation"): the key or pepper being
+  // replaced. Set only while `rotate-keys` re-keys the stored data, then removed.
+  CREDENTIAL_PEPPER_PREVIOUS: z
+    .literal('')
+    .transform(() => undefined)
+    .or(base64Secret(32))
+    .optional(),
+  DATA_ENCRYPTION_KEY_PREVIOUS: z
+    .literal('')
+    .transform(() => undefined)
+    .or(base64Secret(32, 32))
+    .optional(),
   API_DOCS_IN_PRODUCTION: booleanString,
   JOBS_ENABLED: z
     .enum(['true', 'false', '1', '0'])
@@ -100,6 +113,10 @@ export interface AppConfig {
     sessionSecret: Buffer;
     credentialPepper: Buffer;
     dataEncryptionKey: Buffer;
+    /** Previous pepper, only during a rotation window (lookups also try it). */
+    credentialPepperPrevious?: Buffer | undefined;
+    /** Previous data key, only during a rotation window (decrypt also accepts it). */
+    dataEncryptionKeyPrevious?: Buffer | undefined;
   };
   apiDocsInProduction: boolean;
   jobsEnabled: boolean;
@@ -118,6 +135,24 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new ConfigError(`Invalid environment configuration:\n${lines.join('\n')}`);
   }
   const e = parsed.data;
+  if (e.CREDENTIAL_PEPPER_PREVIOUS?.equals(e.CREDENTIAL_PEPPER)) {
+    throw new ConfigError(
+      'Invalid environment configuration:\n  CREDENTIAL_PEPPER_PREVIOUS: must differ from CREDENTIAL_PEPPER',
+    );
+  }
+  if (e.DATA_ENCRYPTION_KEY_PREVIOUS?.equals(e.DATA_ENCRYPTION_KEY)) {
+    throw new ConfigError(
+      'Invalid environment configuration:\n  DATA_ENCRYPTION_KEY_PREVIOUS: must differ from DATA_ENCRYPTION_KEY',
+    );
+  }
+  registerKeyRing(
+    e.CREDENTIAL_PEPPER,
+    e.CREDENTIAL_PEPPER_PREVIOUS ? [e.CREDENTIAL_PEPPER_PREVIOUS] : [],
+  );
+  registerKeyRing(
+    e.DATA_ENCRYPTION_KEY,
+    e.DATA_ENCRYPTION_KEY_PREVIOUS ? [e.DATA_ENCRYPTION_KEY_PREVIOUS] : [],
+  );
   const isProduction = e.NODE_ENV === 'production';
   if (isProduction && !e.BASE_URL.startsWith('https://')) {
     throw new ConfigError(
@@ -144,6 +179,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       sessionSecret: e.SESSION_SECRET,
       credentialPepper: e.CREDENTIAL_PEPPER,
       dataEncryptionKey: e.DATA_ENCRYPTION_KEY,
+      credentialPepperPrevious: e.CREDENTIAL_PEPPER_PREVIOUS,
+      dataEncryptionKeyPrevious: e.DATA_ENCRYPTION_KEY_PREVIOUS,
     },
     apiDocsInProduction: e.API_DOCS_IN_PRODUCTION,
     jobsEnabled: e.JOBS_ENABLED,

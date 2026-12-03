@@ -32,7 +32,7 @@ import { bumpRosterVersion } from './roster.ts';
 import {
   credentialInsertConflict,
   generateOpaqueValue,
-  hashValue,
+  hashCandidates,
   normaliseOrThrow,
   normaliseValue,
   patternFromSettings,
@@ -197,9 +197,10 @@ export async function listStudentCredentials(
   return out;
 }
 
+/** Look a credential up by its value hashes (current pepper, then previous during a rotation). */
 async function findByHash(
   tx: Tx,
-  hash: Buffer,
+  hashes: readonly Buffer[],
 ): Promise<{
   credential_id: string;
   status: CredentialState;
@@ -212,8 +213,9 @@ async function findByHash(
     kind: CredentialKind;
     value_masked: string;
   }>(
-    'SELECT credential_id, status, kind, value_masked FROM scan_credential WHERE value_hash = $1',
-    [hash],
+    `SELECT credential_id, status, kind, value_masked FROM scan_credential
+      WHERE value_hash = ANY($1::bytea[]) LIMIT 1`,
+    [hashes],
   );
   return rows[0] ?? null;
 }
@@ -289,7 +291,7 @@ async function issueCredential(
   if (input.generate) {
     // Collisions at 64+ bits are practically impossible; retry anyway rather than fail.
     let candidate = generateOpaqueValue(pattern);
-    for (let i = 0; i < 3 && (await findByHash(tx, hashValue(deps.config, candidate))); i++) {
+    for (let i = 0; i < 3 && (await findByHash(tx, hashCandidates(deps.config, candidate))); i++) {
       candidate = generateOpaqueValue(pattern);
     }
     value = candidate;
@@ -298,7 +300,7 @@ async function issueCredential(
     value = normaliseOrThrow(pattern, input.value ?? '', input.input);
   }
   const stored = protectValue(deps.config, value);
-  const existing = await findByHash(tx, stored.hash);
+  const existing = await findByHash(tx, hashCandidates(deps.config, value));
   if (existing) throw await valueInUse(tx, user, existing);
 
   let credentialId: string;
@@ -579,7 +581,7 @@ export async function lookupCredential(
       owner_outside_scope: false,
     };
   }
-  const found = await findByHash(tx, hashValue(deps.config, norm.value));
+  const found = await findByHash(tx, hashCandidates(deps.config, norm.value));
   if (!found) {
     return {
       result: 'unknown',

@@ -152,6 +152,8 @@ export const bnStaffHistory: Record<keyof typeof enStaffHistory, string> = {
   'cor.field.arrival_time': 'চেক-ইনের সময়',
   'cor.field.departure_time': 'চেক-আউটের সময়',
   'cor.field.departure_optional_hint': 'চেক-আউটের সময় জানা না থাকলে খালি রাখুন।',
+  'cor.field.assisted_hint':
+    'শিক্ষার্থীকে চেক-ইনে সাহায্য করলে টিক দিন। উপস্থিতিতে "কর্মীর সাহায্যে" চিহ্ন থাকবে।',
   'cor.field.departure_date': 'চেক-আউটের তারিখ',
   'cor.field.known_time_hint': 'শুধু জানা সময় দিন, যেমন কাগজের শিট থেকে।',
   'cor.field.new_arrival_time': 'নতুন চেক-ইনের সময়',

@@ -171,6 +171,7 @@ export function activity(over: Partial<ActivityItem> = {}): ActivityItem {
     duration_min: null,
     correction_id: null,
     device_id: D1,
+    assisted: false,
     ...over,
   };
 }

@@ -1,0 +1,6 @@
+﻿schema_version,date,student_name,student_number,arrival,departure,duration_minutes,status,source,assisted,flags,corrections,session_id,student_id
+export.v1,2026-12-01,Synthetic Child One,S-0001,15:06,16:41,95,closed,scanned,false,,0,00000000-0000-4000-8000-00000000a001,00000000-0000-4000-8000-0000000000c1
+export.v1,2026-12-01,Synthetic Child Two,S-0002,15:11,,,incomplete,scanned,false,missed_checkout,0,00000000-0000-4000-8000-00000000a002,00000000-0000-4000-8000-0000000000c2
+export.v1,2026-12-01,Synthetic Child Three,S-0003,15:21,17:01,100,closed,scanned,false,,0,00000000-0000-4000-8000-00000000a003,00000000-0000-4000-8000-0000000000c3
+export.v1,2026-12-01,Synthetic Child Five,S-0005,15:46,17:09,83,closed,scanned,false,,0,00000000-0000-4000-8000-00000000a005,00000000-0000-4000-8000-0000000000c5
+export.v1,2026-12-01,Synthetic Child Six,S-0006,15:50,16:20,30,closed,scanned,false,,0,00000000-0000-4000-8000-00000000a006,00000000-0000-4000-8000-0000000000c6

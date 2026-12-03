@@ -58,6 +58,7 @@ export const bnStaffLive: Record<keyof typeof enStaffLive, string> = {
   'tdy.attn.kind.event_id_conflict': 'স্টেশন একটি সাংঘর্ষিক স্ক্যান পাঠিয়েছে',
   'tdy.attn.kind.long_stay': 'দীর্ঘ সময় অবস্থান',
   'tdy.attn.kind.unresolved_visit': 'উপস্থিতি পর্যালোচনা দরকার',
+  'tdy.attn.kind.pending_approval': 'সংশোধন অনুমোদনের অপেক্ষায়',
   'tdy.attn.fix.check_station': 'স্টেশন দেখুন',
   'tdy.attn.fix.scan_test_card': 'টেস্ট কার্ড স্ক্যান করুন',
   'tdy.attn.fix.check_unsent': 'অপেক্ষমাণ স্ক্যান দেখুন',
@@ -68,6 +69,7 @@ export const bnStaffLive: Record<keyof typeof enStaffLive, string> = {
   'tdy.attn.fix.convert_repeat': 'প্রস্থান হিসেবে ব্যবহার করুন',
   'tdy.attn.fix.check_out': 'প্রস্থান যোগ করুন',
   'tdy.attn.fix.resolve_visit': 'উপস্থিতি সমাধান করুন',
+  'tdy.attn.fix.review_approval': 'অনুমোদন দেখুন',
 
   'tdy.present.none': 'এই মুহূর্তে কেন্দ্রে কোনো শিক্ষার্থী নেই।',
   'tdy.present.search': 'এই শিক্ষার্থী কি এখানে আছে?',
@@ -91,6 +93,7 @@ export const bnStaffLive: Record<keyof typeof enStaffLive, string> = {
   'tdy.activity.more': 'আগেরগুলো দেখুন',
   'tdy.activity.stayed': 'ছিল {duration}',
   'tdy.activity.voided': 'বাতিল',
+  'tdy.activity.view_correction': 'সংশোধন দেখুন',
   'tdy.activity.unknown_student': 'কোনো শিক্ষার্থীর সাথে যুক্ত নয়',
   'tdy.kind.arrival': 'আগমন',
   'tdy.kind.departure': 'প্রস্থান',

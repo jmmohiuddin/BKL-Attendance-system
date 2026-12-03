@@ -19,7 +19,7 @@ import { historyLimited } from '../attendance/sessions.ts';
 import { encodeCursor, page } from '../../core/http/pagination.ts';
 import { hasPermission, scopedCenters } from '../../core/rbac/authorize.ts';
 import type { SettingsService } from '../../core/settings/service.ts';
-import { hashValue, normaliseValue, patternFromSettings } from '../credentials/values.ts';
+import { hashCandidates, normaliseValue, patternFromSettings } from '../credentials/values.ts';
 import { likeEscape, normaliseName } from '../students/common.ts';
 import {
   assertRangeAllowed,
@@ -100,7 +100,7 @@ async function codeHashes(
     return (['scanned', 'typed'] as const)
       .map((mode) => normaliseValue(pattern, term, mode))
       .filter((r): r is { ok: true; value: string } => r.ok)
-      .map((r) => hashValue(deps.config, r.value));
+      .flatMap((r) => hashCandidates(deps.config, r.value));
   } catch (err) {
     if (err instanceof AppError) return [];
     throw err;
@@ -304,12 +304,16 @@ export async function queryCorrections(
   }
   if (f.programId) {
     params.push(f.programId);
+    // A correction without an attendance day counts on its local creation day at the center
+    // (never the database session's zone).
+    const day = `coalesce(c.business_date,
+                  (c.created_at AT TIME ZONE (SELECT ce.time_zone FROM center ce
+                                               WHERE ce.center_id = c.center_id))::date)`;
     where.push(`EXISTS (SELECT 1 FROM program_enrollment pe
                          WHERE pe.student_id = c.student_id AND pe.center_id = c.center_id
                            AND pe.program_id = $${params.length}::uuid
-                           AND pe.start_date <= coalesce(c.business_date, c.created_at::date)
-                           AND (pe.end_date IS NULL
-                                OR pe.end_date >= coalesce(c.business_date, c.created_at::date)))`);
+                           AND pe.start_date <= ${day}
+                           AND (pe.end_date IS NULL OR pe.end_date >= ${day}))`);
   }
   const cursor = instantCursor(opts.cursor);
   if (cursor) {

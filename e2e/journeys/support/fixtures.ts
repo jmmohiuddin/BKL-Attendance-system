@@ -1,11 +1,6 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import {
-  test as base,
-  expect,
-  type APIRequestContext,
-  type Page,
-} from '@playwright/test';
+import { test as base, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { bn } from '../../../packages/contracts/src/i18n/bn.ts';
 import { en } from '../../../packages/contracts/src/i18n/en.ts';
 import {
@@ -139,6 +134,73 @@ export async function signInApi(
   };
 }
 
+/**
+ * First sign-in of a newly created account through the real flow (FR-073, FR-076): password,
+ * MFA enrolment when the role requires it, and the password change when the server requires it.
+ * Returns the signed-in session.
+ */
+export async function firstSignInApi(
+  request: APIRequestContext,
+  login: string,
+  initialPassword: string,
+  newPassword: string,
+): Promise<StaffApi & { mfaEnrolled: boolean; passwordChanged: boolean }> {
+  const api = jrnApiUrl();
+  const signIn = await request.post(`${api}/api/v1/auth/sign-in`, {
+    data: { login, password: initialPassword },
+  });
+  expect(signIn.status(), 'first sign-in accepted').toBe(200);
+  const first = (await signIn.json()) as { status: string; csrf_token: string };
+  let csrf = first.csrf_token;
+  let mfaEnrolled = false;
+  // MFA is mandatory for some roles only (SEC-014): enrol when the server asks for it.
+  if (first.status === 'mfa_enrolment_required') {
+    const enrol = await request.post(`${api}/api/v1/auth/mfa/enrol`, {
+      headers: { 'x-csrf-token': csrf },
+      data: {},
+    });
+    expect(enrol.status(), 'MFA enrolment started').toBe(200);
+    const secret = ((await enrol.json()) as { secret: string }).secret;
+    const confirm = await request.post(`${api}/api/v1/auth/mfa/enrol/confirm`, {
+      headers: { 'x-csrf-token': csrf },
+      data: { code: await freshTotp(login, secret) },
+    });
+    expect(confirm.status(), 'MFA enrolment confirmed').toBe(200);
+    csrf = ((await confirm.json()) as { user?: { csrf_token?: string } }).user?.csrf_token ?? csrf;
+    mfaEnrolled = true;
+  } else {
+    expect(first.status).toBe('ok');
+  }
+  const me = (await (await request.get(`${api}/api/v1/auth/me`)).json()) as {
+    must_change_password?: boolean;
+    csrf_token?: string;
+  };
+  csrf = me.csrf_token ?? csrf;
+  let passwordChanged = false;
+  if (me.must_change_password) {
+    const changed = await request.post(`${api}/api/v1/auth/password`, {
+      headers: { 'x-csrf-token': csrf },
+      data: { current_password: initialPassword, new_password: newPassword },
+    });
+    expect(changed.status(), 'password changed').toBe(200);
+    csrf = ((await changed.json()) as { user: { csrf_token: string } }).user.csrf_token;
+    passwordChanged = true;
+  }
+  const headers = { 'x-csrf-token': csrf };
+  return {
+    login,
+    mfaEnrolled,
+    passwordChanged,
+    get: async (path) => asJson(await request.get(`${api}${path}`)),
+    post: async (path, data) => asJson(await request.post(`${api}${path}`, { headers, data })),
+    patch: async (path, data) => asJson(await request.patch(`${api}${path}`, { headers, data })),
+    raw: async (path) => {
+      const res = await request.get(`${api}${path}`);
+      return { status: res.status(), headers: res.headers(), body: await res.body() };
+    },
+  };
+}
+
 // --- Staff UI -------------------------------------------------------------------------------------
 
 /** UI sign-in through /staff/sign-in with password and TOTP (SEC MFA). */
@@ -181,14 +243,15 @@ const CODE_SLICES = {
   close_day: [0, 23, 27],
   correction: [0, 27, 30],
   reports: [0, 30, 33],
+  isolation_a: [0, 33, 34],
   offline: [1, 0, 8],
-  isolation: [1, 8, 10],
 } as const satisfies Record<string, readonly [number, number, number]>;
 export type Journey = keyof typeof CODE_SLICES;
 
-export async function codesFor(
-  journey: Journey,
-): Promise<{ center: RunSecrets['centers'][number]; codes: RunSecrets['centers'][number]['codes'] }> {
+export async function codesFor(journey: Journey): Promise<{
+  center: RunSecrets['centers'][number];
+  codes: RunSecrets['centers'][number]['codes'];
+}> {
   const [ci, from, to] = CODE_SLICES[journey];
   const c = await center(ci);
   const codes = c.codes.slice(from, to);
@@ -198,9 +261,10 @@ export async function codesFor(
 
 /** HQ creates a pairing code for a new station of `centerId` (FR-001; API-003). */
 export async function pairingCode(hq: StaffApi, centerId: string, label: string): Promise<string> {
+  // Station names are unique per center: a run suffix keeps re-runs on one database apart.
   const r = await hq.post<{ pairing_code: string }>('/api/v1/devices/enrolment', {
     center_id: centerId,
-    label,
+    label: `${label} ${Date.now().toString(36).slice(-5)}`,
   });
   expect(r.status, 'pairing code issued').toBe(201);
   return r.body.pairing_code;
@@ -216,7 +280,11 @@ export interface ApiStation {
   scan(value: string, at?: Date): Promise<string[]>;
 }
 
-export async function apiStation(hq: StaffApi, centerId: string, label: string): Promise<ApiStation> {
+export async function apiStation(
+  hq: StaffApi,
+  centerId: string,
+  label: string,
+): Promise<ApiStation> {
   const code = await pairingCode(hq, centerId, label);
   const res = await fetch(`${jrnApiUrl()}/api/v1/devices/enrolment/redeem`, {
     method: 'POST',
@@ -240,6 +308,8 @@ export async function apiStation(hq: StaffApi, centerId: string, label: string):
           occurred_at: at.toISOString(),
           sequence: sequence++,
           value,
+          // A scan captured earlier is sent as a queued offline scan (late sync, FR-099).
+          ...(Date.now() - at.getTime() > 5_000 ? { offline: true } : {}),
         },
         eventId,
       );
@@ -268,6 +338,8 @@ export async function enrolStation(page: Page, code: string): Promise<void> {
 
 /** The station is waiting for the next scan (S1 Ready or S12 idle). */
 export async function stationReady(page: Page, timeout = 20_000): Promise<void> {
+  // The Ready child screen itself (S1), not a leftover of the previous screen's text.
+  await expect(page.locator('main[data-screen="S1"]')).toBeVisible({ timeout });
   await expect(page.getByText(en['stn.s1.ready']).first()).toBeVisible({ timeout });
 }
 
@@ -291,6 +363,16 @@ export async function studentName(api: StaffApi, studentId: string): Promise<str
 /** Today's business date at the center (Asia/Dhaka). */
 export function dhakaDate(at: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(at);
+}
+
+/** Date as the staff app shows it in English (e.g. "2 Dec 2026"). */
+export function dhakaDisplayDate(at: Date): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Dhaka',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(at);
 }
 
 /** HH:MM at the center for an instant. */

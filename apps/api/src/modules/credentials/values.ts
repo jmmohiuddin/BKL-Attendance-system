@@ -11,6 +11,7 @@ import {
 import type { AppConfig } from '../../config.ts';
 import {
   credentialValueHash,
+  credentialValueHashCandidates,
   decryptString,
   encryptString,
   maskValue,
@@ -143,6 +144,14 @@ export function protectValue(config: AppConfig, value: string): StoredValue {
 
 export function hashValue(config: AppConfig, value: string): Buffer {
   return credentialValueHash(config.secrets.credentialPepper, value);
+}
+
+/**
+ * Hashes to look a value up by: the current pepper's hash, then (only during a pepper rotation
+ * window, CREDENTIAL_PEPPER_PREVIOUS) the previous pepper's hash. Use with `value_hash = ANY(...)`.
+ */
+export function hashCandidates(config: AppConfig, value: string): Buffer[] {
+  return credentialValueHashCandidates(config.secrets.credentialPepper, value);
 }
 
 export function revealValue(config: AppConfig, enc: Buffer): string {

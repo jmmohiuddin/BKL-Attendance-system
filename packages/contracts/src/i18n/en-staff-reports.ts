@@ -46,6 +46,7 @@ export const enStaffReports = {
   'rpt.filter.outcome_all': 'All reasons',
   'rpt.filter.approval': 'Approval',
   'rpt.filter.approval_all': 'All',
+  'rpt.filter.program_all': 'All programs',
   'rpt.filter.revision': 'Revision',
   'rpt.filter.revision_latest': 'Latest',
   'rpt.filter.revision_n': 'Revision {n}',

@@ -71,6 +71,16 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm --filter @bkl/api openapi:check
+      - name: Documentation checks (API guide coverage, generated references current)
+        run: |
+          node docs/api/check-openapi-coverage.mjs
+          node docs/api/generate-reference.mjs --check
+          node docs/admin/generate-settings-reference.mjs --check
+          node docs/deployment/generate-env-reference.mjs --check
+      - name: Release notes for this version are committed and complete (WP-J4, OPS-004, DOC-048 REL-03)
+        run: |
+          node --test docs/release/check-release-notes.test.mjs
+          node docs/release/check-release-notes.mjs --tag "$GITHUB_REF_NAME"
       - run: pnpm test
       - name: Station manifest lists this version (WP-I4)
         run: node scripts/ops/station-manifest.mts check

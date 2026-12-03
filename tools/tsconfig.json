@@ -3,11 +3,15 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
-    "types": ["node"]
+    "types": ["node"],
+    "allowJs": true
   },
   "include": [
     "testdata/**/*.ts",
     "rtm/**/*.ts",
+    "pilot/**/*.ts",
+    "i18n-audit.mjs",
+    "i18n-audit/**/*.ts",
     "vitest.config.ts",
     "../apps/api/src/core/testing/global-setup.ts"
   ]

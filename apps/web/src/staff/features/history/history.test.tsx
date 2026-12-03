@@ -99,6 +99,66 @@ describe('History list (FR-042, FR-044)', () => {
   });
 });
 
+describe('History program filter (DOC-019 §12)', () => {
+  const MATH = '0190a000-0000-7000-8000-0000000000a1';
+  const ENGLISH = '0190a000-0000-7000-8000-0000000000a2';
+  const programs = () =>
+    jsonResponse({
+      items: [
+        { program_id: MATH, program_code: 'MATH', name: 'Mathematics' },
+        { program_id: ENGLISH, program_code: 'ENG', name: 'English' },
+      ],
+    });
+
+  it('DOC-019 §12 visits and corrections are filtered by program on the server, kept in the URL', async () => {
+    const user = userEvent.setup();
+    const api = signIn(lead(), {
+      'GET /api/v1/programs': programs,
+      'GET /api/v1/history/sessions': () => jsonResponse(historyList([historySession()])),
+      'GET /api/v1/history/corrections': () =>
+        jsonResponse({ center_id: C1, from: DAY, to: DAY, items: [], next_cursor: null }),
+    });
+    const router = renderAt('/staff/history');
+    const select = await screen.findByLabelText(/^Program/);
+    expect(within(select).getByRole('option', { name: 'All programs' })).toBeInTheDocument();
+    expect(
+      queryOf(callsTo(api.calls, 'GET', '/history/sessions')[0]!).get('program_id'),
+    ).toBeNull();
+    await user.selectOptions(select, MATH);
+    await user.click(screen.getByRole('button', { name: 'Show' }));
+    await waitFor(() =>
+      expect(
+        queryOf(callsTo(api.calls, 'GET', '/history/sessions').at(-1)!).get('program_id'),
+      ).toBe(MATH),
+    );
+    expect(router.state.location.search).toContain(`program=${MATH}`);
+
+    // The corrections tab applies the same program.
+    await user.click(screen.getByRole('tab', { name: 'Corrections' }));
+    await waitFor(() => expect(callsTo(api.calls, 'GET', '/history/corrections')).toHaveLength(1));
+    expect(queryOf(callsTo(api.calls, 'GET', '/history/corrections')[0]!).get('program_id')).toBe(
+      MATH,
+    );
+  });
+
+  it('DOC-019 §12 a malformed program in the URL is ignored; one program offers no filter', async () => {
+    const api = signIn(lead(), {
+      'GET /api/v1/programs': () =>
+        jsonResponse({
+          items: [{ program_id: MATH, program_code: 'MATH', name: 'Mathematics' }],
+        }),
+      'GET /api/v1/history/sessions': () => jsonResponse(historyList([historySession()])),
+    });
+    renderAt('/staff/history?program=not-a-uuid');
+    expect((await screen.findAllByText(/Ayesha Rahman/)).length).toBeGreaterThan(0);
+    await waitFor(() => expect(callsTo(api.calls, 'GET', '/programs')).toHaveLength(1));
+    expect(
+      queryOf(callsTo(api.calls, 'GET', '/history/sessions')[0]!).get('program_id'),
+    ).toBeNull();
+    expect(screen.queryByLabelText(/^Program/)).toBeNull();
+  });
+});
+
 describe('Session detail and corrections side panel (UX-014, FR-045..FR-053)', () => {
   it('TC-UX-001 / TC-STF-004 / TC-COR-001: shows the original values, validates, sends add_departure with version and idempotency key', async () => {
     const user = userEvent.setup();
@@ -160,7 +220,41 @@ describe('Session detail and corrections side panel (UX-014, FR-045..FR-053)', (
       arrival_time: `${DAY}T03:00:00.000Z`,
       reason_code: 'forgot_sheet',
     });
+    expect(callsTo(api.calls, 'POST', '/corrections')[0]!.body).not.toHaveProperty('assisted');
     expect(await screen.findByText('Correction saved')).toBeInTheDocument();
+  });
+
+  it('TC-UX-007 UX-024 a check-in made with the student is sent as assisted and shown as such', async () => {
+    const user = userEvent.setup();
+    const api = signIn(lead(), {
+      'GET /api/v1/history/sessions': () =>
+        jsonResponse(historyList([historySession({ assisted: true, source_mark: 'manual' })])),
+      'GET /api/v1/students': () => jsonResponse({ items: [student()], next_cursor: null }),
+      'POST /api/v1/corrections': () =>
+        jsonResponse(correction({ type: 'add_arrival', undo_until: null }), 201),
+    });
+    renderAt('/staff/history');
+    // The history list marks assisted visits next to the source.
+    expect(await screen.findByText('Entered by staff, Helped by staff')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Add missed visit' }));
+    const panel = await screen.findByRole('dialog', { name: 'Add a missed visit' });
+    await user.type(within(panel).getByLabelText(/^Student/), 'Ayesha');
+    await user.click(within(panel).getByRole('button', { name: 'Find' }));
+    await user.click(await within(panel).findByRole('radio', { name: /Ayesha Rahman/ }));
+    const date = within(panel).getByLabelText(/^Date/);
+    await user.clear(date);
+    await user.type(date, DAY);
+    await user.type(within(panel).getByLabelText(/^Check-in time/), '09:00');
+    await user.click(within(panel).getByRole('checkbox', { name: 'Helped by staff' }));
+    await user.selectOptions(within(panel).getByLabelText(/^Reason/), 'scanner_down');
+    await user.click(within(panel).getByRole('button', { name: 'Save correction' }));
+    await waitFor(() => expect(callsTo(api.calls, 'POST', '/corrections')).toHaveLength(1));
+    expect(callsTo(api.calls, 'POST', '/corrections')[0]!.body).toMatchObject({
+      type: 'add_arrival',
+      student_id: S1,
+      assisted: true,
+      reason_code: 'scanner_down',
+    });
   });
 
   it('TC-COR-003 / BR-ATT-023: converts an ignored repeat scan into the check-out', async () => {

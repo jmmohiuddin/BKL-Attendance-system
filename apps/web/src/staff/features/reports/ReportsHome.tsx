@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
-import { APPROVAL_STATUSES, MAX_REPORT_RANGE_DAYS, REJECTED_SCAN_OUTCOMES } from '@bkl/contracts';
+import {
+  APPROVAL_STATUSES,
+  MAX_REPORT_RANGE_DAYS,
+  REJECTED_SCAN_OUTCOMES,
+  type Program,
+} from '@bkl/contracts';
 import { useAuth } from '../../../app/providers/AuthProvider.tsx';
 import { useCenter, type MeCenter } from '../../../app/providers/CenterProvider.tsx';
 import { todayBusinessDate } from '../../../shared/format/index.ts';
@@ -25,6 +30,7 @@ import {
 } from './catalog.ts';
 import { APPROVAL_KEY, OUTCOME_KEY } from './labels.ts';
 import { ReportView } from './ReportView.tsx';
+import { usePrograms } from './usePrograms.ts';
 
 /**
  * Reports page (DOC-009 W19, DOC-008 S-08): report tabs, the center and period pickers, then the
@@ -38,6 +44,7 @@ export function ReportsHome() {
   const { center, centers, selectCenter } = useCenter();
   const [params, setParams] = useSearchParams();
   const reports = permittedReports(hasPermission);
+  const programs = usePrograms(hasPermission('centers.read'));
   const timeZone = center?.time_zone ?? 'Asia/Dhaka';
   const today = todayBusinessDate(new Date(), timeZone);
   const first = reports[0];
@@ -86,6 +93,7 @@ export function ReportsHome() {
                   today={today}
                   centers={centers}
                   center={center}
+                  programs={programs}
                   onCenterChange={selectCenter}
                   onApply={apply}
                 />
@@ -110,12 +118,21 @@ interface FilterFormProps {
   today: string;
   centers: readonly MeCenter[];
   center: MeCenter;
+  programs: readonly Program[];
   onCenterChange: (centerId: string) => void;
   onApply: (filters: ReportFilters) => void;
 }
 
 /** Period and report-specific filters; applied on submit and validated before (DOC-010 §21). */
-function FilterForm({ filters, today, centers, center, onCenterChange, onApply }: FilterFormProps) {
+function FilterForm({
+  filters,
+  today,
+  centers,
+  center,
+  programs,
+  onCenterChange,
+  onApply,
+}: FilterFormProps) {
   const t = useT();
   const f = useFormat(center.time_zone);
   const def = REPORTS[filters.report];
@@ -132,8 +149,10 @@ function FilterForm({ filters, today, centers, center, onCenterChange, onApply }
     setErrors({});
   }, [appliedKey]);
 
+  const programFilter = def.programFilter && programs.length > 1;
   const hasFields =
     centers.length > 1 ||
+    programFilter ||
     def.period !== 'none' ||
     filters.report === 'rejected_scans' ||
     filters.report === 'corrections_log';
@@ -250,8 +269,19 @@ function FilterForm({ filters, today, centers, center, onCenterChange, onApply }
               ]}
             />
           ) : null}
+          {programFilter ? (
+            <Select
+              label={t('stu.enr.program')}
+              value={draft.program ?? ''}
+              onChange={(e) => setDraft({ ...draft, program: e.target.value || null })}
+              options={[
+                { value: '', label: t('rpt.filter.program_all') },
+                ...programs.map((p) => ({ value: p.program_id, label: p.name })),
+              ]}
+            />
+          ) : null}
         </div>
-        {def.period !== 'none' || filters.report === 'rejected_scans' ? (
+        {def.period !== 'none' || filters.report === 'rejected_scans' || programFilter ? (
           <div className="rpt-filters__actions">
             <Button type="submit" variant="secondary">
               {t('rpt.filter.apply')}

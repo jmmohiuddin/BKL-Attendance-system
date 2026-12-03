@@ -52,13 +52,22 @@ export async function signInUi(
   await page.goto('/staff/sign-in');
   await chooseLanguage(page, lang);
   await page.getByRole('textbox', { name: labels.login }).fill(a.login);
-  await page.getByLabel(labels.password).fill(a.password);
+  await page.getByLabel(labels.password).and(page.locator('input')).fill(a.password);
   await page.getByRole('button', { name: labels.submit, exact: true }).click();
   const code = page.getByRole('textbox', { name: labels.code });
   await code.waitFor();
   await code.fill(await freshTotp(a.login, a.totpSecret));
   await page.getByRole('button', { name: labels.verify, exact: true }).click();
   await expect(page).not.toHaveURL(/\/staff\/sign-in/);
+  // The language chosen at sign-in is saved to the user's profile in the background (FR-106);
+  // wait for it so a following full page load does not race the save.
+  await chooseLanguage(page, lang);
+  await expect
+    .poll(async () => {
+      const me = await page.request.get('/api/v1/auth/me');
+      return ((await me.json()) as { locale?: string }).locale;
+    })
+    .toBe(lang);
 }
 
 export interface ApiSession {

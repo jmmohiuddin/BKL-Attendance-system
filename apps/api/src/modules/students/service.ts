@@ -29,7 +29,7 @@ import { scopedCenters } from '../../core/rbac/authorize.ts';
 import type { SettingsService } from '../../core/settings/service.ts';
 import { bumpRosterForStudent } from '../credentials/roster.ts';
 import { suspendStudentCredentials } from '../credentials/service.ts';
-import { hashValue, normaliseValue, patternFromSettings } from '../credentials/values.ts';
+import { hashCandidates, normaliseValue, patternFromSettings } from '../credentials/values.ts';
 import {
   STUDENT_SELECT,
   assertNotMerged,
@@ -253,7 +253,7 @@ export async function listStudents(
       hashes = (['scanned', 'typed'] as const)
         .map((mode) => normaliseValue(pattern, term, mode))
         .filter((r): r is { ok: true; value: string } => r.ok)
-        .map((r) => hashValue(deps.config, r.value));
+        .flatMap((r) => hashCandidates(deps.config, r.value));
     } catch (err) {
       if (!(err instanceof AppError)) throw err;
     }

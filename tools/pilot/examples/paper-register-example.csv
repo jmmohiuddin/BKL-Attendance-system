@@ -1,0 +1,8 @@
+center_code,date,student_number,student_name,arrival,departure,initials,note
+DEMO,2026-12-01,S-0001,Synthetic Child One,3:05 PM,4:40 PM,RK,
+DEMO,2026-12-01,S-0002,Synthetic Child Two,3:10 PM,4:30 PM,RK,
+DEMO,2026-12-01,S-0003,Synthetic Child Three,3:20 PM,5:00 PM,RK,
+DEMO,2026-12-01,S-0004,Synthetic Child Four,3:30 PM,4:15 PM,RK,scanner off 3:25-3:40 (paper fallback)
+DEMO,2026-12-01,,Synthetic Child Five,৩:৪৫ PM,৫:১০ PM,RK,number not written
+DEMO,02/12/2026,S-0001,Synthetic Child One,15:00,16:30,MA,
+DEMO,02/12/2026,S-0002,Synthetic Child Two,15:05,16:35,MA,

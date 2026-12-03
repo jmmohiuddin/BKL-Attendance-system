@@ -8,7 +8,7 @@ import type {
   UnresolvedReportResponse,
 } from '@bkl/contracts';
 import { useTestApp } from '../../core/testing/app.ts';
-import { createStudent } from '../../core/testing/factories.ts';
+import { createStudent, getProgram } from '../../core/testing/factories.ts';
 import {
   at,
   daysAgo,
@@ -43,11 +43,8 @@ describe('DOC-019 §12 report program filter', () => {
   beforeAll(async () => {
     a = await setupCenter(ctx);
     b = await setupCenter(ctx);
-    const programs = await ctx.ownerDb.query<{ code: string; program_id: string }>(
-      `SELECT code, program_id FROM program WHERE code IN ('MATH', 'ENGLISH')`,
-    );
-    math = programs.rows.find((p) => p.code === 'MATH')!.program_id;
-    english = programs.rows.find((p) => p.code === 'ENGLISH')!.program_id;
+    math = await getProgram(ctx.ownerDb, 'MATH');
+    english = await getProgram(ctx.ownerDb, 'ENGLISH');
     const mk = async (name: string, programCode: string) => {
       const { studentId } = await createStudent(ctx.ownerDb, {
         centerId: a.centerId,
@@ -127,7 +124,10 @@ describe('DOC-019 §12 report program filter', () => {
     );
     expect(e.statusCode, e.body).toBe(200);
     expect(e.json<UnresolvedReportResponse>()).toMatchObject({ total: 1 });
-    const m = await get(a.lead, `reports/unresolved-visits?center_id=${a.centerId}&program_id=${math}`);
+    const m = await get(
+      a.lead,
+      `reports/unresolved-visits?center_id=${a.centerId}&program_id=${math}`,
+    );
     expect(m.json<UnresolvedReportResponse>()).toMatchObject({ total: 0, items: [] });
 
     const h = await get(
@@ -192,7 +192,11 @@ describe('DOC-019 §12 report program filter', () => {
     expect(file.statusCode).toBe(200);
     expect(file.body).toContain('Bina English');
     expect(file.body).not.toContain('Arif Math');
-    expect(file.body).toContain(english);
+    const log = await ctx.ownerDb.query<{ filters: Record<string, unknown> }>(
+      `SELECT filters FROM export_log WHERE export_id = $1`,
+      [exp.export_id],
+    );
+    expect(log.rows[0]!.filters).toMatchObject({ program_id: english });
   });
 
   it('DOC-019 §12 SEC-006 an unknown program matches nothing; a bad id is 400; other center 404', async () => {
@@ -212,5 +216,44 @@ describe('DOC-019 §12 report program filter', () => {
       `reports/daily-register?center_id=${a.centerId}&date=${day}&program_id=${math}`,
     );
     expect(foreign.statusCode).toBe(404);
+  });
+
+  it('DOC-019 §12 a correction without an attendance day counts on its local creation day at the center', async () => {
+    // Enrolled in ENGLISH from `day`; the correction was made at 02:00 local time on `day`
+    // (20:00 UTC the day before, Asia/Dhaka is UTC+6).
+    const { studentId } = await createStudent(ctx.ownerDb, {
+      centerId: a.centerId,
+      createdBy: a.leadUser.userId,
+      displayName: 'Dipa Early',
+      programCode: 'ENGLISH',
+    });
+    await ctx.ownerDb.query(
+      `UPDATE program_enrollment SET start_date = $2::date WHERE student_id = $1`,
+      [studentId, day],
+    );
+    const s = await seedSession(ctx.ownerDb, {
+      centerId: a.centerId,
+      studentId,
+      deviceId: a.deviceId,
+      arrival: at(day, '01:00'),
+      departure: at(day, '01:30'),
+    });
+    // The ledger is append-only: the row is written without an attendance day from the start.
+    const { rows } = await ctx.ownerDb.query<{ correction_id: string }>(
+      `INSERT INTO correction (center_id, type, target_ids, student_id, session_id, business_date,
+                               before_value, after_value, reason_code, actor_id, approval_status,
+                               period_state, period_month, approver_roles, created_at)
+       VALUES ($1, 'replace_time', ARRAY[$2::uuid], $3, $2, NULL, '{}', '{}', 'missed_scan', $4,
+               'not_required', 'open', NULL, '{}', $5)
+       RETURNING correction_id`,
+      [a.centerId, s.sessionId, studentId, a.leadUser.userId, at(day, '02:00')],
+    );
+    const id = rows[0]!.correction_id;
+    const r = await get(
+      a.lead,
+      `reports/corrections-log?center_id=${a.centerId}&from=${day}&to=${day}&program_id=${english}`,
+    );
+    expect(r.statusCode, r.body).toBe(200);
+    expect(r.json<CorrectionsListResponse>().items.map((c) => c.correction_id)).toEqual([id]);
   });
 });

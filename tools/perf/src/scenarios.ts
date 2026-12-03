@@ -212,8 +212,8 @@ async function serverHistogram(tech: StaffClient, route: string) {
   let count = 0;
   let sum = 0;
   for (const line of r.body.split('\n')) {
+    // The duration histogram is labelled by method and route only (no status class).
     if (!line.includes(`route="${route}"`) || !line.includes('method="POST"')) continue;
-    if (!line.includes('status="2xx"')) continue;
     const value = Number(line.slice(line.lastIndexOf(' ') + 1));
     const le = /le="([^"]+)"/.exec(line);
     if (line.startsWith('bkl_http_request_duration_seconds_bucket') && le) {
@@ -380,15 +380,25 @@ async function stress(ctx: ScenarioContext, secrets: RunSecrets) {
   };
 }
 
+/** Local business date (YYYY-MM-DD) in Asia/Dhaka, the pilot time zone. */
+export function dhakaDate(at: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dhaka',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(at);
+}
+
 async function reads(ctx: ScenarioContext, secrets: RunSecrets) {
   const { leads } = await sessions(ctx, secrets);
-  const today = new Date().toISOString().slice(0, 10);
-  const yearAgo = new Date(Date.now() - 364 * 86_400_000).toISOString().slice(0, 10);
+  // Business dates are Asia/Dhaka dates (UTC+6): a UTC date is the previous business day for the
+  // last six hours of every UTC day, which would leave today out of the 12-month history window.
+  const today = dhakaDate(new Date());
+  const yearAgo = dhakaDate(new Date(Date.now() - 364 * 86_400_000));
   const lastMonth = (() => {
-    const d = new Date();
-    d.setUTCDate(1);
-    d.setUTCMonth(d.getUTCMonth() - 1);
-    return d.toISOString().slice(0, 7);
+    const [y, m] = today.split('-').map(Number) as [number, number];
+    return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
   })();
   const endpoints: Record<string, (c: string, code: string) => [string, string, unknown?]> = {
     today: (c) => ['GET', `/api/v1/centers/${c}/today`],

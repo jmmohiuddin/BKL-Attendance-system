@@ -41,6 +41,7 @@ import {
   outcomeLabel,
   reasonLabel,
   sourceMarkLabel,
+  visitSourceLabel,
   StateBadge,
   todayIn,
   typeLabel,
@@ -49,6 +50,7 @@ import {
 import { CorrectionPanel } from '../corrections/CorrectionPanel.tsx';
 import { useCorrectionResult } from '../corrections/useCorrectionResult.ts';
 import '../corrections/corrections.css';
+import { programParam, usePrograms } from '../reports/usePrograms.ts';
 import { SessionDetail } from './SessionDetail.tsx';
 
 /**
@@ -260,7 +262,7 @@ function rangeQuery(from: string, to: string): Query {
 function SessionsTab({ centerId, timeZone, from, to, params, update }: TabProps) {
   const t = useT();
   const f = useFormat(timeZone);
-  const { hasAnyPermission } = useAuth();
+  const { hasAnyPermission, hasPermission } = useAuth();
   const online = useOnline();
   const today = todayIn(timeZone);
   const [adding, setAdding] = useState(false);
@@ -268,6 +270,9 @@ function SessionsTab({ centerId, timeZone, from, to, params, update }: TabProps)
   const state = params.get('state') ?? '';
   const source = params.get('source') ?? '';
   const flag = params.get('flag') ?? '';
+  // DOC-019 §12 program filter (offered when there is more than one program).
+  const program = programParam(params.get('program'));
+  const programs = usePrograms(hasPermission('centers.read'));
   const query = useMemo<Query>(
     () => ({
       center_id: centerId,
@@ -276,8 +281,9 @@ function SessionsTab({ centerId, timeZone, from, to, params, update }: TabProps)
       state: state || undefined,
       source: source || undefined,
       flag: flag || undefined,
+      program_id: program || undefined,
     }),
-    [centerId, from, to, q, state, source, flag],
+    [centerId, from, to, q, state, source, flag, program],
   );
   const page = useCursorPagination('/history/sessions', historySessionSchema, { query });
   const onSaved = useCorrectionResult(page.reload);
@@ -317,7 +323,7 @@ function SessionsTab({ centerId, timeZone, from, to, params, update }: TabProps)
       cell: (r) => f.duration(r.duration_seconds),
     },
     { key: 'state', header: t('hist.col.state'), cell: (r) => <StateBadge state={r.state} /> },
-    { key: 'source', header: t('hist.col.source'), cell: (r) => sourceMarkLabel(t, r.source_mark) },
+    { key: 'source', header: t('hist.col.source'), cell: (r) => visitSourceLabel(t, r) },
     { key: 'flags', header: t('hist.col.flags'), cell: (r) => <FlagList flags={r.flags} /> },
     {
       key: 'actions',
@@ -334,7 +340,7 @@ function SessionsTab({ centerId, timeZone, from, to, params, update }: TabProps)
   return (
     <div className="cor-stack">
       <RangeFilter
-        key={`${from}|${to}|${q}|${state}|${source}|${flag}`}
+        key={`${from}|${to}|${q}|${state}|${source}|${flag}|${program}`}
         from={from}
         to={to}
         today={today}
@@ -347,10 +353,19 @@ function SessionsTab({ centerId, timeZone, from, to, params, update }: TabProps)
             state: d['state'] ?? (state || null),
             source: d['source'] ?? (source || null),
             flag: d['flag'] ?? (flag || null),
+            program: d['program'] ?? (program || null),
           })
         }
         onReset={() =>
-          update({ from: null, to: null, q: null, state: null, source: null, flag: null })
+          update({
+            from: null,
+            to: null,
+            q: null,
+            state: null,
+            source: null,
+            flag: null,
+            program: null,
+          })
         }
         extra={(draft, set) => (
           <>
@@ -382,6 +397,15 @@ function SessionsTab({ centerId, timeZone, from, to, params, update }: TabProps)
               options={SESSION_FLAGS.map((s) => ({ value: s, label: flagLabel(t, s) }))}
               onChange={(e) => set('flag', e.currentTarget.value)}
             />
+            {programs.length > 1 ? (
+              <Select
+                label={t('stu.enr.program')}
+                placeholder={t('rpt.filter.program_all')}
+                value={draft['program'] ?? program}
+                options={programs.map((p) => ({ value: p.program_id, label: p.name }))}
+                onChange={(e) => set('program', e.currentTarget.value)}
+              />
+            ) : null}
           </>
         )}
       />
@@ -434,13 +458,17 @@ function CorrectionsTab({ centerId, timeZone, from, to, params, update }: TabPro
   const f = useFormat(timeZone);
   const today = todayIn(timeZone);
   const approval = params.get('approval') ?? '';
+  const program = programParam(params.get('program'));
+  const { hasPermission } = useAuth();
+  const programs = usePrograms(hasPermission('centers.read'));
   const query = useMemo<Query>(
     () => ({
       center_id: centerId,
       ...rangeQuery(from, to),
       approval_status: approval || undefined,
+      program_id: program || undefined,
     }),
-    [centerId, from, to, approval],
+    [centerId, from, to, approval, program],
   );
   const page = useCursorPagination('/history/corrections', correctionLogItemSchema, { query });
   const columns: TableColumn<CorrectionLogItem>[] = [
@@ -496,7 +524,7 @@ function CorrectionsTab({ centerId, timeZone, from, to, params, update }: TabPro
   return (
     <div className="cor-stack">
       <RangeFilter
-        key={`${from}|${to}|${approval}`}
+        key={`${from}|${to}|${approval}|${program}`}
         from={from}
         to={to}
         today={today}
@@ -505,20 +533,32 @@ function CorrectionsTab({ centerId, timeZone, from, to, params, update }: TabPro
             from: d['from'] ?? null,
             to: d['to'] ?? null,
             approval: d['approval'] ?? (approval || null),
+            program: d['program'] ?? (program || null),
           })
         }
-        onReset={() => update({ from: null, to: null, approval: null })}
+        onReset={() => update({ from: null, to: null, approval: null, program: null })}
         extra={(draft, set) => (
-          <Select
-            label={t('hist.col.approval')}
-            placeholder={t('hist.filter.any')}
-            value={draft['approval'] ?? approval}
-            options={(['not_required', 'pending', 'approved', 'rejected'] as const).map((s) => ({
-              value: s,
-              label: t(`cor.approval.${s}`),
-            }))}
-            onChange={(e) => set('approval', e.currentTarget.value)}
-          />
+          <>
+            <Select
+              label={t('hist.col.approval')}
+              placeholder={t('hist.filter.any')}
+              value={draft['approval'] ?? approval}
+              options={(['not_required', 'pending', 'approved', 'rejected'] as const).map((s) => ({
+                value: s,
+                label: t(`cor.approval.${s}`),
+              }))}
+              onChange={(e) => set('approval', e.currentTarget.value)}
+            />
+            {programs.length > 1 ? (
+              <Select
+                label={t('stu.enr.program')}
+                placeholder={t('rpt.filter.program_all')}
+                value={draft['program'] ?? program}
+                options={programs.map((p) => ({ value: p.program_id, label: p.name }))}
+                onChange={(e) => set('program', e.currentTarget.value)}
+              />
+            ) : null}
+          </>
         )}
       />
       <p className="cor-muted">{t('hist.corrections_readonly')}</p>

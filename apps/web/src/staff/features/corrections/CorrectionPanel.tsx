@@ -11,6 +11,7 @@ import { useFormat, useT } from '../../../shared/i18n/index.ts';
 import {
   Banner,
   Button,
+  Checkbox,
   ConfirmDialog,
   DateInput,
   RadioGroup,
@@ -157,6 +158,8 @@ function CorrectionForm({
     repeatScans.length === 1 ? (repeatScans[0]?.scan_id ?? null) : null,
   );
   const [voidTarget, setVoidTarget] = useState<'session' | 'departure'>('session');
+  // UX-024: the check-in was made with a staff member helping the student (recorded and marked).
+  const [assisted, setAssisted] = useState(false);
   const [reason, setReason] = useState<CorrectionReasonCode | ''>('');
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Errors>({});
@@ -217,6 +220,7 @@ function CorrectionForm({
             arrival_time: arr,
             business_date: arrDate,
             ...(dep ? { departure_time: dep } : {}),
+            ...(assisted ? { assisted: true } : {}),
             ...reasonPart,
           };
         }
@@ -484,6 +488,12 @@ function CorrectionForm({
                   onChange={(e) => setDepTime(e.currentTarget.value)}
                 />
               </div>
+              <Checkbox
+                label={t('stf.flag.assisted')}
+                hint={t('cor.field.assisted_hint')}
+                checked={assisted}
+                onChange={(e) => setAssisted(e.currentTarget.checked)}
+              />
             </>
           ) : null}
 

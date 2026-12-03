@@ -180,7 +180,7 @@ describe('Today screen (S-02, W10, FR-036..FR-040)', () => {
     expect(await within(feed).findByText('Added by staff')).toBeInTheDocument();
     expect(within(feed).getAllByText('Scanned').length).toBeGreaterThan(0);
     expect(within(feed).getByText('Corrected')).toBeInTheDocument();
-    expect(within(feed).getByText('Synced late')).toBeInTheDocument();
+    expect(within(feed).getByText('Sent late')).toBeInTheDocument();
     expect(within(feed).getByText('Voided')).toBeInTheDocument();
     expect(within(feed).getByText(/^Stayed /)).toBeInTheDocument();
     expect(within(feed).getByText(/•••789/)).toBeInTheDocument();

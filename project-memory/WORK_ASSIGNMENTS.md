@@ -43,10 +43,10 @@ Rules for every WP (from INTEGRATION_CONTRACTS.md and ARCHITECTURE_DECISIONS.md)
 | WP-D1 | D | Station capture and child feedback (kiosk PWA states S0-S12) | Frontend Engineer (station) | 1 | Partial (wave 2): FR-012 uses a station PIN (deviation awaiting BKL), FR-034 symbol mode waits for OQ-021, stn.* Bangla drafts need native review (LOC-04), HIL and child-usability cases open | 31 | 39 | WP-F3, WP-A2 |
 | WP-D2 | D | Station durability and offline queue (IndexedDB outbox, roster cache, restart recovery) | Frontend Engineer (station offline) | 1 | Done (wave 2); power-loss and bench resilience cases (TC-RES-003..007) need the HIL bench | 19 | 26 | WP-D1, WP-C1, WP-C8 |
 | WP-D3 | D | Station readiness, scanner modes (keyboard wedge, Web Serial), test card, diagnostics | Frontend Engineer (station devices) | 2 | Done (wave 2); scanner programming and symbology cases need the HIL bench (WP-HI1) | 7 | 12 | WP-D1, WP-C8 |
-| WP-D4 | D | Staff Today screen (status strip, Needs attention, In the center now, activity) | Frontend Engineer (staff) | 2 | Partial (wave 6): Today, Close the day and resolve panel done (UX-010/015/021, FR-036..040, FR-055); NFR-073 10 s median needs the DOC-038 usability task; FR-100 unsent count missing from the shell offline banner (app shell owner); 5 s p95 freshness not measured | 5 | 6 | WP-F3, WP-C9 |
-| WP-D5 | D | Staff history and corrections UI (side panel, undo, approvals, close the day) | Frontend Engineer (staff) | 2 | Partial (wave 7): history, corrections panel, undo, approvals, close the day, review queue, periods and paper back-entry done; UX-024/TC-UX-007 blocked (no API sets the assisted flag); NFR-074 30 s and UX-023 timings need usability task T3; TC-E2E-002/TC-BK-007 need staging; hist/cor/apr/cday/per/ppr/aud Bangla drafts need native review (LOC-04) | 6 | 5 | WP-F3, WP-C10, WP-C13 |
+| WP-D4 | D | Staff Today screen (status strip, Needs attention, In the center now, activity) | Frontend Engineer (staff) | 2 | Partial (wave 11): Today, Close the day, resolve panel, FR-040 pending-approval attention item, FR-100 unsent banner on every staff screen and TC-FR-005 activity link done; NFR-073 10 s median needs the DOC-038 usability task; 5 s p95 freshness not measured (TC-PERF-004 needs the performance environment) | 5 | 6 | WP-F3, WP-C9 |
+| WP-D5 | D | Staff history and corrections UI (side panel, undo, approvals, close the day) | Frontend Engineer (staff) | 2 | Partial (wave 11): history (with program filter), corrections panel, undo, approvals, close the day, review queue, periods and paper back-entry done; UX-024/TC-UX-007 done in API and staff UI (assisted arrival, history, Today, register), station PWA does not yet send assisted (apps/web/src/station owner); NFR-074 30 s and UX-023 timings need usability task T3; TC-E2E-002/TC-BK-007 need staging; hist/cor/apr/cday/per/ppr/aud Bangla drafts need native review (LOC-04) | 6 | 5 | WP-F3, WP-C10, WP-C13 |
 | WP-D6 | D | Staff students, codes and import UI | Frontend Engineer (staff) | 2 | Done (wave 5); UX-023 timings not measured, transfer/merge/program dialogs have no component tests, staff-admin Bangla drafts need native review (LOC-04) | 0 | 0 | WP-F3, WP-C5, WP-C6, WP-C7 |
-| WP-D7 | D | Staff reports and exports UI | Frontend Engineer (staff) | 3 | Partial (wave 7): all six reports, print view, exports and export log done; FR-090 has no student name and no export (API returns neither); program filter not offered (no API parameter); TC-E2E-008 needs staging; rpt.* Bangla drafts need native review (LOC-04) | 0 | 0 | WP-F3, WP-C13, WP-C14 |
+| WP-D7 | D | Staff reports and exports UI | Frontend Engineer (staff) | 3 | Partial (wave 11): all six reports, print view, exports, export log, DOC-019 s.12 program filter and FR-090 changed-after-reporting list with student name/number and bounded export done; TC-E2E-008 and TC-COR-006 E2E need staging; rpt.* Bangla drafts need native review (LOC-04) | 0 | 0 | WP-F3, WP-C13, WP-C14 |
 | WP-D8 | D | Staff administration UI: center settings, users and roles, devices, audit, privacy | Frontend Engineer (staff admin) | 2 | Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device screens FR-078..083 done (wave 6, hardware-bench TC-HW-013/TC-STF-006 not run); audit viewer FR-104 (filters, MFA export, chain verification, digests) done (wave 7); privacy screen FR-113 owned by the privacy UI work; FR-074 left to the app shell | 0 | 0 | WP-F3, WP-F1, WP-C8, WP-C12, WP-C15 |
 | WP-D9 | D | Accessibility and responsive conformance (WCAG 2.2 AA, Bangla at 200%) | Frontend Accessibility Engineer | 3 | Planned | 2 | 5 | WP-F3 |
 | WP-E1 | E | Data integrity, migrations governance, indexing and capacity review | Database Engineer | 2 | Partial (wave 5): DATA-011 and OPS-003 done (schema-compat check per migration, rollback reads newer schema); NFR-066 thresholds Blocked - BKL decision pending | 3 | 4 | WP-F1 |
@@ -837,7 +837,7 @@ Reading list:
 |---|---|
 | Owner role | Frontend Engineer (staff) |
 | Group lead | LEAD-D (Head of Frontend Engineering) |
-| Wave / status | 2 / Partial (wave 6): Today, Close the day and resolve panel done (UX-010/015/021, FR-036..040, FR-055); NFR-073 10 s median needs the DOC-038 usability task; FR-100 unsent count missing from the shell offline banner (app shell owner); 5 s p95 freshness not measured |
+| Wave / status | 2 / Partial (wave 11): Today, Close the day, resolve panel, FR-040 pending-approval attention item, FR-100 unsent banner on every staff screen and TC-FR-005 activity link done; NFR-073 10 s median needs the DOC-038 usability task; 5 s p95 freshness not measured (TC-PERF-004 needs the performance environment) |
 | Primary requirements | UX-010, UX-015, UX-021, FR-100, NFR-073 |
 | Deferred among them | - |
 | Supporting requirements | FR-036, FR-037, FR-038, FR-039, FR-040, UX-012, NFR-021, FR-055 |
@@ -865,7 +865,7 @@ Reading list:
 |---|---|
 | Owner role | Frontend Engineer (staff) |
 | Group lead | LEAD-D (Head of Frontend Engineering) |
-| Wave / status | 2 / Partial (wave 7): history, corrections panel, undo, approvals, close the day, review queue, periods and paper back-entry done; UX-024/TC-UX-007 blocked (no API sets the assisted flag); NFR-074 30 s and UX-023 timings need usability task T3; TC-E2E-002/TC-BK-007 need staging; hist/cor/apr/cday/per/ppr/aud Bangla drafts need native review (LOC-04) |
+| Wave / status | 2 / Partial (wave 11): history (with program filter), corrections panel, undo, approvals, close the day, review queue, periods and paper back-entry done; UX-024/TC-UX-007 done in API and staff UI (assisted arrival, history, Today, register), station PWA does not yet send assisted (apps/web/src/station owner); NFR-074 30 s and UX-023 timings need usability task T3; TC-E2E-002/TC-BK-007 need staging; hist/cor/apr/cday/per/ppr/aud Bangla drafts need native review (LOC-04) |
 | Primary requirements | FR-052, UX-014, UX-022, UX-023, UX-024, NFR-074 |
 | Deferred among them | - |
 | Supporting requirements | FR-042, FR-043, FR-044, FR-045, FR-046, FR-047, FR-048, FR-049, FR-050, FR-051, FR-053, FR-054, FR-055, FR-056, FR-105 |
@@ -918,7 +918,7 @@ Reading list:
 |---|---|
 | Owner role | Frontend Engineer (staff) |
 | Group lead | LEAD-D (Head of Frontend Engineering) |
-| Wave / status | 3 / Partial (wave 7): all six reports, print view, exports and export log done; FR-090 has no student name and no export (API returns neither); program filter not offered (no API parameter); TC-E2E-008 needs staging; rpt.* Bangla drafts need native review (LOC-04) |
+| Wave / status | 3 / Partial (wave 11): all six reports, print view, exports, export log, DOC-019 s.12 program filter and FR-090 changed-after-reporting list with student name/number and bounded export done; TC-E2E-008 and TC-COR-006 E2E need staging; rpt.* Bangla drafts need native review (LOC-04) |
 | Primary requirements | - (coordination package) |
 | Deferred among them | - |
 | Supporting requirements | FR-084, FR-085, FR-086, FR-087, FR-088, FR-089, FR-090, NFR-009 |

@@ -1,9 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import type {
-  AttentionItem,
-  AttentionListResponse,
-  Correction,
-  TodayResponse,
+import {
+  ATTENTION_KINDS,
+  type AttentionItem,
+  type AttentionListResponse,
+  type Correction,
+  type TodayResponse,
 } from '@bkl/contracts';
 import { useTestApp } from '../../core/testing/app.ts';
 import {
@@ -212,7 +213,10 @@ describe('FR-040 pending approvals in Needs attention', () => {
     expect(q.counts.pending_approval ?? 0).toBe(0);
     const resolved = (await attentionEvents(c.centerId)).filter((e) => e['change'] === 'resolved');
     expect(resolved.map((e) => e['item_key']).sort()).toEqual(
-      [`pending_approval:${approved.correction_id}`, `pending_approval:${rejected.correction_id}`].sort(),
+      [
+        `pending_approval:${approved.correction_id}`,
+        `pending_approval:${rejected.correction_id}`,
+      ].sort(),
     );
   });
 
@@ -230,5 +234,15 @@ describe('FR-040 pending approvals in Needs attention', () => {
     expect(
       (await act(c, '00000000-0000-4000-8000-000000000000', 'acknowledgement')).statusCode,
     ).toBe(404);
+  });
+
+  it('FR-040 IMP-011 the stored attention kind CHECK equals the contract ATTENTION_KINDS', async () => {
+    const { rows } = await ctx.ownerDb.query<{ def: string }>(
+      `SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint
+        WHERE conname = 'attention_item_kind_check'`,
+    );
+    expect(rows).toHaveLength(1);
+    const stored = [...rows[0]!.def.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
+    expect(stored).toEqual([...ATTENTION_KINDS].sort());
   });
 });

@@ -378,13 +378,15 @@ async function buildReport(
     case 'changed_after_reporting': {
       // FR-090: every correction applied to the month while it was locked. Exporters hold
       // reports.read at the center; the name and number follow the same rule as the report.
+      // One keyset page of `limit` rows (the query reads limit + 1 to detect more): an oversized
+      // month is truncated like the other exports instead of being read whole into memory.
       const r = await changedAfterReporting(tx, deps, {
         centerId: center.centerId,
         month: body.month,
-        limit: null,
+        limit,
         showStudent: hasPermission(user, 'attendance.read', center.centerId),
       });
-      const rows = r.items.slice(0, limit + 1);
+      const rows = r.items;
       return {
         table: {
           columns: [
@@ -407,7 +409,7 @@ async function buildReport(
             { key: 'session_id', header: 'session_id' },
             { key: 'student_id', header: 'student_id' },
           ],
-          rows: rows.slice(0, limit).map((c) => ({
+          rows: rows.map((c) => ({
             schema_version: sv,
             applied_at: localDateTime(c.application?.applied_at ?? null, tz),
             business_date: c.business_date,
@@ -432,8 +434,8 @@ async function buildReport(
         provisional: false,
         schemaVersion: sv,
         filters: { month: body.month },
-        truncated: rows.length > limit,
-        meta: [['changes', Math.min(rows.length, limit)]],
+        truncated: r.next_cursor !== null,
+        meta: [['changes', rows.length]],
       };
     }
   }

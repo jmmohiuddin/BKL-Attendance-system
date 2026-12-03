@@ -46,6 +46,7 @@ function visit(over: Record<string, unknown> = {}) {
     updated_at: NOW,
     student_number: 'BKL-0001',
     source_mark: 'scanned',
+    assisted: false,
     correction_count: 0,
     duration_seconds: 4079,
     ...over,
@@ -56,6 +57,7 @@ function dailyRegister(over: Record<string, unknown> = {}) {
   return {
     center_id: C1,
     business_date: '2026-12-01',
+    program_id: null,
     generated_at: NOW,
     provisional: true,
     totals: {
@@ -68,6 +70,7 @@ function dailyRegister(over: Record<string, unknown> = {}) {
       unresolved: 1,
       total_minutes: 127,
       by_source: { scanned: 2, manual: 1, corrected: 0, synced_late: 0 },
+      assisted: 0,
     },
     items: [
       visit(),
@@ -148,6 +151,7 @@ function summary(over: Record<string, unknown> = {}) {
     period_state: 'open',
     count_incomplete_as_attended: true,
     totals: { students: 2, sessions: 14, total_minutes: 905, unresolved: 1 },
+    program_id: null,
     items: [
       {
         student_id: S1,
@@ -240,6 +244,8 @@ function changeItem() {
     reverses: null,
     reversed_by: null,
     undo_until: null,
+    student_display_name: 'Ayesha Rahman',
+    student_number: 'BKL-0001',
   };
 }
 
@@ -597,7 +603,7 @@ describe('center reports for the Center Lead (FR-085..FR-090)', () => {
     expect(await screen.findByText('Recalculated. Revision 4 is now current.')).toBeInTheDocument();
   });
 
-  it('TC-COR-006 FR-090 changed-after-reporting lists changes to a month and says when it is not locked', async () => {
+  it('TC-COR-006 FR-090 changed-after-reporting lists changes with the student name and number', async () => {
     signIn(lead(), {
       'GET /api/v1/reporting-periods': () =>
         jsonResponse({
@@ -619,23 +625,38 @@ describe('center reports for the Center Lead (FR-085..FR-090)', () => {
         }),
       'GET /api/v1/reporting-periods/changes': () =>
         jsonResponse({
-          items: [changeItem()],
+          items: [
+            changeItem(),
+            // A row whose name the server withheld still links to the student record.
+            {
+              ...changeItem(),
+              correction_id: ID(7101),
+              student_id: S2,
+              student_display_name: null,
+              student_number: null,
+            },
+          ],
           next_cursor: null,
         }),
     });
     renderAt('/staff/reports?report=changed_after_reporting&month=2026-10');
     const table = await screen.findByRole('table', { name: /Changed after reporting/ });
-    expect(await within(table).findByText('Time changed')).toBeInTheDocument();
-    expect(within(table).getByText('Staff error')).toBeInTheDocument();
-    expect(within(table).getByText(/HQ Admin/)).toBeInTheDocument();
+    expect(await within(table).findAllByText('Time changed')).toHaveLength(2);
+    expect(within(table).getAllByText('Staff error')).toHaveLength(2);
+    expect(within(table).getAllByText(/HQ Admin/)).toHaveLength(2);
     expect(await screen.findByText(/This month is not locked/)).toBeInTheDocument();
-    // The changes resource has no student name: the row links to the student record instead.
-    expect(within(table).getByRole('link', { name: 'Open student record' })).toHaveAttribute(
+    // FR-090: the row names the student (with the number) and links to the record.
+    expect(within(table).getByRole('link', { name: 'Ayesha Rahman' })).toHaveAttribute(
       'href',
       `/staff/students/${S1}`,
     );
-    // No export for this report (the API has none).
-    expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();
+    expect(within(table).getByText('BKL-0001')).toBeInTheDocument();
+    expect(within(table).getByRole('link', { name: 'Open student record' })).toHaveAttribute(
+      'href',
+      `/staff/students/${S2}`,
+    );
+    // FR-089 / FR-090: the report exports as changed_after_reporting.
+    expect(screen.getByRole('button', { name: 'Export' })).toBeInTheDocument();
   });
 });
 
@@ -932,7 +953,7 @@ describe('review fixes (WP-D7 reviewer)', () => {
     expect(within(rejected).getByText(/ to /)).toBeInTheDocument();
   });
 
-  it('FR-090 the print view of changes leaves out the on-screen student link', async () => {
+  it('FR-090 the print view of changes names the student without the on-screen link', async () => {
     signIn(lead(), {
       'GET /api/v1/reporting-periods/changes': () =>
         jsonResponse({ items: [changeItem()], next_cursor: null }),
@@ -943,7 +964,8 @@ describe('review fixes (WP-D7 reviewer)', () => {
     const headers = within(table)
       .getAllByRole('columnheader')
       .map((h) => h.textContent);
-    expect(headers).not.toContain('Student');
+    expect(headers).toContain('Student');
+    expect(within(table).getByText('Ayesha Rahman')).toBeInTheDocument();
     expect(within(table).queryByRole('link')).not.toBeInTheDocument();
   });
 
@@ -1026,5 +1048,128 @@ describe('catalog helpers', () => {
       outcome: null,
       revision: null,
     });
+  });
+});
+
+describe('staff-UI gap closure (DOC-019 §12, FR-090, UX-024)', () => {
+  const MATH = ID(4001);
+  const ENGLISH = ID(4002);
+  const programs = () =>
+    jsonResponse({
+      items: [
+        { program_id: MATH, program_code: 'MATH', name: 'Mathematics' },
+        { program_id: ENGLISH, program_code: 'ENGLISH', name: 'English' },
+      ],
+    });
+
+  it('DOC-019 §12 the program filter is applied to the report, kept in the URL and sent with the export', async () => {
+    const user = userEvent.setup();
+    const m = signIn(lead(), {
+      'GET /api/v1/programs': programs,
+      'GET /api/v1/reports/daily-register': () => jsonResponse(dailyRegister()),
+      'POST /api/v1/exports': () =>
+        jsonResponse(
+          exportResource({
+            report: 'daily_register',
+            schema_version: 'export.v1',
+            filters: { date: '2026-12-01', program_id: MATH },
+            file_name: 'DHK-01_daily-register_2026-12-01_provisional.csv',
+          }),
+          201,
+        ),
+    });
+    const router = renderAt('/staff/reports?report=daily_register&date=2026-12-01');
+    await screen.findByRole('table', { name: /Daily register/ });
+    const select = await screen.findByRole('combobox', { name: 'Program' });
+    await user.selectOptions(select, MATH);
+    await user.click(screen.getByRole('button', { name: 'Show report' }));
+    await waitFor(() => expect(router.state.location.search).toContain(`program=${MATH}`));
+    await waitFor(() =>
+      expect(
+        callsTo(m.calls, 'GET', '/reports/daily-register').some(
+          (c) => queryOf(c).get('program_id') === MATH,
+        ),
+      ).toBe(true),
+    );
+    await user.click(screen.getByRole('button', { name: 'Export' }));
+    const dialog = await screen.findByRole('dialog', { name: /Export/ });
+    await user.click(within(dialog).getByRole('button', { name: 'Make the file' }));
+    await waitFor(() => expect(callsTo(m.calls, 'POST', '/exports')).toHaveLength(1));
+    expect(callsTo(m.calls, 'POST', '/exports')[0]!.body).toMatchObject({
+      report: 'daily_register',
+      date: '2026-12-01',
+      program_id: MATH,
+    });
+  });
+
+  it('DOC-019 §12 reports without the filter (rejected scans) do not offer it; a bad id is ignored', async () => {
+    signIn(lead(), {
+      'GET /api/v1/programs': programs,
+      'GET /api/v1/reports/rejected-scans': () =>
+        jsonResponse({
+          center_id: C1,
+          from: '2026-11-01',
+          to: '2026-11-30',
+          counts: { unknown: 0, revoked: 0, inactive: 0, other_center: 0 },
+          items: [],
+          next_cursor: null,
+        }),
+    });
+    renderAt('/staff/reports?report=rejected_scans&from=2026-11-01&to=2026-11-30&program=MATH');
+    await screen.findByRole('combobox', { name: 'Reason' });
+    expect(screen.queryByRole('combobox', { name: 'Program' })).toBeNull();
+    expect(readFilters(new URLSearchParams('program=MATH'), TODAY, 'daily_register').program).toBe(
+      null,
+    );
+  });
+
+  it('FR-089 FR-090 the changed-after-reporting export asks for the month only', async () => {
+    const user = userEvent.setup();
+    const m = signIn(lead(), {
+      'GET /api/v1/reporting-periods': () => jsonResponse({ items: [] }),
+      'GET /api/v1/reporting-periods/changes': () =>
+        jsonResponse({ items: [changeItem()], next_cursor: null }),
+      'POST /api/v1/exports': () =>
+        jsonResponse(
+          exportResource({
+            report: 'changed_after_reporting',
+            schema_version: 'export.v1',
+            filters: { month: '2026-10' },
+            file_name: 'DHK-01_changed-after-reporting_2026-10.csv',
+            provisional: false,
+          }),
+          201,
+        ),
+    });
+    renderAt('/staff/reports?report=changed_after_reporting&month=2026-10');
+    await screen.findByRole('table', { name: /Changed after reporting/ });
+    await user.click(screen.getByRole('button', { name: 'Export' }));
+    const dialog = await screen.findByRole('dialog', { name: /Export/ });
+    expect(within(dialog).getByText('DHK-01_changed-after-reporting_2026-10.csv')).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Make the file' }));
+    await waitFor(() => expect(callsTo(m.calls, 'POST', '/exports')).toHaveLength(1));
+    expect(callsTo(m.calls, 'POST', '/exports')[0]!.body).toEqual({
+      report: 'changed_after_reporting',
+      center_id: C1,
+      month: '2026-10',
+      format: 'csv',
+    });
+  });
+
+  it('TC-UX-007 UX-024 the Daily Register marks assisted visits and counts them', async () => {
+    signIn(meFor(['center_staff']), {
+      'GET /api/v1/reports/daily-register': () =>
+        jsonResponse(
+          dailyRegister({
+            totals: { ...dailyRegister().totals, assisted: 1 },
+            items: [visit({ assisted: true })],
+          }),
+        ),
+    });
+    renderAt('/staff/reports');
+    const table = await screen.findByRole('table', { name: /Daily register/ });
+    expect(await within(table).findByText('Helped by staff')).toBeInTheDocument();
+    const totals = screen.getByRole('region', { name: 'Totals' });
+    expect(within(totals).getByText('Helped by staff')).toBeInTheDocument();
   });
 });

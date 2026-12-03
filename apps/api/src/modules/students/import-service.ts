@@ -23,7 +23,7 @@ import { page } from '../../core/http/pagination.ts';
 import { DEFAULT_TIME_ZONE, localDate } from '../../core/time/index.ts';
 import { bumpRosterVersion } from '../credentials/roster.ts';
 import {
-  hashValue,
+  hashCandidates,
   normaliseValue,
   patternFromSettings,
   protectValue,
@@ -205,6 +205,8 @@ async function validateRows(
   const preview: ImportRowPreview[] = [];
   const usedCenters = new Set<string>();
   const codeHashes = new Map<number, Buffer>();
+  // Lookup hashes per row: current pepper first, previous pepper during a rotation window.
+  const codeLookup = new Map<number, Buffer[]>();
 
   for (const r of rows) {
     const issues: ImportRowIssue[] = [];
@@ -331,7 +333,9 @@ async function validateRows(
           ),
         );
       } else {
-        codeHashes.set(n, hashValue(deps.config, code));
+        const candidates = hashCandidates(deps.config, code);
+        codeHashes.set(n, candidates[0]!);
+        codeLookup.set(n, candidates);
       }
     }
 
@@ -435,7 +439,7 @@ async function validateRows(
     }
   }
   if (codeHashes.size > 0) {
-    const hashes = [...codeHashes.values()];
+    const hashes = [...codeLookup.values()].flat();
     const used = await tx.query<{ h: Buffer; kind: 'credential' | 'test_card' }>(
       `SELECT value_hash AS h, 'credential' AS kind FROM scan_credential WHERE value_hash = ANY($1::bytea[])`,
       [hashes],
@@ -452,8 +456,10 @@ async function validateRows(
       used.rows.push(...reserved.rows.map((r) => ({ h: r.h, kind: 'test_card' as const })));
     }
     const usedMap = new Map(used.rows.map((u) => [u.h.toString('hex'), u.kind]));
-    for (const [row, h] of codeHashes) {
-      const kind = usedMap.get(h.toString('hex'));
+    for (const [row, candidates] of codeLookup) {
+      const kind = candidates
+        .map((h) => usedMap.get(h.toString('hex')))
+        .find((k) => k !== undefined);
       if (kind === 'credential') {
         byRow
           .get(row)!

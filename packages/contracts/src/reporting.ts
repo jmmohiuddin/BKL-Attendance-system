@@ -476,7 +476,11 @@ export const exportRequestSchema = z.discriminatedUnion('report', [
     date: dateSchema,
     program_id: programFilter,
   }),
-  z.strictObject({ ...exportBase, report: z.literal('unresolved_visits'), program_id: programFilter }),
+  z.strictObject({
+    ...exportBase,
+    report: z.literal('unresolved_visits'),
+    program_id: programFilter,
+  }),
   z.strictObject({
     ...exportBase,
     report: z.literal('corrections_log'),
@@ -497,7 +501,11 @@ export const exportRequestSchema = z.discriminatedUnion('report', [
     month: monthSchema,
     program_id: programFilter,
   }),
-  z.strictObject({ ...exportBase, report: z.literal('changed_after_reporting'), month: monthSchema }),
+  z.strictObject({
+    ...exportBase,
+    report: z.literal('changed_after_reporting'),
+    month: monthSchema,
+  }),
 ]);
 export type ExportRequest = z.infer<typeof exportRequestSchema>;
 

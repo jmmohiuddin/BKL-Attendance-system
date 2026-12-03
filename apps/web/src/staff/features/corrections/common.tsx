@@ -172,6 +172,15 @@ export function sourceMarkLabel(t: TFunction, mark: string): string {
   return isMessageKey(key) ? t(key) : mark;
 }
 
+/** The source mark of a visit, with the "helped by staff" mark of an assisted visit (UX-024). */
+export function visitSourceLabel(
+  t: TFunction,
+  s: { source_mark: string; assisted: boolean },
+): string {
+  const mark = sourceMarkLabel(t, s.source_mark);
+  return s.assisted ? `${mark}, ${t('stf.flag.assisted')}` : mark;
+}
+
 export function sourceLabel(t: TFunction, source: string): string {
   const key = `stf.source.${source}`;
   return isMessageKey(key) ? t(key) : source;

@@ -155,6 +155,8 @@ export const enStaffHistory = {
   'cor.field.arrival_time': 'Check-in time',
   'cor.field.departure_time': 'Check-out time',
   'cor.field.departure_optional_hint': 'Leave empty if the check-out is not known.',
+  'cor.field.assisted_hint':
+    'Tick when you helped the student check in. The visit is marked "Helped by staff".',
   'cor.field.departure_date': 'Check-out date',
   'cor.field.known_time_hint': 'Only a time you know, for example from the paper sheet.',
   'cor.field.new_arrival_time': 'New check-in time',

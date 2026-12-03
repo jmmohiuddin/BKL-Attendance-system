@@ -1,6 +1,7 @@
-# Continuous integration (WP-I1: OPS-002, OPS-003, OPS-013, TEST-001..TEST-004, NFR-091).
+# Continuous integration (WP-I1: OPS-002, OPS-003, OPS-013, TEST-001..TEST-004, NFR-091, NFR-097).
 # Every push and pull request: lint, format, typecheck, unit tests, API integration tests on a real
-# PostgreSQL 16, OpenAPI drift, build, Playwright E2E, dependency audit, secret scan, SBOM, container
+# PostgreSQL 16, OpenAPI drift, documentation checks, build, Playwright E2E, RTM evidence with the
+# NFR-097 regression gate, dependency audit, secret scan, SBOM, container
 # image build + vulnerability scan, and the ops checks (shell, Dockerfiles, workflows, Prometheus
 # rules, Alertmanager, compose, backup retention tests, restore drill on synthetic data).
 #
@@ -13,6 +14,8 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+  # NFR-097: every merge runs the core suite, also when merges go through a merge queue.
+  merge_group:
   workflow_dispatch:
   schedule:
     # Nightly at 20:17 UTC (02:17 Asia/Dhaka, outside center hours): catches new advisories.
@@ -55,6 +58,35 @@ jobs:
         run: pnpm --filter @bkl/api openapi:check
       - name: Station version manifest
         run: node scripts/ops/station-manifest.mts check
+
+  # Documentation gates (WP-J1, WP-J3; FR-109, API-001, API-012, NFR-088): the hand-written API guide
+  # matches openapi.json and the route code, and the generated references are current.
+  docs:
+    name: Documentation checks (API guide, generated references)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: API documentation covers openapi.json (coverage, examples, permissions, budgets)
+        run: node docs/api/check-openapi-coverage.mjs
+      - name: Tests of the API documentation rules
+        run: node --test docs/api/check-openapi-coverage.test.mjs
+      - name: API reference is current (docs/api/reference.md)
+        run: node docs/api/generate-reference.mjs --check
+      - name: Settings reference is current (docs/admin/settings-reference.md)
+        run: node docs/admin/generate-settings-reference.mjs --check
+      - name: Environment variable reference is current (docs/deployment/environment-variables.md)
+        run: node docs/deployment/generate-env-reference.mjs --check
+      - name: Release notes and go-live checklist (WP-J4, OPS-004; quoted evidence exists)
+        run: |
+          node --test docs/release/check-release-notes.test.mjs
+          node docs/release/check-release-notes.mjs
 
   unit:
     name: Unit tests (web, contracts, domain)
@@ -154,6 +186,78 @@ jobs:
           path: e2e/test-results/playwright.json
           if-no-files-found: ignore
           retention-days: 14
+
+  # RTM evidence and the NFR-097 regression gate (WP-G1, WP-I1; TEST-001, TEST-003, NFR-097).
+  # Runs every vitest project with the JSON reporter, adds the Playwright report of the e2e job, joins
+  # them with REG-002 and publishes RTM_EVIDENCE.md as an artifact. Fails when any test fails, a core
+  # regression suite has no passing test, an in-scope requirement has no REG-002 test case, or an
+  # in-scope requirement listed in tools/rtm/evidence-baseline.json (it had passing automated evidence)
+  # has lost it. Runs after e2e even when e2e failed, so the evidence of a red build is still published.
+  rtm-evidence:
+    name: RTM evidence and NFR-097 regression gate
+    needs: [e2e]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: bkl_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL_TEST: postgres://postgres:postgres@localhost:5432/bkl_test
+      BKL_TEST_NS: rtm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Fetch the Playwright report of the e2e job
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: playwright-report
+          path: e2e/test-results
+      - name: Run all suites, build the RTM and apply the gates
+        run: >-
+          node tools/rtm/src/cli.ts --gate
+          --baseline tools/rtm/evidence-baseline.json
+          --reports test-results/rtm
+          --out test-results/RTM_EVIDENCE.md
+          --summary test-results/rtm-summary.json
+      - name: E2E evidence is part of the RTM (the e2e job must have produced its report)
+        if: ${{ !cancelled() }}
+        run: |
+          if [ ! -f test-results/rtm/playwright.json ]; then
+            echo "::error::No Playwright report: the RTM is missing the E2E evidence (see the e2e job)"
+            exit 1
+          fi
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f test-results/RTM_EVIDENCE.md ]; then
+            sed -n '/^## Coverage summary/,/^## Requirement -> test cases/p' test-results/RTM_EVIDENCE.md \
+              | sed '$d' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload RTM_EVIDENCE
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: rtm-evidence
+          path: |
+            test-results/RTM_EVIDENCE.md
+            test-results/rtm-summary.json
+            test-results/rtm/*.json
+          if-no-files-found: warn
+          retention-days: 90
 
   security:
     name: Dependency audit, secret scan, SBOM

@@ -55,12 +55,28 @@ export function StateChip({ ctx, state }: { ctx: CellContext; state: string }) {
   );
 }
 
-export function SourceChip({ ctx, mark }: { ctx: CellContext; mark: string }) {
+export function SourceChip({
+  ctx,
+  mark,
+  assisted = false,
+}: {
+  ctx: CellContext;
+  mark: string;
+  /** UX-024: a staff member helped with the scan or entered it with the student. */
+  assisted?: boolean;
+}) {
   const key = SOURCE_KEY[mark as keyof typeof SOURCE_KEY] as MessageKey | undefined;
   return (
-    <Badge tone="neutral" icon={null}>
-      {key ? ctx.t(key) : mark}
-    </Badge>
+    <span className="rpt-source">
+      <Badge tone="neutral" icon={null}>
+        {key ? ctx.t(key) : mark}
+      </Badge>
+      {assisted ? (
+        <Badge tone="neutral" icon={null}>
+          {ctx.t('stf.flag.assisted')}
+        </Badge>
+      ) : null}
+    </span>
   );
 }
 

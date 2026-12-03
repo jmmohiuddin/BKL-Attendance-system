@@ -62,11 +62,19 @@ const API_VARS = {
     true,
   ],
   CREDENTIAL_PEPPER: [
-    'At least 32 random bytes, base64. HMAC pepper for student code hashes; it is never stored in the database. Rotation needs a planned re-key ([runbook](../runbooks/README.md#key-and-pepper-rotation)).',
+    'At least 32 random bytes, base64. HMAC pepper for student code hashes; it is never stored in the database. Rotate it with the re-key job ([runbook](../runbooks/README.md#key-and-pepper-rotation)).',
     true,
   ],
   DATA_ENCRYPTION_KEY: [
-    'Exactly 32 random bytes, base64. AES-256-GCM key for stored code values and MFA secrets. Losing it makes them unreadable; back it up with the key holders.',
+    'Exactly 32 random bytes, base64. AES-256-GCM key for stored code values and MFA secrets. Losing it makes them unreadable; back it up with the key holders. Rotate it with the re-key job ([runbook](../runbooks/README.md#key-and-pepper-rotation)).',
+    true,
+  ],
+  CREDENTIAL_PEPPER_PREVIOUS: [
+    'Only during a pepper rotation: the pepper being replaced, so that code lookups still find codes the re-key job has not reached. Remove it after the rotation is verified and the grace period has passed ([runbook](../runbooks/README.md#key-and-pepper-rotation)).',
+    true,
+  ],
+  DATA_ENCRYPTION_KEY_PREVIOUS: [
+    'Only during a data key rotation: the key being replaced (exactly 32 bytes, base64), so that values not yet re-encrypted stay readable. Remove it after the rotation is verified ([runbook](../runbooks/README.md#key-and-pepper-rotation)).',
     true,
   ],
   API_DOCS_IN_PRODUCTION: [

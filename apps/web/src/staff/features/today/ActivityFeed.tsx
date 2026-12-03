@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import type { ActivityItem, ActivityKind, SourceMark } from '@bkl/contracts';
 import { useFormat, useT } from '../../../shared/i18n/index.ts';
 import {
@@ -13,8 +14,10 @@ import {
 /**
  * Zone 4, Recent activity (FR-039, DOC-019): newest first; time, student (or the masked code of a
  * rejected scan), what happened, the stay of a departure (whole minutes rounded down,
- * BR-ATT-012) and the source mark (scanned, added by staff, corrected, synced late). Voided rows
- * stay visible, struck through and labelled. New rows are announced politely by the page (UX-015).
+ * BR-ATT-012) and the source mark (scanned, added by staff, corrected, synced late), with a
+ * "helped by staff" mark on assisted scans (UX-024). A corrected row links to the visit and its
+ * correction history (TC-FR-005). Voided rows stay visible, struck through and labelled. New rows
+ * are announced politely by the page (UX-015).
  */
 
 const KIND_TONE: Record<ActivityKind, BadgeTone> = {
@@ -44,6 +47,8 @@ export interface ActivityFeedProps {
   loadingMore: boolean;
   onLoadMore: () => void;
   timeZone: string;
+  /** Corrected rows link to the visit detail (needs attendance.read; TC-FR-005). */
+  canOpenVisit?: boolean;
 }
 
 export function ActivityFeed({
@@ -54,6 +59,7 @@ export function ActivityFeed({
   loadingMore,
   onLoadMore,
   timeZone,
+  canOpenVisit = false,
 }: ActivityFeedProps) {
   const t = useT();
   const f = useFormat(timeZone);
@@ -111,6 +117,17 @@ export function ActivityFeed({
                   <Badge tone={MARK_TONE[a.source_mark]} icon={null}>
                     {t(`tdy.mark.${a.source_mark}`)}
                   </Badge>
+                  {a.assisted ? (
+                    <Badge tone="info" icon={null}>
+                      {t('stf.flag.assisted')}
+                    </Badge>
+                  ) : null}
+                  {canOpenVisit && a.source_mark === 'corrected' && a.session_id ? (
+                    <Link className="tdy-link" to={`/staff/history/sessions/${a.session_id}`}>
+                      {t('tdy.activity.view_correction')}
+                      <span className="bkl-visually-hidden">: {who}</span>
+                    </Link>
+                  ) : null}
                   {voided ? (
                     <Badge tone="danger" icon="close">
                       {t('tdy.activity.voided')}

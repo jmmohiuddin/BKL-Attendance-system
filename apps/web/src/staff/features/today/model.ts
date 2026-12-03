@@ -53,9 +53,10 @@ export function filterPresent(items: readonly PresentItem[], query: string): Pre
  *  - 'resolve'  open the visit resolution panel (long stay check-out, unresolved visit);
  *  - 'repeat'   use the ignored repeat as the departure (BR-ATT-023, corrections);
  *  - 'student'  find the student to link an unknown / rejected code (F6);
- *  - 'acknowledge' someone goes to help at the station (assistance).
+ *  - 'acknowledge' someone goes to help at the station (assistance);
+ *  - 'approval' open the approval queue (a correction waiting for a decision, FR-050).
  */
-export type FixAction = 'station' | 'resolve' | 'repeat' | 'student' | 'acknowledge';
+export type FixAction = 'station' | 'resolve' | 'repeat' | 'student' | 'acknowledge' | 'approval';
 
 export const FIX_ACTION: Record<AttentionFix, FixAction> = {
   check_station: 'station',
@@ -68,6 +69,7 @@ export const FIX_ACTION: Record<AttentionFix, FixAction> = {
   convert_repeat: 'repeat',
   check_out: 'resolve',
   resolve_visit: 'resolve',
+  review_approval: 'approval',
 };
 
 /** Permissions a fix needs; the button is hidden when the user holds none of them. */
@@ -77,6 +79,7 @@ export const FIX_PERMISSIONS: Record<FixAction, readonly Permission[]> = {
   repeat: ['corrections.propose', 'corrections.create'],
   student: ['students.read'],
   acknowledge: ['today.view'],
+  approval: ['corrections.approve'],
 };
 
 /** True when the fix can be offered for this item (it has the subject it acts on). */
@@ -90,6 +93,7 @@ export function fixAvailable(item: AttentionItem): boolean {
       return item.session_id !== null && item.scan_id !== null;
     case 'student':
     case 'acknowledge':
+    case 'approval':
       return true;
   }
 }

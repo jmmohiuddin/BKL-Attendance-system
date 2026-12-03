@@ -20,6 +20,7 @@ import { useCenter, useCenterTimeZone } from '../providers/CenterProvider.tsx';
 import { useLiveSnapshot } from '../providers/LiveProvider.tsx';
 import { IdleTimeout } from './IdleTimeout.tsx';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
+import { useUnsentCount } from './useUnsentCount.ts';
 
 /**
  * Authenticated staff shell (DOC-008 §5, DOC-010 §7, §17):
@@ -156,10 +157,20 @@ function UserBlock() {
 export function StaffLayout() {
   const t = useT();
   const me = useMe();
-  const { hasAnyPermission, changeLocale } = useAuth();
+  const { hasAnyPermission, hasPermission, changeLocale } = useAuth();
   const location = useLocation();
   const live = useLiveSnapshot();
+  const { center } = useCenter();
   const timeZone = useCenterTimeZone();
+  const unsent = useUnsentCount(
+    center?.center_id ?? null,
+    live.enabled && center !== null && hasPermission('stations.status'),
+  );
+  const notLive = live.freshness === 'offline' || live.freshness === 'stale';
+  // FR-100: every staff screen says how many scans the stations still hold. Today already shows
+  // the live figure in its status strip, so there the banner appears only while offline / stale.
+  const onToday = location.pathname.startsWith('/staff/today');
+  const showUnsent = live.enabled && unsent !== null && (notLive || (unsent.count > 0 && !onToday));
   const f = useFormat(timeZone);
   const features = permittedFeatures(hasAnyPermission);
   const mobileFeatures = features.filter((x) => x.mobile).slice(0, 4);
@@ -244,6 +255,15 @@ export function StaffLayout() {
             updatedAt={live.lastUpdatedAt}
             timeZone={timeZone}
           />
+        ) : null}
+        {showUnsent ? (
+          // FR-100: scans saved on the stations and not yet sent, with the time of the reading
+          // (while this device is offline or stale it is the last known figure).
+          <Banner tone="info" icon="upload" live="off" className="bkl-unsent-banner">
+            {t('stf.offline.queue', { n: f.number(unsent.count) })}
+            {' · '}
+            {t('stf.fresh.updated_at', { time: f.time(unsent.at) })}
+          </Banner>
         ) : null}
         <ErrorBoundary resetKey={location.pathname}>
           <Outlet />

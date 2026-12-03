@@ -33,7 +33,7 @@ import {
   reasonLabel,
   reasonOptions,
   sourceLabel,
-  sourceMarkLabel,
+  visitSourceLabel,
   StateBadge,
   typeLabel,
   useOnline,
@@ -161,7 +161,7 @@ function EvidenceView({
             ],
             [t('hist.col.duration'), f.duration(s.duration_seconds)],
             [t('hist.col.state'), <StateBadge key="state" state={s.state} />],
-            [t('hist.col.source'), sourceMarkLabel(t, s.source_mark)],
+            [t('hist.col.source'), visitSourceLabel(t, s)],
             [
               t('hist.col.flags'),
               s.flags.length ? <FlagList key="flags" flags={s.flags} /> : t('common.no_data'),

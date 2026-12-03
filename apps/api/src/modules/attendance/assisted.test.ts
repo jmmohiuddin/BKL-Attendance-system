@@ -100,7 +100,7 @@ describe('UX-024 staff-assisted station scans', () => {
       url: '/api/v1/scans',
       headers: {
         authorization: `Bearer ${c.token}`,
-        'idempotency-key': String(payload['event_id'] ?? newId()),
+        'idempotency-key': typeof payload['event_id'] === 'string' ? payload['event_id'] : newId(),
       },
       payload,
     });
@@ -265,6 +265,19 @@ describe('UX-024 staff-assisted station scans', () => {
     expect(effective[0]).toMatchObject({ type: 'arrival' });
     expect(effective[0]!.flags).toContain('assisted');
     expect(effective.slice(1).every((e) => !e.flags.includes('assisted'))).toBe(true);
+    // The late scan's audit entry and live event say it was assisted, like a live scan's.
+    const lateId = late.json<{ event_id: string }>().event_id;
+    const audit = await ctx.ownerDb.query<{ after_summary: Record<string, unknown> }>(
+      `SELECT after_summary FROM audit_event WHERE action = 'scan.recorded' AND object_id = $1`,
+      [lateId],
+    );
+    expect(audit.rows[0]!.after_summary).toMatchObject({ assisted: true, offline: true });
+    const live = await ctx.ownerDb.query<{ data: { flags: string[] } }>(
+      `SELECT data FROM live_feed WHERE center_id = $1 AND event_type = 'scan'
+          AND data->>'scan_id' = $2`,
+      [c.centerId, lateId],
+    );
+    expect(live.rows[0]!.data.flags).toContain('assisted');
   });
 
   it('UX-024 assisted must be a boolean (400) and an assisted unknown code is still just unknown', async () => {

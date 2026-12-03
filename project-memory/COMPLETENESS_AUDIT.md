@@ -2,21 +2,23 @@
 
 Owner: requirements completeness critic (this file). Audited commit: `c1f3dfe` plus the working tree as it was when the test run started (2026-12-03 ~16:51 UTC). Another agent was editing the working tree during the audit (see section 6). Source of requirements: `docs/source/v2/csv/BKL-REG-002_Master-Requirements-Traceability-Matrix__Requirements.csv`, rows with Phase P1 (394) or P1P (43) = **437** requirements. P2/P3 rows (5) and BIZ rows with phase "-" (12) are out of scope.
 
+Reviewed and corrected by an independent reviewer pass on 2026-12-03 ~17:10 UTC (section 8): 5 register rows changed, counts below are the corrected ones.
+
 This audit is adversarial: the generated `project-memory/RTM_EVIDENCE.md` counts a requirement as passing when any test name carries its ID or a linked test-case ID. Here a requirement is only *Implemented+tested* when the code path and a test exercising the acceptance text were found. Reader-facing summary: `docs/qa/requirements-coverage.md`.
 
 ## 1. Headline counts (exact)
 
 | Status | Count | Share of 437 |
 |---|---|---|
-| Implemented+tested | 284 | 65.0% |
-| Implemented, untested | 44 | 10.1% |
-| Partial | 18 | 4.1% |
-| Missing | 1 | 0.2% |
+| Implemented+tested | 287 | 65.7% |
+| Implemented, untested | 41 | 9.4% |
+| Partial | 19 | 4.3% |
+| Missing | 0 | 0.0% |
 | Blocked-external | 35 | 8.0% |
 | Manual-only | 55 | 12.6% |
 | **Total** | **437** | 100% |
 
-Software-actionable now (Partial + Missing + Implemented, untested): **63**. Section 4 lists 38 concrete engineering gaps: 36 of these 63 requirements plus 2 Implemented+tested requirements with an evidence gap (NFR-097, TEST-003). The other 27 of the 63 are CI-only checks that could not run here or documented processes with nothing further to build.
+Software-actionable now (Partial + Missing + Implemented, untested): **60** (63 before the reviewer pass). Section 4 lists 38 gap items; after the reviewer pass item 5 (DATA-013) is reduced to an evidence extension and item 24 (SEC-014) is closed, so 36 items remain open engineering work. The rest of the 60 are CI-only checks that could not run here or documented processes with nothing further to build.
 
 ### By requirement type
 
@@ -25,22 +27,22 @@ Software-actionable now (Partial + Missing + Implemented, untested): **63**. Sec
 | BR-ATT | 36 | 0 | 0 | 0 | 0 | 0 | 36 |
 | FR | 106 | 0 | 6 | 0 | 1 | 1 | 114 |
 | NFR | 47 | 23 | 8 | 0 | 17 | 14 | 109 |
-| SEC | 25 | 2 | 0 | 0 | 9 | 6 | 42 |
-| UX | 17 | 6 | 2 | 1 | 1 | 3 | 30 |
+| SEC | 27 | 0 | 0 | 0 | 9 | 6 | 42 |
+| UX | 17 | 6 | 3 | 0 | 1 | 3 | 30 |
 | OPS | 8 | 7 | 0 | 0 | 5 | 8 | 28 |
-| DATA | 19 | 5 | 0 | 0 | 0 | 0 | 24 |
+| DATA | 20 | 4 | 0 | 0 | 0 | 0 | 24 |
 | API | 18 | 1 | 0 | 0 | 0 | 0 | 19 |
 | HW | 2 | 0 | 0 | 0 | 0 | 17 | 19 |
 | TEST | 6 | 0 | 2 | 0 | 2 | 6 | 16 |
-| **All** | **284** | **44** | **18** | **1** | **35** | **55** | **437** |
+| **All** | **287** | **41** | **19** | **0** | **35** | **55** | **437** |
 
 ### By phase
 
 | Phase | Implemented+tested | Implemented, untested | Partial | Missing | Blocked-external | Manual-only | Total |
 |---|---|---|---|---|---|---|---|
-| P1 | 267 | 38 | 18 | 1 | 24 | 46 | 394 |
-| P1P | 17 | 6 | 0 | 0 | 11 | 9 | 43 |
-| **All** | **284** | **44** | **18** | **1** | **35** | **55** | **437** |
+| P1 | 268 | 37 | 19 | 0 | 24 | 46 | 394 |
+| P1P | 19 | 4 | 0 | 0 | 11 | 9 | 43 |
+| **All** | **287** | **41** | **19** | **0** | **35** | **55** | **437** |
 
 ### By module / area
 
@@ -61,7 +63,7 @@ Area = the module whose test files carry most of the traced evidence; requiremen
 | api/ops | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
 | api/privacy | 6 | 0 | 0 | 0 | 0 | 0 | 6 |
 | api/reporting | 20 | 0 | 0 | 0 | 0 | 0 | 20 |
-| api/security | 25 | 3 | 0 | 0 | 1 | 0 | 29 |
+| api/security | 26 | 2 | 0 | 0 | 1 | 0 | 29 |
 | api/students | 17 | 0 | 1 | 0 | 0 | 0 | 18 |
 | domain | 37 | 0 | 0 | 0 | 0 | 0 | 37 |
 | e2e | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
@@ -70,9 +72,9 @@ Area = the module whose test files carry most of the traced evidence; requiremen
 | ops/infra | 8 | 7 | 0 | 0 | 5 | 8 | 28 |
 | other | 1 | 0 | 0 | 0 | 0 | 1 | 2 |
 | qa | 6 | 0 | 2 | 0 | 2 | 6 | 16 |
-| security/compliance | 2 | 2 | 0 | 0 | 8 | 5 | 17 |
+| security/compliance | 4 | 0 | 0 | 0 | 8 | 5 | 17 |
 | tools | 2 | 0 | 1 | 0 | 2 | 0 | 5 |
-| web | 0 | 4 | 0 | 1 | 0 | 2 | 7 |
+| web | 0 | 4 | 1 | 0 | 0 | 2 | 7 |
 | web/shell | 6 | 1 | 1 | 0 | 0 | 0 | 8 |
 | web/staff-corrections | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 | web/staff-devices | 6 | 0 | 0 | 0 | 0 | 0 | 6 |
@@ -81,7 +83,7 @@ Area = the module whose test files carry most of the traced evidence; requiremen
 | web/staff-today | 4 | 0 | 2 | 0 | 0 | 0 | 6 |
 | web/staff-users | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
 | web/station | 37 | 3 | 4 | 0 | 2 | 1 | 47 |
-| **All** | **284** | **44** | **18** | **1** | **35** | **55** | **437** |
+| **All** | **287** | **41** | **19** | **0** | **35** | **55** | **437** |
 
 ## Status definitions
 
@@ -117,11 +119,11 @@ Priority: P1 = blocks a gate or a Must requirement and is fully in our control; 
 
 | # | Prio | ID | Status | What is missing | Where it should go | Effort |
 |---|---|---|---|---|---|---|
-| 1 | P1 | UX-024 | Missing | Finish and test the assisted path: staff-assisted scan creates the same record flagged assisted (TC-UX-007); show the flag in history | apps/api/src/modules/attendance, apps/web/src/station staff panel, history UI | M |
-| 2 | P1 | FR-012 | Partial | Either implement staff sign-in for station staff mode (staff session via POST /auth/sign-in in the station staff panel, no cookie persistence, auto-exit on idle) or record BKL acceptance of the PIN deviation in docs/product/decision-log.md | apps/web/src/station/ui/StaffPanel.tsx, core/staffPin.ts | M |
+| 1 | P1 | UX-024 | Partial | API side is built and tested (`assisted.test.ts`, 5 tests incl. TC-UX-007, passing; committed only in the unverified WIP checkpoint `f48e2c8`). Still missing: the station staff panel never sends `assisted: true` (no `assisted` in apps/web/src), and history/Today do not show the flag. Add the station and history UI with tests | apps/web/src/station staff panel, apps/web/src/staff history and Today | M |
+| 2 | P1 | FR-012 | Partial | Either implement staff sign-in for station staff mode (staff session via POST /auth/sign-in in the station staff panel, no cookie persistence, auto-exit on idle) or obtain BKL acceptance of the PIN deviation (already recorded as 'Deviation awaiting BKL' in docs/product/decision-log.md line 149; auto-exit already exists: `staffModeIdleMs` 2 min in apps/web/src/station/core/config.ts) | apps/web/src/station/ui/StaffPanel.tsx, core/staffPin.ts | M |
 | 3 | P1 | NFR-080 | Partial | Commit and wire e2e/a11y axe suite into CI (zero A/AA) and record the manual keyboard/NVDA audit | e2e/a11y, .github/workflows/ci.yml | M |
 | 4 | P1 | TEST-010 | Partial | Same as NFR-080 | e2e/a11y, ci.yml | M |
-| 5 | P1 | DATA-013 | Implemented, untested | DB-level test: with app.center_ids set to center A, bkl_app cannot SELECT center B rows in each RLS table | apps/api/src/core/db (new test) | S |
+| 5 | P4 | DATA-013 | Implemented+tested | (Reviewer: a DB-level RLS test already exists, apps/api/src/core/db/constraints.test.ts 'row-level security', covering center and device.) Optional: extend it table-driven to all 37 RLS tables | apps/api/src/core/db/constraints.test.ts | S |
 | 6 | P2 | FR-034 | Partial | Add a symbol attribute (student + roster item + ChildScreen rendering) or remove 'symbol' from CONFIRMATION_MODES until OQ-021 is decided | packages/contracts/src/enums.ts, students module, devices roster, apps/web/src/station/ui/ChildScreen.tsx | M |
 | 7 | P2 | FR-100 | Partial | Add the per-center unsent count to the shell offline/stale banner on every staff screen | apps/web/src/shared/ui/Banner.tsx, apps/web/src/app/layout/StaffLayout.tsx | S |
 | 8 | P2 | FR-106 | Partial | Add a center-scoped default staff language setting used when a user has no saved locale | packages/contracts/src/settings.ts (+ settings migration in an assigned range), apps/api/src/modules/access/auth-service.ts, sign-in page | S |
@@ -140,7 +142,7 @@ Priority: P1 = blocks a gate or a Must requirement and is fully in our control; 
 | 21 | P3 | NFR-013 | Partial | Loop the fault-injection resilience specs >= 50 times and record the zero-loss result | e2e/resilience | S |
 | 22 | P3 | TEST-013 | Partial | Add SAST (e.g. CodeQL/semgrep) and a DAST baseline (e.g. ZAP baseline against staging) to CI | .github/workflows/ci.yml | M |
 | 23 | P3 | NFR-025 | Implemented, untested | Test that the scan transaction runs with synchronous_commit on (SHOW inside tx hook) and a configuration audit check | apps/api/src/modules/attendance | S |
-| 24 | P3 | SEC-014 | Implemented, untested | Test that a center_lead without MFA is held at mfa_enrolment_required | apps/api/src/modules/access | S |
+| 24 | closed | SEC-014 | Implemented+tested | (Reviewer: already tested: auth.test.ts 'forces enrolment for roles that require MFA' signs in a center_lead and gets mfa_enrolment_required; permissions.test.ts pins center_lead in roleRequiresMfa.) Nothing to build | - | - |
 | 25 | P3 | UX-019 | Implemented, untested | Add target-size assertions to the a11y harness (e2e/a11y) | e2e/a11y | S |
 | 26 | P3 | UX-020 | Implemented, untested | Playwright viewport runs of the staff journeys at 1366x768, 800x1280 and 390x844 | e2e/journeys | M |
 | 27 | P3 | UX-026 | Implemented, untested | Keyboard-only Playwright journeys with focus-visible checks | e2e/a11y | M |
@@ -241,7 +243,7 @@ Procedure documents exist for most of these (docs/station/*, docs/user/*, docs/o
 | FR-009 | P1 | Focus guard | Implemented+tested | web/station | 4 passing traced tests (direct ID in test title); e.g. FR-009: lost focus reports "input not ready" and is sent once in the heartbeat |
 | FR-010 | P1 | Reserved test code | Implemented+tested | api/attendance | 2 passing traced tests (direct ID in test title); e.g. TC-FR-001 RBAC center staff cannot issue a test card (403); another center is 404 |
 | FR-011 | P1 | Assistance trigger | Implemented+tested | web/station | 4 passing traced tests (direct ID in test title); e.g. TC-CHD-006 / FR-011: the same unknown code twice in 60 s -> Assistance required and staff alerted |
-| FR-012 | P1 | No staff session on the station | Partial | web/station | Station staff mode is entered with a local PBKDF2 PIN (apps/web/src/station/core/staffPin.ts), not an authenticated staff sign-in with automatic exit. Device credential side is tested (TC-CHD-010). Recorded deviation awaiting BKL. |
+| FR-012 | P1 | No staff session on the station | Partial | web/station | Station staff mode is entered with a local PBKDF2 PIN (apps/web/src/station/core/staffPin.ts), not an authenticated staff sign-in. Automatic exit is implemented (staffModeIdleMs = 2 min, apps/web/src/station/core/config.ts:79; controller staffIdleTimer). Device credential side is tested (TC-CHD-010). Deviation recorded in docs/product/decision-log.md:149, awaiting BKL. |
 | FR-013 | P1 | Every scan logged as an immutable scan event | Implemented+tested | api/attendance | 13 passing traced tests (direct ID in test title); e.g. TC-UNK-001 FR-014 BR-ATT-001 NFR-011 an unknown code is "unknown" (ask teacher) |
 | FR-014 | P1 | Identifier resolution and unknown code | Implemented+tested | domain | 20 passing traced tests (direct ID in test title); e.g. script, control-character and over-long values never create attendance and are never echoed raw |
 | FR-015 | P1 | Revoked or retired credential | Implemented+tested | api/attendance | 6 passing traced tests (direct ID in test title); e.g. TC-CRD-001 / TC-UNK-003 revoke blocks the code immediately; the history shows both students |
@@ -408,7 +410,7 @@ Procedure documents exist for most of these (docs/station/*, docs/user/*, docs/o
 | NFR-062 | P1 | Hosting location consistent with law | Blocked-external | non-functional | Counsel sign-off (BLK-05, BLK-01). |
 | NFR-063 | P1 | Capacity headroom | Blocked-external | non-functional | Needs the NFR-010 load test (BLK-11). |
 | NFR-064 | P1 | Storage alert | Implemented, untested | non-functional | BklDatabaseStorageHigh / BklDiskUsageHigh alert rules; promtool timing tests CI-only (not run here); validate_monitoring.py passed. |
-| NFR-065 | P1 | Center ID on every record | Implemented, untested | non-functional | center_id present on business tables in migrations; no schema test asserts 100%. |
+| NFR-065 | P1 | Center ID on every record | Implemented, untested | non-functional | center_id present on business tables in migrations; no schema test asserts 100%. Reviewer catalogue query (migrated cmp template DB): 30 tables have center_id NOT NULL; audit_event, configuration, export_file, export_log, import_batch, job, role_assignment, break_glass_grant allow NULL (global/HQ rows by design); student, scan_credential, staff_user have none (DOC-013 §21.3 defines the learner independent of centers). 'Every business row' therefore needs a documented allow-list in the schema test. |
 | NFR-066 | P1P | Scaling triggers | Blocked-external | tools | Capacity review tool tested; thresholds Blocked - BKL decision pending (BLK-04). |
 | NFR-067 | P1 | Touches needed per scan | Implemented, untested | non-functional | Scan-only station (FR-001 tested); no test tagged for zero touches. |
 | NFR-068 | P1 | Outcome understood without reading | Manual-only | non-functional | Child usability rounds (BLK-08). |
@@ -466,13 +468,13 @@ Procedure documents exist for most of these (docs/station/*, docs/user/*, docs/o
 | SEC-011 | P1 | MFA for HQ admin, technical admin and exports | Implemented+tested | api/security | 7 passing traced tests (ID in describe block); e.g. a password-only session is refused on every staff route (401 mfa-required) |
 | SEC-012 | P1 | Throttling and lockout | Implemented+tested | api/security | 4 passing traced tests (linked REG-002 test case); e.g. TC-SEC-008 ASVS V6.3 unknown login and wrong password give the same 401 problem |
 | SEC-013 | P1 | Same-day deactivation and session revocation | Implemented+tested | api/security | 3 passing traced tests (linked REG-002 test case); e.g. TC-SEC-007 AC-S5 FR-074 a session idle for 15 minutes is refused (idle_timeout) |
-| SEC-014 | P1P | MFA for all center leads | Implemented, untested | security/compliance | center_lead holds MFA-requiring permissions (exports.create, corrections.approve), so roleRequiresMfa() is true for every lead; no test tagged SEC-014 / TC-SEC-021. |
+| SEC-014 | P1P | MFA for all center leads | Implemented+tested | security/compliance | Reviewer: apps/api/src/modules/access/auth.test.ts:195 'forces enrolment for roles that require MFA' (center_lead -> mfa_enrolment_required, passing) and packages/contracts/src/permissions.test.ts:24 (center_lead in roleRequiresMfa, passing). Not tagged SEC-014 / TC-SEC-021. |
 | SEC-015 | P1 | Append-only attendance events | Implemented+tested | api/audit | 3 passing traced tests (direct ID in test title); e.g. TC-AUD-002 / FR-102: export downloads the server CSV (MFA-gated permission) |
 | SEC-016 | P1 | Idempotency and duplicate window | Implemented+tested | api/attendance | 2 passing traced tests (direct ID in test title); e.g. TC-SEC-022 SEC-016 API-004 a missing Idempotency-Key is 400; a key different from event_id is 400 |
 | SEC-017 | P1P | Rate limits | Implemented+tested | api/security | 4 passing traced tests (ID in describe block); e.g. per user: the 6th request in a minute is 429 problem+json with Retry-After; another user is unaffected |
 | SEC-018 | P1P | Versioned API with schema validation | Implemented+tested | api/security | 5 passing traced tests (ID in describe block); e.g. TC-SEC-023 API-018 JSON bodies over 1 MiB are refused with 413 before any processing |
 | SEC-019 | P1 | Database on private network, least privilege, encryption at rest | Blocked-external | security/compliance | Least-privilege bkl_app role tested (cannot change ledger); private network and encryption at rest are host (BLK-01). |
-| SEC-020 | P1P | Row-level security | Implemented, untested | security/compliance | See DATA-013. |
+| SEC-020 | P1P | Row-level security | Implemented+tested | security/compliance | See DATA-013 (DB-level RLS tests in apps/api/src/core/db/constraints.test.ts, passing). |
 | SEC-021 | P1 | TLS, hardened hosts, patching SLA | Blocked-external | security/compliance | Caddy TLS + headers; host hardening and patch SLA need the host (BLK-01). |
 | SEC-022 | P1 | Secrets vault and MFA on cloud consoles | Blocked-external | api/security | Secrets only from env (tested no secrets committed); vault and console MFA need production accounts (BLK-06). |
 | SEC-023 | P1P | WAF or edge rate limiting | Blocked-external | security/compliance | App-level rate limits tested; WAF/edge limiting is infrastructure (BLK-01). |
@@ -518,7 +520,7 @@ Procedure documents exist for most of these (docs/station/*, docs/user/*, docs/o
 | UX-021 | P1 | Honest offline state | Implemented+tested | web/staff-today | 4 passing traced tests (direct ID in test title); e.g. TC-UX-006 a connected station with nothing waiting still says "All scans sent" |
 | UX-022 | P1 | Undo | Implemented+tested | api/corrections | 8 passing traced tests (ID in describe block); e.g. offers Undo, runs it and confirms politely |
 | UX-023 | P1 | Task step targets | Partial | web/staff-today | Step counts tested for close-the-day and correct-missing-check-out (NFR-074 UI part, TC-STF-005); other task step targets and "add student < 2 min" need usability task timing (TEST-009). |
-| UX-024 | P1 | Assisted path equal to self-scan | Missing | web | At HEAD c1f3dfe the 'assisted' flag exists only as a vocabulary value (packages/contracts/src/enums.ts, packages/domain/src/types.ts); no API sets it and no screen shows it. During the audit another agent started adding it (uncommitted edits in modules/attendance/repo.ts, sync.ts, ingestion.ts, contracts station.ts); that work was not in the tested snapshot and has no TC-UX-007 test. |
+| UX-024 | P1 | Assisted path equal to self-scan | Partial | web | At HEAD c1f3dfe the 'assisted' flag exists only as a vocabulary value (packages/contracts/src/enums.ts, packages/domain/src/types.ts); no API sets it and no screen shows it. During the audit another agent started adding it (uncommitted edits in modules/attendance/repo.ts, sync.ts, ingestion.ts, contracts station.ts); that work was not in the tested snapshot. Reviewer re-check 17:10: the working tree now has apps/api/src/modules/attendance/assisted.test.ts (TC-UX-007 + 4 UX-024 tests, 5/5 passing with BKL_TEST_NS=cmp), so the API clause is met (committed in WIP checkpoint f48e2c8 during the review); no station UI sends `assisted` and no staff screen shows it. |
 | UX-025 | P1 | Accessible authentication | Implemented+tested | web/shell | 9 passing traced tests (ID in describe block); e.g. redirects a deep link to sign-in, signs in and returns to the page |
 | UX-026 | P1 | Keyboard operation | Implemented, untested | web | Components are keyboard operable by construction; no keyboard-only test of staff functions. |
 | UX-027 | P1 | Bangla rendering | Implemented, untested | web/shell | lang attributes tested; conjunct shaping in tables/buttons/PDF and 200% zoom not tested. |
@@ -565,7 +567,7 @@ Procedure documents exist for most of these (docs/station/*, docs/user/*, docs/o
 | DATA-010 | P1 | Timestamps | Implemented+tested | api/privacy | 8 passing traced tests (ID in describe block); e.g. TC-BR-004 refuses while the student is still active (409 student_active) |
 | DATA-011 | P1 | Integrity constraints | Implemented+tested | tools | 13 passing traced tests (direct ID in test title); e.g. TC-INT-003 FR-005 a scan while the database is down is not recorded (5xx, no outcome, no leak) |
 | DATA-012 | P1 | Insert-only ledger | Implemented+tested | api/audit | 3 passing traced tests (direct ID in test title); e.g. TC-AUD-002 / FR-102: export downloads the server CSV (MFA-gated permission) |
-| DATA-013 | P1 | Center scoping in data | Implemented, untested | api/security | center_id + RLS policies in migrations; isolation tested at API level only (authz matrix); RLS itself not tested at the DB level. |
+| DATA-013 | P1 | Center scoping in data | Implemented+tested | api/security | Reviewer: DB-level RLS IS tested: apps/api/src/core/db/constraints.test.ts:206-240 ('shows only rows of centers in scope and fails closed without a scope', 'rejects writes into a center outside the scope', both passing as bkl_app). 37 center-scoped tables have RLS (not FORCE; bkl_app is not owner, so it applies). student, scan_credential, staff_user have no center_id by DOC-013 §21.3 design (center link via student_center_assignment / credential_assignment / role_assignment); role_assignment and break_glass_grant have nullable center_id and no RLS. |
 | DATA-014 | P1 | External identifier table | Implemented+tested | api/integration | 1 passing traced tests (linked REG-002 test case); e.g. TC-API-003 external identifiers are empty and the application role cannot change or delete them |
 | DATA-015 | P1 | Import batch | Implemented+tested | api/students | 7 passing traced tests (direct ID in test title); e.g. TC-IMP-001 500 rows with 20 errors: preview, counts and row-level errors; no student created |
 | DATA-016 | P1 | Versioned configuration | Implemented, untested | api/db | configuration table (key, value, center, effective_from, changed_by) + audit; tested under FR-069 but not by ID. |
@@ -631,3 +633,25 @@ Procedure documents exist for most of these (docs/station/*, docs/user/*, docs/o
 | TEST-014 | P1 | UAT by BKL | Manual-only | qa | UAT by BKL (BLK-09). |
 | TEST-015 | P1 | Pilot reconciliation | Manual-only | qa | Pilot reconciliation (BLK-09). |
 | TEST-016 | P1 | Synthetic test data | Implemented+tested | qa | 5 passing traced tests (direct ID in test title); e.g. names are reproducible from the seed and cover both scripts |
+
+## 8. Reviewer corrections (independent review pass, 2026-12-03 ~17:10 UTC)
+
+The builder's register was re-checked: all 437 P1/P1P IDs from REG-002 are present exactly once (scripted comparison against the CSV). Spot checks re-opened the code and tests for every Missing/Partial row, every security/data row marked Implemented, untested, and the headline gaps. Corrections:
+
+| ID | Builder status | Corrected status | Evidence |
+|---|---|---|---|
+| DATA-013 | Implemented, untested ("RLS not tested at the DB level") | Implemented+tested | apps/api/src/core/db/constraints.test.ts:206-240, 2 tests run as bkl_app, passing. Independently probed: with app.center_ids = A, bkl_app sees only A, UPDATE of B touches 0 rows, INSERT into another center fails with an RLS violation, no scope sees 0 rows, app.all_centers=on sees all. |
+| SEC-020 | Implemented, untested | Implemented+tested | Same as DATA-013. |
+| SEC-014 | Implemented, untested | Implemented+tested | auth.test.ts:195 (center_lead forced to MFA enrolment) and permissions.test.ts:24, both passing. Gap item 24 closed. |
+| UX-024 | Missing | Partial | API clause built and tested (assisted.test.ts 5/5 passing; in WIP checkpoint f48e2c8); station UI and history display still absent. |
+| FR-012 | Partial (gap: "record BKL acceptance") | Partial (unchanged) | The deviation is already recorded (docs/product/decision-log.md:149); automatic exit already exists (staffModeIdleMs). Only BKL acceptance or a staff sign-in build remains. |
+
+Other review findings (no status change):
+- The builder reported `pnpm -r typecheck` failing on 1 error; at 17:05 it fails on 4 errors in apps/web, all in the other agent's in-progress files: src/staff/features/reports/catalog.ts(240,7) TS2741 (missing `changed_after_reporting`), catalog.ts(281,67) TS2454, src/staff/features/today/model.ts(60,14) TS2741 (missing `review_approval`), src/staff/features/today/testing.tsx(157,3) TS2322 (`assisted`). packages/contracts, packages/domain and apps/api typecheck clean.
+- `BKL_TEST_NS=cmp pnpm --filter @bkl/api test` at 17:03: 51/52 files, 767 passed, 6 skipped, 1 failed file: src/modules/reporting/program-filter.test.ts (`column "code" does not exist` at line 46), a test file the other agent is editing (uncommitted diff). Not an issue in committed code.
+- Concurrency/idempotency re-checked: per-student row lock (`lockStudent`, SELECT ... FOR NO KEY UPDATE) plus the partial unique index `attendance_session_one_open`, tested by TC-DUP-005 (concurrent scans of one student) and TC-DUP-004 (concurrent duplicate event IDs). No gap.
+- Hot-query indexes re-checked in the migrated schema (raw_scan_event, attendance_session, attendance_event, audit_event, attention_item, credential_assignment, scan_credential): every list/filter path in DOC-013 §16 has an index. No gap.
+- Business-date handling re-checked: remaining `toISOString().slice(0, 10)` uses are pure calendar arithmetic on 'YYYY-MM-DD' at UTC midnight or file-name stamps; the business date itself comes from `toBusinessDate(now, center time zone)`. No gap.
+- Design note (not a defect against DOC-013): `student`, `scan_credential` and `staff_user` carry personal data but have no center_id and therefore no RLS; isolation for them rests on application joins through the scoped assignment tables. Every `FROM student` query read in modules/* is reached only after a scoped lookup or permission check (e.g. privacy routes resolve the student's center and return 404 outside scope).
+- HEAD moved during the review: the orchestrator committed WIP checkpoint `f48e2c8` (includes this file, migration 0120 and assisted.test.ts). At 17:15 the working tree also has an uncommitted `.github/workflows/ci.yml` edit by another agent that adds an "RTM evidence with the NFR-097 regression gate" job; once committed and green, gap item 15 (NFR-097) is closed.
+

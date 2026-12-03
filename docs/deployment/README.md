@@ -114,9 +114,11 @@ That file is generated from `apps/api/src/config.ts`.
   `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
   `infra/compose/generate-secrets.sh staging --domain <host> --acme-email <mailbox>` writes all secret
   and env files of a compose environment to `infra/compose/secrets/<env>/` (git-ignored).
-- **`CREDENTIAL_PEPPER` and `DATA_ENCRYPTION_KEY` are permanent for the life of the data.**
-  - Changing the pepper makes every stored card code unknown: every scan then answers "ask your
-    teacher".
+- **`CREDENTIAL_PEPPER` and `DATA_ENCRYPTION_KEY` are never simply replaced.** Rotate them only with the
+  re-key job (`docs/runbooks/README.md`, "Key and pepper rotation"), keeping the old values as
+  `CREDENTIAL_PEPPER_PREVIOUS` / `DATA_ENCRYPTION_KEY_PREVIOUS` until `verify` is clean.
+  - Changing the pepper without the job makes every stored card code unknown: every scan then
+    answers "ask your teacher".
   - Changing the data key makes stored code values, MFA secrets and export files unreadable.
   - Keep both in the secret manager with two named holders (OQ-034, **BKL-pending**), and in the
     sealed key escrow used for restores.

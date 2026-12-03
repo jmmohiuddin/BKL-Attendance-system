@@ -273,9 +273,95 @@ export function gateProblems(m: Matrix, core: readonly CoreSuiteStatus[]): strin
   return problems;
 }
 
+// --- NFR-097 evidence regression gate -------------------------------------------------------------
+
+/**
+ * Committed list of the in-scope requirements that had passing automated evidence (WP-I1, NFR-097:
+ * "automated tests on every change"; DOC-037: the core suite runs on every merge and nothing that
+ * passed may silently stop passing). `--baseline` fails the run when any of them loses it.
+ */
+export interface EvidenceBaseline {
+  /** Free-text note kept in the file (how to update it). */
+  '//'?: string;
+  generatedAt?: string;
+  commit?: string | null;
+  requirements: string[];
+}
+
+/** In-scope requirement IDs with at least one passing automated test, sorted. */
+export function passingInScope(m: Matrix): string[] {
+  return m.rows
+    .filter((r) => inScope(r.requirement) && r.status === 'passing')
+    .map((r) => r.requirement.id)
+    .sort();
+}
+
+export interface EvidenceComparison {
+  /** Baseline requirements that are still in scope but no longer pass: these fail the gate. */
+  lost: Array<{ id: string; status: CoverageStatus }>;
+  /** Baseline IDs no longer in REG-002 or no longer P1/P1P (changed by change control): reported only. */
+  retired: string[];
+  /** Passing now but not in the baseline: the baseline should be refreshed to protect them. */
+  gained: string[];
+}
+
+export function compareEvidence(m: Matrix, baseline: readonly string[]): EvidenceComparison {
+  const rows = new Map(m.rows.map((r) => [r.requirement.id, r]));
+  const lost: EvidenceComparison['lost'] = [];
+  const retired: string[] = [];
+  for (const id of [...new Set(baseline)].sort()) {
+    const row = rows.get(id);
+    if (!row || !inScope(row.requirement)) retired.push(id);
+    else if (row.status !== 'passing') lost.push({ id, status: row.status });
+  }
+  const base = new Set(baseline);
+  const gained = passingInScope(m).filter((id) => !base.has(id));
+  return { lost, retired, gained };
+}
+
+const BASELINE_ID_RE = new RegExp(`^(${REQUIREMENT_TYPES.join('|')})-\\d{3}$`);
+
+/**
+ * Validates a parsed baseline file. A malformed baseline must fail the gate, never weaken it: an
+ * entry that is not a requirement ID (a typo, a number, an empty string) would otherwise be reported
+ * as "retired" and silently stop protecting the requirement it was meant to name.
+ */
+export function parseEvidenceBaseline(raw: unknown): EvidenceBaseline {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw new Error('baseline must be a JSON object with a "requirements" array');
+  }
+  const reqs = (raw as { requirements?: unknown }).requirements;
+  if (!Array.isArray(reqs)) throw new Error('baseline "requirements" must be an array of IDs');
+  const bad = reqs.filter((id) => typeof id !== 'string' || !BASELINE_ID_RE.test(id));
+  if (bad.length > 0) {
+    throw new Error(
+      `baseline "requirements" has entries that are not requirement IDs: ${bad.map((b) => JSON.stringify(b)).join(', ')}`,
+    );
+  }
+  return raw as EvidenceBaseline;
+}
+
+/**
+ * The requirement list of a refreshed baseline: everything passing now plus every earlier entry
+ * that is still in scope. The list only grows; an earlier entry that fails in this run stays listed
+ * (removing one is a reviewed hand edit), and entries retired from REG-002 or P1/P1P are dropped.
+ */
+export function nextBaselineRequirements(m: Matrix, previous: readonly string[]): string[] {
+  const retired = new Set(compareEvidence(m, previous).retired);
+  return [...new Set([...passingInScope(m), ...previous.filter((id) => !retired.has(id))])].sort();
+}
+
+/** Gate problems for `--baseline`: one line per requirement that lost its passing evidence. */
+export function evidenceRegressionProblems(c: EvidenceComparison): string[] {
+  return c.lost.map(
+    (l) =>
+      `NFR-097: ${l.id} had passing automated evidence in the baseline and is now "${STATUS_LABEL[l.status]}"`,
+  );
+}
+
 // --- markdown -------------------------------------------------------------------------------------
 
-const STATUS_LABEL: Record<CoverageStatus, string> = {
+export const STATUS_LABEL: Record<CoverageStatus, string> = {
   passing: 'Pass',
   failing: 'FAIL',
   'blocked-bkl': 'Blocked - BKL decision pending',

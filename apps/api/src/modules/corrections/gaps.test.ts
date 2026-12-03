@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type {
   ChangedAfterReportingResponse,
@@ -7,7 +8,10 @@ import type {
   HistoryListResponse,
   ReportingPeriod,
 } from '@bkl/contracts';
+import type { UserPrincipal } from '../../core/auth/types.ts';
 import { scopeFor, withTransaction } from '../../core/db/tx.ts';
+import { AppError } from '../../core/errors/problem.ts';
+import { computeAccess } from '../../core/rbac/authorize.ts';
 import { localDate, previousMonth, zonedLocalToInstant } from '../../core/time/index.ts';
 import { useTestApp } from '../../core/testing/app.ts';
 import {
@@ -17,6 +21,7 @@ import {
   type TestUser,
 } from '../../core/testing/factories.ts';
 import { signIn, type TestSession } from '../../core/testing/session.ts';
+import { createExport } from '../reporting/exports.ts';
 import { changedAfterReporting } from './changes.ts';
 
 /**
@@ -303,7 +308,10 @@ describe('corrections gap closure (UX-024, FR-090)', () => {
         filters: { month },
         file_name: `${c.code}_changed-after-reporting_${month}.csv`,
       });
-      const file = await c.lead.request({ method: 'GET', url: `/api/v1/exports/${exp.export_id}/file` });
+      const file = await c.lead.request({
+        method: 'GET',
+        url: `/api/v1/exports/${exp.export_id}/file`,
+      });
       expect(file.statusCode, file.body).toBe(200);
       const lines = file.body.replace(/^﻿/, '').trim().split(/\r\n/);
       expect(lines[0]).toContain('student_name');
@@ -346,6 +354,73 @@ describe('corrections gap closure (UX-024, FR-090)', () => {
       });
       expect(created.statusCode, created.body).toBe(201);
       expect(created.json<ExportResource>()).toMatchObject({ row_count: 0, provisional: false });
+    });
+
+    it('FR-090 BR-ATT-027 a pending late change is not listed until approved; the export honours the row cap', async () => {
+      const list = async () =>
+        (
+          await c.lead.request({
+            method: 'GET',
+            url: `/api/v1/reporting-periods/changes?center_id=${c.centerId}&month=${month}`,
+          })
+        ).json<ChangedAfterReportingResponse>().items;
+      // A visit added to the locked month needs approval: while pending it is not a change yet.
+      const day = `${month}-11`;
+      const pending = await correct(c.lead, {
+        type: 'add_arrival',
+        center_id: c.centerId,
+        student_id: student,
+        arrival_time: at(c, day, '09:00').toISOString(),
+        departure_time: at(c, day, '09:45').toISOString(),
+        reason_code: 'forgot_sheet',
+      });
+      expect(pending.statusCode, pending.body).toBe(201);
+      expect(pending.json<Correction>().approval_status).toBe('pending');
+      expect(await list()).toHaveLength(1);
+      const approved = await hq.request({
+        method: 'POST',
+        url: `/api/v1/corrections/${pending.json<Correction>().correction_id}/approval`,
+        payload: {},
+      });
+      expect(approved.statusCode, approved.body).toBe(200);
+      expect((await list()).map((i) => i.correction_id)).toEqual([
+        correctionId,
+        pending.json<Correction>().correction_id,
+      ]);
+
+      // The export reads one bounded page: two changes over a cap of one are refused (422).
+      const { rows: leadRow } = await ctx.ownerDb.query<{ user_id: string }>(
+        `SELECT r.user_id FROM role_assignment r
+          WHERE r.center_id = $1 AND r.role = 'center_lead' LIMIT 1`,
+        [c.centerId],
+      );
+      const roles = [
+        { role: 'center_lead' as const, centerId: c.centerId, roleAssignmentId: randomUUID() },
+      ];
+      const user = {
+        kind: 'user',
+        userId: leadRow[0]!.user_id,
+        roles,
+        breakGlass: null,
+        access: computeAccess(roles, null),
+      } as unknown as UserPrincipal;
+      const deps = { db: ctx.appDb, settings: ctx.app.services.settings, config: ctx.config };
+      const build = (cap: number) =>
+        withTransaction(ctx.appDb, scopeFor([c.centerId], 'test'), (tx) =>
+          createExport(
+            tx,
+            deps,
+            user,
+            { report: 'changed_after_reporting', center_id: c.centerId, month, format: 'csv' },
+            { actorType: 'user', actorId: user.userId },
+            new Date(),
+            cap,
+          ),
+        );
+      const err = await build(1).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(AppError);
+      expect((err as AppError).code).toBe('export_too_large');
+      expect((await build(2)).row_count).toBe(2);
     });
   });
 });

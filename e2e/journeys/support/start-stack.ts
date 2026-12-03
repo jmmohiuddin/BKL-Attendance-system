@@ -72,7 +72,7 @@ async function main(): Promise<void> {
       PORT: env.JRN_API_PORT,
       HOST: '127.0.0.1',
       BASE_URL: jrnWebUrl(),
-      LOG_LEVEL: process.env.JRN_API_LOG_LEVEL ?? 'warn',
+      LOG_LEVEL: process.env.JRN_API_LOG_LEVEL ?? 'error',
       DATABASE_URL: env.JRN_DATABASE_URL,
       DATABASE_APP_ROLE: 'bkl_app',
       SESSION_SECRET: env.JRN_SESSION_SECRET,

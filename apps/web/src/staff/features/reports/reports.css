@@ -134,6 +134,12 @@
   font-weight: var(--font-weight-regular);
 }
 
+.rpt-source {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
 .rpt-marks {
   display: flex;
   flex-wrap: wrap;

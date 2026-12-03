@@ -11,6 +11,7 @@ import type { Db } from '../../core/db/pool.ts';
 import { withTransaction, type Tx, type TxScope } from '../../core/db/tx.ts';
 import { badRequest } from '../../core/errors/problem.ts';
 import { decodeCursor, page } from '../../core/http/pagination.ts';
+import { DEFAULT_TIME_ZONE, zonedLocalToInstant } from '../../core/time/index.ts';
 
 /**
  * Audit viewer, export and tamper evidence (WP-C12; FR-102..FR-104, DATA-009, NFR-050, SEC-015,
@@ -321,24 +322,49 @@ async function hashesAt(tx: Tx, seqs: number[]): Promise<Map<number, string | nu
   return out;
 }
 
+/** Evidence that an older prefix of the chain left through the audit retention purge. */
+interface RetentionEvidence {
+  /** First row still in the chain: digests and anchors below it are retained out. */
+  floor: number;
+  /** Latest cutoff of those purges: no row that occurred at or after it was purged. */
+  cutoff: Date;
+}
+
 /**
- * Seq of the first row still in the chain when an older prefix left through the audit retention purge
- * (privacy module, policy `audit_events`), else null. The purge writes `retention.purged` with
- * `policy: 'audit_events'` in the same transaction as the delete, so the evidence is itself a chain row
- * newer than everything it removed. A chain that starts after seq 1 WITHOUT that evidence is reported
- * as broken (a prefix was deleted outside the retention path).
+ * Evidence for a chain that starts after seq 1, else null. The privacy module's audit retention purge
+ * (policy `audit_events`) writes `retention.purged` with `policy`, `cutoff` and `rows_affected` in the
+ * same transaction as the delete, so the evidence is itself a chain row newer than everything it
+ * removed. A chain that starts after seq 1 WITHOUT that evidence is reported as broken (a prefix was
+ * deleted outside the retention path).
  */
-async function purgedPrefixEnd(tx: Tx, firstSeq: number | null): Promise<number | null> {
+async function purgeEvidence(tx: Tx, firstSeq: number | null): Promise<RetentionEvidence | null> {
   if (firstSeq === null || firstSeq <= 1) return null;
-  const { rows } = await tx.query(
-    `SELECT 1 FROM audit_event
-      WHERE seq >= $1 AND action = 'retention.purged'
+  const { rows } = await tx.query<{ cutoff: Date | null }>(
+    // object_type narrows the read to audit_event_object_idx (the chain can hold millions of rows).
+    // CASE: a malformed cutoff is ignored (no evidence) instead of failing the verification.
+    `SELECT max(CASE WHEN after_summary ->> 'cutoff' ~ '^\\d{4}-\\d{2}-\\d{2}T[0-9:.]+Z$'
+                     THEN (after_summary ->> 'cutoff')::timestamptz END) AS cutoff FROM audit_event
+      WHERE object_type = 'retention_run' AND action = 'retention.purged' AND seq >= $1
         AND after_summary ->> 'policy' = 'audit_events'
-        AND coalesce((after_summary ->> 'rows_affected')::bigint, 0) > 0
-      LIMIT 1`,
+        AND CASE WHEN jsonb_typeof(after_summary -> 'rows_affected') = 'number'
+                 THEN (after_summary ->> 'rows_affected')::numeric > 0 ELSE false END`,
     [firstSeq],
   );
-  return rows.length > 0 ? firstSeq : null;
+  const cutoff = rows[0]?.cutoff ?? null;
+  return cutoff ? { floor: firstSeq, cutoff } : null;
+}
+
+/**
+ * Whether a stored digest may have left through retention: its chain row is below the first kept row
+ * AND its day could hold rows older than the purge cutoff. A digest of a day that started at or after
+ * the cutoff (with rows that day) covers rows the purge never removes (the purge only deletes the
+ * prefix before the first row inside the retention period), so its missing row is a mismatch.
+ */
+function retainedOut(d: DigestRow, evidence: RetentionEvidence | null): boolean {
+  if (!evidence || Number(d.last_seq) >= evidence.floor) return false;
+  if (d.first_seq === null) return true;
+  const dayStart = zonedLocalToInstant(d.digest_date, '00:00', DEFAULT_TIME_ZONE);
+  return dayStart.getTime() < evidence.cutoff.getTime();
 }
 
 /**
@@ -348,13 +374,14 @@ async function purgedPrefixEnd(tx: Tx, firstSeq: number | null): Promise<number 
  * Retention (NFR-060, NFR-109): after the audit retention purge removed the oldest prefix, digests and
  * anchors whose `last_seq` lies below the first remaining row are "retained out": their rows are gone
  * by policy, so they are neither compared nor reported as mismatches. Digests whose last row is still
- * present are compared as usual.
+ * present are compared as usual, and so is a digest of a day newer than the purge cutoff (the purge
+ * never removes such rows, so its absence is tampering or a faulty purge, not retention).
  */
 export async function verifyAll(tx: Tx, body: AuditVerifyBody = {}): Promise<AuditVerification> {
   const verified = await verifyAuditChain(tx);
   let chain = verified;
-  const retainedFrom = await purgedPrefixEnd(tx, verified.firstSeq);
-  if (verified.ok && verified.firstSeq !== null && verified.firstSeq > 1 && retainedFrom === null) {
+  const evidence = await purgeEvidence(tx, verified.firstSeq);
+  if (verified.ok && verified.firstSeq !== null && verified.firstSeq > 1 && evidence === null) {
     chain = {
       ...verified,
       ok: false,
@@ -363,9 +390,10 @@ export async function verifyAll(tx: Tx, body: AuditVerifyBody = {}): Promise<Aud
     };
   }
   /** Rows below this seq left through the retention purge; 0 when nothing was purged. */
-  const floor = retainedFrom ?? 0;
+  const floor = evidence?.floor ?? 0;
   const { rows: allDigests } = await tx.query<DigestRow>(`${DIGEST_SELECT} ORDER BY digest_date`);
-  const digests = allDigests.filter((d) => Number(d.last_seq) > 0 && Number(d.last_seq) >= floor);
+  const digests = allDigests.filter((d) => Number(d.last_seq) > 0 && !retainedOut(d, evidence));
+  // External anchors carry no date: those below the first kept row are retained out.
   const anchors = (body.anchors ?? []).filter((a) => a.seq >= floor);
   const wanted = [
     ...new Set([...digests.map((d) => Number(d.last_seq)), ...anchors.map((a) => a.seq)]),

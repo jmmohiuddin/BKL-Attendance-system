@@ -629,7 +629,7 @@ export async function replayStudentDay(tx: Tx, req: ReplayRequest): Promise<Repl
     student_id: studentId,
     session_id: newSessionId,
     occurred_at: scan.occurredAt.toISOString(),
-    flags: newResult.flags,
+    flags: withAssisted(newResult.flags, scan.assisted),
     offline: scan.offline,
   });
   await writeAudit(tx, {
@@ -649,6 +649,7 @@ export async function replayStudentDay(tx: Tx, req: ReplayRequest): Promise<Repl
       sequence: scan.sequence,
       offline: scan.offline,
       provisional_outcome: scan.provisionalOutcome,
+      ...(scan.assisted ? { assisted: true } : {}),
     },
   });
   if (created.length + changed.length + reinterpreted.length > 0) {
@@ -734,7 +735,7 @@ async function recordOutOfOrder(
     student_id: studentId,
     session_id: null,
     occurred_at: scan.occurredAt.toISOString(),
-    flags,
+    flags: withAssisted(flags, scan.assisted),
     offline: scan.offline,
   });
   await publishLive(tx, cfg.centerId, 'attention.changed', {
@@ -756,6 +757,7 @@ async function recordOutOfOrder(
       student_id: studentId,
       sequence: scan.sequence,
       offline: scan.offline,
+      ...(scan.assisted ? { assisted: true } : {}),
       flagged_sessions: flagged.map((s) => s.session_id),
     },
   });

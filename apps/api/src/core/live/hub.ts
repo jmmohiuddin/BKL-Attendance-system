@@ -19,10 +19,12 @@ import { LIVE_CHANNEL, type LiveEvent } from './feed.ts';
  *    at the center (SEC-008, DOC-040 AC-S5/AC-S8), so live presence is never streamed to a session
  *    that the REST API would already refuse.
  * Ordering:
- *  - Live delivery follows NOTIFY order, which PostgreSQL guarantees to be commit order.
- *  - The initial replay after Last-Event-ID is delivered in id order, and notifications that arrive
- *    while it runs are merged into it by id (de-duplicated), so a resuming client never sees a newer
- *    event before an older one that was already committed when it connected.
+ *  - Live delivery follows NOTIFY order, which PostgreSQL guarantees to be commit order. Notifications
+ *    are processed strictly one at a time (a large event that is re-read first is not overtaken).
+ *  - The initial replay after Last-Event-ID, and the catch-up after a LISTEN reconnect, are delivered
+ *    in id order, and notifications that arrive while they run are merged into them by id
+ *    (de-duplicated), so a client never sees a newer event before an older one that was already
+ *    committed when the replay started.
  *  - ids are assigned at insert, so two concurrent transactions of one center can still commit out of
  *    id order (an id is visible only after a later one). Serialising live_feed inserts per center
  *    would hold a lock from the first publish to commit in every scan transaction, so the design keeps
@@ -72,6 +74,11 @@ export class LiveHub {
   private stopped = true;
   private reconnectDelay = 500;
   private reconnectTimer: NodeJS.Timeout | null = null;
+  /**
+   * Notifications are handled one after another: a large event is re-read from the database before
+   * delivery, and a smaller notification behind it must not overtake it (NOTIFY order = commit order).
+   */
+  private notifications: Promise<void> = Promise.resolve();
 
   private readonly db: Db;
   private readonly listenConnectionString: string;
@@ -116,7 +123,12 @@ export class LiveHub {
     });
     client.on('notification', (msg) => {
       if (msg.channel !== LIVE_CHANNEL || !msg.payload) return;
-      void this.onNotification(msg.payload);
+      const payload = msg.payload;
+      this.notifications = this.notifications
+        .then(() => this.onNotification(payload))
+        .catch((err: unknown) => {
+          this.log.warn({ err: { message: (err as Error).message } }, 'live notification failed');
+        });
     });
     client.on('error', (err) => {
       this.log.warn({ err: { message: err.message } }, 'live listener error');
@@ -149,7 +161,10 @@ export class LiveHub {
 
   private async catchUpAll(): Promise<void> {
     for (const set of this.subscribers.values()) {
-      for (const s of set) await this.replay(s).catch(() => undefined);
+      for (const s of set) {
+        // A subscriber that is still in its initial replay is not ready; its replay delivers it.
+        if (s.ready) await this.catchUp(s).catch(() => undefined);
+      }
     }
   }
 
@@ -174,7 +189,8 @@ export class LiveHub {
     } else {
       const first = subs.values().next().value as Subscriber;
       const rows = await this.fetch(first.scope, msg.center_id, msg.id - 1, 1);
-      if (!rows[0]) return;
+      // Only the announced row: never deliver a different (later) event under this notification.
+      if (rows[0]?.id !== msg.id) return;
       event = rows[0];
     }
     for (const s of subs) this.deliver(s, event);
@@ -225,13 +241,28 @@ export class LiveHub {
     );
   }
 
-  /** Catch a ready subscriber up from the database (after a LISTEN reconnect), in id order. */
-  private async replay(s: Subscriber): Promise<void> {
-    for (;;) {
-      const rows = await this.fetch(s.scope, s.centerId, s.lastId, REPLAY_LIMIT);
-      for (const e of rows) this.deliver(s, e);
-      if (rows.length < REPLAY_LIMIT) break;
+  /**
+   * Catch a ready subscriber up from the database after a LISTEN reconnect. The subscriber is held
+   * (not ready) while the backlog is read, so notifications from the new LISTEN connection are merged
+   * into the backlog by id instead of overtaking it, and the paging cursor is the backlog itself (a
+   * live event delivered meanwhile cannot move it past rows not read yet).
+   */
+  private async catchUp(s: Subscriber): Promise<void> {
+    s.ready = false;
+    let backlog: LiveEvent[] = [];
+    try {
+      backlog = await this.collectReplay(s, s.lastId);
+    } finally {
+      this.release(s, backlog);
     }
+  }
+
+  /** Mark a held subscriber ready and deliver its backlog plus the notifications held meanwhile. */
+  private release(s: Subscriber, backlog: LiveEvent[]): void {
+    s.ready = true;
+    const merged = backlog.concat(s.pending.splice(0));
+    merged.sort((a, b) => a.id - b.id);
+    for (const e of merged) this.deliver(s, e);
   }
 
   /** Events after `afterId` for a subscriber that is not ready yet (initial Last-Event-ID replay). */
@@ -402,12 +433,9 @@ export class LiveHub {
     } catch (err) {
       this.log.warn({ err: { message: (err as Error).message } }, 'live replay failed');
     }
-    sub.ready = true;
     // Replayed rows and the notifications that arrived meanwhile, merged in id order: a notification
     // can overtake the replay query, and must not be written before the older replayed events.
-    backlog.push(...sub.pending.splice(0));
-    backlog.sort((a, b) => a.id - b.id);
-    for (const e of backlog) this.deliver(sub, e);
+    this.release(sub, backlog);
     sub.write(
       formatSse({
         event: 'heartbeat',

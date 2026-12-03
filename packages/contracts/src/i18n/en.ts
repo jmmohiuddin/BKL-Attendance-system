@@ -237,7 +237,7 @@ export const en = {
   'stf.flag.long_stay': 'Long stay',
   'stf.flag.departure_not_recorded': 'Departure not recorded',
   'stf.flag.re_entry_merged': 'Came back in, joined to visit',
-  'stf.flag.sync_conflict': 'Changed after station sync',
+  'stf.flag.sync_conflict': 'Changed when late scans arrived',
   'stf.flag.out_of_order': 'Scan out of order',
 
   // Sources of attendance events (FR-039)
@@ -306,16 +306,19 @@ export const en = {
   'err.request-in-progress': 'This request is still being processed. Wait a moment and try again.',
   'err.unauthenticated': 'You are not signed in. Please sign in again.',
   'err.mfa-required': 'Enter your verification code to continue.',
-  'err.forbidden': 'You do not have permission to do this.',
-  'err.not-found': 'This item could not be found. It may have been removed.',
+  'err.forbidden':
+    'You do not have permission to do this. If you need it, ask your center lead or HQ administrator.',
+  'err.not-found':
+    'This item could not be found. It may have been removed. Go back and reload the list.',
   'err.conflict':
     'Someone else changed this at the same time. Reload to see the latest version, then try again.',
   'err.period-locked':
     'This month is already locked for reporting. Ask your center lead to request an approved change.',
   'err.rate-limited': 'Too many requests. Wait a moment and try again.',
   'err.payload-too-large': 'The file or data is too large. Use a smaller one.',
-  'err.unsupported-media-type': 'This type of file or data is not supported.',
-  'err.method-not-allowed': 'This action is not available here.',
+  'err.unsupported-media-type':
+    'This type of file or data is not supported. Use a supported file type and try again.',
+  'err.method-not-allowed': 'This action is not available here. Reload the page and try again.',
   'err.server-error': 'Something went wrong on the server. Try again in a moment.',
   'err.service-unavailable': 'The server is busy or being updated. Try again in a few minutes.',
   'err.network': 'Cannot reach the server. Check the internet connection and try again.',

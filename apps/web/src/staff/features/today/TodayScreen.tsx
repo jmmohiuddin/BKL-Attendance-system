@@ -193,6 +193,9 @@ export function TodayScreen({ centerId }: { centerId: string }) {
       case 'student':
         void navigate(item.student_id ? `/staff/students/${item.student_id}` : '/staff/students');
         return;
+      case 'approval':
+        void navigate('/staff/corrections/approvals');
+        return;
       case 'acknowledge':
         return;
     }
@@ -265,6 +268,7 @@ export function TodayScreen({ centerId }: { centerId: string }) {
               loadingMore={loadingMore === 'activity'}
               onLoadMore={() => void loadMore('activity')}
               timeZone={timeZone}
+              canOpenVisit={hasPermission('attendance.read')}
             />
           </div>
         </div>

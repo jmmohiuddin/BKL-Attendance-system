@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -6,10 +7,15 @@ import { extractIds } from './ids.ts';
 import { fromPlaywright, fromVitest, type TestRecord } from './reports.ts';
 import {
   buildMatrix,
+  compareEvidence,
   coreSuites,
+  evidenceRegressionProblems,
   gateProblems,
   inScope,
   loadRegistry,
+  nextBaselineRequirements,
+  parseEvidenceBaseline,
+  passingInScope,
   renderMarkdown,
   type Registry,
 } from './rtm.ts';
@@ -219,6 +225,90 @@ describe('RTM join against the real REG-002 sheets', () => {
     expect(gateProblems(buildMatrix(bare, []), [])).toEqual([
       'TEST-001: FR-018 has no test case in REG-002',
     ]);
+  });
+
+  it('TC-NFR-043 NFR-097 baseline gate fails when a requirement loses its passing automated evidence', () => {
+    const before = [t('TC-ARR-001 FR-018 arrival', 'passed'), t('NFR-005 history query', 'passed')];
+    const baseline = passingInScope(buildMatrix(reg, before));
+    expect(baseline).toContain('FR-018');
+    expect(baseline).toContain('NFR-005');
+    expect(baseline).toEqual([...baseline].sort());
+    // Same evidence: nothing lost, nothing gained.
+    const same = compareEvidence(buildMatrix(reg, before), baseline);
+    expect(same).toEqual({ lost: [], retired: [], gained: [] });
+    expect(evidenceRegressionProblems(same)).toEqual([]);
+
+    // FR-018's test now fails and NFR-005's test disappeared; SEC-042 newly passes.
+    const after = [
+      t('TC-ARR-001 FR-018 arrival', 'failed'),
+      t('SEC-042 synthetic data only', 'passed'),
+    ];
+    const cmp = compareEvidence(buildMatrix(reg, after), baseline);
+    expect(cmp.lost).toEqual(
+      expect.arrayContaining([
+        { id: 'FR-018', status: 'failing' },
+        { id: 'NFR-005', status: expect.not.stringMatching(/^passing$/) },
+      ]),
+    );
+    expect(cmp.gained).toContain('SEC-042');
+    const problems = evidenceRegressionProblems(cmp);
+    expect(problems).toContain(
+      'NFR-097: FR-018 had passing automated evidence in the baseline and is now "FAIL"',
+    );
+    expect(problems.some((p) => p.startsWith('NFR-097: NFR-005 '))).toBe(true);
+
+    // Evidence that only becomes "Blocked - BKL decision pending" is lost too (TEST-002).
+    const pending = compareEvidence(
+      buildMatrix(reg, [t('NFR-005 history Blocked - BKL decision pending', 'passed', true)]),
+      ['NFR-005'],
+    );
+    expect(pending.lost).toEqual([{ id: 'NFR-005', status: 'blocked-bkl' }]);
+  });
+
+  it('TC-NFR-043 NFR-097 baseline IDs removed from REG-002 or moved out of P1/P1P are retired, not failed', () => {
+    const outOfScope = [...reg.requirements.values()].find((r) => !inScope(r));
+    expect(outOfScope).toBeDefined();
+    const cmp = compareEvidence(buildMatrix(reg, []), ['FR-999', outOfScope!.id]);
+    expect(cmp.lost).toEqual([]);
+    expect(cmp.retired).toEqual(['FR-999', outOfScope!.id].sort());
+  });
+
+  it('TC-NFR-043 NFR-097 a refreshed baseline only grows: lost IDs stay, gained IDs join, retired IDs go', () => {
+    const outOfScope = [...reg.requirements.values()].find((r) => !inScope(r))!;
+    const m = buildMatrix(reg, [
+      t('TC-ARR-001 FR-018 arrival', 'failed'),
+      t('SEC-042 synthetic data only', 'passed'),
+    ]);
+    expect(
+      nextBaselineRequirements(m, ['NFR-005', 'FR-018', 'FR-999', outOfScope.id, 'FR-018']),
+    ).toEqual(['FR-018', 'NFR-005', 'SEC-042']);
+    expect(nextBaselineRequirements(m, [])).toEqual(['SEC-042']);
+  });
+
+  it('TC-NFR-043 NFR-097 rejects a malformed baseline instead of treating its entries as retired', () => {
+    expect(parseEvidenceBaseline({ requirements: ['FR-018', 'BR-ATT-005'] }).requirements).toEqual([
+      'FR-018',
+      'BR-ATT-005',
+    ]);
+    expect(() => parseEvidenceBaseline(null)).toThrow(/JSON object/);
+    expect(() => parseEvidenceBaseline(['FR-018'])).toThrow(/JSON object/);
+    expect(() => parseEvidenceBaseline({})).toThrow(/must be an array/);
+    expect(() => parseEvidenceBaseline({ requirements: 'FR-018' })).toThrow(/must be an array/);
+    expect(() =>
+      parseEvidenceBaseline({ requirements: ['FR-018', 'fr-018', ' FR-018', ''] }),
+    ).toThrow('not requirement IDs: "fr-018", " FR-018", ""');
+    expect(() => parseEvidenceBaseline({ requirements: ['TC-ARR-001'] })).toThrow(/TC-ARR-001/);
+  });
+
+  it('TC-NFR-043 NFR-097 the committed evidence baseline is valid and lists only in-scope REG-002 requirements', async () => {
+    const raw = JSON.parse(
+      await readFile(resolve(ROOT, 'tools/rtm/evidence-baseline.json'), 'utf8'),
+    ) as unknown;
+    const b = parseEvidenceBaseline(raw);
+    expect(b.requirements.length).toBeGreaterThan(0);
+    expect(b.requirements).toEqual([...new Set(b.requirements)].sort());
+    const cmp = compareEvidence(buildMatrix(reg, []), b.requirements);
+    expect(cmp.retired).toEqual([]);
   });
 
   it('TC-TEST-004 TEST-004 renders the evidence file with summary, core suites and per-requirement rows', () => {

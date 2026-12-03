@@ -363,35 +363,129 @@ What the application side needs:
 
 Primary: Technical Administrator. Backup: second key holder. HQ approves the time window.
 
-| Secret                | Rotation                                                                           | Effect on the application                                                                                                                                      |
-| --------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SESSION_SECRET`      | Replace and restart the API, outside center hours                                  | Every staff session and CSRF token becomes invalid: everyone signs in again. Stations are not affected                                                         |
-| `OPS_METRICS_TOKEN`   | Replace on the API and in Prometheus together                                      | A short gap in metrics                                                                                                                                         |
-| Database passwords    | `ALTER ROLE ... PASSWORD`, update the secret, restart the consumer                 | None if done in order                                                                                                                                          |
-| Station credentials   | New pairing code per station (`POST /api/v1/devices/{id}/pairing-code`), or revoke | That station only. Its queue is kept and drains after the new credential                                                                                       |
-| Backup encryption key | Add the new recipient, remove the old one later                                    | None. Keep the old identity sealed until its backups expire                                                                                                    |
-| `CREDENTIAL_PEPPER`   | **Cannot be replaced.** Needs a planned re-key job                                 | Every stored code hash depends on it. A new pepper alone makes every code unknown, and every scan answers "ask your teacher"                                   |
-| `DATA_ENCRYPTION_KEY` | **Cannot be replaced.** Needs a planned re-key job                                 | It encrypts stored code values, MFA secrets and export files. A new key alone makes them unreadable: every MFA user is locked out and codes cannot be revealed |
+Rotate on staff departure of a key holder, on suspected exposure, and at least once a year (OPS-012).
 
-**There is no re-key tooling in phase one.** For the pepper and the data key, the system has no key
-versioning and no re-encryption job. Do not rotate them by replacing the value. Until a re-key job
-exists, the only safe responses to a suspected exposure are:
+| Secret                | Rotation                                                                           | Effect on the application                                                                                          |
+| --------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `SESSION_SECRET`      | Replace and restart the API, outside center hours                                  | Every staff session and CSRF token becomes invalid: everyone signs in again. Stations are not affected             |
+| `OPS_METRICS_TOKEN`   | Replace on the API and in Prometheus together                                      | A short gap in metrics                                                                                             |
+| Database passwords    | `ALTER ROLE ... PASSWORD`, update the secret, restart the consumer                 | None if done in order                                                                                              |
+| Station credentials   | New pairing code per station (`POST /api/v1/devices/{id}/pairing-code`), or revoke | That station only. Its queue is kept and drains after the new credential                                           |
+| Backup encryption key | Add the new recipient, remove the old one later                                    | None. Keep the old identity sealed until its backups expire                                                        |
+| `CREDENTIAL_PEPPER`   | **Never by replacement alone.** Use the re-key procedure below                     | Every stored code hash depends on it. A new pepper alone makes every code unknown ("ask your teacher")             |
+| `DATA_ENCRYPTION_KEY` | **Never by replacement alone.** Use the re-key procedure below                     | It encrypts code values, MFA secrets and export files. A new key alone locks every MFA user out                    |
+| Roster salts          | Replaced by the same re-key job (per center, in the database)                      | Each station downloads a full roster with the new salt at its next refresh; offline scanning works in the meantime |
 
-- **Contain:** restrict access to the secret store and rotate every credential that could reach the
-  database, so the exposed key is useless without the data.
-- **Assess what the key protects:**
-  - The pepper alone does not reveal codes. Codes are short, so a pepper plus a database dump allows
-    guessing.
-  - The data key plus a database dump reveals code values and MFA seeds.
-- **If the data key and the database are both exposed,** treat it as a
-  [data exposure](../ops/incident/README.md#playbook-data-exposure). Then:
-  - Reset MFA for all users: every user enrols again.
-  - Replace the student codes (re-issue cards): `POST /api/v1/credentials/{id}/replacement`.
-  - Plan the re-key as a development task. This is a **gap to be closed before production**; it is
-    recorded in the handoff of WP-J3.
+### Re-key procedure (pepper and data key)
 
-Record every rotation in the secrets register (date, secret, who), never the value
-([security](../ops/security/README.md#secrets-ops-012)). The key holders are **BKL-pending** (OQ-034).
+The re-key job is `apps/api/src/cli/rotate-keys.ts`. It runs next to the live system: there is no
+downtime and no center needs to stop scanning. How it works:
+
+- During the rotation window the API holds the new key and pepper as current and the old ones as
+  `DATA_ENCRYPTION_KEY_PREVIOUS` and `CREDENTIAL_PEPPER_PREVIOUS`. Reads use the key named in each
+  stored value (a key id, never the key). Code lookups (scans, test card, code search, duplicate
+  checks) try the new pepper first, then the old one. New data is always written with the new key.
+- The job re-encrypts every stored value (student codes, test cards, MFA secrets including
+  enrolments that are started but not yet confirmed, export files) and
+  recomputes every code hash. It works in batches of 200 rows by default. Each batch is one
+  transaction with one audit event (`key_rotation.batch`), and its position is saved in
+  `key_rotation_run`. A crash or Ctrl-C loses at most the open batch, which rolls back. Running the
+  same command again resumes. Rows that are already current are skipped, so a re-run is safe.
+- It then replaces the roster salt of every center and bumps the roster version (`roster.salt_rotated`
+  per center).
+- It connects as the schema owner (`DATABASE_MIGRATION_URL`). The API role cannot change stored code
+  hashes. Only one job runs at a time.
+- It prints and audits key ids, counts and row ids only, never keys, values or hashes.
+
+Run every command from `apps/api` on a host that has the production environment file (the same
+variables as the API, plus `DATABASE_MIGRATION_URL`):
+
+```sh
+cd apps/api
+node --env-file-if-exists=../../.env src/cli/rotate-keys.ts <status|rotate|verify> [options]
+```
+
+Release image (compose). The `api` service environment (`api.env`, with the window variables of
+step 3) does not hold the owner connection, so pass `DATABASE_MIGRATION_URL` from `migrate.env` by
+name (`-e NAME` copies it from the shell; the value never appears on the command line). Without it the
+job falls back to the API login and refuses to run:
+
+```sh
+set -a; . infra/compose/secrets/staging/migrate.env; set +a
+docker compose -f docker-compose.staging.yml run --rm --no-deps -e DATABASE_MIGRATION_URL api \
+  node apps/api/dist/cli/rotate-keys.js <status|rotate|verify> [options]
+```
+
+Options: `--dry-run`,
+`--targets scan_credential,center_test_card,staff_user_mfa_pending,staff_user_mfa,export_file,roster_salt`
+(default all), `--batch-size N` (1 to 1000), `--max-batches N` (stop early; the run resumes next time),
+`--pause-ms N` (pause between batches on a busy system), `--abandon-open-run`, `--json`.
+Exit codes: 0 done or clean, 1 error or not clean, 2 usage, 3 stopped early by `--max-batches`.
+
+**Steps** (two key holders present; record each step in the change record):
+
+1. **Before.** Check that the last backup is good ([backup](../ops/backup/README.md)). Run
+   `rotate-keys.ts status` with the current environment: it must exit 0 (everything under the current
+   key). If not, finish or investigate the earlier rotation first.
+2. **Generate** the new values (`openssl rand -base64 32`, one for the pepper, one for the data key)
+   and store them in the secret manager next to the old ones. Escrow both with the key holders.
+3. **Configure the window** on every API process, the job host and the backup restore notes:
+   - `CREDENTIAL_PEPPER` = new pepper, `CREDENTIAL_PEPPER_PREVIOUS` = old pepper;
+   - `DATA_ENCRYPTION_KEY` = new key, `DATA_ENCRYPTION_KEY_PREVIOUS` = old key.
+
+   To rotate only one of the two, change only that pair.
+
+4. **Restart every API process** (rolling restart; no downtime). Finish the restart on all
+   processes before step 6, so that no process still writes with the old key. Check: a test-card
+   scan at one center shows "ready", and an MFA user can sign in.
+5. **Dry run:** `rotate-keys.ts rotate --dry-run`. It shows per target how many rows will be
+   re-encrypted and re-hashed. It writes nothing.
+6. **Re-key:** `rotate-keys.ts rotate` (add `--pause-ms 50` if the system is busy). Watch the progress
+   lines. If it stops (crash, lost connection, `rows are busy` five times), run the same command again:
+   it resumes the open run. If it reports that a value "cannot be decrypted with the configured data
+   keys", a row was written with a key that is neither current nor previous: stop and escalate (L3).
+   If it reports a duplicate code, a code was registered twice during the window: resolve the
+   duplicate as a correction, then re-run.
+7. **Verify:** `rotate-keys.ts verify`. It checks every row against the new key and pepper, that no
+   test card value is also a student code, that every center has a roster salt, and that no run is
+   open. It records `key_rotation.verified` in the audit log. It must exit 0. If a straggler row is
+   reported (written by a process that was not restarted), run step 6 again, then verify again.
+8. **Stations:** on the operations screen, every station picks up the new roster version at its next
+   heartbeat and downloads a full roster. Stations that are offline keep scanning with their old roster
+   and update when they reconnect. Nothing to do at the centers.
+9. **Close the window** after at least **7 days** and when no station reports unsent scans from before
+   the rotation: remove `CREDENTIAL_PEPPER_PREVIOUS` and `DATA_ENCRYPTION_KEY_PREVIOUS` from every API
+   process and restart them. Run `rotate-keys.ts verify` once more with the final environment (exit 0).
+   Destroy the old values in the secret manager, unless a backup taken before step 6 must stay
+   restorable: then keep the old key sealed with the backup identity until those backups expire.
+
+**Restore during or after a rotation.** A backup taken before the re-key needs the old key and pepper.
+Restore it with the old values as `*_PREVIOUS` and the new ones as current, then run steps 6 and 7 on
+the restored database ([restore](#restore)).
+
+**Rollback.** Before step 9 nothing is lost: put the old values back as current, the new ones as
+`*_PREVIOUS`, restart, and run `rotate` and `verify` again (this re-keys back to the old values).
+
+**Known effects.**
+
+- Each re-keyed student code gets a new record version. A staff member who had that code open in an
+  edit form gets a "changed meanwhile" message and reloads.
+- A station that re-sends a scan the server already stored before the rotation (its response was
+  lost) is matched against the stored record with the previous pepper. This is why the window stays
+  open for at least 7 days.
+- Raw scan records keep the hash they were stored with (evidence is never rewritten). Searching old
+  raw scans by code is not offered by the application, so this has no visible effect.
+
+**If the keys are exposed and cannot be rotated in time** (for example, the database dump is exposed
+too), treat it as a [data exposure](../ops/incident/README.md#playbook-data-exposure) and rotate as
+above as soon as possible. The pepper alone does not reveal codes, but codes are short, so a pepper plus
+a database dump allows guessing. The data key plus a dump reveals code values and MFA seeds: after the
+rotation, also reset MFA for all users (every user enrols again) and replace the student codes
+(`POST /api/v1/credentials/{id}/replacement`).
+
+Record every rotation in the secrets register (date, secret, key id shown by the job, who), never the
+value ([security](../ops/security/README.md#secrets-ops-012)). The key holders are **BKL-pending**
+(OQ-034).
 
 ## Incident handling
 

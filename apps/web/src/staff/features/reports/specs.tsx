@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { z } from 'zod';
+import type { z } from 'zod';
 import {
   attendanceSummaryResponseSchema,
-  correctionSchema,
+  changedAfterReportingResponseSchema,
   correctionsListResponseSchema,
   dailyRegisterResponseSchema,
   REJECTED_SCAN_OUTCOMES,
@@ -11,7 +11,8 @@ import {
   SOURCE_MARKS,
   unresolvedReportResponseSchema,
   type AttendanceSummaryItem,
-  type Correction,
+  type ChangedAfterReportingItem,
+  type ChangedAfterReportingResponse,
   type CorrectionLogItem,
   type HistorySession,
   type RejectedScanItem,
@@ -163,7 +164,7 @@ const dailyRegister: ReportSpec<DailyRegister, HistorySession> = {
   id: 'daily_register',
   path: '/reports/daily-register',
   schema: dailyRegisterResponseSchema,
-  query: (center_id, f) => ({ center_id, date: f.date }),
+  query: (center_id, f) => ({ center_id, date: f.date, program_id: f.program ?? undefined }),
   rowKey: (s) => s.session_id,
   columns: (ctx) => [
     ...sessionColumns(ctx),
@@ -171,7 +172,7 @@ const dailyRegister: ReportSpec<DailyRegister, HistorySession> = {
       key: 'source',
       header: ctx.t('rpt.col.source'),
       sortable: true,
-      cell: (s) => <SourceChip ctx={ctx} mark={s.source_mark} />,
+      cell: (s) => <SourceChip ctx={ctx} mark={s.source_mark} assisted={s.assisted} />,
     },
     {
       key: 'marks',
@@ -200,6 +201,8 @@ const dailyRegister: ReportSpec<DailyRegister, HistorySession> = {
       label: t(SOURCE_KEY[m]),
       value: f.number(d.totals.by_source[m] ?? 0),
     })),
+    // UX-024: visits a staff member helped with (still ordinary check-ins, never failures).
+    { label: t('stf.flag.assisted'), value: f.number(d.totals.assisted) },
   ],
   provisional: (d, { t, f }) =>
     d.provisional ? t('rpt.provisional_daily', { n: f.number(d.totals.unresolved) }) : null,
@@ -214,7 +217,7 @@ const unresolvedVisits: ReportSpec<Unresolved, UnresolvedReportItem> = {
   id: 'unresolved_visits',
   path: '/reports/unresolved-visits',
   schema: unresolvedReportResponseSchema,
-  query: (center_id) => ({ center_id }),
+  query: (center_id, f) => ({ center_id, program_id: f.program ?? undefined }),
   rowKey: (s) => s.session_id,
   columns: (ctx) => [
     ...(sessionColumns(ctx, { day: true }) as TableColumn<UnresolvedReportItem>[]),
@@ -348,6 +351,7 @@ const correctionsLog: ReportSpec<CorrectionsLog, CorrectionLogItem> = {
     from: f.from,
     to: f.to,
     approval_status: f.approval ?? undefined,
+    program_id: f.program ?? undefined,
   }),
   rowKey: (c) => c.correction_id,
   columns: (ctx) => {
@@ -536,7 +540,12 @@ const monthlySummary: ReportSpec<MonthlySummary, AttendanceSummaryItem> = {
   id: 'monthly_summary',
   path: '/attendance-summaries',
   schema: attendanceSummaryResponseSchema,
-  query: (center_id, f) => ({ center_id, month: f.month, revision: f.revision ?? undefined }),
+  query: (center_id, f) => ({
+    center_id,
+    month: f.month,
+    revision: f.revision ?? undefined,
+    program_id: f.program ?? undefined,
+  }),
   rowKey: (s) => s.student_id,
   columns: (ctx) => {
     const { t, f } = ctx;
@@ -628,117 +637,116 @@ const monthlySummary: ReportSpec<MonthlySummary, AttendanceSummaryItem> = {
 
 // ---- Changed after reporting (FR-090) --------------------------------------------------------------
 
-const changesResponseSchema = z.object({
-  items: z.array(correctionSchema),
-  next_cursor: z.string().nullable(),
-});
-type Changes = z.infer<typeof changesResponseSchema>;
-
-const changedAfterReporting: ReportSpec<Changes, Correction> = {
-  id: 'changed_after_reporting',
-  path: '/reporting-periods/changes',
-  schema: changesResponseSchema,
-  query: (center_id, f) => ({ center_id, month: f.month }),
-  rowKey: (c) => c.correction_id,
-  columns: (ctx) => {
-    const { t, f } = ctx;
-    return [
-      {
-        key: 'applied',
-        header: t('rpt.col.applied'),
-        sortable: true,
-        isRowHeader: true,
-        cell: (c) => (c.application ? f.dateTime(c.application.applied_at) : t('common.no_data')),
-      },
-      // The changes resource carries the student id but no name (correctionSchema): on screen the
-      // row links to the student record; on paper the day, change and before/after identify it.
-      ...(ctx.linkStudents
-        ? [
-            {
-              key: 'student',
-              header: t('rpt.col.student'),
-              cell: (c: Correction) =>
-                c.student_id ? (
-                  <Link to={`/staff/students/${c.student_id}`}>{t('rpt.view_student')}</Link>
-                ) : (
-                  t('rpt.unknown_student')
-                ),
-            },
-          ]
-        : []),
-      {
-        key: 'day',
-        header: t('rpt.col.day'),
-        sortable: true,
-        cell: (c) => (c.business_date ? f.date(c.business_date) : t('common.no_data')),
-      },
-      {
-        key: 'change',
-        header: t('rpt.col.change'),
-        sortable: true,
-        cell: (c) => t(CORRECTION_TYPE_KEY[c.type]),
-      },
-      {
-        key: 'before',
-        header: t('rpt.col.before'),
-        cell: (c) => <SessionValues ctx={ctx} value={c.before} />,
-      },
-      {
-        key: 'after',
-        header: t('rpt.col.after'),
-        cell: (c) => <SessionValues ctx={ctx} value={c.after} />,
-      },
-      {
-        key: 'reason',
-        header: t('rpt.col.reason'),
-        sortable: true,
-        cell: (c) => <ReasonCell ctx={ctx} code={c.reason_code} note={c.note} />,
-      },
-      {
-        key: 'made_by',
-        header: t('rpt.col.made_by'),
-        sortable: true,
-        cell: (c) => c.actor_name ?? t('rpt.unknown_person'),
-      },
-      {
-        key: 'approval',
-        header: t('rpt.col.approval'),
-        sortable: true,
-        cell: (c) => (
-          <ApprovalCell
-            ctx={ctx}
-            status={c.approval_status}
-            by={c.approval?.approver_name ?? null}
-            at={c.approval?.decided_at ?? null}
-            self={c.approval?.self_approval ?? false}
-          />
-        ),
-      },
-    ];
-  },
-  sortValue: (c, key) => {
-    switch (key) {
-      case 'applied':
-        return ms(c.application?.applied_at);
-      case 'day':
-        return c.business_date;
-      case 'change':
-        return c.type;
-      case 'reason':
-        return c.reason_code;
-      case 'made_by':
-        return c.actor_name;
-      case 'approval':
-        return c.approval_status;
-      default:
-        return null;
-    }
-  },
-  searchText: null,
-  totals: () => [],
-  provisional: () => null,
-  legend: false,
-};
+const changedAfterReporting: ReportSpec<ChangedAfterReportingResponse, ChangedAfterReportingItem> =
+  {
+    id: 'changed_after_reporting',
+    path: '/reporting-periods/changes',
+    schema: changedAfterReportingResponseSchema,
+    query: (center_id, f) => ({ center_id, month: f.month }),
+    rowKey: (c) => c.correction_id,
+    columns: (ctx) => {
+      const { t, f } = ctx;
+      return [
+        {
+          key: 'applied',
+          header: t('rpt.col.applied'),
+          sortable: true,
+          isRowHeader: true,
+          cell: (c) => (c.application ? f.dateTime(c.application.applied_at) : t('common.no_data')),
+        },
+        // FR-090: the student's name and number (withheld by the server from roles that may not
+        // read attendance); on screen the name links to the student record.
+        {
+          key: 'student',
+          header: t('rpt.col.student'),
+          sortable: true,
+          cell: (c) =>
+            c.student_display_name === null && ctx.linkStudents && c.student_id ? (
+              <Link to={`/staff/students/${c.student_id}`}>{t('rpt.view_student')}</Link>
+            ) : (
+              <StudentName
+                ctx={ctx}
+                studentId={c.student_id}
+                name={c.student_display_name}
+                number={c.student_number}
+              />
+            ),
+        },
+        {
+          key: 'day',
+          header: t('rpt.col.day'),
+          sortable: true,
+          cell: (c) => (c.business_date ? f.date(c.business_date) : t('common.no_data')),
+        },
+        {
+          key: 'change',
+          header: t('rpt.col.change'),
+          sortable: true,
+          cell: (c) => t(CORRECTION_TYPE_KEY[c.type]),
+        },
+        {
+          key: 'before',
+          header: t('rpt.col.before'),
+          cell: (c) => <SessionValues ctx={ctx} value={c.before} />,
+        },
+        {
+          key: 'after',
+          header: t('rpt.col.after'),
+          cell: (c) => <SessionValues ctx={ctx} value={c.after} />,
+        },
+        {
+          key: 'reason',
+          header: t('rpt.col.reason'),
+          sortable: true,
+          cell: (c) => <ReasonCell ctx={ctx} code={c.reason_code} note={c.note} />,
+        },
+        {
+          key: 'made_by',
+          header: t('rpt.col.made_by'),
+          sortable: true,
+          cell: (c) => c.actor_name ?? t('rpt.unknown_person'),
+        },
+        {
+          key: 'approval',
+          header: t('rpt.col.approval'),
+          sortable: true,
+          cell: (c) => (
+            <ApprovalCell
+              ctx={ctx}
+              status={c.approval_status}
+              by={c.approval?.approver_name ?? null}
+              at={c.approval?.decided_at ?? null}
+              self={c.approval?.self_approval ?? false}
+            />
+          ),
+        },
+      ];
+    },
+    sortValue: (c, key) => {
+      switch (key) {
+        case 'applied':
+          return ms(c.application?.applied_at);
+        case 'student':
+          return c.student_display_name;
+        case 'day':
+          return c.business_date;
+        case 'change':
+          return c.type;
+        case 'reason':
+          return c.reason_code;
+        case 'made_by':
+          return c.actor_name;
+        case 'approval':
+          return c.approval_status;
+        default:
+          return null;
+      }
+    },
+    searchText: (c) => `${c.student_display_name ?? ''} ${c.student_number ?? ''}`,
+    totals: () => [],
+    provisional: () => null,
+    legend: false,
+  };
 
 /** Specs by report id (type-erased for the generic screens). */
 export const SPECS: Readonly<Record<ReportId, ReportSpec<Paged, unknown>>> = {

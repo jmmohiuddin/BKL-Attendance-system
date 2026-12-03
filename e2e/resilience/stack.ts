@@ -200,7 +200,9 @@ export class ApiProc {
   }
 
   async start(): Promise<void> {
-    const child = spawn(process.execPath, ['apps/api/dist/server.js'], {
+    // RES_API_ENTRY: another build of the API (e.g. a private outDir) when the shared dist is stale.
+    const entry = process.env.RES_API_ENTRY ?? 'apps/api/dist/server.js';
+    const child = spawn(process.execPath, [entry], {
       cwd: REPO_ROOT,
       stdio: ['ignore', 'ignore', 'pipe'],
       env: this.env,

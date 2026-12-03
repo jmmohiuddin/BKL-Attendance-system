@@ -292,7 +292,11 @@ describe('Station controller (WP-D1/D2/D3)', () => {
     await controller.boot();
     await flush(200);
     controller.handleFrame('TEST-CARD');
-    await flush(100);
+    // The hashing and send path runs on real microtasks/crypto; under a loaded
+    // full run it can need more than one 100 ms flush, so wait (bounded).
+    for (let i = 0; i < 20 && controller.getSnapshot().readiness.level !== 'verified'; i++) {
+      await flush(100);
+    }
     const s = controller.getSnapshot();
     expect(s.readiness.level).toBe('verified');
     expect(s.readiness.verifiedAt).not.toBeNull();

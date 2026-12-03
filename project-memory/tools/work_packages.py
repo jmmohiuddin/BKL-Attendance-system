@@ -302,13 +302,13 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["Keyboard mode shows 'Scan input ready / Last scan received hh:mm', never 'connected'",
          "Web Serial mode (Chrome/Edge) shows true connect/disconnect; 'Copy diagnostics' contains no names"]),
     WorkPackage(
-        "WP-D4", "D", "Staff Today screen (status strip, Needs attention, In the center now, activity)", "Frontend Engineer (staff)", "2", "Partial (wave 6): Today, Close the day and resolve panel done (UX-010/015/021, FR-036..040, FR-055); NFR-073 10 s median needs the DOC-038 usability task; FR-100 unsent count missing from the shell offline banner (app shell owner); 5 s p95 freshness not measured",
+        "WP-D4", "D", "Staff Today screen (status strip, Needs attention, In the center now, activity)", "Frontend Engineer (staff)", "2", "Partial (wave 11): Today, Close the day, resolve panel, FR-040 pending-approval attention item, FR-100 unsent banner on every staff screen and TC-FR-005 activity link done; NFR-073 10 s median needs the DOC-038 usability task; 5 s p95 freshness not measured (TC-PERF-004 needs the performance environment)",
         ids("UX-010", "UX-015", "UX-021", "FR-100", "NFR-073"), ids(R("FR", 36, 40), "UX-012", "NFR-021", "FR-055"), [], ["today"],
         ["apps/web/src/staff/features/today/"], ["WP-F3", "WP-C9"], ["DOC-009", "DOC-008", "DOC-019", "DOC-010", "DOC-027"],
         ["Four zones in fixed order; no modal pop-ups for live events; offline banner with unsent count",
          "'Is this student here?' answered in <= 10 s median"]),
     WorkPackage(
-        "WP-D5", "D", "Staff history and corrections UI (side panel, undo, approvals, close the day)", "Frontend Engineer (staff)", "2", "Partial (wave 7): history, corrections panel, undo, approvals, close the day, review queue, periods and paper back-entry done; UX-024/TC-UX-007 blocked (no API sets the assisted flag); NFR-074 30 s and UX-023 timings need usability task T3; TC-E2E-002/TC-BK-007 need staging; hist/cor/apr/cday/per/ppr/aud Bangla drafts need native review (LOC-04)",
+        "WP-D5", "D", "Staff history and corrections UI (side panel, undo, approvals, close the day)", "Frontend Engineer (staff)", "2", "Partial (wave 11): history (with program filter), corrections panel, undo, approvals, close the day, review queue, periods and paper back-entry done; UX-024/TC-UX-007 done in API and staff UI (assisted arrival, history, Today, register), station PWA does not yet send assisted (apps/web/src/station owner); NFR-074 30 s and UX-023 timings need usability task T3; TC-E2E-002/TC-BK-007 need staging; hist/cor/apr/cday/per/ppr/aud Bangla drafts need native review (LOC-04)",
         ids("FR-052", "UX-014", "UX-022", "UX-023", "UX-024", "NFR-074"), ids(R("FR", 42, 51), "FR-053", R("FR", 54, 56), "FR-105"), [], ["history", "corrections"],
         ["apps/web/src/staff/features/history/", "apps/web/src/staff/features/corrections/"], ["WP-F3", "WP-C10", "WP-C13"],
         ["DOC-009", "DOC-006", "DOC-005", "DOC-010", "DOC-027"],
@@ -322,7 +322,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["Add student in < 2 min with duplicate warning; link code by scanning in staff mode",
          "Import dry-run preview of >= 500 rows with downloadable error report"]),
     WorkPackage(
-        "WP-D7", "D", "Staff reports and exports UI", "Frontend Engineer (staff)", "3", "Partial (wave 7): all six reports, print view, exports and export log done; FR-090 has no student name and no export (API returns neither); program filter not offered (no API parameter); TC-E2E-008 needs staging; rpt.* Bangla drafts need native review (LOC-04)",
+        "WP-D7", "D", "Staff reports and exports UI", "Frontend Engineer (staff)", "3", "Partial (wave 11): all six reports, print view, exports, export log, DOC-019 s.12 program filter and FR-090 changed-after-reporting list with student name/number and bounded export done; TC-E2E-008 and TC-COR-006 E2E need staging; rpt.* Bangla drafts need native review (LOC-04)",
         [], ids(R("FR", 84, 90), "NFR-009"), [], ["reports"], ["apps/web/src/staff/features/reports/"], ["WP-F3", "WP-C13", "WP-C14"],
         ["DOC-019", "DOC-009", "DOC-052"],
         ["Each report shows numerator/denominator, 'Provisional' flag and filters within scope; export MFA step-up"]),

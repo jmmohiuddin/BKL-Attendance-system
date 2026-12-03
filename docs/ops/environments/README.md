@@ -63,8 +63,9 @@ The compose files cannot enforce disk encryption of the host; the environment's 
 state how it is met before production data is loaded (blocked on the host choice, OQ-031).
 
 `CREDENTIAL_PEPPER` and `DATA_ENCRYPTION_KEY` cannot be rotated by simply changing them. They protect
-stored card codes and encrypted fields. Rotation is a planned re-key job: never replace them without
-it. `SESSION_SECRET` rotation signs everyone out, which is acceptable outside center hours.
+stored card codes and encrypted fields. Rotation is the planned re-key job `rotate-keys` with the old
+values kept as `CREDENTIAL_PEPPER_PREVIOUS` / `DATA_ENCRYPTION_KEY_PREVIOUS` during the window
+(`docs/runbooks/README.md`, "Key and pepper rotation"): never replace them without it. `SESSION_SECRET` rotation signs everyone out, which is acceptable outside center hours.
 
 ## Secrets (OPS-012)
 

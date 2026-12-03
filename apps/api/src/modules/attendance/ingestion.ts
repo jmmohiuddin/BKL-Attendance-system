@@ -22,7 +22,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { AppConfig } from '../../config.ts';
 import type { DevicePrincipal } from '../../core/auth/types.ts';
 import { writeAudit } from '../../core/audit/writer.ts';
-import { credentialValueHash, maskValue } from '../../core/crypto/index.ts';
+import { credentialValueHashCandidates, maskValue } from '../../core/crypto/index.ts';
 import type { Db } from '../../core/db/pool.ts';
 import { scopeFor, withTransaction, type Tx } from '../../core/db/tx.ts';
 import { AppError, forbidden, isAppError } from '../../core/errors/problem.ts';
@@ -93,7 +93,10 @@ function fingerprintOf(e: ScanEnvelope): Record<string, unknown> {
 interface Resolved {
   valueValid: boolean;
   normalised: string | null;
+  /** Hash under the current pepper (stored with the raw scan). */
   valueHash: Buffer | null;
+  /** Lookup hashes: current pepper first, then the previous pepper during a rotation window. */
+  lookupHashes: Buffer[];
   valueMasked: string;
 }
 
@@ -101,12 +104,20 @@ function resolveValue(cfg: CenterAttendanceConfig, pepper: Buffer, raw: string):
   const r = cfg.validateValue(raw);
   if (!r.ok) {
     // An unreadable value is still logged, masked (FR-013); no hash is kept for invalid input.
-    return { valueValid: false, normalised: null, valueHash: null, valueMasked: maskValue(raw) };
+    return {
+      valueValid: false,
+      normalised: null,
+      valueHash: null,
+      lookupHashes: [],
+      valueMasked: maskValue(raw),
+    };
   }
+  const lookupHashes = credentialValueHashCandidates(pepper, r.value);
   return {
     valueValid: true,
     normalised: r.value,
-    valueHash: credentialValueHash(pepper, r.value),
+    valueHash: lookupHashes[0]!,
+    lookupHashes,
     valueMasked: maskValue(r.value),
   };
 }
@@ -277,8 +288,8 @@ async function processScan(
   if (value.valueHash) {
     const test = await tx.query<{ test_card_id: string }>(
       `SELECT test_card_id FROM center_test_card
-        WHERE value_hash = $1 AND center_id = $2 AND retired_at IS NULL`,
-      [value.valueHash, centerId],
+        WHERE value_hash = ANY($1::bytea[]) AND center_id = $2 AND retired_at IS NULL`,
+      [value.lookupHashes, centerId],
     );
     if (test.rows[0]) {
       return recordSelfTest(tx, envelope, value, actor, test.rows[0].test_card_id, device);
@@ -287,13 +298,19 @@ async function processScan(
 
   // Credential resolve by peppered HMAC (FR-013..FR-016).
   let credentialRows: CredentialRow[] = [];
-  if (value.valueHash) {
+  // During a pepper rotation window the previous pepper's hash is tried when the current one misses.
+  // All candidates are looked up in ONE statement (one snapshot; the function is STABLE): with one
+  // query per candidate, the re-key job could commit between them and the code would read as unknown.
+  if (value.lookupHashes.length > 0) {
     credentialRows = (
       await tx.query<CredentialRow>(
-        'SELECT credential_id, credential_status, student_id FROM bkl_scan_credential_facts($1, $2)',
-        [value.valueHash, occurredAt],
+        `SELECT f.credential_id, f.credential_status, f.student_id
+           FROM unnest($1::bytea[]) WITH ORDINALITY AS h (hash, ord)
+          CROSS JOIN LATERAL bkl_scan_credential_facts(h.hash, $2) f
+          ORDER BY h.ord`,
+        [value.lookupHashes, occurredAt],
       )
-    ).rows;
+    ).rows.slice(0, 1);
   }
   const credentialRow = credentialRows.length === 1 ? credentialRows[0]! : null;
   const credential: CredentialFacts | null = credentialRows[0]
@@ -746,14 +763,15 @@ async function existingResult(
   );
   const r = rows[0];
   if (r) {
+    const storedHash = r.value_hash;
     const same =
       r.device_id === envelope.station_id &&
       r.occurred_at.getTime() === new Date(envelope.occurred_at).getTime() &&
       Number(r.sequence) === envelope.sequence &&
       r.value_masked === value.valueMasked &&
-      (r.value_hash === null
+      (storedHash === null
         ? value.valueHash === null
-        : value.valueHash !== null && r.value_hash.equals(value.valueHash));
+        : value.lookupHashes.some((h) => storedHash.equals(h)));
     if (!same) throw new AppError('idempotency-key-mismatch');
     return {
       event_id: envelope.event_id,

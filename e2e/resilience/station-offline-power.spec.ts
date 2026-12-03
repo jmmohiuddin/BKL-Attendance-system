@@ -34,6 +34,9 @@ test.afterAll(async () => {
   await dropScratchDatabase();
 });
 
+/** Called (once per armed trial) when the station starts its outbox write; see installWriteHook. */
+let onOutboxWrite: (() => void) | null = null;
+
 async function launch(dir: string): Promise<{ context: BrowserContext; page: Page }> {
   const context = await chromium.launchPersistentContext(dir, {
     baseURL: stack.edgeUrl,
@@ -42,8 +45,86 @@ async function launch(dir: string): Promise<{ context: BrowserContext; page: Pag
     locale: 'en-GB',
     timezoneId: 'Asia/Dhaka',
   });
+  await installWriteHook(context);
   const page = context.pages()[0] ?? (await context.newPage());
   return { context, page };
+}
+
+/**
+ * Test hook for "power cut during the write" (TC-RES-005 names a test hook). When armed in the page
+ * (`__bklHoldWrites = true`), the next IndexedDB `add` to the outbox reports to the test at once, and
+ * the `complete` event of readwrite transactions on the outbox reaches the app only after
+ * WRITE_HOLD_MS. The cut therefore always lands after the station started its write and before it
+ * learned the write committed, i.e. before any confirmation could be shown. Whether the browser had
+ * already committed the record when it was killed varies; both are allowed (kept-unconfirmed or
+ * lost-unconfirmed), never confirmed-and-lost. Unarmed (the default after every relaunch), nothing is
+ * delayed.
+ */
+const WRITE_HOLD_MS = 3000;
+const DURING_WRITE = 30;
+const AFTER_CONFIRM = 20;
+
+async function installWriteHook(context: BrowserContext): Promise<void> {
+  await context.exposeBinding('__bklOutboxWrite', () => {
+    const cb = onOutboxWrite;
+    onOutboxWrite = null;
+    cb?.();
+  });
+  await context.addInitScript((holdMs: number) => {
+    const w = window as unknown as { __bklHoldWrites?: boolean; __bklOutboxWrite?: () => void };
+    const held = new WeakSet<IDBTransaction>();
+    const storeProto = IDBObjectStore.prototype;
+    const nativeAdd = Object.getOwnPropertyDescriptor(storeProto, 'add')!.value as (
+      this: IDBObjectStore,
+      value: unknown,
+      key?: IDBValidKey,
+    ) => IDBRequest<IDBValidKey>;
+    Object.defineProperty(storeProto, 'add', {
+      configurable: true,
+      writable: true,
+      value: function add(this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
+        if (w.__bklHoldWrites && this.name === 'outbox') {
+          w.__bklHoldWrites = false;
+          held.add(this.transaction);
+          w.__bklOutboxWrite?.();
+        }
+        return key === undefined ? nativeAdd.call(this, value) : nativeAdd.call(this, value, key);
+      },
+    });
+    const txProto = IDBTransaction.prototype;
+    const nativeListen = Object.getOwnPropertyDescriptor(txProto, 'addEventListener')?.value as
+      EventTarget['addEventListener'] | undefined;
+    const listen = (nativeListen ??
+      Object.getOwnPropertyDescriptor(EventTarget.prototype, 'addEventListener')!
+        .value) as EventTarget['addEventListener'];
+    Object.defineProperty(txProto, 'addEventListener', {
+      configurable: true,
+      writable: true,
+      value: function addEventListener(
+        this: IDBTransaction,
+        type: string,
+        listener: EventListenerOrEventListenerObject | null,
+        options?: boolean | AddEventListenerOptions,
+      ) {
+        const onOutbox =
+          this.mode === 'readwrite' && Array.from(this.objectStoreNames).includes('outbox');
+        if (type !== 'complete' || listener === null || !onOutbox) {
+          listen.call(this, type, listener, options);
+          return;
+        }
+        const tx = { target: this, listener };
+        const delayed = (ev: Event) => {
+          const run = () => {
+            if (typeof tx.listener === 'function') tx.listener.call(tx.target, ev);
+            else tx.listener.handleEvent(ev);
+          };
+          if (held.has(tx.target)) setTimeout(run, holdMs);
+          else run();
+        };
+        listen.call(this, type, delayed, options);
+      },
+    });
+  }, WRITE_HOLD_MS);
 }
 
 /** SIGKILL the Chromium main process of a persistent profile (no unload, no flush). */
@@ -282,7 +363,8 @@ test('TC-RES-016 TC-RES-017 FR-099 NFR-014 a sync whose answer is lost after the
   }
 });
 
-test('TC-RES-005 TC-RES-006 TEST-006 NFR-013 NFR-024 power cut during the write and within 1 s after confirmation (20 times each): zero confirmed-but-missing', async () => {
+test('TC-RES-005 TC-RES-006 TEST-006 NFR-013 NFR-024 power cut during the write (30 times) and within 1 s after confirmation (20 times): zero confirmed-but-missing', async () => {
+  // TEST-006 asks at least 20 of each; NFR-013 asks at least 50 fault-injection trials in total.
   test.setTimeout(600_000);
   const dir = await mkdtemp(join(RES_DIR, 'profile-'));
   const center = stack.secrets.centers[0]!;
@@ -296,31 +378,40 @@ test('TC-RES-005 TC-RES-006 TEST-006 NFR-013 NFR-024 power cut during the write 
   try {
     await enrol(page, center.centerId);
     await page.waitForTimeout(1500);
-    for (let i = 0; i < 40; i++) {
-      const kind = i < 20 ? 'during_write' : 'after_confirm';
+    for (let i = 0; i < DURING_WRITE + AFTER_CONFIRM; i++) {
+      const kind = i < DURING_WRITE ? 'during_write' : 'after_confirm';
       const value = center.codes[i]!.value;
       await goOffline(context);
       await ready(page);
       let confirmed = false;
       let delayMs: number;
       if (kind === 'during_write') {
-        // Cut 0-60 ms after the Enter key: inside the strict IndexedDB write and its commit.
-        delayMs = Math.floor(Math.random() * 60);
+        // Armed write hook: the cut lands 0-150 ms after the station issued its outbox write, while
+        // the commit acknowledgement is still held back from the app (no confirmation possible).
+        const started = new Promise<void>((resolve) => (onOutboxWrite = resolve));
+        await page.evaluate(() => {
+          (window as unknown as { __bklHoldWrites: boolean }).__bklHoldWrites = true;
+        });
         await scan(page, value);
-        const deadline = Date.now() + delayMs;
-        while (Date.now() < deadline) {
-          if (
-            await page
-              .locator(CONFIRMED)
-              .isVisible()
-              .catch(() => false)
-          )
-            confirmed = true;
-        }
-        confirmed ||= await page
+        let timer: NodeJS.Timeout | undefined;
+        await Promise.race([
+          started,
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(
+              () => reject(new Error(`trial ${i}: the station did not start an outbox write`)),
+              10_000,
+            );
+          }),
+        ]).finally(() => clearTimeout(timer));
+        delayMs = Math.floor(Math.random() * 150);
+        await new Promise((r) => setTimeout(r, delayMs));
+        confirmed = await page
           .locator(CONFIRMED)
           .isVisible()
           .catch(() => false);
+        // The hook guarantees the cut is inside the write: a visible confirmation here would mean
+        // the station confirmed before its strict write completed (BR-ATT-018 violated).
+        expect(confirmed, `during-write trial ${i}: confirmation before commit`).toBe(false);
       } else {
         // Cut within 1 s after the child saw the confirmation.
         delayMs = Math.floor(Math.random() * 1000);
@@ -358,14 +449,15 @@ test('TC-RES-005 TC-RES-006 TEST-006 NFR-013 NFR-024 power cut during the write 
       description: JSON.stringify({
         trials: trials.length,
         duringWrite: {
-          total: 20,
-          confirmedBeforeCut: trials.filter((t) => t.kind === 'during_write' && t.confirmed).length,
+          total: DURING_WRITE,
+          cutBeforeConfirmation: trials.filter((t) => t.kind === 'during_write' && !t.confirmed)
+            .length,
           keptUnconfirmed: trials.filter(
             (t) => t.kind === 'during_write' && !t.confirmed && byValue.has(t.value),
           ).length,
         },
         afterConfirm: {
-          total: 20,
+          total: AFTER_CONFIRM,
           confirmed: trials.filter((t) => t.kind === 'after_confirm').length,
         },
         recordedOnServer: q.length,
@@ -389,8 +481,10 @@ test('TC-RES-005 TC-RES-006 TEST-006 NFR-013 NFR-024 power cut during the write 
 /** In-page probe: Enter keydown time and the time each result screen appears (page clock). */
 async function installTimingProbe(context: BrowserContext): Promise<void> {
   await context.addInitScript(() => {
-    const w = window as unknown as { __bklTiming: { enter: number[]; result: number[] } };
-    w.__bklTiming = { enter: [], result: [] };
+    const w = window as unknown as {
+      __bklTiming: { enter: number[]; result: number[]; screens: string[] };
+    };
+    w.__bklTiming = { enter: [], result: [], screens: [] };
     window.addEventListener(
       'keydown',
       (e) => {
@@ -399,13 +493,15 @@ async function installTimingProbe(context: BrowserContext): Promise<void> {
       true,
     );
     let last = '';
+    // The document element may not exist yet when init scripts run: observe the document node.
     new MutationObserver(() => {
       const screen = document.querySelector('main[data-screen]')?.getAttribute('data-screen') ?? '';
       if (screen !== last && ['S3', 'S4', 'S5', 'S6', 'S9'].includes(screen)) {
         w.__bklTiming.result.push(performance.now());
+        w.__bklTiming.screens.push(screen);
       }
       last = screen;
-    }).observe(document.documentElement, {
+    }).observe(document, {
       subtree: true,
       childList: true,
       attributes: true,
@@ -433,20 +529,38 @@ test('TC-PERF-001 NFR-001 NFR-002 30 consecutive scans at one station: capture t
     const values = center.codes.slice(20, 50).map((c) => c.value);
     const measure = async (): Promise<number[]> => {
       await page.evaluate(() => {
-        const w = window as unknown as { __bklTiming: { enter: number[]; result: number[] } };
+        const w = window as unknown as {
+          __bklTiming: { enter: number[]; result: number[]; screens: string[] };
+        };
         w.__bklTiming.enter = [];
         w.__bklTiming.result = [];
+        w.__bklTiming.screens = [];
       });
-      for (const v of values) {
+      for (const [i, v] of values.entries()) {
         await scan(page, v);
-        await expect(page.locator(CONFIRMED)).toBeVisible();
+        // The probe records every result screen as it appears; a short confirmation can be gone
+        // before a locator poll sees it on a loaded machine, so wait on the probe instead.
+        await page.waitForFunction(
+          (n) =>
+            (window as unknown as { __bklTiming: { result: number[] } }).__bklTiming.result
+              .length >= n,
+          i + 1,
+          { timeout: 10_000 },
+        );
         await ready(page);
       }
       const t = await page.evaluate(
-        () => (window as unknown as { __bklTiming: { enter: number[]; result: number[] } }).__bklTiming,
+        () =>
+          (
+            window as unknown as {
+              __bklTiming: { enter: number[]; result: number[]; screens: string[] };
+            }
+          ).__bklTiming,
       );
       expect(t.enter).toHaveLength(values.length);
       expect(t.result).toHaveLength(values.length);
+      // Every result was a confirmation (S3 arrival, S4 departure, S5 repeat), never an error screen.
+      expect(t.screens.filter((x) => !['S3', 'S4', 'S5'].includes(x))).toEqual([]);
       return t.enter.map((e, i) => t.result[i]! - e);
     };
     const online = percentiles(await measure());

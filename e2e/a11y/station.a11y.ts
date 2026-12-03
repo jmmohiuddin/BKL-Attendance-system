@@ -152,7 +152,9 @@ test.describe('station kiosk', () => {
     await page.context().setOffline(true);
     await scan(page, freshCode());
     await family(page, 'youre_in');
-    await expect(page.getByRole('img', { name: bn('stn.indicator.saved_on_station') })).toBeVisible();
+    await expect(
+      page.getByRole('img', { name: bn('stn.indicator.saved_on_station') }),
+    ).toBeVisible();
     await auditTransient(page, info, { screen: 'station-S3-offline-1280', lang: 'bn' });
     await ready(page);
     await page.context().setOffline(false);

@@ -64,6 +64,7 @@ export const enStaffLive = {
   'tdy.attn.kind.event_id_conflict': 'Station sent a conflicting scan',
   'tdy.attn.kind.long_stay': 'Long stay',
   'tdy.attn.kind.unresolved_visit': 'Visit needs review',
+  'tdy.attn.kind.pending_approval': 'Correction waiting for approval',
   'tdy.attn.fix.check_station': 'Check station',
   'tdy.attn.fix.scan_test_card': 'Scan the test card',
   'tdy.attn.fix.check_unsent': 'Check waiting scans',
@@ -74,6 +75,7 @@ export const enStaffLive = {
   'tdy.attn.fix.convert_repeat': 'Use as departure',
   'tdy.attn.fix.check_out': 'Add departure',
   'tdy.attn.fix.resolve_visit': 'Resolve visit',
+  'tdy.attn.fix.review_approval': 'Review approval',
 
   // --- In the center now --------------------------------------------------------------------------
   'tdy.present.none': 'No students in the center right now.',
@@ -99,6 +101,7 @@ export const enStaffLive = {
   'tdy.activity.more': 'Show older',
   'tdy.activity.stayed': 'Stayed {duration}',
   'tdy.activity.voided': 'Voided',
+  'tdy.activity.view_correction': 'See the correction',
   'tdy.activity.unknown_student': 'Not linked to a student',
   'tdy.kind.arrival': 'Arrival',
   'tdy.kind.departure': 'Departure',
@@ -107,7 +110,7 @@ export const enStaffLive = {
   'tdy.mark.scanned': 'Scanned',
   'tdy.mark.manual': 'Added by staff',
   'tdy.mark.corrected': 'Corrected',
-  'tdy.mark.synced_late': 'Synced late',
+  'tdy.mark.synced_late': 'Sent late',
   'tdy.announce.arrival': '{name} arrived at {time}',
   'tdy.announce.departure': '{name} left at {time}',
   'tdy.announce.other': 'New activity at {time}',

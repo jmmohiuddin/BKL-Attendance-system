@@ -69,7 +69,9 @@ Technical data without personal data: `device` (station name, last seen, version
 (`idempotency_ttl_h` 48 h), `job`, `retention_run`, `configuration`, `center`, `program`,
 `monthly_summary_run` and `monthly_summary_check` (per-center run and check totals),
 `roster_secret` (per-center salt for the roster code hashes; a secret, never sent in clear),
-`roster_version`, `audit_chain_head` and `audit_digest` (hash-chain state and daily digests).
+`roster_version`, `audit_chain_head` and `audit_digest` (hash-chain state and daily digests),
+`key_rotation_run` (re-key runs: HMAC-derived key ids, targets, counts and cursors; owner-only,
+never a key, hash or code value).
 
 This inventory was checked against every `CREATE TABLE` in `apps/api/migrations/` on 2026-12-03.
 A new migration that adds a table must add it here (change-control checklist).

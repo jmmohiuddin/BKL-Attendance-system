@@ -170,6 +170,100 @@ describe('Dialog (focus trap) and ConfirmDialog', () => {
     await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('TC-ACC-003 WCAG 2.4.11: Escape closes a side panel while focus is on the page behind it, and focus stays there', async () => {
+    const user = userEvent.setup();
+    function Page() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Add student
+          </button>
+          <button type="button">Sign out</button>
+          {open ? (
+            <SidePanel open title="Add a student" onClose={() => setOpen(false)}>
+              <TextField label="Full name" />
+            </SidePanel>
+          ) : null}
+        </>
+      );
+    }
+    renderUi(<Page />);
+    await user.click(screen.getByRole('button', { name: 'Add student' }));
+    expect(screen.getByRole('dialog', { name: 'Add a student' })).toContainElement(
+      document.activeElement as HTMLElement,
+    );
+    // Keyboard focus moves on to a control the panel may cover (non-modal panel).
+    act(() => screen.getByRole('button', { name: 'Sign out' }).focus());
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Add a student' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toHaveFocus();
+  });
+
+  it('TC-ACC-003 Escape meant for another control behind a side panel does not close the panel', async () => {
+    // Review fix: the page-level Escape added for WCAG 2.4.11 also closed the panel (and dropped
+    // its edits) when Escape was clearing a search field, closing a menu or another dialog.
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderUi(
+      <>
+        <input type="search" aria-label="Search students" defaultValue="Rahim" />
+        <button type="button" aria-expanded="true" aria-haspopup="menu">
+          Center
+        </button>
+        <div role="dialog" aria-label="Other dialog">
+          <button type="button">Inside other dialog</button>
+        </div>
+        <SidePanel open title="Correct visit" onClose={onClose}>
+          <TextField label="Departure time" />
+        </SidePanel>
+      </>,
+    );
+    act(() => screen.getByRole('searchbox', { name: 'Search students' }).focus());
+    await user.keyboard('{Escape}');
+    act(() => screen.getByRole('button', { name: 'Center' }).focus());
+    await user.keyboard('{Escape}');
+    act(() => screen.getByRole('button', { name: 'Inside other dialog' }).focus());
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+    // An IME composition's Escape is not a close request either.
+    act(() => {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true }),
+      );
+    });
+    expect(onClose).not.toHaveBeenCalled();
+    // A plain Escape on the page still closes it (WCAG 2.4.11).
+    act(() => {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('TC-ACC-003 closing a side panel from inside returns focus to the opener', async () => {
+    const user = userEvent.setup();
+    function Page() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Add student
+          </button>
+          {open ? (
+            <SidePanel open title="Add a student" onClose={() => setOpen(false)}>
+              <TextField label="Full name" />
+            </SidePanel>
+          ) : null}
+        </>
+      );
+    }
+    renderUi(<Page />);
+    await user.click(screen.getByRole('button', { name: 'Add student' }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add student' })).toHaveFocus();
+  });
 });
 
 describe('Table (DOC-010 §11)', () => {

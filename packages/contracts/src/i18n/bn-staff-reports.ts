@@ -42,6 +42,7 @@ export const bnStaffReports: Record<keyof typeof enStaffReports, string> = {
   'rpt.filter.outcome_all': 'সব কারণ',
   'rpt.filter.approval': 'অনুমোদন',
   'rpt.filter.approval_all': 'সব',
+  'rpt.filter.program_all': 'সব প্রোগ্রাম',
   'rpt.filter.revision': 'সংস্করণ',
   'rpt.filter.revision_latest': 'সর্বশেষ',
   'rpt.filter.revision_n': 'সংস্করণ {n}',

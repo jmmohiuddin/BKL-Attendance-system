@@ -7,8 +7,8 @@ import { auditScreen, settleStaff } from './lib/checks.ts';
  * TC-ACC-001..008 (TEST-010, NFR-080, NFR-085, NFR-086, UX-026, UX-027): every committed staff
  * screen, in Bangla and in English, against the real API with synthetic data. Each audit runs
  * axe-core (WCAG 2.2 A/AA), keyboard traversal, structure, reflow at 1280/640/320 CSS px and the
- * Bangla checks (lib/checks.ts). Screens of features still in progress elsewhere (history,
- * corrections, approvals, paper, audit, reports, exports, privacy, ops) are not audited here yet.
+ * Bangla checks (lib/checks.ts). The landing screens of History, Corrections, Reports, Audit,
+ * Privacy and Operations are audited in staff-records.a11y.ts.
  */
 
 const LANGS: readonly UiLanguage[] = ['bn', 'en'];
@@ -73,7 +73,10 @@ for (const lang of LANGS) {
       await open(page, '/staff/devices');
       await auditScreen(page, info, { screen: 'devices-list', lang });
 
-      await page.getByRole('button', { name: label(lang, 'dev.enrol') }).first().click();
+      await page
+        .getByRole('button', { name: label(lang, 'dev.enrol') })
+        .first()
+        .click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await auditScreen(page, info, { screen: 'devices-enrol-panel', lang, reflow: false });
       await page.keyboard.press('Escape');
@@ -112,15 +115,17 @@ for (const lang of LANGS) {
       await auditScreen(page, info, { screen: 'users-user-panel', lang, reflow: false });
       await page.keyboard.press('Escape');
 
-      await page.getByRole('tab', { name: label(lang, 'usr.tab.break_glass') }).click();
+      await page
+        .getByRole('tab', { name: label(lang, 'usr.tab.break_glass'), exact: true })
+        .click();
       await settleStaff(page);
       await auditScreen(page, info, { screen: 'users-break-glass', lang });
 
       await open(page, '/staff/settings');
-      await page.getByRole('tab', { name: label(lang, 'set.tab.global') }).click();
+      await page.getByRole('tab', { name: label(lang, 'set.tab.global'), exact: true }).click();
       await settleStaff(page);
       await auditScreen(page, info, { screen: 'settings-global', lang });
-      await page.getByRole('tab', { name: label(lang, 'set.tab.centers') }).click();
+      await page.getByRole('tab', { name: label(lang, 'set.tab.centers'), exact: true }).click();
       await settleStaff(page);
       await auditScreen(page, info, { screen: 'settings-centers', lang });
 

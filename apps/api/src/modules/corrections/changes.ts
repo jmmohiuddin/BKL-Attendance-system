@@ -14,14 +14,11 @@ import { listCorrections, type CorrectionDeps } from './service.ts';
 export interface ChangedAfterReportingQuery {
   centerId: string;
   month: string;
-  /** null = every row (exports). */
-  limit: number | null;
+  /** Page size; exports pass their row cap and report truncation from `next_cursor`. */
+  limit: number;
   cursor?: string | undefined;
   showStudent: boolean;
 }
-
-/** Rows read per page when an export asks for every row (keyset pages, no OFFSET). */
-const EXPORT_PAGE = 200;
 
 export async function changedAfterReporting(
   tx: Tx,
@@ -30,27 +27,13 @@ export async function changedAfterReporting(
 ): Promise<ChangedAfterReportingResponse> {
   const scope = { all: false, centerIds: [q.centerId] };
   const filter = { center_id: q.centerId, month: q.month, changed_after_reporting: true };
-  let items: Awaited<ReturnType<typeof listCorrections>>['items'];
-  let nextCursor: string | null;
-  if (q.limit !== null) {
-    const page = await listCorrections(tx, deps, scope, {
-      ...filter,
-      limit: q.limit,
-      cursor: q.cursor,
-    });
-    items = page.items;
-    nextCursor = page.next_cursor;
-  } else {
-    items = [];
-    let cursor: string | undefined = q.cursor;
-    for (;;) {
-      const page = await listCorrections(tx, deps, scope, { ...filter, limit: EXPORT_PAGE, cursor });
-      items.push(...page.items);
-      if (!page.next_cursor) break;
-      cursor = page.next_cursor;
-    }
-    nextCursor = null;
-  }
+  const page = await listCorrections(tx, deps, scope, {
+    ...filter,
+    limit: q.limit,
+    cursor: q.cursor,
+  });
+  const items = page.items;
+  const nextCursor = page.next_cursor;
 
   const students = new Map<string, { display_name: string; student_number: string | null }>();
   const ids = [...new Set(items.map((c) => c.student_id).filter((x): x is string => x !== null))];

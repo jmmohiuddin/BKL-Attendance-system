@@ -14,8 +14,8 @@ import {
 } from './support/fixtures.ts';
 
 /**
- * Station day journeys (DOC-021 TC-E2E-001, TC-E2E-002; supporting TC-ARR-001/002, TC-DEP-001..003,
- * TC-DUP-001, TC-STF-001; FR-001, FR-018, FR-020, FR-036, FR-037; BIZ-001, BIZ-002).
+ * Station day journeys (DOC-021 TC-E2E-001, TC-E2E-002; supporting TC-ARR-001/002, TC-DEP-001,
+ * TC-DUP-001, TC-STF-001; FR-001, FR-018, FR-019, FR-020, FR-036, FR-037; BIZ-001, BIZ-002).
  *
  * A Center Lead adds a station in the staff app, the kiosk PWA is enrolled with the pairing code,
  * children scan with a keyboard-wedge scanner (characters + Enter) and the lead watches Today update
@@ -102,7 +102,7 @@ test('TC-E2E-001 TC-ARR-001 TC-ARR-002 TC-DEP-001 TC-DUP-001 FR-001 FR-018 FR-02
     await expect(station.getByText(en['stn.s4.departure'], { exact: true })).toBeVisible();
     await expect(present.getByText(name)).toHaveCount(0);
 
-    // --- Repeat within the departure guard: ignored (TC-DEP-003, BR-ATT-010) ---------------------
+    // --- Repeat within the departure guard: ignored (BR-ATT-010) ---------------------------------
     await stationReady(station);
     await wedgeScan(station, child.value);
     await expect(station.getByText(en['stn.s5.already'], { exact: true })).toBeVisible();

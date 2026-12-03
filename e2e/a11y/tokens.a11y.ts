@@ -86,8 +86,8 @@ test.describe('TC-ACC-005 design-token contrast', () => {
   test('TC-ACC-005 contrast arithmetic matches the WCAG reference values', () => {
     expect(contrastRatio(parseColour('#000'), parseColour('#fff'))).toBeCloseTo(21, 5);
     expect(contrastRatio(parseColour('#777777'), parseColour('#ffffff'))).toBeCloseTo(4.48, 2);
-    expect(
-      contrastRatio(parseColour('rgb(0 0 0 / 0.5)'), parseColour('#ffffff')),
-    ).toBeGreaterThan(3.9);
+    expect(contrastRatio(parseColour('rgb(0 0 0 / 0.5)'), parseColour('#ffffff'))).toBeGreaterThan(
+      3.9,
+    );
   });
 });

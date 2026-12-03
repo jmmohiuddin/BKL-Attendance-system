@@ -37,6 +37,8 @@ export interface ReportDef {
   exportAs: ExportReport | null;
   /** Which period filter the report takes. */
   period: 'date' | 'range' | 'month' | 'none';
+  /** The report takes the DOC-019 §12 program filter (`program_id`). */
+  programFilter: boolean;
 }
 
 export const REPORTS: Readonly<Record<ReportId, ReportDef>> = {
@@ -48,6 +50,7 @@ export const REPORTS: Readonly<Record<ReportId, ReportDef>> = {
     permission: 'reports.daily',
     exportAs: 'daily_register',
     period: 'date',
+    programFilter: true,
   },
   unresolved_visits: {
     id: 'unresolved_visits',
@@ -57,6 +60,7 @@ export const REPORTS: Readonly<Record<ReportId, ReportDef>> = {
     permission: 'reports.read',
     exportAs: 'unresolved_visits',
     period: 'none',
+    programFilter: true,
   },
   corrections_log: {
     id: 'corrections_log',
@@ -66,6 +70,7 @@ export const REPORTS: Readonly<Record<ReportId, ReportDef>> = {
     permission: 'reports.read',
     exportAs: 'corrections_log',
     period: 'range',
+    programFilter: true,
   },
   rejected_scans: {
     id: 'rejected_scans',
@@ -75,6 +80,7 @@ export const REPORTS: Readonly<Record<ReportId, ReportDef>> = {
     permission: 'reports.read',
     exportAs: 'rejected_scans',
     period: 'range',
+    programFilter: false,
   },
   monthly_summary: {
     id: 'monthly_summary',
@@ -84,6 +90,7 @@ export const REPORTS: Readonly<Record<ReportId, ReportDef>> = {
     permission: 'reports.read',
     exportAs: 'monthly_summary',
     period: 'month',
+    programFilter: true,
   },
   changed_after_reporting: {
     id: 'changed_after_reporting',
@@ -91,8 +98,9 @@ export const REPORTS: Readonly<Record<ReportId, ReportDef>> = {
     descriptionKey: 'rpt.kind_desc.changed_after_reporting',
     emptyKey: 'rpt.empty.changed_after_reporting',
     permission: 'reports.read',
-    exportAs: null,
+    exportAs: 'changed_after_reporting',
     period: 'month',
+    programFilter: false,
   },
 };
 
@@ -111,6 +119,7 @@ export function permittedReports(has: (p: Permission) => boolean): ReportDef[] {
 
 const DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isDate(v: string | null | undefined): v is string {
   if (!v || !DATE_RE.test(v)) return false;
@@ -152,6 +161,8 @@ export interface ReportFilters {
   approval: ApprovalStatus | null;
   /** Monthly summary revision; null = the current revision. */
   revision: number | null;
+  /** DOC-019 §12 program filter (program_id); null = every program. */
+  program: string | null;
 }
 
 /** Read filters from search params, filling defaults from today at the center. */
@@ -168,6 +179,7 @@ export function readFilters(
   const outcome = params.get('outcome');
   const approval = params.get('approval');
   const revision = Number(params.get('revision'));
+  const program = params.get('program');
   return {
     report: isReportId(report) ? report : fallbackReport,
     date: isDate(date) ? date : today,
@@ -183,6 +195,7 @@ export function readFilters(
         ? (approval as ApprovalStatus)
         : null,
     revision: Number.isInteger(revision) && revision >= 1 ? revision : null,
+    program: program && UUID_RE.test(program) ? program.toLowerCase() : null,
   };
 }
 
@@ -199,6 +212,7 @@ export function filtersToParams(f: ReportFilters): URLSearchParams {
   if (f.report === 'rejected_scans' && f.outcome) p.set('outcome', f.outcome);
   if (f.report === 'corrections_log' && f.approval) p.set('approval', f.approval);
   if (f.report === 'monthly_summary' && f.revision) p.set('revision', String(f.revision));
+  if (def.programFilter && f.program) p.set('program', f.program);
   return p;
 }
 
@@ -215,13 +229,20 @@ export type ExportBody = ExportRequest extends infer U
 
 /** The POST /exports body for a report and its filters (format added by the dialog). */
 export function exportRequest(centerId: string, f: ReportFilters): ExportBody | null {
+  const program = f.program ? { program_id: f.program } : {};
   switch (f.report) {
     case 'daily_register':
-      return { report: 'daily_register', center_id: centerId, date: f.date };
+      return { report: 'daily_register', center_id: centerId, date: f.date, ...program };
     case 'unresolved_visits':
-      return { report: 'unresolved_visits', center_id: centerId };
+      return { report: 'unresolved_visits', center_id: centerId, ...program };
     case 'corrections_log':
-      return { report: 'corrections_log', center_id: centerId, from: f.from, to: f.to };
+      return {
+        report: 'corrections_log',
+        center_id: centerId,
+        from: f.from,
+        to: f.to,
+        ...program,
+      };
     case 'rejected_scans':
       return {
         report: 'rejected_scans',
@@ -231,9 +252,9 @@ export function exportRequest(centerId: string, f: ReportFilters): ExportBody | 
         ...(f.outcome ? { outcome: f.outcome } : {}),
       };
     case 'monthly_summary':
-      return { report: 'monthly_summary', center_id: centerId, month: f.month };
+      return { report: 'monthly_summary', center_id: centerId, month: f.month, ...program };
     case 'changed_after_reporting':
-      return null;
+      return { report: 'changed_after_reporting', center_id: centerId, month: f.month };
   }
 }
 
@@ -243,6 +264,7 @@ const EXPORT_SLUG: Record<ExportReport, string> = {
   corrections_log: 'corrections-log',
   rejected_scans: 'rejected-scans',
   monthly_summary: 'monthly-summary',
+  changed_after_reporting: 'changed-after-reporting',
 };
 
 /** Same rule as the server's file-name parts (reporting/format.ts safeFilePart). */
@@ -275,6 +297,7 @@ export function exportFileName(
       period = `${req.from}_${req.to}`;
       break;
     case 'monthly_summary':
+    case 'changed_after_reporting':
       period = req.month;
       break;
   }

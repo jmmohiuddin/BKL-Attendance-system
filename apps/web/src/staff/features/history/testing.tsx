@@ -44,6 +44,7 @@ export function historySession(over: Record<string, unknown> = {}) {
     updated_at: NOW,
     student_number: 'ST-001',
     source_mark: 'scanned',
+    assisted: false,
     correction_count: 0,
     duration_seconds: null,
     ...over,

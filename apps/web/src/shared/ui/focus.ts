@@ -28,6 +28,19 @@ function setAppInert(on: boolean): void {
   else root.removeAttribute('inert');
 }
 
+/** True when Escape on `target` is handled by another widget than the non-modal `container`. */
+function escapeOwnedElsewhere(target: EventTarget | null, container: HTMLElement): boolean {
+  if (!(target instanceof Element)) return false;
+  const owner = target.closest(
+    '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[aria-expanded="true"]',
+  );
+  if (owner && owner !== container) return true;
+  if (target instanceof HTMLInputElement && target.type === 'search' && target.value !== '') {
+    return true;
+  }
+  return target instanceof HTMLSelectElement;
+}
+
 export interface FocusTrapOptions {
   /** Element to focus first; defaults to the first focusable element, then the container. */
   initialFocus?: RefObject<HTMLElement | null> | undefined;
@@ -86,9 +99,32 @@ export function useFocusTrap(
       }
     };
     container.addEventListener('keydown', onKeyDown);
+    // Non-modal panels (trap: false) can cover part of the page while keyboard focus moves on to
+    // the page behind them. Escape then still closes the panel and focus STAYS where the user put
+    // it, so a focused control hidden by the panel can be revealed without moving focus
+    // (WCAG 2.4.11 Focus Not Obscured; WP-D9 a11y audit).
+    const onDocumentKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || !onEscapeRef.current) return;
+      if (container.contains(document.activeElement)) return; // handled by onKeyDown
+      // Escape that belongs to another control is not meant for this panel: another dialog or an
+      // open menu / listbox, or a search field Escape clears (would discard the panel's edits).
+      if (escapeOwnedElsewhere(e.target, container)) return;
+      onEscapeRef.current();
+    };
+    if (!trap) document.addEventListener('keydown', onDocumentKeyDown);
     return () => {
       container.removeEventListener('keydown', onKeyDown);
+      if (!trap) document.removeEventListener('keydown', onDocumentKeyDown);
       if (inertApp) setAppInert(false);
+      // Return focus to the opener only when focus was still in the closing container (or lost);
+      // never pull it away from a control the user moved to outside a non-modal panel.
+      const active = document.activeElement;
+      const focusLeftContainer =
+        active instanceof HTMLElement &&
+        active !== document.body &&
+        !container.contains(active) &&
+        document.contains(active);
+      if (focusLeftContainer && !trap) return;
       if (previouslyFocused && document.contains(previouslyFocused)) previouslyFocused.focus();
     };
     // initialFocus is a ref object (stable identity); containerRef likewise.

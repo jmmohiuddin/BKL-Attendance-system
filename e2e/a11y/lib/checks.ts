@@ -37,6 +37,9 @@ export interface AxeIssue {
 export interface FocusStop {
   index: number;
   tag: string;
+  type: string | null;
+  /** Hidden behind an open NON-modal panel (role=dialog, aria-modal=false). */
+  coveredByNonModal: boolean;
   role: string | null;
   name: string;
   indicator: boolean;
@@ -49,6 +52,12 @@ export interface KeyboardResult {
   stops: FocusStop[];
   trappedAt: string | null;
   shiftTabReturns: boolean | null;
+  /**
+   * For a stop hidden behind a non-modal panel: Escape closed the panel and revealed the focused
+   * control without moving focus (the WCAG 2.4.11 'dismiss without moving focus' route). Null when
+   * no stop was covered.
+   */
+  escapeRevealsCovered: boolean | null;
 }
 
 export interface StructureResult {
@@ -57,7 +66,10 @@ export interface StructureResult {
   h1: number;
   headingOutline: string[];
   headingSkips: string[];
+  /** Interface text (outside <main>) in Bengali script without lang="bn": a 3.1.2 failure. */
   bengaliWithoutLangBn: string[];
+  /** Content in <main> (mostly user-entered names: 3.1.2 proper-name exception), advisory. */
+  bengaliContentWithoutLangBn: string[];
 }
 
 export interface ReflowResult {
@@ -109,9 +121,7 @@ function isKnown(screen: string, issue: AxeIssue, target: string): KnownDefect |
 }
 
 export async function runAxe(page: Page): Promise<AxeIssue[]> {
-  const result = await new AxeBuilder({ page })
-    .withTags([...WCAG_TAGS, 'best-practice'])
-    .analyze();
+  const result = await new AxeBuilder({ page }).withTags([...WCAG_TAGS, 'best-practice']).analyze();
   return result.violations.map((v) => ({
     rule: v.id,
     impact: v.impact ?? null,
@@ -126,7 +136,9 @@ export async function keyboardTraversal(page: Page, max = 120): Promise<Keyboard
   // Start from the top of the document: focus a temporary, non-tabbable element placed first in
   // <body> (a plain blur() keeps the browser's sequential-focus starting point where it was).
   await page.evaluate(() => {
-    document.querySelectorAll('[data-a11y-stop]').forEach((e) => e.removeAttribute('data-a11y-stop'));
+    document
+      .querySelectorAll('[data-a11y-stop]')
+      .forEach((e) => e.removeAttribute('data-a11y-stop'));
     const start = document.createElement('span');
     start.id = 'a11y-traversal-start';
     start.tabIndex = -1;
@@ -140,12 +152,16 @@ export async function keyboardTraversal(page: Page, max = 120): Promise<Keyboard
   let previous: number | null = null;
   for (let i = 0; i < max; i++) {
     await page.keyboard.press('Tab');
+    await page.evaluate(settleFocus);
     const stop = await page.evaluate(describeFocus, stops.length + 1);
     if (!stop) break; // focus left the document: the cycle is complete
     if (stops.length > 0 && stop.index === stops[0]!.index) break; // wrapped around
     if (stop.index === previous) {
       repeats += 1;
-      if (repeats >= 3) {
+      // Date/time inputs have several segments that each take a Tab stop.
+      const segments =
+        stop.tag === 'input' && /^(date|time|datetime-local|month|week)$/.test(stop.type ?? '');
+      if (repeats >= (segments ? 6 : 3)) {
         trappedAt = `${stop.tag}${stop.role ? `[role=${stop.role}]` : ''} "${stop.name}"`;
         break;
       }
@@ -167,7 +183,34 @@ export async function keyboardTraversal(page: Page, max = 120): Promise<Keyboard
       stops[0]!.index,
     );
   }
-  return { stops, trappedAt, shiftTabReturns };
+  let escapeRevealsCovered: boolean | null = null;
+  const covered = stops.find((x) => x.coveredByNonModal);
+  if (covered) {
+    const target = page.locator(`[data-a11y-stop="${covered.index}"]`);
+    await target.focus();
+    await page.keyboard.press('Escape');
+    await page.evaluate(settleFocus);
+    escapeRevealsCovered = await page.evaluate((index) => {
+      const el = document.querySelector(`[data-a11y-stop="${index}"]`);
+      if (!el || document.activeElement !== el) return false;
+      if (document.querySelector('[role="dialog"][aria-modal="false"]')) return false;
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+      return !!hit && (hit === el || el.contains(hit) || hit.contains(el));
+    }, covered.index);
+  }
+  return { stops, trappedAt, shiftTabReturns, escapeRevealsCovered };
+}
+
+/** Runs in the page: let focus-triggered transitions (e.g. the skip link sliding in) finish. */
+async function settleFocus(): Promise<void> {
+  const el = document.activeElement;
+  const running = el ? el.getAnimations() : [];
+  await Promise.race([
+    Promise.all(running.map((a) => a.finished.catch(() => undefined))),
+    new Promise((r) => setTimeout(r, 300)),
+  ]);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 }
 
 /** Runs in the page: describe document.activeElement (tags it with data-a11y-stop). */
@@ -189,7 +232,8 @@ function describeFocus(nextIndex: number): FocusStop | null {
   // A visually hidden native control (styled radio/checkbox) shows its ring on its label.
   const rect = el.getBoundingClientRect();
   if (!indicator && (rect.width <= 2 || rect.height <= 2)) {
-    const label = el.closest('label') ?? (el.id ? document.querySelector(`label[for="${el.id}"]`) : null);
+    const label =
+      el.closest('label') ?? (el.id ? document.querySelector(`label[for="${el.id}"]`) : null);
     if (label) {
       indicator = ring(label) || [...label.querySelectorAll('*')].some((c) => ring(c));
     }
@@ -200,18 +244,28 @@ function describeFocus(nextIndex: number): FocusStop | null {
   const vh = window.innerHeight;
   const inViewport = r.bottom > 0 && r.right > 0 && r.top < vh && r.left < vw;
   const inset = (a: number, b: number) => Math.min(4, Math.max(0, (b - a) / 4));
+  // Sample the part of the element inside the viewport: a tall focusable region (a tab panel)
+  // can have its centre and bottom off screen while its visible middle is perfectly usable.
+  const c = {
+    left: Math.max(r.left, 0),
+    top: Math.max(r.top, 0),
+    right: Math.min(r.right, vw),
+    bottom: Math.min(r.bottom, vh),
+  };
   const points: Array<[number, number]> = [
-    [(r.left + r.right) / 2, (r.top + r.bottom) / 2],
-    [r.left + inset(r.left, r.right), r.top + inset(r.top, r.bottom)],
-    [r.right - inset(r.left, r.right), r.top + inset(r.top, r.bottom)],
-    [r.left + inset(r.left, r.right), r.bottom - inset(r.top, r.bottom)],
-    [r.right - inset(r.left, r.right), r.bottom - inset(r.top, r.bottom)],
+    [(c.left + c.right) / 2, (c.top + c.bottom) / 2],
+    [c.left + inset(c.left, c.right), c.top + inset(c.top, c.bottom)],
+    [c.right - inset(c.left, c.right), c.top + inset(c.top, c.bottom)],
+    [c.left + inset(c.left, c.right), c.bottom - inset(c.top, c.bottom)],
+    [c.right - inset(c.left, c.right), c.bottom - inset(c.top, c.bottom)],
   ];
   let onTop = 0;
+  let coveredByNonModal = false;
   for (const [x, y] of points) {
     if (x < 0 || y < 0 || x >= vw || y >= vh) continue;
     const hit = document.elementFromPoint(x, y);
     if (hit && (hit === target || target.contains(hit) || hit.contains(target))) onTop += 1;
+    else if (hit?.closest('[role="dialog"][aria-modal="false"]')) coveredByNonModal = true;
   }
   const name = (
     el.getAttribute('aria-label') ??
@@ -225,6 +279,8 @@ function describeFocus(nextIndex: number): FocusStop | null {
   return {
     index: Number(id),
     tag: el.tagName.toLowerCase(),
+    type: el.getAttribute('type'),
+    coveredByNonModal: onTop === 0 && coveredByNonModal,
     role: el.getAttribute('role'),
     name,
     indicator,
@@ -259,6 +315,7 @@ export async function structure(page: Page): Promise<StructureResult> {
     }
     const bengali = /[ঀ-৿]/;
     const withoutLang: string[] = [];
+    const contentWithoutLang: string[] = [];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const text = n.textContent ?? '';
@@ -266,7 +323,10 @@ export async function structure(page: Page): Promise<StructureResult> {
       const host = n.parentElement;
       if (!host || !visible(host)) continue;
       const lang = host.closest('[lang]')?.getAttribute('lang') ?? '';
-      if (!lang.startsWith('bn')) withoutLang.push(`${host.tagName.toLowerCase()} "${text.trim().slice(0, 30)}"`);
+      if (lang.startsWith('bn') || lang === 'und') continue;
+      const entry = `${host.tagName.toLowerCase()} "${text.trim().slice(0, 30)}"`;
+      if (host.closest('main, [role="main"]')) contentWithoutLang.push(entry);
+      else withoutLang.push(entry);
     }
     return {
       htmlLang: document.documentElement.lang,
@@ -275,6 +335,7 @@ export async function structure(page: Page): Promise<StructureResult> {
       headingOutline: outline,
       headingSkips: skips,
       bengaliWithoutLangBn: [...new Set(withoutLang)].slice(0, 20),
+      bengaliContentWithoutLangBn: [...new Set(contentWithoutLang)].slice(0, 20),
     };
   });
 }
@@ -300,7 +361,13 @@ async function measureReflow(page: Page): Promise<Omit<ReflowResult, 'width' | '
       const label = `${bengali.test(text) ? '[bn] ' : ''}${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? `.${el.className.split(/\s+/)[0]}` : ''} "${text.slice(0, 40)}"`;
       const cs = getComputedStyle(el);
       if (cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) {
-        truncated.push(label);
+        // The full text is still offered when an ancestor (3 levels) names it in title/aria-label.
+        let available = false;
+        for (let a: Element | null = el, i = 0; a && i < 4; a = a.parentElement, i++) {
+          const full = `${a.getAttribute('title') ?? ''} ${a.getAttribute('aria-label') ?? ''}`;
+          if (full.includes(text)) available = true;
+        }
+        truncated.push(`${available ? '[full text in title/aria-label] ' : ''}${label}`);
         continue;
       }
       // Clipped by itself or by an ancestor that hides overflow (scroll containers are fine).
@@ -310,6 +377,11 @@ async function measureReflow(page: Page): Promise<Omit<ReflowResult, 'width' | '
         const hidesY = s.overflowY === 'hidden' || s.overflowY === 'clip';
         if (!hidesX && !hidesY) continue;
         const ar = a.getBoundingClientRect();
+        // Visually hidden for screen readers only (1x1 clip box): not a visual clipping defect.
+        if (ar.width <= 1 || ar.height <= 1) {
+          clipped.push('__sr_only__');
+          break;
+        }
         const outX = hidesX && (rect.right > ar.right + 1 || rect.left < ar.left - 1);
         const outY = hidesY && (rect.bottom > ar.bottom + 1 || rect.top < ar.top - 1);
         const selfX = a === el && hidesX && el.scrollWidth > el.clientWidth + 1;
@@ -322,7 +394,7 @@ async function measureReflow(page: Page): Promise<Omit<ReflowResult, 'width' | '
     }
     return {
       horizontalOverflowPx: Math.max(0, doc.scrollWidth - doc.clientWidth),
-      clipped: clipped.slice(0, 30),
+      clipped: clipped.filter((c) => c !== '__sr_only__').slice(0, 30),
       truncated: truncated.slice(0, 30),
     };
   });
@@ -437,11 +509,7 @@ export async function auditTransient(
     reflow: [{ ...vp, ...flow }],
   };
   await record(testInfo, findings);
-  assertConformant(
-    findings,
-    { screen: opts.screen, lang: opts.lang, requireH1: false },
-    testInfo,
-  );
+  assertConformant(findings, { screen: opts.screen, lang: opts.lang, requireH1: false }, testInfo);
   return findings;
 }
 
@@ -454,11 +522,7 @@ async function record(testInfo: TestInfo, findings: ScreenFindings): Promise<voi
 }
 
 /** Soft assertions: every failed check is reported, the test fails if any failed. */
-export function assertConformant(
-  f: ScreenFindings,
-  opts: AuditOptions,
-  testInfo: TestInfo,
-): void {
+export function assertConformant(f: ScreenFindings, opts: AuditOptions, testInfo: TestInfo): void {
   const where = `${f.screen} [${f.lang}]`;
   const unexpected: string[] = [];
   for (const issue of f.axe.filter((i) => i.wcag)) {
@@ -493,7 +557,11 @@ export function assertConformant(
     const vp = `${r.width}x${r.height}`;
     expect.soft(r.horizontalOverflowPx, `${where} @${vp}: horizontal scroll (1.4.10)`).toBe(0);
     expect.soft(r.clipped, `${where} @${vp}: clipped text (1.4.4, NFR-086)`).toEqual([]);
-    expect.soft(r.truncated, `${where} @${vp}: truncated labels (LOC-03)`).toEqual([]);
+    // LOC-03: nothing truncated at desktop width; at 200%/400% zoom an ellipsis is accepted only
+    // when the full text is still exposed (title / accessible name).
+    const badTruncation =
+      r.width >= 1280 ? r.truncated : r.truncated.filter((t) => !t.startsWith('[full text'));
+    expect.soft(badTruncation, `${where} @${vp}: truncated labels (LOC-03)`).toEqual([]);
   }
   if (f.keyboard) {
     const k = f.keyboard;
@@ -508,6 +576,7 @@ export function assertConformant(
       .soft(
         k.stops
           .filter((s) => !s.inViewport || s.visibleShare === 0)
+          .filter((s) => !(s.coveredByNonModal && k.escapeRevealsCovered === true))
           .map((s) => `${s.tag} "${s.name}"`),
         `${where}: focused element entirely hidden (2.4.11, TC-ACC-003)`,
       )
