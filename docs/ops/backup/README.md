@@ -9,16 +9,20 @@ units, or inside the backup container in compose (`infra/backup/Dockerfile`, sch
 
 ## What is backed up, when, and where
 
-| Layer                  | Tool                                                                         | Schedule (Asia/Dhaka)                                         | Protects against                                                     | Retention                                                 |
-| ---------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------- |
-| Continuous WAL archive | `archive_command = bkl-wal-archive.sh %p %f` (gzip + age)                    | every segment, at least every 5 min (`archive_timeout = 300`) | loss of the server; enables PITR to any second (RPO 15 min, NFR-033) | as long as the oldest kept base backup                    |
-| Weekly base backup     | `bkl-backup-basebackup.sh` (`pg_basebackup` + `pg_verifybackup`, tar.gz.age) | Sunday 03:30                                                  | starting point for PITR (RB-B)                                       | 12 weekly                                                 |
-| Nightly logical dump   | `bkl-backup-dump.sh` (`pg_dump -Fc` on an exported snapshot + roles, age)    | 02:30 daily                                                   | logical mistakes, single-table recovery, move to another provider    | 35 daily / 12 weekly / 12 monthly (GFS, NFR-041 proposal) |
-| Monthly isolated copy  | `bkl-backup-isolated-copy.sh`                                                | first Sunday 05:00                                            | ransomware or deletion with production credentials (NFR-040)         | object-lock COMPLIANCE 400 days, or offline drive         |
-| Weekly restore check   | `bkl-backup-verify.sh` (RB-A)                                                | Monday 04:15                                                  | silent backup corruption (NFR-042)                                   | results log kept for the service report                   |
+| Layer                  | Tool                                                                         | Schedule (Asia/Dhaka)                                         | Protects against                                                     | Retention                                                            |
+| ---------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Continuous WAL archive | `archive_command = bkl-wal-archive.sh %p %f` (gzip + age)                    | every segment, at least every 5 min (`archive_timeout = 300`) | loss of the server; enables PITR to any second (RPO 15 min, NFR-033) | pruned to the oldest kept base backup (`--kind base`)                |
+| Weekly base backup     | `bkl-backup-basebackup.sh` (`pg_basebackup` + `pg_verifybackup`, tar.gz.age) | Sunday 03:30                                                  | starting point for PITR (RB-B)                                       | 5 weekly (systemd unit; PITR window >= 4 weeks, OPS-008 asks 7 days) |
+| Nightly logical dump   | `bkl-backup-dump.sh` (`pg_dump -Fc` on an exported snapshot + roles, age)    | 02:30 daily                                                   | logical mistakes, single-table recovery, move to another provider    | 35 daily / 12 weekly / 12 monthly (GFS, NFR-041 proposal)            |
+| Monthly isolated copy  | `bkl-backup-isolated-copy.sh`                                                | first Sunday 05:00                                            | ransomware or deletion with production credentials (NFR-040)         | object-lock COMPLIANCE 400 days, or offline drive                    |
+| Weekly restore check   | `bkl-backup-verify.sh` (RB-A)                                                | Monday 04:15                                                  | silent backup corruption (NFR-042)                                   | results log kept for the service report                              |
 
 Every job:
 
+- reports ANY failure, whether a command failed or the script refused to continue: `/fail` heartbeat ping
+  and `bkl_backup_last_status{kind} 0` (one EXIT handler in `lib/common.sh`; tested by
+  `infra/backup/tests/test-job-status.sh`)
+- in production, refuses to run without `BACKUP_REMOTE` (NFR-039), which is reported as a failed backup
 - runs outside center hours (OPS-005)
 - takes a lock, so two jobs of the same kind never overlap
 - pings the dead man's switch (`BACKUP_HEARTBEAT_URL`, `/start` and `/fail`)
@@ -94,7 +98,10 @@ Run `bkl-backup-retention.sh --kind dumps|base [--dry-run]` after each dump.
   each of the last N months. The union is kept. The defaults are 35/12/12 (NFR-041 proposal).
 - It deletes the manifest **first**, so a half-deleted set is never treated as complete.
 - It ignores incomplete sets (no manifest).
-- The selection logic is tested by `infra/backup/tests/test-retention.sh` (14 cases).
+- With `--kind base` it also deletes archived WAL older than the start WAL of the oldest base backup
+  still kept (same rule as `pg_archivecleanup`; timeline `.history` files are kept). Without this the WAL
+  archive would grow until the backup disk is full.
+- The selection logic is tested by `infra/backup/tests/test-retention.sh` (20 cases).
 
 ## Monitoring
 
@@ -120,7 +127,10 @@ Prometheus itself is down.
 2. Common causes:
    - the recipients file is missing or unreadable for the postgres user
    - the archive disk is full
-   - an off-site upload failed (the archive script keeps the local copy and fails only on local errors)
+   - an off-site upload failed. The archive script writes the local copy first, then uploads; a failed
+     upload fails the archive command, so PostgreSQL keeps the segment and retries (the retry finds the
+     identical local copy and only repeats the upload). An off-site outage therefore pages through
+     BklWalArchiveFailing instead of silently breaking the off-site RPO.
 3. `bkl-wal-archive.sh` refuses to overwrite an existing segment with different content. That message
    means that two servers archive into the same directory: stop the second one.
 4. While archiving fails, `pg_wal` grows. Watch BklDiskUsageHigh and fix the cause before the disk fills.

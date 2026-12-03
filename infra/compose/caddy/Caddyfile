@@ -1,6 +1,14 @@
 # Staging/production edge proxy (SEC-021, NFR-045, OPS-014): automatic ACME certificates with
 # renewal (Caddy renews ~30 days before expiry; the synthetic check alerts at 14 days), TLS 1.2+
-# only, HSTS, HTTP->HTTPS redirect. The API sets its own security headers (CSP etc.).
+# only, HSTS, HTTP->HTTPS redirect.
+#
+# Routing:
+#   /api/*, /health, /ready  -> the API (sets its own security headers, CSP included)
+#   everything else          -> the built web app (station PWA + staff app) from the web-assets volume,
+#                               filled from the SAME release image by the one-shot web-assets service,
+#                               with the single-page fallback to /index.html. The API does not serve
+#                               the web build itself, so without this the station and staff apps
+#                               would not load (WP-I2 "one image: API + web assets").
 {
 	email {$ACME_EMAIL}
 	servers {
@@ -17,17 +25,52 @@
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		-Server
 	}
-	# Server-sent events (live presence) must not be buffered.
-	@sse path_regexp sse ^/api/v1/centers/[^/]+/stream$
-	reverse_proxy @sse api:3000 {
-		flush_interval -1
-	}
-	reverse_proxy api:3000 {
-		health_uri /health
-		health_interval 15s
-	}
 	log {
 		output stdout
 		format json
+	}
+
+	# Server-sent events (live presence) must not be buffered.
+	@sse path_regexp sse ^/api/v1/centers/[^/]+/stream$
+	handle @sse {
+		reverse_proxy api:3000 {
+			flush_interval -1
+		}
+	}
+
+	@backend path /api/* /health /ready
+	handle @backend {
+		reverse_proxy api:3000 {
+			health_uri /health
+			health_interval 15s
+		}
+	}
+
+	# Source maps stay inside the image (debugging), they are not published.
+	@sourcemaps path *.map
+	handle @sourcemaps {
+		respond 404
+	}
+
+	handle {
+		root * /srv/web
+		# Content-hashed bundles never change: cache for a year. Everything else (index.html, the
+		# station service worker and manifest, single-page routes) is revalidated on every load so a
+		# release reaches stations without center action (NFR-092).
+		@immutable path /assets/* /workbox-*.js
+		header @immutable Cache-Control "public, max-age=31536000, immutable"
+		@revalidate not path /assets/* /workbox-*.js
+		header @revalidate Cache-Control "no-cache"
+		# Same policy as the API's helmet configuration (apps/api/src/core/http/security.ts), plus the
+		# station service worker and web manifest.
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
+			X-Content-Type-Options "nosniff"
+			X-Frame-Options "DENY"
+			Referrer-Policy "no-referrer"
+			Cross-Origin-Opener-Policy "same-origin"
+		}
+		try_files {path} /index.html
+		file_server
 	}
 }

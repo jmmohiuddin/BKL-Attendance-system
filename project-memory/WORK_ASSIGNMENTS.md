@@ -32,11 +32,11 @@ Rules for every WP (from INTEGRATION_CONTRACTS.md and ARCHITECTURE_DECISIONS.md)
 | WP-C7 | C | Student import with dry run, row-level errors and reversible batches | Backend Engineer (import) | 2 | Done (wave 1) | 5 | 3 | WP-C5, WP-C6 |
 | WP-C8 | C | Devices: enrolment, heartbeat, roster, readiness, silence and unsent alerts | Backend Engineer (devices) | 1 | Done (wave 2); TC-HW-013 / TC-E2E-001 on real hardware need the HIL bench and staging; FR-079 push lag up to 30 s after the 60 s read-time threshold (interpretation of TC-FR-010) | 14 | 12 | WP-F1, WP-C6 |
 | WP-C9 | C | Live presence: Today API, present list, activity feed, attention queue, SSE stream | Backend Engineer (live) | 2 | Partial (wave 2): NFR-006 / UX-012 5 s p95 push latency not measured (TC-PERF-004 needs the performance environment); staff Today UI is WP-D4 | 9 | 7 | WP-C2, WP-C8 |
-| WP-C10 | C | Corrections: manual entries, convert repeat, void/replace/move, authority and approvals | Backend Engineer (corrections) | 2 | Planned | 18 | 12 | WP-C2, WP-F1 |
-| WP-C11 | C | Reporting periods, changed-after-reporting and paper fallback back-entry | Backend Engineer (corrections) | 3 | Planned | 5 | 3 | WP-C10 |
-| WP-C12 | C | Audit viewer and tamper evidence (hash chain, daily digest) | Backend Engineer (audit) | 2 | Planned | 7 | 7 | WP-F1 |
-| WP-C13 | C | History, search and daily reports (Daily Register, Unresolved, Corrections Log, Rejected Scans) | Backend Engineer (reporting) | 3 | Planned | 11 | 9 | WP-C2, WP-C10 |
-| WP-C14 | C | Monthly student summary, attendance-summaries API and safe exports | Backend Engineer (reporting) | 3 | Planned | 9 | 7 | WP-C13 |
+| WP-C10 | C | Corrections: manual entries, convert repeat, void/replace/move, authority and approvals | Backend Engineer (corrections) | 2 | Done (wave 3): API complete; correction/history web screens are WP-D work | 18 | 12 | WP-C2, WP-F1 |
+| WP-C11 | C | Reporting periods, changed-after-reporting and paper fallback back-entry | Backend Engineer (corrections) | 3 | Done (wave 3): API complete; paper back-entry and period screens are WP-D work | 5 | 3 | WP-C10 |
+| WP-C12 | C | Audit viewer and tamper evidence (hash chain, daily digest) | Backend Engineer (audit) | 2 | Partial (wave 3): FR-103/SEC-029 off-system digest copy is a log line only (no object-store/email target configured); audit viewer UI not built | 7 | 7 | WP-F1 |
+| WP-C13 | C | History, search and daily reports (Daily Register, Unresolved, Corrections Log, Rejected Scans) | Backend Engineer (reporting) | 3 | Done (wave 3): API complete; TC-BK-007/TC-E2E-008 need staging; FR-091 (P2) deferred | 11 | 9 | WP-C2, WP-C10 |
+| WP-C14 | C | Monthly student summary, attendance-summaries API and safe exports | Backend Engineer (reporting) | 3 | Done (wave 3): API complete; print view is a web screen (WP-D); TC-BK-007/TC-E2E-008 need staging | 9 | 7 | WP-C13 |
 | WP-C15 | C | Privacy operations: data-subject requests, anonymisation, retention jobs, consent gate | Backend Engineer (privacy) | 3 | Planned | 8 | 8 | WP-C5, WP-C12 |
 | WP-C16 | C | Ops module: health, readiness, metrics and fleet view | Backend Engineer (ops) | 3 | Planned | 3 | 3 | WP-C8 |
 | WP-F3 | D | Web foundation: router, shell, API client, i18n hook, UI kit and design tokens | Frontend Platform Engineer | 0 (foundation) | Done (foundation wave) | 12 | 9 | - |
@@ -541,7 +541,7 @@ Reading list:
 |---|---|
 | Owner role | Backend Engineer (corrections) |
 | Group lead | LEAD-C (Head of Backend Engineering) |
-| Wave / status | 2 / Planned |
+| Wave / status | 2 / Done (wave 3): API complete; correction/history web screens are WP-D work |
 | Primary requirements | FR-045, FR-046, FR-047, FR-048, FR-049, FR-050, FR-053, FR-101, BR-ATT-021, BR-ATT-022, BR-ATT-023, BR-ATT-024, BR-ATT-025, BR-ATT-026, DATA-008, NFR-028, NFR-055, NFR-076 |
 | Deferred among them | - |
 | Supporting requirements | FR-052, BR-ATT-028 |
@@ -568,7 +568,7 @@ Reading list:
 |---|---|
 | Owner role | Backend Engineer (corrections) |
 | Group lead | LEAD-C (Head of Backend Engineering) |
-| Wave / status | 3 / Planned |
+| Wave / status | 3 / Done (wave 3): API complete; paper back-entry and period screens are WP-D work |
 | Primary requirements | FR-051, FR-090, FR-105, BR-ATT-027, OPS-016 |
 | Deferred among them | - |
 | Supporting requirements | FR-050 |
@@ -594,7 +594,7 @@ Reading list:
 |---|---|
 | Owner role | Backend Engineer (audit) |
 | Group lead | LEAD-C (Head of Backend Engineering) |
-| Wave / status | 2 / Planned |
+| Wave / status | 2 / Partial (wave 3): FR-103/SEC-029 off-system digest copy is a log line only (no object-store/email target configured); audit viewer UI not built |
 | Primary requirements | FR-103, FR-104, DATA-009, NFR-050, SEC-015, SEC-029, BR-ATT-028 |
 | Deferred among them | - |
 | Supporting requirements | FR-102 |
@@ -620,7 +620,7 @@ Reading list:
 |---|---|
 | Owner role | Backend Engineer (reporting) |
 | Group lead | LEAD-C (Head of Backend Engineering) |
-| Wave / status | 3 / Planned |
+| Wave / status | 3 / Done (wave 3): API complete; TC-BK-007/TC-E2E-008 need staging; FR-091 (P2) deferred |
 | Primary requirements | FR-041, FR-042, FR-043, FR-044, FR-084, FR-085, FR-086, FR-087, FR-091, NFR-008, UX-013 |
 | Deferred among them | FR-091 |
 | Supporting requirements | BR-ATT-012, BR-ATT-036 |
@@ -647,7 +647,7 @@ Reading list:
 |---|---|
 | Owner role | Backend Engineer (reporting) |
 | Group lead | LEAD-C (Head of Backend Engineering) |
-| Wave / status | 3 / Planned |
+| Wave / status | 3 / Done (wave 3): API complete; print view is a web screen (WP-D); TC-BK-007/TC-E2E-008 need staging |
 | Primary requirements | FR-088, FR-089, FR-115, API-019, API-020, DATA-021, DATA-024, NFR-009, SEC-009 |
 | Deferred among them | - |
 | Supporting requirements | BR-ATT-036, API-015 |

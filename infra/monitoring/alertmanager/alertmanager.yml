@@ -1,7 +1,10 @@
 # Alertmanager routing (WP-I3 / WP-H5; DOC-024 §8-§9, NFR-101, NFR-102).
 #   page    -> on-call phone (webhook to the chosen push/SMS service) INSIDE center hours, plus the ops channel; outside
-#              center hours it is held as a ticket for the next morning, except security and
-#              database/backup pages, which always page (SEC-028, NFR-043).
+#              center hours it is held as a ticket for the next morning (OPS-006 "page only on
+#              symptoms inside center hours"), except security pages, which always page (SEC-028,
+#              SEC-044: a personal-data incident has a 24-hour notification clock). Database and
+#              backup failures outside hours reach the ticket queue at once (NFR-038 alert within
+#              1 h) and are fixed the same day (OPS-010); inside hours they page.
 #   ticket  -> ops ticket mailbox / channel, same business day.
 #   notify  -> security reviewer channel (informational, reviewed the same day).
 #   digest  -> daily digest mailbox (grouped for 24 hours).
@@ -36,12 +39,12 @@ route:
   group_interval: 5m
   repeat_interval: 4h
   routes:
-    # Security and data-protection pages always wake someone (incident playbook, SEC-028/SEC-044).
-    - matchers: ['severity="page"', 'service=~"security|database|backup"']
+    # Security pages always wake someone (incident playbook, SEC-028/SEC-044).
+    - matchers: ['severity="page"', 'service="security"']
       receiver: oncall-page
       repeat_interval: 30m
       continue: true
-    - matchers: ['severity="page"', 'service=~"security|database|backup"']
+    - matchers: ['severity="page"', 'service="security"']
       receiver: ops-ticket
     # Other pages: phone inside center hours; held as a ticket outside them.
     - matchers: ['severity="page"']

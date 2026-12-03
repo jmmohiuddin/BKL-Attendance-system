@@ -222,7 +222,7 @@ WORK_PACKAGES: List[WorkPackage] = [
          "Freshness Live/Delayed/Stale/Offline correct under throttling (NFR-021)",
          "Attention queue covers unknown codes, ignored repeats, long stays, incomplete, unsent, silence, assistance"]),
     WorkPackage(
-        "WP-C10", "C", "Corrections: manual entries, convert repeat, void/replace/move, authority and approvals", "Backend Engineer (corrections)", "2", "Planned",
+        "WP-C10", "C", "Corrections: manual entries, convert repeat, void/replace/move, authority and approvals", "Backend Engineer (corrections)", "2", "Done (wave 3): API complete; correction/history web screens are WP-D work",
         ids(R("FR", 45, 50), "FR-053", "FR-101", R("BR-ATT", 21, 26), "DATA-008", "NFR-028", "NFR-055", "NFR-076"),
         ids("FR-052", "BR-ATT-028"), ["corrections"], ["corrections", "history"], ["apps/api/src/modules/corrections/"], ["WP-C2", "WP-F1"],
         ["DOC-005", "DOC-017", "DOC-006", "DOC-015", "DOC-027"],
@@ -230,19 +230,19 @@ WORK_PACKAGES: List[WorkPackage] = [
          "Authority matrix by role and record age (DEC-021) with different-person approval; single-staff self-approval flagged",
          "Optimistic locking conflict on concurrent edits (409)"]),
     WorkPackage(
-        "WP-C11", "C", "Reporting periods, changed-after-reporting and paper fallback back-entry", "Backend Engineer (corrections)", "3", "Planned",
+        "WP-C11", "C", "Reporting periods, changed-after-reporting and paper fallback back-entry", "Backend Engineer (corrections)", "3", "Done (wave 3): API complete; paper back-entry and period screens are WP-D work",
         ids("FR-051", "FR-090", "FR-105", "BR-ATT-027", "OPS-016"), ids("FR-050"), ["corrections", "reporting"], ["corrections", "reports"],
         ["apps/api/src/modules/corrections/ (periods.*, paper.*)"], ["WP-C10"], ["DOC-005", "DOC-019", "DOC-026", "DOC-027"],
         ["Manual month lock; later corrections need approval and appear on the changed-after-reporting report",
          "Paper back-entry checks for existing records and never silently creates a second record"]),
     WorkPackage(
-        "WP-C12", "C", "Audit viewer and tamper evidence (hash chain, daily digest)", "Backend Engineer (audit)", "2", "Planned",
+        "WP-C12", "C", "Audit viewer and tamper evidence (hash chain, daily digest)", "Backend Engineer (audit)", "2", "Partial (wave 3): FR-103/SEC-029 off-system digest copy is a log line only (no object-store/email target configured); audit viewer UI not built",
         ids("FR-103", "FR-104", "DATA-009", "NFR-050", "SEC-015", "SEC-029", "BR-ATT-028"), ids("FR-102"), ["audit"], ["audit"],
         ["apps/api/src/modules/audit/"], ["WP-F1"], ["DOC-017", "DOC-013", "DOC-014", "DOC-045"],
         ["Hash chain verifies; daily digest stored off-database; gap/tamper detected in tests",
          "Center Lead sees own center; Auditor all, read-only, may export only the audit log"]),
     WorkPackage(
-        "WP-C13", "C", "History, search and daily reports (Daily Register, Unresolved, Corrections Log, Rejected Scans)", "Backend Engineer (reporting)", "3", "Planned",
+        "WP-C13", "C", "History, search and daily reports (Daily Register, Unresolved, Corrections Log, Rejected Scans)", "Backend Engineer (reporting)", "3", "Done (wave 3): API complete; TC-BK-007/TC-E2E-008 need staging; FR-091 (P2) deferred",
         ids("FR-041", R("FR", 42, 44), R("FR", 84, 87), "FR-091", "NFR-008", "UX-013"), ids("BR-ATT-012", "BR-ATT-036"), ["reporting", "attendance"], ["history", "reports"],
         ["apps/api/src/modules/reporting/ (reports.*, history.*)"], ["WP-C2", "WP-C10"], ["DOC-019", "DOC-005", "DOC-009", "DOC-015"],
         ["Visits and unique students shown separately; status and source per visit",
@@ -250,7 +250,7 @@ WORK_PACKAGES: List[WorkPackage] = [
          "FR-091 HQ aggregate view is P2 - not built (deferred)"],
         "FR-091 is phase P2 (deferred)."),
     WorkPackage(
-        "WP-C14", "C", "Monthly student summary, attendance-summaries API and safe exports", "Backend Engineer (reporting)", "3", "Planned",
+        "WP-C14", "C", "Monthly student summary, attendance-summaries API and safe exports", "Backend Engineer (reporting)", "3", "Done (wave 3): API complete; print view is a web screen (WP-D); TC-BK-007/TC-E2E-008 need staging",
         ids("FR-088", "FR-089", "FR-115", "API-019", "API-020", "DATA-021", "DATA-024", "NFR-009", "SEC-009"), ids("BR-ATT-036", "API-015"), ["reporting"], ["reports"],
         ["apps/api/src/modules/reporting/ (monthly.*, exports.*)"], ["WP-C13"], ["DOC-019", "DOC-015", "DOC-014", "DOC-052"],
         ["Monthly summary: attended days, sessions, total time from Closed sessions, unresolved, 'Provisional' flag, revision",

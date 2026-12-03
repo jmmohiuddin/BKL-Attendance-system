@@ -69,7 +69,7 @@ describe('student list (W12, FR-057, UX-013)', () => {
     );
   });
 
-  it('TC-SEC-017 hides add and code actions from staff without the permissions (FR-072)', async () => {
+  it('TC-SEC-001 hides add and code actions from staff without the permissions (FR-072)', async () => {
     signIn(meFor(['center_staff']), {
       'GET /api/v1/programs': () => jsonResponse(programs),
       'GET /api/v1/students': () => jsonResponse({ items: [student()], next_cursor: null }),
@@ -190,7 +190,7 @@ describe('student detail (W13, FR-059, FR-053)', () => {
     });
   });
 
-  it('TC-STU-004 shows the conflict dialog when someone else saved first (FR-053)', async () => {
+  it('TC-STU-003 FR-053 shows the conflict dialog when someone else saved first (FR-053)', async () => {
     const user = userEvent.setup();
     signIn(
       meFor(['center_lead']),
@@ -254,7 +254,7 @@ describe('student detail (W13, FR-059, FR-053)', () => {
     });
   });
 
-  it('TC-UNK-003 shows a not-found state for a student outside the user scope (404)', async () => {
+  it('TC-SEC-001 FR-072 shows a not-found state for a student outside the user scope (404)', async () => {
     signIn(meFor(['center_staff']), {
       'GET /api/v1/programs': () => jsonResponse(programs),
       [`GET /api/v1/students/${S1}`]: () => problemResponse('not-found', 404),
@@ -263,7 +263,7 @@ describe('student detail (W13, FR-059, FR-053)', () => {
     expect(await screen.findByText('Student not found')).toBeInTheDocument();
   });
 
-  it('TC-UNK-003 moving from a visible student to an out-of-scope one never keeps the first on screen', async () => {
+  it('TC-SEC-001 FR-072 moving from a visible student to an out-of-scope one never keeps the first on screen', async () => {
     signIn(meFor(['center_staff']), {
       'GET /api/v1/programs': () => jsonResponse(programs),
       [`GET /api/v1/students/${S1}`]: () => jsonResponse(studentDetail()),
@@ -321,7 +321,11 @@ describe('student detail (W13, FR-059, FR-053)', () => {
           problemResponse('conflict', 409, {
             code: 'credential_value_in_use',
             errors: [
-              { path: 'value', code: 'credential_value_in_use', message: 'This code is already used' },
+              {
+                path: 'value',
+                code: 'credential_value_in_use',
+                message: 'This code is already used',
+              },
             ],
           }),
       }),
@@ -347,10 +351,13 @@ describe('student detail (W13, FR-059, FR-053)', () => {
     await waitFor(() => expect(router.state.location.search).toBe('?q=Ayesha'));
   });
 
-  it('TC-STU-002 "save and link a code" opens the link dialog once and clears the request', async () => {
-    signIn(meFor(['center_lead']), detailHandlers({
-      [`GET /api/v1/students/${S1}/credentials`]: () => jsonResponse({ items: [] }),
-    }));
+  it('TC-E2E-009 FR-064 UX-023 "save and link a code" opens the link dialog once and clears the request', async () => {
+    signIn(
+      meFor(['center_lead']),
+      detailHandlers({
+        [`GET /api/v1/students/${S1}/credentials`]: () => jsonResponse({ items: [] }),
+      }),
+    );
     const router = createMemoryRouter(routes, {
       initialEntries: [{ pathname: `/staff/students/${S1}`, state: { linkCode: true } }],
     });
@@ -400,5 +407,54 @@ describe('student detail (W13, FR-059, FR-053)', () => {
     expect(
       within(panel).getByRole('checkbox', { name: 'I checked: this is a different child' }),
     ).not.toBeChecked();
+  });
+
+  it('TC-CRD-002 FR-066 FR-068 replaces a lost code with a generated one shown once', async () => {
+    const user = userEvent.setup();
+    const linked = credential({
+      assignments: [
+        {
+          assignment_id: '0190a000-0000-7000-8000-000000000451',
+          student_id: S1,
+          center_id: C1,
+          valid_from: '2026-11-01T04:00:00.000Z',
+          valid_to: null,
+          reason: null,
+        },
+      ],
+    });
+    const issued = credential({
+      credential_id: '0190a000-0000-7000-8000-000000000402',
+      value_masked: '•••XYZ',
+      value: 'K7QF-2M9P-XYZ',
+      assignments: linked.assignments,
+    });
+    const m = signIn(
+      meFor(['center_lead']),
+      detailHandlers({
+        [`GET /api/v1/students/${S1}/credentials`]: () => jsonResponse({ items: [linked] }),
+        [`POST /api/v1/credentials/${linked.credential_id}/replacement`]: () =>
+          jsonResponse({ revoked: { ...linked, status: 'revoked' }, issued }),
+      }),
+    );
+    renderAt(`/staff/students/${S1}`);
+    await user.click(await screen.findByRole('button', { name: 'Replace' }));
+    const dialog = await screen.findByRole('dialog', { name: /^Replace code/ });
+    await user.click(within(dialog).getByRole('button', { name: 'Replace' }));
+    expect(
+      callsTo(m.calls, 'POST', `/credentials/${linked.credential_id}/replacement`),
+    ).toHaveLength(0);
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: /^Reason/ }), 'lost');
+    await user.click(within(dialog).getByRole('radio', { name: 'Make a new code for a card' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Replace' }));
+    const shown = await screen.findByRole('dialog', { name: 'New code' });
+    expect(within(shown).getByText('K7QF-2M9P-XYZ')).toBeInTheDocument();
+    expect(
+      callsTo(m.calls, 'POST', `/credentials/${linked.credential_id}/replacement`)[0]!.body,
+    ).toEqual({
+      version: 1,
+      reason: 'lost',
+      generate: true,
+    });
   });
 });

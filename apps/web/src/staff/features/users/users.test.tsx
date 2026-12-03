@@ -20,7 +20,7 @@ afterEach(teardownHarness);
 const ASSIGNMENT = '0190a000-0000-7000-8000-000000000701';
 
 describe('users and roles (W-S10, FR-071..FR-076)', () => {
-  it('TC-STF-005 creates a personal account with a center role and dates', async () => {
+  it('TC-FR-008 FR-071 FR-072 creates a personal account with a center role and dates', async () => {
     const user = userEvent.setup();
     const m = signIn(meFor(['hq_admin']), {
       'GET /api/v1/users': () => jsonResponse({ items: [staffUser()], next_cursor: null }),
@@ -59,7 +59,7 @@ describe('users and roles (W-S10, FR-071..FR-076)', () => {
     expect(await screen.findByRole('dialog', { name: 'Nasrin Akter' })).toBeInTheDocument();
   });
 
-  it('TC-FR-072 ends a role and resets two-step sign-in with reason and version', async () => {
+  it('TC-SEC-001 TC-STF-007 FR-072 FR-073 ends a role and resets two-step sign-in with reason and version', async () => {
     const user = userEvent.setup();
     const m = signIn(meFor(['hq_admin']), {
       'GET /api/v1/users': () => jsonResponse({ items: [staffUser()], next_cursor: null }),
@@ -202,7 +202,7 @@ describe('review fixes (WP-D8 reviewer)', () => {
     expect(await screen.findByRole('button', { name: 'End access of tech1' })).toBeInTheDocument();
   });
 
-  it('TC-STF-005 FR-076 first password needs 15 characters when the first role does not require two-step sign-in', async () => {
+  it('TC-SEC-008 FR-076 first password needs 15 characters when the first role does not require two-step sign-in', async () => {
     const user = userEvent.setup();
     const m = signIn(meFor(['hq_admin']), {
       'GET /api/v1/users': () => jsonResponse({ items: [staffUser()], next_cursor: null }),
@@ -216,7 +216,10 @@ describe('review fixes (WP-D8 reviewer)', () => {
     await user.type(within(panel).getByRole('textbox', { name: /^Sign-in name/ }), 'rahim');
     await user.type(within(panel).getByRole('textbox', { name: /^Name/ }), 'Rahim Mia');
     await user.type(within(panel).getByLabelText(/^First password/), 'ten chars!');
-    await user.selectOptions(within(panel).getByRole('combobox', { name: /^Role/ }), 'center_staff');
+    await user.selectOptions(
+      within(panel).getByRole('combobox', { name: /^Role/ }),
+      'center_staff',
+    );
     await user.selectOptions(within(panel).getByRole('combobox', { name: /^Center/ }), C1);
     await user.click(within(panel).getByRole('button', { name: 'Create account' }));
     expect(within(panel).getByText('Use 15 to 128 characters.')).toBeInTheDocument();
@@ -227,5 +230,31 @@ describe('review fixes (WP-D8 reviewer)', () => {
     await user.selectOptions(within(panel).getByRole('combobox', { name: /^Center/ }), C1);
     await user.click(within(panel).getByRole('button', { name: 'Create account' }));
     await waitFor(() => expect(callsTo(m.calls, 'POST', '/users')).toHaveLength(1));
+  });
+
+  it('TC-E2E-010 TC-SEC-007 FR-075 deactivates an account with a reason and the version', async () => {
+    const user = userEvent.setup();
+    const m = signIn(meFor(['hq_admin']), {
+      'GET /api/v1/users': () => jsonResponse({ items: [staffUser()], next_cursor: null }),
+      'GET /api/v1/break-glass': () => jsonResponse({ items: [], next_cursor: null }),
+      [`GET /api/v1/users/${USER}`]: () => jsonResponse(staffUser()),
+      [`PATCH /api/v1/users/${USER}`]: () =>
+        jsonResponse(staffUser({ status: 'deactivated', version: 5 })),
+    });
+    renderAt('/staff/users');
+    await user.click(await screen.findByRole('button', { name: 'Karim Uddin' }));
+    const panel = await screen.findByRole('dialog', { name: 'Karim Uddin' });
+    await user.click(await within(panel).findByRole('button', { name: 'Deactivate' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Deactivate Karim Uddin?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
+    expect(callsTo(m.calls, 'PATCH', `/users/${USER}`)).toHaveLength(0);
+    await user.type(within(dialog).getByRole('textbox', { name: /^Reason/ }), 'Left BKL');
+    await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
+    await waitFor(() => expect(callsTo(m.calls, 'PATCH', `/users/${USER}`)).toHaveLength(1));
+    expect(callsTo(m.calls, 'PATCH', `/users/${USER}`)[0]!.body).toEqual({
+      version: 4,
+      status: 'deactivated',
+      reason: 'Left BKL',
+    });
   });
 });

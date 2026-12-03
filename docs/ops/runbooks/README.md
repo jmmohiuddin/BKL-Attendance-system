@@ -50,11 +50,11 @@ Releases happen outside center hours only (OPS-005; [maintenance windows](../mai
 1. Check that the release candidate passed CI on its tag (`.github/workflows/release.yml`). This covers
    lint, typecheck, unit and integration tests, OpenAPI drift, E2E, dependency audit, SBOM and the image
    scan. Check that staging ran the same image for the soak period.
-2. Take an on-demand backup: `docker compose exec backup bkl-backup-dump.sh`. Note the manifest name in the
+2. Take an on-demand backup: `docker compose -f docker-compose.staging.yml exec backup bkl-backup-dump.sh`. Note the manifest name in the
    release log.
 3. Approve the `production` environment deployment in GitHub Actions. The workflow records the approver.
 4. Deploy the image: `BKL_IMAGE=ghcr.io/<org>/bkl-attendance:<version> docker compose -f
-docker-compose.staging.yml up -d migrate api`. Migrations run first (`migrate` must exit 0). The API
+docker-compose.staging.yml up -d migrate web-assets api edge`. Migrations run first (`migrate` must exit 0). The API
    starts only after that, and `/ready` reports the new schema version.
 5. Run the smoke checklist (DOC-036):
    - `node scripts/ops/synthetic-check.mts --base-url https://<host> --force-scan ...` exits 0
@@ -68,7 +68,7 @@ docker-compose.staging.yml up -d migrate api`. Migrations run first (`migrate` m
 Target: 15 minutes (NFR-093).
 
 1. Redeploy the previous image tag:
-   `BKL_IMAGE=<previous tag> docker compose -f docker-compose.staging.yml up -d api`.
+   `BKL_IMAGE=<previous tag> docker compose -f docker-compose.staging.yml up -d web-assets api`.
 2. Leave the schema in place. Migrations are expand-then-contract, so the previous version runs on the new
    schema. Fix forward if needed. Never restore a backup to undo a release (restore is for corruption only).
 3. Roll the stations back through the channel: set `channels.stable.version` back in
@@ -134,7 +134,7 @@ pg_stat_statements ORDER BY mean_exec_time DESC LIMIT 10`. Also look at lock wai
 2. Read the job log:
    - `docker compose logs --since 26h backup`
    - the metrics file `bkl_backup_dump.prom`
-3. Run an on-demand backup and check its checksum: `docker compose exec backup bkl-backup-dump.sh`.
+3. Run an on-demand backup and check its checksum: `docker compose -f docker-compose.staging.yml exec backup bkl-backup-dump.sh`.
    The manifest lists `encrypted_sha256`, and the upload is checked by reading it back.
 4. Find the cause. Record it in the backup log and report it in the monthly service report (OPS-022).
 

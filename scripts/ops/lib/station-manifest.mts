@@ -37,11 +37,12 @@ function minutes(hhmm: string): number {
   return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
 }
 
-/** Minutes of the day [from, to) covered by a window that may wrap past midnight. */
+/** Minutes of the day [from, to) covered by a window that may wrap past midnight (empty if invalid). */
 function windowMinutes(w: UpdateWindow): Set<number> {
   const out = new Set<number>();
   const a = minutes(w.from);
   const b = minutes(w.to);
+  if (a < 0 || b < 0) return out;
   for (let t = a; t !== b; t = (t + 1) % 1440) out.add(t);
   return out;
 }
@@ -92,6 +93,9 @@ export function validateManifest(raw: unknown, operatingHours = '08:00-21:00'): 
   if (overlapping.length) errors.push(`centers in both channels: ${overlapping.join(', ')}`);
 
   const [opFrom, opTo] = operatingHours.split('-');
+  if (!HHMM.test(opFrom ?? '') || !HHMM.test(opTo ?? '') || opFrom === opTo) {
+    errors.push(`operating hours must look like 08:00-21:00, got "${operatingHours}"`);
+  }
   const op = windowMinutes({ days: [], from: opFrom ?? '', to: opTo ?? '' });
   if (!Array.isArray(m.update_windows) || m.update_windows.length === 0) {
     errors.push('update_windows must list at least one window');

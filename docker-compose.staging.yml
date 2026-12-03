@@ -6,8 +6,9 @@
 #   infra/compose/generate-secrets.sh staging --domain <host> --acme-email <ops mailbox>
 #   BKL_IMAGE=ghcr.io/<org>/bkl-attendance:1.4.0 docker compose -f docker-compose.staging.yml up -d
 #
-# Rollback (NFR-093, <= 15 min): set BKL_IMAGE to the previous tag and run `up -d api` again; the
-# schema stays (expand-then-contract). The database is never published on a host port.
+# Rollback (NFR-093, <= 15 min): set BKL_IMAGE to the previous tag and run
+# `up -d web-assets api edge` again (web-assets re-copies that release's web build); the schema stays
+# (expand-then-contract). The database is never published on a host port.
 name: bkl-staging
 
 x-app-hardening: &app-hardening
@@ -87,6 +88,30 @@ services:
         condition: service_completed_successfully
     stop_grace_period: 30s
 
+  # One-shot: copies the web build (station PWA + staff app) out of the SAME release image into the
+  # volume the edge serves, so API and web always come from one image and one version. New hashed
+  # bundles are added next to the previous release's (a station that loaded the old index.html can
+  # still fetch its chunks); index.html, the service worker and the manifest are replaced last.
+  web-assets:
+    image: ${BKL_IMAGE:?set BKL_IMAGE to the release image, e.g. ghcr.io/org/bkl-attendance:1.4.0}
+    restart: 'no'
+    user: '0:0'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    network_mode: none
+    entrypoint: ['sh', '-c']
+    command:
+      - |
+        set -eu
+        test -f /app/apps/web/dist/index.html
+        mkdir -p /srv/web/assets
+        cp -R /app/apps/web/dist/assets/. /srv/web/assets/
+        cp -R /app/apps/web/dist/. /srv/web/
+    volumes:
+      - web-assets:/srv/web
+
   edge:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -99,6 +124,7 @@ services:
       - ./infra/compose/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
+      - web-assets:/srv/web:ro
     networks: [edge]
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
@@ -107,6 +133,8 @@ services:
     depends_on:
       api:
         condition: service_healthy
+      web-assets:
+        condition: service_completed_successfully
 
   backup:
     build:
@@ -159,3 +187,4 @@ volumes:
   backup-metrics:
   caddy-data:
   caddy-config:
+  web-assets:

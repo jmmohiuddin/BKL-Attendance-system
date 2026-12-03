@@ -11,7 +11,10 @@ Checks what promtool/amtool cannot know about this repository (CI also runs prom
   * every recording rule referenced by an alert is defined;
   * Alertmanager routes only name defined receivers and time intervals, and every severity used by
     a rule has a route;
-  * PromQL parentheses and braces balance.
+  * PromQL parentheses and braces balance;
+  * compose shell commands never leave an option on a line of its own (the shell would run it as a
+    separate command), the textfile writers keep their --metrics-file option, and the shared
+    textfile volume is handed to the writers' uid before they start.
 Exit 0 when everything passes, 1 otherwise (each problem printed).
 """
 import glob
@@ -152,6 +155,16 @@ def check_alertmanager(severities_used):
             walk(child)
 
     walk(am["route"])
+    # OPS-006: pages reach a phone only inside center hours; the single exception is security
+    # (SEC-028/SEC-044). Any other page route to the on-call receiver must be time-limited.
+    for child in am["route"].get("routes", []) or []:
+        matchers = child.get("matchers", []) or []
+        if child.get("receiver") == "oncall-page" and 'severity="page"' in matchers:
+            if not child.get("active_time_intervals") and 'service="security"' not in matchers:
+                problem(
+                    "alertmanager: an on-call page route without active_time_intervals must be "
+                    f"limited to service=\"security\" (OPS-006): {matchers}"
+                )
     for sev in severities_used:
         if sev not in routed:
             problem(f"alertmanager: no route for severity {sev}")
@@ -173,10 +186,58 @@ def check_prometheus():
         problem("prometheus: scrape_interval must be 1m (NFR-102)")
 
 
+def shell_commands(service):
+    """Shell scripts passed as `sh -c` / `bash -c` commands of a compose service."""
+    entry = service.get("entrypoint") or []
+    cmd = service.get("command") or []
+    if isinstance(entry, list) and entry[-1:] == ["-c"] and isinstance(cmd, list):
+        return [c for c in cmd if isinstance(c, str)]
+    return []
+
+
+def check_compose():
+    files = sorted(glob.glob(os.path.join(ROOT, "docker-compose*.yml")))
+    services = {}
+    for path in files:
+        rel = os.path.relpath(path, ROOT)
+        with open(path, encoding="utf-8") as f:
+            doc = yaml.safe_load(f) or {}
+        for name, svc in (doc.get("services") or {}).items():
+            services[name] = svc
+            for script in shell_commands(svc):
+                for line in script.splitlines():
+                    if line.strip().startswith("-"):
+                        problem(
+                            f"{rel}: service {name} has a shell line starting with an option "
+                            f"({line.strip()[:40]!r}); the shell would run it as its own command"
+                        )
+    for name in ("ops-exporter", "audit-verifier"):
+        svc = services.get(name)
+        if svc is None:
+            problem(f"compose: monitoring service {name} missing")
+            continue
+        text = " ".join(str(c) for c in (svc.get("command") or []))
+        if "--metrics-file /var/lib/node_exporter/textfile/" not in text.replace("\n", " ") and not (
+            "--metrics-file" in (svc.get("command") or [])
+        ):
+            problem(f"compose: {name} does not write its metrics to the textfile directory")
+        if str(svc.get("user")) != "10001:10001":
+            problem(f"compose: {name} must run as 10001:10001 to write the shared textfile volume")
+    init = services.get("monitor-init") or {}
+    init_cmd = " ".join(str(c) for c in (init.get("command") or []))
+    if "chown 10001:10001 /var/lib/node_exporter/textfile" not in init_cmd:
+        problem("compose: monitor-init must hand the textfile volume to uid 10001")
+    for dep in ("ops-exporter", "audit-verifier"):
+        deps = (services.get(dep) or {}).get("depends_on") or {}
+        if "monitor-init" not in deps:
+            problem(f"compose: {dep} must start after monitor-init")
+
+
 def main():
     severities, alerts, records = check_rules()
     check_alertmanager(severities)
     check_prometheus()
+    check_compose()
     for p in problems:
         print(f"FAIL {p}")
     print(f"{alerts} alerts, {records} recording rules checked; {len(problems)} problem(s)")

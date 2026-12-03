@@ -124,7 +124,7 @@ describe('import wizard (W18, FR-092..FR-095)', () => {
     );
   });
 
-  it('TC-IMP-004 rejects other file types before upload and builds an error report without names', async () => {
+  it('TC-IMP-001 TC-IMP-002 FR-092 FR-093 rejects other file types before upload and builds an error report without names', async () => {
     const user = userEvent.setup({ applyAccept: false });
     signIn(meFor(['hq_admin']), {
       'GET /api/v1/imports': () => jsonResponse({ items: [], next_cursor: null }),

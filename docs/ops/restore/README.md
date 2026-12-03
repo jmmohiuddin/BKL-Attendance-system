@@ -7,8 +7,10 @@ automated restore check is a P1 incident** (NFR-043). Restores are performed by 
 and every attempt is logged (NFR-044). The tooling enforces this:
 
 - every restore command refuses to run without `--operator`, `--second-operator` and `--reason`
-- every restore command appends one JSON line per attempt, success or failure, to
-  `$BACKUP_REPO_DIR/restore-log.jsonl`
+- every restore command appends one JSON line per attempt to `$BACKUP_REPO_DIR/restore-log.jsonl`:
+  `success`, `failed`, or `refused` (a request without two different named operators, a reason, a valid
+  target or an existing manifest is refused **and** logged, so the access review also sees attempts that
+  never ran; tested by `infra/backup/tests/test-job-status.sh`)
 
 ## Measured results (local PostgreSQL 16, synthetic data)
 

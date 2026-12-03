@@ -35,14 +35,20 @@ services:
       PGUSER: postgres
       PGDATABASE: bkl
     entrypoint: ['bash', '-c']
+    # Also hands the shared textfile directory to uid 10001 (backup, ops exporter, audit verifier):
+    # whichever container creates the named volume first, the writers can always write to it.
     command:
       - >-
+        set -o errexit;
+        chown 10001:10001 /var/lib/node_exporter/textfile;
+        chmod 0755 /var/lib/node_exporter/textfile;
         PGPASSWORD="$$(cat /run/secrets/db_superuser_password)"
         psql -X -q -v ON_ERROR_STOP=1 -v monitor_password="$$(cat /run/secrets/db_monitor_password)"
         -f /sql/monitor-role.sql
     secrets: [db_superuser_password, db_monitor_password]
     volumes:
       - ./infra/monitoring/sql:/sql:ro
+      - backup-metrics:/var/lib/node_exporter/textfile
     networks: [backend]
     depends_on:
       migrate:
@@ -79,14 +85,16 @@ services:
     <<: *mon-hardening
     # Daily at 01:40 Asia/Dhaka (19:40 UTC, after the API's audit digest), outside the API process.
     entrypoint: ['sh', '-c']
+    # A literal block, one command per line: the verifier's options must stay on its own line, or
+    # the shell runs them as a separate command and the metrics file is never written.
     command:
-      - >-
+      - |
         while true; do
-          node scripts/ops/verify-audit-chain.mts --json
-          --metrics-file /var/lib/node_exporter/textfile/bkl_audit_chain.prom;
-          now=$$(date -u +%s); next=$$(( (now / 86400) * 86400 + 70800 ));
-          [ "$$next" -le "$$now" ] && next=$$(( next + 86400 ));
-          sleep $$(( next - now ));
+          node scripts/ops/verify-audit-chain.mts --json --metrics-file /var/lib/node_exporter/textfile/bkl_audit_chain.prom
+          now=$$(date -u +%s)
+          next=$$(( (now / 86400) * 86400 + 70800 ))
+          if [ "$$next" -le "$$now" ]; then next=$$(( next + 86400 )); fi
+          sleep $$(( next - now ))
         done
     env_file:
       - ./infra/compose/secrets/${BKL_ENV:-staging}/monitor.env

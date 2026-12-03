@@ -22,14 +22,8 @@ import { parseArgs } from 'node:util';
 import { verifyAuditChain } from '../../apps/api/src/core/audit/writer.ts';
 import { Db } from '../../apps/api/src/core/db/pool.ts';
 import { SYSTEM_SCOPE, withReadTransaction } from '../../apps/api/src/core/db/tx.ts';
+import { checkDigests, headProblem, type DigestRow } from './lib/audit-digests.mts';
 import { TextfileWriter } from './lib/prom-textfile.mts';
-
-interface DigestCheck {
-  digest_date: string;
-  last_seq: number;
-  ok: boolean;
-  problem: string | null;
-}
 
 async function main(): Promise<number> {
   const { values } = parseArgs({
@@ -98,32 +92,24 @@ async function main(): Promise<number> {
       const digests = await tx.query<{ digest_date: string; last_seq: number; last_hash: Buffer }>(
         'SELECT digest_date, last_seq, last_hash FROM audit_digest ORDER BY digest_date',
       );
-      const checks: DigestCheck[] = [];
+      const rows: DigestRow[] = [];
       for (const d of digests.rows) {
         const row = await tx.query<{ hash: Buffer }>(
           'SELECT hash FROM audit_event WHERE seq = $1',
           [d.last_seq],
         );
-        const hash = row.rows[0]?.hash;
-        if (!hash) {
-          // A retention purge may remove the oldest rows; a digest older than the first row is not
-          // evidence of tampering, a missing row inside the remaining chain is.
-          const inside = chain.firstSeq !== null && d.last_seq >= chain.firstSeq;
-          checks.push({
-            digest_date: d.digest_date,
-            last_seq: d.last_seq,
-            ok: !inside,
-            problem: inside ? 'digested row is missing from the chain' : null,
-          });
-        } else {
-          const ok = hash.equals(d.last_hash);
-          checks.push({
-            digest_date: d.digest_date,
-            last_seq: d.last_seq,
-            ok,
-            problem: ok ? null : 'digest hash differs from the chain',
-          });
-        }
+        rows.push({ ...d, row_hash: row.rows[0]?.hash ?? null });
+      }
+      const checks = checkDigests(chain, rows);
+      const head = await tx.query<{ last_seq: number }>(
+        'SELECT last_seq FROM audit_chain_head WHERE id = 1',
+      );
+      const truncated = headProblem(chain, head.rows[0]?.last_seq ?? null);
+      if (truncated && chain.ok) {
+        return {
+          chain: { ...chain, ok: false, brokenAtSeq: 1, problem: truncated },
+          digests: checks,
+        };
       }
       return { chain, digests: checks };
     });

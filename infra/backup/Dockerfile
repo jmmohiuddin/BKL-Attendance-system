@@ -17,6 +17,8 @@ COPY --chmod=0644 lib/ /opt/bkl/infra/backup/lib/
 
 USER bkl-backup
 WORKDIR /var/lib/bkl-backup
+# The scripts are on PATH so runbooks can call them directly (docker compose exec backup bkl-backup-dump.sh).
 ENV BACKUP_REPO_DIR=/var/lib/bkl-backup \
-    BACKUP_METRICS_DIR=/var/lib/node_exporter/textfile
+    BACKUP_METRICS_DIR=/var/lib/node_exporter/textfile \
+    PATH=/opt/bkl/infra/backup/bin:$PATH
 ENTRYPOINT ["/opt/bkl/infra/backup/bin/bkl-backup-scheduler.sh"]

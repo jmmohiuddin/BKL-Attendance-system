@@ -68,6 +68,25 @@ void test('semver ordering', () => {
   assert.equal(parseSemver('01.0.0'), null);
 });
 
+void test('NFR-094 pre-release identifiers follow semver precedence (rc.9 < rc.10)', () => {
+  const v = (s: string) => parseSemver(s)!;
+  assert.ok(compareSemver(v('1.0.0-rc.9'), v('1.0.0-rc.10')) < 0);
+  assert.ok(compareSemver(v('1.0.0-rc.10'), v('1.0.0-rc.9')) > 0);
+  assert.ok(compareSemver(v('1.0.0-alpha'), v('1.0.0-alpha.1')) < 0);
+  assert.ok(compareSemver(v('1.0.0-1'), v('1.0.0-alpha')) < 0);
+  assert.ok(compareSemver(v('1.0.0-beta.2'), v('1.0.0-beta.11')) < 0);
+  assert.equal(compareSemver(v('1.0.0-rc.1'), v('1.0.0-rc.1')), 0);
+  const m = variant((x) => (x.min_supported = '2.0.0-rc.10'));
+  assert.equal(isSupported(m, '2.0.0-rc.9'), false);
+  assert.equal(isSupported(m, '2.0.0-rc.11'), true);
+});
+
+void test('OPS-015 malformed operating hours are reported instead of hanging the check', () => {
+  for (const hours of ['8-21', '08:00', '25:00-07:00', '08:00-08:00']) {
+    assert.match(validateManifest(repoManifest, hours).join('\n'), /operating hours must look like/);
+  }
+});
+
 void test('textfile writer escapes labels and writes atomically', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'bkl-prom-'));
   const w = new TextfileWriter();

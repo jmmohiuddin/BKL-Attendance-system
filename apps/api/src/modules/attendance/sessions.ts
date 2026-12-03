@@ -300,10 +300,20 @@ export function actingRole(user: UserPrincipal, centerId: string): Role | null {
   return ROLE_ORDER.find((r) => held.has(r)) ?? null;
 }
 
+/**
+ * Lock state of the record's month, read under the SHARED month lock that the corrections module
+ * also takes (key space 43, `period:<center>:<YYYY-MM>`, see corrections/repo.ts `periodStateOf`):
+ * a month lock or unlock (exclusive, corrections/periods.ts) cannot commit between this read and
+ * the commit of the resolution (BR-ATT-027).
+ */
 async function periodLocked(tx: Tx, centerId: string, date: string): Promise<boolean> {
+  const month = yearMonthOf(date);
+  await tx.query('SELECT pg_advisory_xact_lock_shared(hashtextextended($1, 43))', [
+    `period:${centerId}:${month}`,
+  ]);
   const { rows } = await tx.query<{ state: string }>(
     'SELECT state FROM reporting_period WHERE center_id = $1 AND month = $2',
-    [centerId, yearMonthOf(date)],
+    [centerId, month],
   );
   return rows[0]?.state === 'locked';
 }

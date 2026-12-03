@@ -38,7 +38,7 @@ function centerSettings(over: Record<string, unknown> = {}, version = 7) {
 }
 
 describe('center settings (W-S10, FR-034, FR-053, FR-069)', () => {
-  it('TC-FR-034 lets a Center Lead change only allowed keys within HQ limits, with a reason', async () => {
+  it('TC-FR-007 FR-034 FR-069 lets a Center Lead change only allowed keys within HQ limits, with a reason', async () => {
     const user = userEvent.setup();
     const m = signIn(meFor(['center_lead']), {
       [`GET /api/v1/centers/${C1}/settings`]: () => jsonResponse(centerSettings({ volume: 60 })),
@@ -78,7 +78,7 @@ describe('center settings (W-S10, FR-034, FR-053, FR-069)', () => {
     expect(await screen.findByText('Configuration version 8.')).toBeInTheDocument();
   });
 
-  it('TC-FR-053 shows a conflict when the configuration changed meanwhile, and maps field errors', async () => {
+  it('TC-FR-007 FR-053 FR-069 shows a conflict when the configuration changed meanwhile, and maps field errors', async () => {
     const user = userEvent.setup();
     signIn(meFor(['center_lead']), {
       [`GET /api/v1/centers/${C1}/settings`]: () => jsonResponse(centerSettings()),
@@ -105,7 +105,7 @@ describe('center settings (W-S10, FR-034, FR-053, FR-069)', () => {
     ).toBeInTheDocument();
   });
 
-  it('TC-FR-069 HQ administrator adds a center with a permanent code', async () => {
+  it('TC-FR-007 TC-UAT-003 FR-069 HQ administrator adds a center with a permanent code', async () => {
     const user = userEvent.setup();
     const m = signIn(meFor(['hq_admin']), {
       [`GET /api/v1/centers/${C1}/settings`]: () => jsonResponse(centerSettings()),
@@ -159,8 +159,6 @@ describe('center settings (W-S10, FR-034, FR-053, FR-069)', () => {
     for (const picker of screen.getAllByRole('combobox', { name: /^Center/ })) {
       expect(picker).toHaveValue(C2);
     }
-    await waitFor(() =>
-      expect(callsTo(m.calls, 'GET', `/centers/${C2}/settings`)).toHaveLength(1),
-    );
+    await waitFor(() => expect(callsTo(m.calls, 'GET', `/centers/${C2}/settings`)).toHaveLength(1));
   });
 });

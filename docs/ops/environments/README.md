@@ -42,9 +42,25 @@ secret, or a non-HTTPS `BASE_URL`.
 | Backup (`BACKUP_*`, `PG*`)                                   | optional                      | `backup.env`                            | `/etc/bkl-backup/env` + secret manager                        | partly  |
 | Monitoring (`BKL_MONITOR_DATABASE_URL`, `PGPASSWORD`)        | optional                      | `monitor.env`                           | secret manager                                                | yes     |
 
-`WEB_DIST_DIR` is set by the image, but the API does not read it yet. Static serving of the web build is an
-integration item for the API owner: until it lands, put the web build behind the edge proxy
-(`file_server` in Caddy) or a CDN.
+`WEB_DIST_DIR` is set by the image, but the API does not read it yet. Until the API serves the web build
+itself (an integration item for the API owner), the staging stack serves it from the edge: the one-shot
+`web-assets` service copies `apps/web/dist` out of the **same release image** into a volume, and Caddy
+serves it with the single-page fallback, long-lived caching for hashed bundles, `no-cache` for
+`index.html`, the station service worker and manifest, and the same CSP as the API
+(`infra/compose/caddy/Caddyfile`). API and web therefore always come from one image and one version. A
+host without Caddy needs the same three rules (or a CDN in front).
+
+## Encryption at rest (SEC-019, NFR-051)
+
+| Data                          | How it is encrypted at rest                                                                                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Database volume (self-hosted) | the host's disk encryption (LUKS on the data volume, or the provider's encrypted block storage); a host-provisioning item, checked in the configuration audit |
+| Database (managed)            | the provider's storage encryption (on by default on the researched providers; confirm in the configuration record)                                            |
+| Backups and WAL archive       | age, before anything leaves the database host (`infra/backup`)                                                                                                |
+| Card codes, encrypted fields  | application-level, `DATA_ENCRYPTION_KEY` / `CREDENTIAL_PEPPER` (API)                                                                                          |
+
+The compose files cannot enforce disk encryption of the host; the environment's configuration record must
+state how it is met before production data is loaded (blocked on the host choice, OQ-031).
 
 `CREDENTIAL_PEPPER` and `DATA_ENCRYPTION_KEY` cannot be rotated by simply changing them. They protect
 stored card codes and encrypted fields. Rotation is a planned re-key job: never replace them without

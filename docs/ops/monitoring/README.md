@@ -76,7 +76,10 @@ Disk alerts start at 70% (NFR-064). DOC-024 §10 says 80%. The stricter requirem
 - **page**:
   - Phones the on-call engineer through the webhook receiver, inside center hours only.
   - Outside center hours the alert goes to the ticket queue for the next morning.
-  - Security, database and backup pages always page, at any hour.
+  - Security pages always page, at any hour (SEC-028; SEC-044's 24-hour notification clock).
+  - Database and backup pages follow the same rule as every other page (OPS-006): outside center hours
+    they go to the ticket queue at once, which meets "alert within 1 hour" (NFR-038) and "resolved the
+    same day" (OPS-010). The on-call engineer checks the queue first thing before centers open.
 - **ticket**: the ops ticket queue, handled the same business day.
 - **notify**: the security reviewer.
 - **digest**: one daily message.

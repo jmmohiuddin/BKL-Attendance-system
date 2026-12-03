@@ -65,7 +65,8 @@ const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 /** Owner id of a 'code in use' conflict, present only when the server says the user may see them. */
 function visibleOwnerOf(error: unknown): string | undefined {
-  if (!(error instanceof ProblemError) || error.code !== 'credential_value_in_use') return undefined;
+  if (!(error instanceof ProblemError) || error.code !== 'credential_value_in_use')
+    return undefined;
   const fe = error.fieldErrors.find((f) => f.code === 'credential_value_in_use_by_visible_student');
   return fe ? UUID_RE.exec(fe.message)?.[0] : undefined;
 }

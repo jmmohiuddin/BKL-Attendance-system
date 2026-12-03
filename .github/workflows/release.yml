@@ -24,9 +24,6 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  IMAGE: ghcr.io/${{ github.repository_owner }}/bkl-attendance
-
 jobs:
   verify:
     name: Verify tag and run the release gates
@@ -47,6 +44,7 @@ jobs:
       BKL_TEST_NS: release
     outputs:
       version: ${{ steps.version.outputs.version }}
+      image: ${{ steps.version.outputs.image }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -62,6 +60,8 @@ jobs:
             fi
           done
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          # Registry paths must be lowercase; the owner name may not be.
+          echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bkl-attendance" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -104,7 +104,7 @@ jobs:
           provenance: mode=max
           sbom: true
           tags: |
-            ${{ env.IMAGE }}:${{ needs.verify.outputs.version }}
+            ${{ needs.verify.outputs.image }}:${{ needs.verify.outputs.version }}
           labels: |
             org.opencontainers.image.version=${{ needs.verify.outputs.version }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -113,14 +113,16 @@ jobs:
             GIT_COMMIT=${{ github.sha }}
       - uses: actions/attest-build-provenance@v1
         with:
-          subject-name: ${{ env.IMAGE }}
+          subject-name: ${{ needs.verify.outputs.image }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
+      # The registry credentials must be passed INTO the trivy container (-e NAME forwards the step's
+      # variable without printing it); without them a private GHCR image cannot be pulled.
       - name: Vulnerability scan of the pushed image
         run: >-
-          docker run --rm aquasec/trivy:0.57.1 image --exit-code 1 --ignore-unfixed
-          --severity CRITICAL,HIGH --no-progress
-          "${{ env.IMAGE }}@${{ steps.push.outputs.digest }}"
+          docker run --rm -e TRIVY_USERNAME -e TRIVY_PASSWORD aquasec/trivy:0.57.1 image
+          --exit-code 1 --ignore-unfixed --severity CRITICAL,HIGH --no-progress
+          "${{ needs.verify.outputs.image }}@${{ steps.push.outputs.digest }}"
         env:
           TRIVY_USERNAME: ${{ github.actor }}
           TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
@@ -138,6 +140,7 @@ jobs:
           fetch-depth: 0
       - name: Changelog since the previous tag
         env:
+          IMAGE: ${{ needs.verify.outputs.image }}
           VERSION: ${{ needs.verify.outputs.version }}
           DIGEST: ${{ needs.image.outputs.digest }}
         run: bash scripts/ops/release-notes.sh "$GITHUB_REF_NAME" > release-notes.md
@@ -159,13 +162,13 @@ jobs:
       - name: Deployment record
         run: |
           {
-            echo "### Deploy ${{ env.IMAGE }}:${{ needs.verify.outputs.version }} to staging"
+            echo "### Deploy ${{ needs.verify.outputs.image }}:${{ needs.verify.outputs.version }} to staging"
             echo "Digest: \`${{ needs.image.outputs.digest }}\`"
             echo
             echo "On the staging host (RB-03):"
             echo '```'
-            echo "BKL_IMAGE=${{ env.IMAGE }}@${{ needs.image.outputs.digest }} \\"
-            echo "  docker compose -f docker-compose.staging.yml up -d migrate api"
+            echo "BKL_IMAGE=${{ needs.verify.outputs.image }}@${{ needs.image.outputs.digest }} \\"
+            echo "  docker compose -f docker-compose.staging.yml up -d migrate web-assets api edge"
             echo "node scripts/ops/synthetic-check.mts --base-url https://<staging host> --force-scan ..."
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -183,7 +186,7 @@ jobs:
       - name: Deployment record
         run: |
           {
-            echo "### Approved: ${{ env.IMAGE }}:${{ needs.verify.outputs.version }} to production"
+            echo "### Approved: ${{ needs.verify.outputs.image }}:${{ needs.verify.outputs.version }} to production"
             echo "Approved by the production environment reviewers at $(date -u +%FT%TZ)."
             echo "Digest: \`${{ needs.image.outputs.digest }}\`"
             echo

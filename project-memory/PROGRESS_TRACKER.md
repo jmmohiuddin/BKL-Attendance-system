@@ -25,7 +25,7 @@ Columns: primary requirements; of those, how many are referenced by an automated
 | WP-K1 | A | Knowledge base and requirements registers | 0 (foundation) | Done (this delivery) | 0 | 0 | 0 | - |
 | WP-A1 | A | Product acceptance, BKL decision log and change control | 1 | Planned | 12 | 2 | 0 | WP-K1 |
 | WP-A2 | A | Bangla/English content catalogue and formats | 1 | Planned | 9 | 8 | 0 | WP-F3 |
-| WP-F1 | B | API core, database foundation, access and centers | 0 (foundation) | Done (foundation wave) | 41 | 20 | 0 | - |
+| WP-F1 | B | API core, database foundation, access and centers | 0 (foundation) | Done (foundation wave) | 41 | 25 | 0 | - |
 | WP-F2 | B | Domain rules engine (packages/domain) | 0 (foundation) | Done (foundation wave) | 24 | 24 | 0 | - |
 | WP-B1 | B | API contract governance (OpenAPI, versioning, resource inventory) | 1 | Planned | 5 | 2 | 0 | WP-F1 |
 | WP-B2 | B | Integration readiness (dormant): external identifiers, outbox, event contract | 1 | Planned | 9 | 9 | 0 | WP-F1, WP-C2 |
@@ -38,11 +38,11 @@ Columns: primary requirements; of those, how many are referenced by an automated
 | WP-C7 | C | Student import with dry run, row-level errors and reversible batches | 2 | Done (wave 1) | 5 | 5 | 0 | WP-C5, WP-C6 |
 | WP-C8 | C | Devices: enrolment, heartbeat, roster, readiness, silence and unsent alerts | 1 | Done (wave 2); TC-HW-013 / TC-E2E-001 on real hardware need the HIL bench and staging; FR-079 push lag up to 30 s after the 60 s read-time threshold (interpretation of TC-FR-010) | 14 | 14 | 0 | WP-F1, WP-C6 |
 | WP-C9 | C | Live presence: Today API, present list, activity feed, attention queue, SSE stream | 2 | Partial (wave 2): NFR-006 / UX-012 5 s p95 push latency not measured (TC-PERF-004 needs the performance environment); staff Today UI is WP-D4 | 9 | 9 | 0 | WP-C2, WP-C8 |
-| WP-C10 | C | Corrections: manual entries, convert repeat, void/replace/move, authority and approvals | 2 | Planned | 18 | 18 | 0 | WP-C2, WP-F1 |
-| WP-C11 | C | Reporting periods, changed-after-reporting and paper fallback back-entry | 3 | Planned | 5 | 5 | 0 | WP-C10 |
-| WP-C12 | C | Audit viewer and tamper evidence (hash chain, daily digest) | 2 | Planned | 7 | 7 | 0 | WP-F1 |
-| WP-C13 | C | History, search and daily reports (Daily Register, Unresolved, Corrections Log, Rejected Scans) | 3 | Planned | 11 | 10 | 0 | WP-C2, WP-C10 |
-| WP-C14 | C | Monthly student summary, attendance-summaries API and safe exports | 3 | Planned | 9 | 9 | 0 | WP-C13 |
+| WP-C10 | C | Corrections: manual entries, convert repeat, void/replace/move, authority and approvals | 2 | Done (wave 3): API complete; correction/history web screens are WP-D work | 18 | 18 | 0 | WP-C2, WP-F1 |
+| WP-C11 | C | Reporting periods, changed-after-reporting and paper fallback back-entry | 3 | Done (wave 3): API complete; paper back-entry and period screens are WP-D work | 5 | 5 | 0 | WP-C10 |
+| WP-C12 | C | Audit viewer and tamper evidence (hash chain, daily digest) | 2 | Partial (wave 3): FR-103/SEC-029 off-system digest copy is a log line only (no object-store/email target configured); audit viewer UI not built | 7 | 7 | 0 | WP-F1 |
+| WP-C13 | C | History, search and daily reports (Daily Register, Unresolved, Corrections Log, Rejected Scans) | 3 | Done (wave 3): API complete; TC-BK-007/TC-E2E-008 need staging; FR-091 (P2) deferred | 11 | 10 | 0 | WP-C2, WP-C10 |
+| WP-C14 | C | Monthly student summary, attendance-summaries API and safe exports | 3 | Done (wave 3): API complete; print view is a web screen (WP-D); TC-BK-007/TC-E2E-008 need staging | 9 | 9 | 0 | WP-C13 |
 | WP-C15 | C | Privacy operations: data-subject requests, anonymisation, retention jobs, consent gate | 3 | Planned | 8 | 8 | 0 | WP-C5, WP-C12 |
 | WP-C16 | C | Ops module: health, readiness, metrics and fleet view | 3 | Planned | 3 | 3 | 0 | WP-C8 |
 | WP-F3 | D | Web foundation: router, shell, API client, i18n hook, UI kit and design tokens | 0 (foundation) | Done (foundation wave) | 12 | 2 | 0 | - |
@@ -69,7 +69,7 @@ Columns: primary requirements; of those, how many are referenced by an automated
 | WP-G7 | G | UAT scripts, pilot reconciliation tooling and parallel paper record | 4 | Planned | 4 | 0 | 0 | WP-C13, WP-C14 |
 | WP-G8 | G | Smoke/sanity checklists and supported-configuration matrix | 4 | Planned | 1 | 0 | 0 | WP-I1, WP-HI2 |
 | WP-H1 | H | Application security hardening and security test suite | 3 | Planned | 17 | 4 | 0 | WP-F1 |
-| WP-H2 | H | Authorization matrix test (role x endpoint x own/other center) | 2 | Planned | 1 | 0 | 0 | WP-F1, WP-C8 |
+| WP-H2 | H | Authorization matrix test (role x endpoint x own/other center) | 2 | Planned | 1 | 1 | 0 | WP-F1, WP-C8 |
 | WP-H3 | H | Privacy and child-protection compliance pack (DPIA support, notices, consent, hosting approval) | 3 | Blocked (counsel/BKL decisions) | 9 | 1 | 0 | WP-C15 |
 | WP-H4 | H | Backup, PITR and restore drills | 3 | Planned | 16 | 0 | 0 | WP-I2 |
 | WP-H5 | H | Incident response and security event alerting | 4 | Planned | 1 | 0 | 0 | WP-I3 |
