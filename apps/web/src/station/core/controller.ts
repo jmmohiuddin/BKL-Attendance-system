@@ -1,6 +1,7 @@
 import {
   OUTCOME_FAMILY,
   STATION_EVENTS_MAX,
+  stationVersionStatus,
   type DeviceMode,
   type HeartbeatBody,
   type ScanEnvelope,
@@ -132,6 +133,16 @@ export interface StationSnapshot {
   readonly lastStaffTest: StaffScanTest | null;
   readonly pinLockedUntil: string | null;
   readonly presentCount: number;
+  /**
+   * NFR-094: this build against the server's minimum supported version. `outdated` = the station
+   * may not submit (from the heartbeat settings, or a 426 refusal); scans stay queued until the
+   * station has updated.
+   */
+  readonly version: {
+    readonly current: string;
+    readonly minSupported: string;
+    readonly outdated: boolean;
+  };
 }
 
 export interface ControllerDeps {
@@ -233,6 +244,8 @@ export class StationController {
   private focusLossUnreported = false;
   private lastStaffTest: StaffScanTest | null = null;
   private recentFailures: boolean[] = [];
+  /** NFR-094: the server refused this build (426) since the last heartbeat said otherwise. */
+  private refusedAsOutdated = false;
 
   private debounceState: DebounceState = INITIAL_DEBOUNCE_STATE;
   private assistanceState: AssistanceState = INITIAL_ASSISTANCE_STATE;
@@ -349,8 +362,27 @@ export class StationController {
       lastStaffTest: this.lastStaffTest,
       pinLockedUntil: this.meta.staffPin?.lockedUntil ?? null,
       presentCount: this.presence.presentCount(),
+      version: {
+        current: STATION_APP_VERSION,
+        minSupported: this.config.minStationVersion,
+        outdated: this.isOutdated(),
+      },
     };
   }
+
+  /** NFR-094: this build may not submit scans (heartbeat minimum, or the server said 426). */
+  private isOutdated(): boolean {
+    return (
+      this.refusedAsOutdated ||
+      stationVersionStatus(STATION_APP_VERSION, this.config.minStationVersion) === 'outdated'
+    );
+  }
+
+  private onOutdated = (): void => {
+    if (this.refusedAsOutdated) return;
+    this.refusedAsOutdated = true;
+    this.emit();
+  };
 
   private readiness(): ReadinessView {
     return readinessOf({
@@ -686,7 +718,9 @@ export class StationController {
       readiness_check: false,
     };
 
-    const submitOnline = this.online() && !this.needsEnrolment;
+    // NFR-094: an outdated build never sends; the scan is saved on the station and sent after the
+    // update with the same event id.
+    const submitOnline = this.online() && !this.needsEnrolment && !this.isOutdated();
     this.inFlight.add(envelope.event_id);
     const handle = saveScan(
       { record, envelope, submitOnline, elapsedMs: this.mono() - frame.capturedMono },
@@ -703,6 +737,7 @@ export class StationController {
           onNetworkFailure: () => this.markOffline(),
           onServerReached: () => this.markOnline(),
           onStorageFailure: (full) => this.onStorageFailure(full),
+          onOutdated: this.onOutdated,
         },
       },
     );
@@ -1172,6 +1207,9 @@ export class StationController {
         this.meta.lastHeartbeatOkAt = okAt;
         this.meta.clockOffsetS = res.clock_offset_s;
         const settingsChanged = JSON.stringify(res.settings) !== JSON.stringify(this.meta.settings);
+        // NFR-094: the heartbeat carries the current minimum; it replaces an earlier 426 verdict
+        // (the minimum may have been lowered in a rollback).
+        this.refusedAsOutdated = false;
         if (settingsChanged) {
           this.meta.settings = res.settings;
           this.meta.settingsReceivedAt = okAt;
@@ -1313,6 +1351,7 @@ export class StationController {
         onConflict: (eventId) => this.addStationEvent('sync_conflict', { event_id: eventId }),
         onStorageFailure: (err) =>
           this.onStorageFailure(err instanceof DOMException && err.name === 'QuotaExceededError'),
+        onOutdated: this.onOutdated,
       },
       () => this.uuid(this.now()),
       this.now,
@@ -1332,7 +1371,8 @@ export class StationController {
 
   async runSync(): Promise<void> {
     const engine = this.ensureSync();
-    if (!engine || this.needsEnrolment || !this.isOnline()) {
+    // NFR-094: an outdated build keeps its queue until it has updated (the new build sends it).
+    if (!engine || this.needsEnrolment || !this.isOnline() || this.isOutdated()) {
       this.scheduleSync(QUEUE.syncPollMs);
       return;
     }
@@ -1572,6 +1612,36 @@ export class StationController {
     this.scheduleSync(0);
     this.emit();
     return sent.length;
+  }
+
+  /**
+   * Station update support (OPS-015, NFR-094; core/update.ts). What is still being processed and
+   * when the last scan was received, so an update is never applied mid-scan.
+   */
+  updateGate(): { readonly inFlight: number; readonly lastScanAt: number | null } {
+    return {
+      inFlight: this.inFlight.size + this.frames.length + (this.busy ? 1 : 0),
+      lastScanAt: this.lastScanAt,
+    };
+  }
+
+  /**
+   * Send the outbox now and report how many scans are still unsent (an optional update waits for
+   * zero). An outdated build sends nothing: its scans are sent by the updated build.
+   */
+  async flushOutbox(): Promise<number> {
+    const engine = this.ensureSync();
+    if (engine && this.phase === 'running' && !this.needsEnrolment && !this.isOutdated()) {
+      await engine.run();
+    }
+    await this.refreshQueueStats();
+    this.emit();
+    return this.queue.pending;
+  }
+
+  /** Report a crash-loop recovery (core/bootGuard.ts) in the next heartbeat (OPS-015). */
+  noteRecovery(detail: StationEvent['detail']): void {
+    this.addStationEvent('restarted', detail);
   }
 
   syncNow(): void {

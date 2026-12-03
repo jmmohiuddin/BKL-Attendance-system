@@ -5,6 +5,8 @@ import {
   scanBatchResultSchema,
   scanResultSchema,
   STATION_ENROLMENT_REDEEM_PATH,
+  STATION_OUTDATED_STATUS,
+  STATION_VERSION_HEADER,
   stationEnrolmentRedeemResponseSchema,
   type HeartbeatBody,
   type HeartbeatResponse,
@@ -16,6 +18,7 @@ import {
   type StationEnrolmentRedeemResponse,
 } from '@bkl/contracts';
 import { problemFromResponse, slugFromType, type ProblemError } from '../../shared/api/errors.ts';
+import { STATION_APP_VERSION } from '../core/diagnostics.ts';
 
 /**
  * Station HTTP client (INTEGRATION_CONTRACTS §5, API-003, API-004, API-006, IMP-007).
@@ -26,6 +29,8 @@ import { problemFromResponse, slugFromType, type ProblemError } from '../../shar
  *  - No retries here: the caller (capture pipeline or sync engine) owns retry and backoff, because
  *    the 3 s / 5 s confirmation rules (FR-006) depend on it.
  *  - Never logs request bodies (scanned values) or the credential.
+ *  - Every request carries the build version in `X-BKL-Station-Version` (NFR-094): the API refuses
+ *    scans from a station older than the minimum supported version with 426 `station-outdated`.
  */
 
 export const STATION_API_BASE = '/api/v1';
@@ -44,6 +49,8 @@ export interface StationApiOptions {
   readonly fetchImpl?: typeof fetch;
   /** Returns the device credential (null before enrolment). */
   readonly credential: () => string | null;
+  /** Build version sent in X-BKL-Station-Version (default: this build). */
+  readonly appVersion?: string;
 }
 
 /** How a failed scan submission must be treated (sync engine and capture pipeline). */
@@ -57,9 +64,15 @@ export type FailureClass =
   /** Permanent refusal of this envelope (400 validation, 403 station mismatch, 404, 422). */
   | 'reject'
   /** 422 idempotency-key-mismatch: the event ID was already used with other content (FR-024). */
-  | 'conflict';
+  | 'conflict'
+  /**
+   * 426 station-outdated (NFR-094): this build is older than the minimum supported version. The
+   * scan is kept queued (never refused for good) and sent again after the station has updated.
+   */
+  | 'outdated';
 
 export function classifyStatus(status: number, slug: string): FailureClass {
+  if (status === STATION_OUTDATED_STATUS || slug === 'station-outdated') return 'outdated';
   if (status === 401) return 'auth';
   if (status === 429) return 'rate_limited';
   if (status === 408 || status === 409 || status >= 500) return 'retry';
@@ -72,8 +85,10 @@ export class StationApi {
   private readonly base: string;
   private readonly fetchImpl: typeof fetch;
   private readonly credential: () => string | null;
+  private readonly appVersion: string;
 
   constructor(options: StationApiOptions) {
+    this.appVersion = options.appVersion ?? STATION_APP_VERSION;
     this.base = options.baseUrl ?? STATION_API_BASE;
     this.fetchImpl = options.fetchImpl ?? ((...args) => globalThis.fetch(...args));
     this.credential = options.credential;
@@ -152,7 +167,10 @@ export class StationApi {
     opts: { body?: unknown; idempotencyKey?: string; anonymous?: boolean },
     signal?: AbortSignal,
   ): Promise<ApiOutcome<z.infer<S>>> {
-    const headers: Record<string, string> = { Accept: 'application/json' };
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      [STATION_VERSION_HEADER]: this.appVersion,
+    };
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
     if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
     if (!opts.anonymous) {

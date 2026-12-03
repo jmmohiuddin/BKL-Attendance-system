@@ -4499,7 +4499,10 @@
                               "summary_incomplete_counts_as_attended",
                               "retention_purge_enabled",
                               "retention_station_log_days",
-                              "dsr_response_days"
+                              "dsr_response_days",
+                              "station_min_version",
+                              "station_update_from",
+                              "station_update_to"
                             ]
                           },
                           "value": {},
@@ -4647,7 +4650,10 @@
                         "summary_incomplete_counts_as_attended",
                         "retention_purge_enabled",
                         "retention_station_log_days",
-                        "dsr_response_days"
+                        "dsr_response_days",
+                        "station_min_version",
+                        "station_update_from",
+                        "station_update_to"
                       ]
                     },
                     "additionalProperties": {}
@@ -4707,7 +4713,10 @@
                         "summary_incomplete_counts_as_attended",
                         "retention_purge_enabled",
                         "retention_station_log_days",
-                        "dsr_response_days"
+                        "dsr_response_days",
+                        "station_min_version",
+                        "station_update_from",
+                        "station_update_to"
                       ]
                     }
                   },
@@ -4821,7 +4830,10 @@
                               "summary_incomplete_counts_as_attended",
                               "retention_purge_enabled",
                               "retention_station_log_days",
-                              "dsr_response_days"
+                              "dsr_response_days",
+                              "station_min_version",
+                              "station_update_from",
+                              "station_update_to"
                             ]
                           },
                           "value": {},
@@ -4979,7 +4991,10 @@
                               "summary_incomplete_counts_as_attended",
                               "retention_purge_enabled",
                               "retention_station_log_days",
-                              "dsr_response_days"
+                              "dsr_response_days",
+                              "station_min_version",
+                              "station_update_from",
+                              "station_update_to"
                             ]
                           },
                           "value": {},
@@ -5125,7 +5140,10 @@
                         "summary_incomplete_counts_as_attended",
                         "retention_purge_enabled",
                         "retention_station_log_days",
-                        "dsr_response_days"
+                        "dsr_response_days",
+                        "station_min_version",
+                        "station_update_from",
+                        "station_update_to"
                       ]
                     },
                     "additionalProperties": {}
@@ -5219,7 +5237,10 @@
                               "summary_incomplete_counts_as_attended",
                               "retention_purge_enabled",
                               "retention_station_log_days",
-                              "dsr_response_days"
+                              "dsr_response_days",
+                              "station_min_version",
+                              "station_update_from",
+                              "station_update_to"
                             ]
                           },
                           "value": {},
@@ -33349,6 +33370,9 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "min_supported_version": {
+                      "type": "string"
+                    },
                     "summary": {
                       "type": "object",
                       "properties": {
@@ -33373,6 +33397,11 @@
                           "maximum": 9007199254740991
                         },
                         "queued_scans": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "outdated": {
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
@@ -33563,6 +33592,14 @@
                               {
                                 "type": "null"
                               }
+                            ]
+                          },
+                          "version_status": {
+                            "type": "string",
+                            "enum": [
+                              "supported",
+                              "outdated",
+                              "unknown"
                             ]
                           }
                         },

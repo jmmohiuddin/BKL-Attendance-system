@@ -112,7 +112,11 @@ export function PeriodsPage({ centerId, timeZone }: { centerId: string; timeZone
         if (!online || !canLock) return null;
         if (r.state === 'open') {
           return r.month < currentMonth ? (
-            <Button variant="secondary" icon="lock" onClick={() => setAction({ kind: 'lock', period: r })}>
+            <Button
+              variant="secondary"
+              icon="lock"
+              onClick={() => setAction({ kind: 'lock', period: r })}
+            >
               {t('per.lock', { month: f.month(r.month) })}
             </Button>
           ) : (
@@ -168,7 +172,10 @@ export function PeriodsPage({ centerId, timeZone }: { centerId: string; timeZone
           if (!action) return;
           const trimmed = note.trim();
           const min = action.kind === 'unlock' ? NOTE_MIN_UNLOCK : NOTE_MIN_LOCK;
-          if ((action.kind === 'unlock' || trimmed) && (trimmed.length < min || trimmed.length > NOTE_MAX)) {
+          if (
+            (action.kind === 'unlock' || trimmed) &&
+            (trimmed.length < min || trimmed.length > NOTE_MAX)
+          ) {
             setError(t('cor.err.note_length', { min, max: NOTE_MAX }));
             return;
           }
@@ -242,7 +249,12 @@ function ChangesCard({
     periodsApi.changes(centerId, month, signal),
   );
   const columns: TableColumn<Correction>[] = [
-    { key: 'when', header: t('hist.col.when'), isRowHeader: true, cell: (r) => f.dateTime(r.created_at) },
+    {
+      key: 'when',
+      header: t('hist.col.when'),
+      isRowHeader: true,
+      cell: (r) => f.dateTime(r.created_at),
+    },
     { key: 'type', header: t('hist.col.type'), cell: (r) => typeLabel(t, r.type) },
     {
       key: 'change',
@@ -250,7 +262,11 @@ function ChangesCard({
       cell: (r) => <ChangeSummary before={r.before} after={r.after} timeZone={timeZone} />,
     },
     { key: 'reason', header: t('hist.col.reason'), cell: (r) => reasonLabel(t, r.reason_code) },
-    { key: 'who', header: t('hist.col.who'), cell: (r) => r.actor_name ?? t('hist.unknown_person') },
+    {
+      key: 'who',
+      header: t('hist.col.who'),
+      cell: (r) => r.actor_name ?? t('hist.unknown_person'),
+    },
     {
       key: 'approval',
       header: t('hist.col.approval'),

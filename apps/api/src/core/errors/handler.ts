@@ -214,6 +214,25 @@ export function frameworkErrorHandler(baseUrl: string) {
   };
 }
 
+/**
+ * PostgreSQL echoes the offending input in some messages (e.g. `invalid input syntax for type uuid:
+ * "<value>"`, `invalid input value for enum x: "<value>"`, `Key (login)=(<value>)`). That value can
+ * be a name or a full code, so it is masked before the message reaches the technical log (SEC-030,
+ * NFR-059). Constraint and relation names are kept for diagnosis.
+ */
+export function redactErrorMessage(message: string): string {
+  return message
+    .replace(
+      /(invalid input (?:syntax|value) for [^:\n]{1,80}: )"[^\n]*?"(?=\s|$)/g,
+      '$1"[redacted]"',
+    )
+    .replace(
+      /(\bKey \([^)\n]{1,200}\)=)\([^\n]*?\)(?= already exists| is not present| conflicts|\s|$)/g,
+      '$1([redacted])',
+    )
+    .replace(/(\bFailing row contains )\([^\n]*\)/g, '$1([redacted])');
+}
+
 export function registerErrorHandling(app: FastifyInstance, baseUrl: string): void {
   app.setErrorHandler((err, request, reply) => {
     const appErr = toAppError(err);
@@ -225,8 +244,8 @@ export function registerErrorHandling(app: FastifyInstance, baseUrl: string): vo
             cause instanceof Error
               ? {
                   type: cause.name,
-                  message: cause.message,
-                  stack: cause.stack,
+                  message: redactErrorMessage(cause.message),
+                  stack: redactErrorMessage(cause.stack ?? ''),
                   code: (cause as PgLikeError).code,
                 }
               : cause,

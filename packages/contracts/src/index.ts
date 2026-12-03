@@ -14,6 +14,7 @@ export * from './live.ts';
 export * from './reporting.ts';
 export * from './privacy.ts';
 export * from './ops.ts';
+export * from './station-version.ts';
 export * from './integration.ts';
 export * from './corrections.ts';
 export * from './audit.ts';

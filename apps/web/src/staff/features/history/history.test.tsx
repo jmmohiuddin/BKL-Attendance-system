@@ -2,17 +2,30 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { jsonResponse, problemResponse } from '../../../test/helpers.tsx';
-import { callsTo, meFor, queryOf, renderAt, setupHarness, signIn, teardownHarness } from '../admin/testing.tsx';
+import {
+  callsTo,
+  meFor,
+  queryOf,
+  renderAt,
+  setupHarness,
+  signIn,
+  student,
+  teardownHarness,
+} from '../admin/testing.tsx';
 import {
   C1,
   CORRECTION,
   correction,
   correctionLogItem,
   DAY,
+  DEPARTURE,
   evidence,
   historySession,
+  ME_ID,
   NOW,
+  S1,
   SESSION,
+  SESSION2,
 } from './testing.tsx';
 
 beforeEach(setupHarness);
@@ -49,7 +62,13 @@ describe('History list (FR-042, FR-044)', () => {
     const api = signIn(lead(), {
       'GET /api/v1/history/sessions': () => jsonResponse(historyList([historySession()])),
       'GET /api/v1/history/corrections': () =>
-        jsonResponse({ center_id: C1, from: DAY, to: DAY, items: [correctionLogItem()], next_cursor: null }),
+        jsonResponse({
+          center_id: C1,
+          from: DAY,
+          to: DAY,
+          items: [correctionLogItem()],
+          next_cursor: null,
+        }),
       'GET /api/v1/history/activity': () =>
         jsonResponse({ center_id: C1, from: DAY, to: DAY, items: [], next_cursor: null }),
     });
@@ -68,9 +87,10 @@ describe('History list (FR-042, FR-044)', () => {
     expect(await screen.findByText('No activity in this period.')).toBeInTheDocument();
   });
 
-  it('TC-STF-004: Center Staff past the history window sees the server reason, not a blank page', async () => {
+  it('FR-042: Center Staff past the history window sees the server reason, not a blank page', async () => {
     signIn(staff(), {
-      'GET /api/v1/history/sessions': () => problemResponse('forbidden', 403, { code: 'history_limit' }),
+      'GET /api/v1/history/sessions': () =>
+        problemResponse('forbidden', 403, { code: 'history_limit' }),
     });
     renderAt('/staff/history');
     expect(
@@ -80,7 +100,7 @@ describe('History list (FR-042, FR-044)', () => {
 });
 
 describe('Session detail and corrections side panel (UX-014, FR-045..FR-053)', () => {
-  it('TC-UX-001 / TC-COR-001: shows the original values, validates, sends add_departure with version and idempotency key', async () => {
+  it('TC-UX-001 / TC-STF-004 / TC-COR-001: shows the original values, validates, sends add_departure with version and idempotency key', async () => {
     const user = userEvent.setup();
     const api = await openSession(lead(), {
       'POST /api/v1/corrections': () => jsonResponse(correction(), 201),
@@ -110,6 +130,71 @@ describe('Session detail and corrections side panel (UX-014, FR-045..FR-053)', (
     });
     expect(req.headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/);
     expect(req.headers.get('X-CSRF-Token')).toBe('csrf-abc');
+  });
+
+  it('TC-COR-002 / BR-ATT-021: adds a missed visit for a chosen student', async () => {
+    const user = userEvent.setup();
+    const api = signIn(lead(), {
+      'GET /api/v1/history/sessions': () => jsonResponse(historyList([])),
+      'GET /api/v1/students': () => jsonResponse({ items: [student()], next_cursor: null }),
+      'POST /api/v1/corrections': () =>
+        jsonResponse(correction({ type: 'add_arrival', undo_until: null }), 201),
+    });
+    renderAt('/staff/history');
+    await user.click(await screen.findByRole('button', { name: 'Add missed visit' }));
+    const panel = await screen.findByRole('dialog', { name: 'Add a missed visit' });
+    await user.type(within(panel).getByLabelText(/^Student/), 'Ayesha');
+    await user.click(within(panel).getByRole('button', { name: 'Find' }));
+    await user.click(await within(panel).findByRole('radio', { name: /Ayesha Rahman/ }));
+    const date = within(panel).getByLabelText(/^Date/);
+    await user.clear(date);
+    await user.type(date, DAY);
+    await user.type(within(panel).getByLabelText(/^Check-in time/), '09:00');
+    await user.selectOptions(within(panel).getByLabelText(/^Reason/), 'forgot_sheet');
+    await user.click(within(panel).getByRole('button', { name: 'Save correction' }));
+    await waitFor(() => expect(callsTo(api.calls, 'POST', '/corrections')).toHaveLength(1));
+    expect(callsTo(api.calls, 'POST', '/corrections')[0]!.body).toMatchObject({
+      type: 'add_arrival',
+      center_id: C1,
+      student_id: S1,
+      arrival_time: `${DAY}T03:00:00.000Z`,
+      reason_code: 'forgot_sheet',
+    });
+    expect(await screen.findByText('Correction saved')).toBeInTheDocument();
+  });
+
+  it('TC-COR-003 / BR-ATT-023: converts an ignored repeat scan into the check-out', async () => {
+    const user = userEvent.setup();
+    const repeat = '0190a000-0000-7000-8000-000000000c02';
+    const ev = evidence();
+    const api = await openSession(lead(), {
+      [`GET /api/v1/history/sessions/${SESSION}`]: () =>
+        jsonResponse({
+          ...ev,
+          scans: [
+            ...ev.scans,
+            {
+              ...ev.scans[0],
+              scan_id: repeat,
+              outcome: 'ignored_repeat',
+              occurred_at: `${DAY}T10:28:00.000Z`,
+              sequence: 2,
+            },
+          ],
+        }),
+      'POST /api/v1/corrections': () => jsonResponse(correction({ type: 'convert_repeat' }), 201),
+    });
+    await user.click(screen.getByRole('button', { name: 'Use a repeat scan as check-out' }));
+    const panel = await screen.findByRole('dialog', { name: 'Use a repeat scan as check-out' });
+    await user.selectOptions(within(panel).getByLabelText(/^Reason/), 'missed_scan');
+    await user.click(within(panel).getByRole('button', { name: 'Save correction' }));
+    await waitFor(() => expect(callsTo(api.calls, 'POST', '/corrections')).toHaveLength(1));
+    expect(callsTo(api.calls, 'POST', '/corrections')[0]!.body).toMatchObject({
+      type: 'convert_repeat',
+      session_id: SESSION,
+      scan_id: repeat,
+      version: 4,
+    });
   });
 
   it('TC-COR-009 / FR-052: a routine correction shows a 10 s undo; undo calls the server', async () => {
@@ -153,7 +238,7 @@ describe('Session detail and corrections side panel (UX-014, FR-045..FR-053)', (
     expect(screen.queryByText('Change undone')).not.toBeInTheDocument();
   });
 
-  it('TC-COR-004 / UX-023: void asks for confirmation and sends confirmed: true', async () => {
+  it('TC-STF-005 / UX-023: void asks for confirmation and sends confirmed: true', async () => {
     const user = userEvent.setup();
     const api = await openSession(lead(), {
       'POST /api/v1/corrections': () =>
@@ -174,11 +259,10 @@ describe('Session detail and corrections side panel (UX-014, FR-045..FR-053)', (
     });
   });
 
-  it('UX-023: a time shift of more than 60 minutes asks for confirmation first', async () => {
+  it('TC-STF-005 / UX-023: a time shift of more than 60 minutes asks for confirmation first', async () => {
     const user = userEvent.setup();
     const api = await openSession(lead(), {
-      'POST /api/v1/corrections': () =>
-        jsonResponse(correction({ type: 'replace_time' }), 201),
+      'POST /api/v1/corrections': () => jsonResponse(correction({ type: 'replace_time' }), 201),
     });
     await user.click(screen.getByRole('button', { name: 'Change a time' }));
     const panel = await screen.findByRole('dialog', { name: 'Change a time' });
@@ -202,7 +286,8 @@ describe('Session detail and corrections side panel (UX-014, FR-045..FR-053)', (
   it('TC-COR-008 / FR-053: a version conflict offers to reload the visit', async () => {
     const user = userEvent.setup();
     const api = await openSession(lead(), {
-      'POST /api/v1/corrections': () => problemResponse('conflict', 409, { code: 'version_mismatch' }),
+      'POST /api/v1/corrections': () =>
+        problemResponse('conflict', 409, { code: 'version_mismatch' }),
     });
     await user.click(screen.getByRole('button', { name: 'Add check-out' }));
     const panel = await screen.findByRole('dialog', { name: 'Add check-out' });
@@ -216,7 +301,7 @@ describe('Session detail and corrections side panel (UX-014, FR-045..FR-053)', (
     );
   });
 
-  it('TC-COR-007: problem+json field errors are shown next to the field', async () => {
+  it('TC-COR-007 / FR-048: problem+json field errors are shown next to the field', async () => {
     const user = userEvent.setup();
     await openSession(lead(), {
       'POST /api/v1/corrections': () =>
@@ -240,7 +325,7 @@ describe('Session detail and corrections side panel (UX-014, FR-045..FR-053)', (
     ).not.toHaveLength(0);
   });
 
-  it('FR-049: Center Staff propose; a pending correction says it was sent for approval', async () => {
+  it('TC-COR-004 / FR-049: Center Staff propose; a pending correction says it was sent for approval', async () => {
     const user = userEvent.setup();
     await openSession(staff(), {
       'POST /api/v1/corrections': () =>
@@ -266,18 +351,30 @@ describe('Session detail and corrections side panel (UX-014, FR-045..FR-053)', (
     expect(screen.queryByRole('button', { name: /Undo/ })).not.toBeInTheDocument();
   });
 
-  it('NFR-074: offline, corrections are not offered and the reason is shown', async () => {
+  it('TC-E2E-002 (unit part) / NFR-074: offline, corrections are not offered and the reason is shown', async () => {
     await openSession(lead());
     act(() => setOnline(false));
     expect(await screen.findByText('Connect to make corrections')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add check-out' })).not.toBeInTheDocument();
   });
 
-  it('BR-ATT-025: an applied correction can be reversed with a reason', async () => {
+  it('TC-COR-004 / BR-ATT-025: an applied correction can be reversed with a reason', async () => {
     const user = userEvent.setup();
     const api = await openSession(lead(), {
       [`GET /api/v1/history/sessions/${SESSION}`]: () =>
         jsonResponse(evidence({ corrections: [correctionLogItem({ created_at: NOW })] })),
+      [`GET /api/v1/corrections/${CORRECTION}`]: () =>
+        jsonResponse(
+          correction({
+            application: {
+              session_id: SESSION,
+              session_version: 4,
+              period_state: 'open',
+              applied_at: NOW,
+              applied_by: ME_ID,
+            },
+          }),
+        ),
       [`POST /api/v1/corrections/${CORRECTION}/reversal`]: () =>
         jsonResponse(correction({ reverses: CORRECTION, undo_until: null }), 201),
     });
@@ -288,9 +385,139 @@ describe('Session detail and corrections side panel (UX-014, FR-045..FR-053)', (
     await waitFor(() =>
       expect(callsTo(api.calls, 'POST', `/corrections/${CORRECTION}/reversal`)).toHaveLength(1),
     );
-    expect(callsTo(api.calls, 'POST', `/corrections/${CORRECTION}/reversal`)[0]!.body).toMatchObject({
+    expect(
+      callsTo(api.calls, 'POST', `/corrections/${CORRECTION}/reversal`)[0]!.body,
+    ).toMatchObject({
       reason_code: 'staff_error',
       version: 4,
     });
+  });
+});
+
+describe('Reviewer fixes (WP-D5 review)', () => {
+  it('TC-COR-004 / BR-ATT-025: reversing a move from the old visit sends the version of the visit the move created', async () => {
+    const user = userEvent.setup();
+    const moved = correctionLogItem({
+      type: 'move_student',
+      created_at: NOW,
+      before: { student_id: S1 },
+      after: { session_id: SESSION2 },
+    });
+    const api = await openSession(lead(), {
+      [`GET /api/v1/history/sessions/${SESSION}`]: () =>
+        jsonResponse(
+          evidence(
+            { corrections: [moved] },
+            historySession({ state: 'voided', flags: [], version: 6 }),
+          ),
+        ),
+      [`GET /api/v1/corrections/${CORRECTION}`]: () =>
+        jsonResponse(
+          correction({
+            type: 'move_student',
+            undo_until: null,
+            application: {
+              session_id: SESSION2,
+              session_version: 1,
+              period_state: 'open',
+              applied_at: NOW,
+              applied_by: ME_ID,
+            },
+          }),
+        ),
+      [`POST /api/v1/corrections/${CORRECTION}/reversal`]: () =>
+        jsonResponse(correction({ reverses: CORRECTION, undo_until: null }), 201),
+    });
+    await user.click(screen.getByRole('button', { name: 'Reverse' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Reverse this correction?' });
+    await user.selectOptions(within(dialog).getByLabelText(/^Reason/), 'staff_error');
+    await user.click(within(dialog).getByRole('button', { name: 'Reverse' }));
+    await waitFor(() =>
+      expect(callsTo(api.calls, 'POST', `/corrections/${CORRECTION}/reversal`)).toHaveLength(1),
+    );
+    // The voided visit on screen has version 6; the server checks the moved visit (version 1).
+    expect(
+      callsTo(api.calls, 'POST', `/corrections/${CORRECTION}/reversal`)[0]!.body,
+    ).toMatchObject({ reason_code: 'staff_error', version: 1, confirmed: true });
+  });
+
+  it('BR-ATT-025: a correction that is not applied cannot be reversed and says why', async () => {
+    const user = userEvent.setup();
+    const api = await openSession(lead(), {
+      [`GET /api/v1/history/sessions/${SESSION}`]: () =>
+        jsonResponse(evidence({ corrections: [correctionLogItem({ created_at: NOW })] })),
+      [`GET /api/v1/corrections/${CORRECTION}`]: () =>
+        jsonResponse(correction({ application: null, undo_until: null })),
+    });
+    await user.click(screen.getByRole('button', { name: 'Reverse' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Reverse this correction?' });
+    await user.selectOptions(within(dialog).getByLabelText(/^Reason/), 'staff_error');
+    await user.click(within(dialog).getByRole('button', { name: 'Reverse' }));
+    expect(await within(dialog).findByText('This correction is not applied.')).toBeInTheDocument();
+    expect(callsTo(api.calls, 'POST', `/corrections/${CORRECTION}/reversal`)).toHaveLength(0);
+  });
+
+  it('FR-053 / BR-ATT-022: "Change a time" on a visit without a check-out offers only the check-in time', async () => {
+    const user = userEvent.setup();
+    await openSession(lead());
+    await user.click(screen.getByRole('button', { name: 'Change a time' }));
+    const panel = await screen.findByRole('dialog', { name: 'Change a time' });
+    expect(within(panel).getByLabelText(/^New check-in time/)).toBeInTheDocument();
+    expect(within(panel).queryByLabelText(/^New check-out time/)).not.toBeInTheDocument();
+  });
+
+  it('FR-053: "Change a time" on a complete visit offers both times', async () => {
+    const user = userEvent.setup();
+    await openSession(lead(), {
+      [`GET /api/v1/history/sessions/${SESSION}`]: () =>
+        jsonResponse(
+          evidence(
+            {},
+            historySession({
+              state: 'closed',
+              flags: [],
+              departure: { event_id: SESSION2, time: DEPARTURE, source: 'scan' },
+              duration_seconds: 28_800,
+            }),
+          ),
+        ),
+    });
+    await user.click(screen.getByRole('button', { name: 'Change a time' }));
+    const panel = await screen.findByRole('dialog', { name: 'Change a time' });
+    expect(within(panel).getByLabelText(/^New check-out time/)).toBeInTheDocument();
+  });
+
+  it('FR-042: applying one filter keeps the other filters already in the address', async () => {
+    const user = userEvent.setup();
+    const api = signIn(lead(), {
+      'GET /api/v1/history/sessions': () => jsonResponse(historyList([historySession()])),
+    });
+    renderAt(`/staff/history?q=Ayesha&flag=needs_review&from=${DAY}&to=${DAY}`);
+    await screen.findAllByText(/Ayesha Rahman/);
+    await user.selectOptions(screen.getByLabelText(/^Status/), 'closed');
+    await user.click(screen.getByRole('button', { name: 'Show' }));
+    await waitFor(() => expect(callsTo(api.calls, 'GET', '/history/sessions')).toHaveLength(2));
+    const q = queryOf(callsTo(api.calls, 'GET', '/history/sessions')[1]!);
+    expect(q.get('state')).toBe('closed');
+    expect(q.get('q')).toBe('Ayesha');
+    expect(q.get('flag')).toBe('needs_review');
+  });
+
+  it('FR-042: an end date before the start date is explained next to the field, not sent', async () => {
+    const user = userEvent.setup();
+    const api = signIn(lead(), {
+      'GET /api/v1/history/sessions': () => jsonResponse(historyList([])),
+    });
+    renderAt(`/staff/history?from=${DAY}&to=${DAY}`);
+    expect(await screen.findByText('No visits match these filters.')).toBeInTheDocument();
+    await waitFor(() => expect(callsTo(api.calls, 'GET', '/history/sessions')).toHaveLength(1));
+    const to = screen.getByLabelText(/^To/);
+    await user.clear(to);
+    await user.type(to, '2020-01-01');
+    await user.click(screen.getByRole('button', { name: 'Show' }));
+    expect(
+      await screen.findByText('The end date must not be before the start date.'),
+    ).toBeInTheDocument();
+    expect(callsTo(api.calls, 'GET', '/history/sessions')).toHaveLength(1);
   });
 });

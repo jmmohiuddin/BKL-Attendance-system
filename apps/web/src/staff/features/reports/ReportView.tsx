@@ -98,6 +98,14 @@ export function ReportView({ def, filters, center, today, onRevisionChange }: Re
   const period = periodText(def, filters, f, t, today);
   const caption = t('rpt.caption', { report: t(def.labelKey), period, center: center.name });
   const request = exportRequest(center.center_id, filters);
+  // The export takes fewer filters than the screen: say where the file will differ.
+  const exportNotes: string[] = [];
+  if (def.id === 'corrections_log' && filters.approval) {
+    exportNotes.push(t('rpt.export.note_all_approvals'));
+  }
+  if (summary && summary.revision < summary.latest_revision) {
+    exportNotes.push(t('rpt.export.note_latest_revision'));
+  }
   const printHref = `/staff/reports/print?${filtersToParams(filters).toString()}`;
 
   const regenerate = () => {
@@ -249,6 +257,7 @@ export function ReportView({ def, filters, center, today, onRevisionChange }: Re
           provisional={provisionalText !== null}
           today={today}
           timeZone={center.time_zone}
+          notes={exportNotes}
         />
       ) : null}
     </div>

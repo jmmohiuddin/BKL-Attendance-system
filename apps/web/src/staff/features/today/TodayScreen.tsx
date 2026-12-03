@@ -19,7 +19,7 @@ import {
 import { ActivityFeed } from './ActivityFeed.tsx';
 import { todayApi } from './api.ts';
 import { InCenterNow } from './InCenterNow.tsx';
-import type { FixAction } from './model.ts';
+import { dayInstant, type FixAction } from './model.ts';
 import { NeedsAttention } from './NeedsAttention.tsx';
 import { RepeatPanel } from './RepeatPanel.tsx';
 import { ResolvePanel } from './ResolvePanel.tsx';
@@ -85,12 +85,20 @@ export function TodayScreen({ centerId }: { centerId: string }) {
   );
 
   const { data, status, refresh } = useToday(centerId, onNewActivity);
+  const businessDate = data?.business_date ?? null;
 
   useEffect(() => {
     setPanel(null);
     setMoreActivity(null);
     setMoreAttention(null);
   }, [centerId]);
+
+  // A new attendance day (the screen stayed open past midnight at the center): older pages loaded
+  // with "Show older" belong to the previous day and are dropped, never merged into today's lists.
+  useEffect(() => {
+    setMoreActivity(null);
+    setMoreAttention(null);
+  }, [businessDate]);
 
   const stationLabels = useMemo(() => {
     const m = new Map<string, string>();
@@ -199,7 +207,9 @@ export function TodayScreen({ centerId }: { centerId: string }) {
     <>
       <PageHeader
         title={t('stf.nav.today')}
-        description={t('tdy.business_date', { date: f.date(`${data.business_date}T12:00:00Z`) })}
+        description={t('tdy.business_date', {
+          date: f.date(dayInstant(data.business_date, timeZone)),
+        })}
         actions={
           hasPermission('attendance.day_close') ? (
             <Button variant="secondary" icon="calendar" onClick={() => void navigate('close-day')}>

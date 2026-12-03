@@ -212,8 +212,7 @@ export const enStaffHistory = {
   'cor.code.outside_attendance_day': 'The time is outside the attendance day of that date.',
   'cor.code.departure_not_after_arrival': 'Check-out must be after check-in.',
   'cor.code.after_day_close': 'The time is after the day was closed.',
-  'cor.code.open_session_exists':
-    'The student already has an open visit. Add its check-out first.',
+  'cor.code.open_session_exists': 'The student already has an open visit. Add its check-out first.',
   'cor.code.overlaps_existing_session': 'The times overlap another visit of this student.',
   'cor.code.existing_record': 'A visit already exists at this time.',
   'cor.code.no_change': 'Nothing would change.',
@@ -222,7 +221,8 @@ export const enStaffHistory = {
   'cor.code.already_converted': 'This scan is already used.',
   'cor.code.not_voided': 'The visit is not voided.',
   'cor.code.no_departure': 'The visit has no check-out.',
-  'cor.code.invalid_transition': 'This correction is not possible for the visit in its current state.',
+  'cor.code.invalid_transition':
+    'This correction is not possible for the visit in its current state.',
   'cor.code.history_limit':
     'Your role can only correct recent days. Ask a Center Lead to correct older visits.',
   'cor.code.role_cannot_correct': 'Your role cannot make this correction.',
@@ -286,7 +286,8 @@ export const enStaffHistory = {
   'apr.approved_toast': 'Change approved',
   'apr.rejected_toast': 'Change rejected',
   'apr.self_report_title': 'Self-approved changes',
-  'apr.self_report_intro': 'Changes approved by the same person who made them (single-staff centers).',
+  'apr.self_report_intro':
+    'Changes approved by the same person who made them (single-staff centers).',
   'apr.self_report_show': 'Show self-approved changes',
   'apr.self_report_empty': 'No self-approved changes.',
   'apr.self_line': '{name}, {time}',
@@ -374,7 +375,8 @@ export const enStaffHistory = {
   'ppr.field.date': 'Date on the sheet',
   'ppr.field.row_ref': 'Row number',
   'ppr.create': 'Register sheet',
-  'ppr.err.ref': 'Use letters, digits and . _ / - only (up to 40), starting with a letter or digit.',
+  'ppr.err.ref':
+    'Use letters, digits and . _ / - only (up to 40), starting with a letter or digit.',
   'ppr.err.date': 'Choose a date that is not in the future.',
   'ppr.err.row_ref': 'Enter the row number from the sheet.',
   'ppr.err.row_ref_duplicate': 'This row number is used twice.',

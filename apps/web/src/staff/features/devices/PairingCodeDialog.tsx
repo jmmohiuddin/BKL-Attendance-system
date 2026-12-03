@@ -71,8 +71,10 @@ export function PairingCodeDialog({
         </output>
         <p className="dev-code__expiry">
           <Icon name="clock" size={16} />
-          {/* Only the expiry state change is announced, not every second of the countdown. */}
-          <span aria-hidden={!expired}>
+          {/* The countdown is readable (not a live region, so it is not announced every second);
+              only the change to "expired" is announced, through the status region below, so the
+              visible text is hidden from assistive technology once expired to avoid a double read. */}
+          <span aria-hidden={expired ? true : undefined}>
             {expired
               ? t('dev.code_expired')
               : t('dev.code_expires', { time: f.digits(formatCountdown(left)) })}

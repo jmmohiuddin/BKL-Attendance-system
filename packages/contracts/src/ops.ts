@@ -91,18 +91,27 @@ export const fleetStationSchema = z.object({
   scanner_readiness: z.string().nullable(),
   last_scan_at: instantSchema.nullable(),
   clock_offset_s: z.number().int().nullable(),
+  /**
+   * Additive (NFR-094): the reported app version against `station_min_version`. 'outdated' stations
+   * cannot submit scans until they update; 'unknown' = no or no semantic version reported.
+   */
+  version_status: z.enum(['supported', 'outdated', 'unknown']).optional(),
 });
 export type FleetStation = z.infer<typeof fleetStationSchema>;
 
 export const fleetResponseSchema = z.object({
   generated_at: instantSchema,
   stale_after_s: z.number().int(),
+  /** Additive (NFR-094): the minimum supported station version (setting `station_min_version`). */
+  min_supported_version: z.string().optional(),
   summary: z.object({
     stations: z.number().int(),
     online: z.number().int(),
     not_connected: z.number().int(),
     never_seen: z.number().int(),
     queued_scans: z.number().int(),
+    /** Additive (NFR-094): active stations below the minimum supported version. */
+    outdated: z.number().int().optional(),
     versions: z.array(z.object({ app_version: z.string().nullable(), stations: z.number().int() })),
   }),
   items: z.array(fleetStationSchema),

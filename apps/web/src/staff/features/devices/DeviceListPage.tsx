@@ -52,10 +52,17 @@ export function DeviceListPage() {
   const [enrolOpen, setEnrolOpen] = useState(false);
   const [code, setCode] = useState<DevicePairingCodeResponse | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /**
+   * Only the newest load may write the list: a refresh started for another center or filter (live
+   * event, poll or the Refresh button, which have no abort signal) must never overwrite the list of
+   * the center now selected (center isolation on screen).
+   */
+  const seq = useRef(0);
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
       if (!centerId) return;
+      const mine = ++seq.current;
       try {
         const all: Device[] = [];
         let cursor: string | null = null;
@@ -66,12 +73,13 @@ export function DeviceListPage() {
           );
           all.push(...page.items);
           cursor = page.next_cursor;
+          if (mine !== seq.current) return;
         } while (cursor);
         setItems(sortDevices(all));
         setFailed(false);
         setUpdatedAt(Date.now());
       } catch (e: unknown) {
-        if (e instanceof AbortedError) return;
+        if (e instanceof AbortedError || mine !== seq.current) return;
         setFailed(true);
       }
     },
@@ -80,6 +88,8 @@ export function DeviceListPage() {
 
   useEffect(() => {
     setItems(null);
+    setFailed(false);
+    setUpdatedAt(null);
     const c = new AbortController();
     void load(c.signal);
     const poll = setInterval(() => void load(c.signal), DEVICES_POLL_MS);

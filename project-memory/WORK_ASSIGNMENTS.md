@@ -43,11 +43,11 @@ Rules for every WP (from INTEGRATION_CONTRACTS.md and ARCHITECTURE_DECISIONS.md)
 | WP-D1 | D | Station capture and child feedback (kiosk PWA states S0-S12) | Frontend Engineer (station) | 1 | Partial (wave 2): FR-012 uses a station PIN (deviation awaiting BKL), FR-034 symbol mode waits for OQ-021, stn.* Bangla drafts need native review (LOC-04), HIL and child-usability cases open | 31 | 39 | WP-F3, WP-A2 |
 | WP-D2 | D | Station durability and offline queue (IndexedDB outbox, roster cache, restart recovery) | Frontend Engineer (station offline) | 1 | Done (wave 2); power-loss and bench resilience cases (TC-RES-003..007) need the HIL bench | 19 | 26 | WP-D1, WP-C1, WP-C8 |
 | WP-D3 | D | Station readiness, scanner modes (keyboard wedge, Web Serial), test card, diagnostics | Frontend Engineer (station devices) | 2 | Done (wave 2); scanner programming and symbology cases need the HIL bench (WP-HI1) | 7 | 12 | WP-D1, WP-C8 |
-| WP-D4 | D | Staff Today screen (status strip, Needs attention, In the center now, activity) | Frontend Engineer (staff) | 2 | Planned | 5 | 6 | WP-F3, WP-C9 |
-| WP-D5 | D | Staff history and corrections UI (side panel, undo, approvals, close the day) | Frontend Engineer (staff) | 2 | Planned | 6 | 5 | WP-F3, WP-C10, WP-C13 |
+| WP-D4 | D | Staff Today screen (status strip, Needs attention, In the center now, activity) | Frontend Engineer (staff) | 2 | Partial (wave 6): Today, Close the day and resolve panel done (UX-010/015/021, FR-036..040, FR-055); NFR-073 10 s median needs the DOC-038 usability task; FR-100 unsent count missing from the shell offline banner (app shell owner); 5 s p95 freshness not measured | 5 | 6 | WP-F3, WP-C9 |
+| WP-D5 | D | Staff history and corrections UI (side panel, undo, approvals, close the day) | Frontend Engineer (staff) | 2 | Partial (wave 7): history, corrections panel, undo, approvals, close the day, review queue, periods and paper back-entry done; UX-024/TC-UX-007 blocked (no API sets the assisted flag); NFR-074 30 s and UX-023 timings need usability task T3; TC-E2E-002/TC-BK-007 need staging; hist/cor/apr/cday/per/ppr/aud Bangla drafts need native review (LOC-04) | 6 | 5 | WP-F3, WP-C10, WP-C13 |
 | WP-D6 | D | Staff students, codes and import UI | Frontend Engineer (staff) | 2 | Done (wave 5); UX-023 timings not measured, transfer/merge/program dialogs have no component tests, staff-admin Bangla drafts need native review (LOC-04) | 0 | 0 | WP-F3, WP-C5, WP-C6, WP-C7 |
-| WP-D7 | D | Staff reports and exports UI | Frontend Engineer (staff) | 3 | Planned | 0 | 0 | WP-F3, WP-C13, WP-C14 |
-| WP-D8 | D | Staff administration UI: center settings, users and roles, devices, audit, privacy | Frontend Engineer (staff admin) | 2 | Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device, audit and privacy screens (FR-078, FR-079, FR-081..083, FR-104, FR-113) not built; FR-074 left to the app shell | 0 | 0 | WP-F3, WP-F1, WP-C8, WP-C12, WP-C15 |
+| WP-D7 | D | Staff reports and exports UI | Frontend Engineer (staff) | 3 | Partial (wave 7): all six reports, print view, exports and export log done; FR-090 has no student name and no export (API returns neither); program filter not offered (no API parameter); TC-E2E-008 needs staging; rpt.* Bangla drafts need native review (LOC-04) | 0 | 0 | WP-F3, WP-C13, WP-C14 |
+| WP-D8 | D | Staff administration UI: center settings, users and roles, devices, audit, privacy | Frontend Engineer (staff admin) | 2 | Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device screens FR-078..083 done (wave 6, hardware-bench TC-HW-013/TC-STF-006 not run); audit viewer FR-104 (filters, MFA export, chain verification, digests) done (wave 7); privacy screen FR-113 owned by the privacy UI work; FR-074 left to the app shell | 0 | 0 | WP-F3, WP-F1, WP-C8, WP-C12, WP-C15 |
 | WP-D9 | D | Accessibility and responsive conformance (WCAG 2.2 AA, Bangla at 200%) | Frontend Accessibility Engineer | 3 | Planned | 2 | 5 | WP-F3 |
 | WP-E1 | E | Data integrity, migrations governance, indexing and capacity review | Database Engineer | 2 | Partial (wave 5): DATA-011 and OPS-003 done (schema-compat check per migration, rollback reads newer schema); NFR-066 thresholds Blocked - BKL decision pending | 3 | 4 | WP-F1 |
 | WP-E2 | E | Synthetic test data and large-scenario data sets | Test Data Engineer | 1 | Done (wave 5); H-1..H-6 volumes hypothetical until BKL confirms them; NFR-010 soak not run | 3 | 3 | WP-F1 |
@@ -62,8 +62,8 @@ Rules for every WP (from INTEGRATION_CONTRACTS.md and ARCHITECTURE_DECISIONS.md)
 | WP-G6 | G | Child and staff usability study protocols and instrumentation | UX Researcher | 4 | Blocked (needs BKL centers, guardian permission) | 5 | 17 | WP-D1, WP-D4 |
 | WP-G7 | G | UAT scripts, pilot reconciliation tooling and parallel paper record | QA Lead (UAT) | 4 | Planned | 4 | 3 | WP-C13, WP-C14 |
 | WP-G8 | G | Smoke/sanity checklists and supported-configuration matrix | QA Engineer (release) | 4 | Planned | 1 | 1 | WP-I1, WP-HI2 |
-| WP-H1 | H | Application security hardening and security test suite | Application Security Engineer | 3 | Planned | 17 | 16 | WP-F1 |
-| WP-H2 | H | Authorization matrix test (role x endpoint x own/other center) | Security Test Engineer | 2 | Planned | 1 | 1 | WP-F1, WP-C8 |
+| WP-H1 | H | Application security hardening and security test suite | Application Security Engineer | 3 | Partial (wave 6): suite done (222 tests); SEC-028 alert rules missing (ops, O-06); NFR-052 dependency findings D-01 zod / D-02 uuid need package updates; SEC-032/NFR-054 external pen test; TEST-013 no SAST/DAST tool; SEC-023 edge rate limiting is infrastructure | 17 | 16 | WP-F1 |
+| WP-H2 | H | Authorization matrix test (role x endpoint x own/other center) | Security Test Engineer | 2 | Done (wave 6) | 1 | 1 | WP-F1, WP-C8 |
 | WP-H3 | H | Privacy and child-protection compliance pack (DPIA support, notices, consent, hosting approval) | Privacy Engineer | 3 | Blocked (counsel/BKL decisions) | 9 | 8 | WP-C15 |
 | WP-H4 | H | Backup, PITR and restore drills | Site Reliability Engineer (data) | 3 | Partial (wave 4): NFR-039 / OPS-009 off-site bucket and the real-host drill (TC-BK-011, TC-RES-014) wait on OQ-031 (hosting); off-site copy enforced in code | 16 | 15 | WP-I2 |
 | WP-H5 | H | Incident response and security event alerting | Security Operations Engineer | 4 | Done (wave 4); tabletop rehearsal and the P1 restore drill are BKL operational activities | 1 | 1 | WP-I3 |
@@ -837,7 +837,7 @@ Reading list:
 |---|---|
 | Owner role | Frontend Engineer (staff) |
 | Group lead | LEAD-D (Head of Frontend Engineering) |
-| Wave / status | 2 / Planned |
+| Wave / status | 2 / Partial (wave 6): Today, Close the day and resolve panel done (UX-010/015/021, FR-036..040, FR-055); NFR-073 10 s median needs the DOC-038 usability task; FR-100 unsent count missing from the shell offline banner (app shell owner); 5 s p95 freshness not measured |
 | Primary requirements | UX-010, UX-015, UX-021, FR-100, NFR-073 |
 | Deferred among them | - |
 | Supporting requirements | FR-036, FR-037, FR-038, FR-039, FR-040, UX-012, NFR-021, FR-055 |
@@ -865,7 +865,7 @@ Reading list:
 |---|---|
 | Owner role | Frontend Engineer (staff) |
 | Group lead | LEAD-D (Head of Frontend Engineering) |
-| Wave / status | 2 / Planned |
+| Wave / status | 2 / Partial (wave 7): history, corrections panel, undo, approvals, close the day, review queue, periods and paper back-entry done; UX-024/TC-UX-007 blocked (no API sets the assisted flag); NFR-074 30 s and UX-023 timings need usability task T3; TC-E2E-002/TC-BK-007 need staging; hist/cor/apr/cday/per/ppr/aud Bangla drafts need native review (LOC-04) |
 | Primary requirements | FR-052, UX-014, UX-022, UX-023, UX-024, NFR-074 |
 | Deferred among them | - |
 | Supporting requirements | FR-042, FR-043, FR-044, FR-045, FR-046, FR-047, FR-048, FR-049, FR-050, FR-051, FR-053, FR-054, FR-055, FR-056, FR-105 |
@@ -918,7 +918,7 @@ Reading list:
 |---|---|
 | Owner role | Frontend Engineer (staff) |
 | Group lead | LEAD-D (Head of Frontend Engineering) |
-| Wave / status | 3 / Planned |
+| Wave / status | 3 / Partial (wave 7): all six reports, print view, exports and export log done; FR-090 has no student name and no export (API returns neither); program filter not offered (no API parameter); TC-E2E-008 needs staging; rpt.* Bangla drafts need native review (LOC-04) |
 | Primary requirements | - (coordination package) |
 | Deferred among them | - |
 | Supporting requirements | FR-084, FR-085, FR-086, FR-087, FR-088, FR-089, FR-090, NFR-009 |
@@ -943,7 +943,7 @@ Reading list:
 |---|---|
 | Owner role | Frontend Engineer (staff admin) |
 | Group lead | LEAD-D (Head of Frontend Engineering) |
-| Wave / status | 2 / Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device, audit and privacy screens (FR-078, FR-079, FR-081..083, FR-104, FR-113) not built; FR-074 left to the app shell |
+| Wave / status | 2 / Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device screens FR-078..083 done (wave 6, hardware-bench TC-HW-013/TC-STF-006 not run); audit viewer FR-104 (filters, MFA export, chain verification, digests) done (wave 7); privacy screen FR-113 owned by the privacy UI work; FR-074 left to the app shell |
 | Primary requirements | - (coordination package) |
 | Deferred among them | - |
 | Supporting requirements | FR-069, FR-070, FR-071, FR-072, FR-073, FR-074, FR-075, FR-076, FR-077, FR-078, FR-079, FR-081, FR-082, FR-083, FR-104, FR-113 |
@@ -1353,7 +1353,7 @@ Lead: **LEAD-H** (Security and Reliability Lead). Owns application security, aut
 |---|---|
 | Owner role | Application Security Engineer |
 | Group lead | LEAD-H (Security and Reliability Lead) |
-| Wave / status | 3 / Planned |
+| Wave / status | 3 / Partial (wave 6): suite done (222 tests); SEC-028 alert rules missing (ops, O-06); NFR-052 dependency findings D-01 zod / D-02 uuid need package updates; SEC-032/NFR-054 external pen test; TEST-013 no SAST/DAST tool; SEC-023 edge rate limiting is infrastructure |
 | Primary requirements | SEC-008, SEC-017, SEC-018, SEC-023, SEC-028, SEC-030, SEC-032, SEC-033, SEC-034, SEC-038, NFR-052, NFR-053, NFR-054, NFR-058, NFR-059, NFR-100, TEST-013 |
 | Deferred among them | SEC-033, SEC-034 |
 | Supporting requirements | API-011, API-017, API-018, SEC-004 |
@@ -1380,7 +1380,7 @@ Reading list:
 |---|---|
 | Owner role | Security Test Engineer |
 | Group lead | LEAD-H (Security and Reliability Lead) |
-| Wave / status | 2 / Planned |
+| Wave / status | 2 / Done (wave 6) |
 | Primary requirements | TEST-007 |
 | Deferred among them | - |
 | Supporting requirements | NFR-049, NFR-055, SEC-006, API-005, API-006, FR-072, NFR-048 |

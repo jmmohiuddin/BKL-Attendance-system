@@ -1,0 +1,9 @@
+{
+  "//": "Performance harness (WP-G3). Typecheck: npx tsc -p tools/perf/tsconfig.json",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"]
+}

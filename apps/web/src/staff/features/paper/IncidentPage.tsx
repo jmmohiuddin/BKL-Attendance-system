@@ -46,9 +46,21 @@ interface DraftRow {
   arrival: string;
   departure: string;
   decision: 'keep' | 'correct' | null;
+  /**
+   * The existing record the row matched (keep-or-correct prompt). Kept across a dry run so the
+   * staff member's choice is sent with the real save; cleared when the row is edited.
+   */
+  existing: PaperRowResult['existing_session'];
   result: PaperRowResult | null;
+  /** The result comes from a real save (a dry run's 'kept' or 'corrected' saved nothing). */
+  saved: boolean;
   error: string | null;
 }
+
+/** The row was entered (or deliberately kept) by a real save and must not be sent again. */
+const isDone = (r: DraftRow) => r.saved && r.result !== null && DONE.has(r.result.outcome);
+/** Editing a row invalidates its earlier result and keep-or-correct prompt. */
+const EDITED = { result: null, existing: null, decision: null, saved: false } as const;
 
 const MAX_ROWS = 100;
 const DONE: ReadonlySet<string> = new Set([
@@ -79,7 +91,9 @@ function emptyRow(n: number): DraftRow {
     arrival: '',
     departure: '',
     decision: null,
+    existing: null,
     result: null,
+    saved: false,
     error: null,
   };
 }
@@ -127,7 +141,7 @@ export function IncidentPage({
     const keys: number[] = [];
     const refs = new Set<string>();
     const checked = rows.map((r) => {
-      if (r.result && DONE.has(r.result.outcome)) return r;
+      if (isDone(r)) return r;
       let error: string | null = null;
       const arrival = toInstant(inc.business_date, r.arrival, timeZone);
       const departure = r.departure ? toInstant(inc.business_date, r.departure, timeZone) : null;
@@ -138,7 +152,7 @@ export function IncidentPage({
       else if (r.departure && !departure) error = t('cor.err.time_required');
       else if (departure && Date.parse(departure) <= Date.parse(arrival)) {
         error = t('cor.code.departure_not_after_arrival');
-      } else if (r.result?.outcome === 'needs_decision' && !r.decision) {
+      } else if (r.existing && !r.decision) {
         error = t('ppr.err.decision');
       }
       refs.add(r.row_ref.trim());
@@ -146,13 +160,13 @@ export function IncidentPage({
         ok = false;
         return { ...r, error };
       }
-      const existing = r.result?.existing_session;
+      const existing = r.existing;
       payload.push({
         row_ref: r.row_ref.trim(),
         student_id: r.student!.student_id,
         arrival_time: arrival!,
         ...(departure ? { departure_time: departure } : {}),
-        ...(r.result?.outcome === 'needs_decision' && r.decision && existing
+        ...(r.decision && existing
           ? {
               decision: r.decision,
               existing_session_id: existing.session_id,
@@ -182,7 +196,19 @@ export function IncidentPage({
       setRows((list) =>
         list.map((r) => {
           const result = byRef.get(r.row_ref.trim());
-          return result && c.keys.includes(r.key) ? { ...r, result, decision: null } : r;
+          if (!result || !c.keys.includes(r.key)) return r;
+          if (result.outcome === 'needs_decision') {
+            // A new or different match asks again; the same match keeps the choice made.
+            const same = r.existing?.session_id === result.existing_session?.session_id;
+            return {
+              ...r,
+              result,
+              saved: !dryRun,
+              existing: result.existing_session,
+              decision: same ? r.decision : null,
+            };
+          }
+          return { ...r, result, saved: !dryRun };
         }),
       );
       setLastRun(dryRun ? 'dry' : 'saved');
@@ -198,7 +224,7 @@ export function IncidentPage({
     }
   };
 
-  const pendingRows = rows.filter((r) => !(r.result && DONE.has(r.result.outcome)));
+  const pendingRows = rows.filter((r) => !isDone(r));
 
   return (
     <div className="cor-stack">
@@ -227,7 +253,7 @@ export function IncidentPage({
           <p>{t('ppr.rows_intro')}</p>
           <ol className="cor-list" aria-label={t('ppr.rows_label')}>
             {rows.map((r) => {
-              const done = r.result !== null && DONE.has(r.result.outcome);
+              const done = isDone(r);
               return (
                 <li key={r.key} className={done ? 'cor-item cor-item--voided' : 'cor-item'}>
                   <fieldset className="cor-stack cor-stack--tight" disabled={done}>
@@ -240,7 +266,9 @@ export function IncidentPage({
                         required
                         maxLength={20}
                         value={r.row_ref}
-                        onChange={(e) => patch(r.key, { row_ref: e.currentTarget.value, result: null })}
+                        onChange={(e) =>
+                          patch(r.key, { row_ref: e.currentTarget.value, ...EDITED })
+                        }
                       />
                       <div />
                     </div>
@@ -254,7 +282,7 @@ export function IncidentPage({
                         centerId={centerId}
                         label={t('hist.col.student')}
                         value={r.student}
-                        onChange={(s) => patch(r.key, { student: s, result: null })}
+                        onChange={(s) => patch(r.key, { student: s, ...EDITED })}
                       />
                     )}
                     <div className="cor-time-pair">
@@ -263,7 +291,9 @@ export function IncidentPage({
                         label={t('cor.field.arrival_time')}
                         required
                         value={r.arrival}
-                        onChange={(e) => patch(r.key, { arrival: e.currentTarget.value, result: null })}
+                        onChange={(e) =>
+                          patch(r.key, { arrival: e.currentTarget.value, ...EDITED })
+                        }
                       />
                       <TextField
                         type="time"
@@ -271,7 +301,7 @@ export function IncidentPage({
                         optional
                         value={r.departure}
                         onChange={(e) =>
-                          patch(r.key, { departure: e.currentTarget.value, result: null })
+                          patch(r.key, { departure: e.currentTarget.value, ...EDITED })
                         }
                       />
                     </div>
@@ -285,6 +315,7 @@ export function IncidentPage({
                     <RowResult
                       result={r.result}
                       timeZone={timeZone}
+                      askDecision={r.existing !== null && !done}
                       decision={r.decision}
                       onDecision={(d) => patch(r.key, { decision: d })}
                     />
@@ -397,11 +428,14 @@ export function IncidentPage({
 function RowResult({
   result,
   timeZone,
+  askDecision,
   decision,
   onDecision,
 }: {
   result: PaperRowResult;
   timeZone: string;
+  /** The row matched an existing record and the save still needs keep or correct. */
+  askDecision: boolean;
   decision: 'keep' | 'correct' | null;
   onDecision: (d: 'keep' | 'correct') => void;
 }) {
@@ -428,7 +462,7 @@ function RowResult({
           })}
         </p>
       ) : null}
-      {result.outcome === 'needs_decision' ? (
+      {askDecision ? (
         <RadioGroup
           legend={t('ppr.decision')}
           name={`decision-${result.row_ref}`}

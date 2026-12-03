@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { z } from 'zod';
 import {
   attendanceSummaryResponseSchema,
@@ -649,6 +650,22 @@ const changedAfterReporting: ReportSpec<Changes, Correction> = {
         isRowHeader: true,
         cell: (c) => (c.application ? f.dateTime(c.application.applied_at) : t('common.no_data')),
       },
+      // The changes resource carries the student id but no name (correctionSchema): on screen the
+      // row links to the student record; on paper the day, change and before/after identify it.
+      ...(ctx.linkStudents
+        ? [
+            {
+              key: 'student',
+              header: t('rpt.col.student'),
+              cell: (c: Correction) =>
+                c.student_id ? (
+                  <Link to={`/staff/students/${c.student_id}`}>{t('rpt.view_student')}</Link>
+                ) : (
+                  t('rpt.unknown_student')
+                ),
+            },
+          ]
+        : []),
       {
         key: 'day',
         header: t('rpt.col.day'),

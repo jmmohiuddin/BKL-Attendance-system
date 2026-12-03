@@ -137,6 +137,16 @@ export const STAFF_FEATURES: readonly StaffFeature[] = [
     mobile: false,
     Component: lazy(() => import('./features/privacy/index.tsx')),
   },
+  {
+    id: 'ops',
+    path: 'ops',
+    labelKey: 'stf.nav.ops',
+    icon: 'globe',
+    permissions: ['ops.read'],
+    group: 'admin',
+    mobile: false,
+    Component: lazy(() => import('./features/ops/index.tsx')),
+  },
 ];
 
 /** Features the user may open, in navigation order. */

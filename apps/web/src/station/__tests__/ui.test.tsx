@@ -208,6 +208,7 @@ function snapshot(overrides: Partial<StationSnapshot> = {}): StationSnapshot {
     lastStaffTest: null,
     pinLockedUntil: null,
     presentCount: 0,
+    version: { current: '0.1.0', minSupported: '0.1.0', outdated: false },
     ...overrides,
   };
 }

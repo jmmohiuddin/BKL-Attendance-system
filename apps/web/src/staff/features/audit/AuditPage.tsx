@@ -151,7 +151,9 @@ export function auditQuery(f: Filters, timeZone: string): Query {
     object_type: f.objectType.trim() || undefined,
     object_id: f.objectId.trim().toLowerCase() || undefined,
     from: from ?? undefined,
-    to: nextDay ? new Date(Date.parse(nextDay) - 1000).toISOString() : undefined,
+    // The server range is inclusive (occurred_at <= to): end on the last millisecond of the day so
+    // entries in the final second (with sub-second times) are not dropped.
+    to: nextDay ? new Date(Date.parse(nextDay) - 1).toISOString() : undefined,
   };
 }
 
@@ -181,12 +183,15 @@ function LogTab() {
   const canExport = hasPermission('audit.export');
   const mfaOk = !PERMISSIONS['audit.export'].requiresMfa || me.mfa_state === 'verified';
   const centerName = (id: string | null) =>
-    id ? (centers.find((c) => c.center_id === id)?.name ?? t('aud.other_center')) : t('aud.hq_wide');
+    id
+      ? (centers.find((c) => c.center_id === id)?.name ?? t('aud.other_center'))
+      : t('aud.hq_wide');
 
   const apply = (e: FormEvent) => {
     e.preventDefault();
     const errs: Partial<Record<keyof Filters, string>> = {};
-    if (draft.action.trim() && !ACTION_RE.test(draft.action.trim())) errs.action = t('aud.err.action');
+    if (draft.action.trim() && !ACTION_RE.test(draft.action.trim()))
+      errs.action = t('aud.err.action');
     if (draft.objectType.trim() && !OBJECT_TYPE_RE.test(draft.objectType.trim())) {
       errs.objectType = t('aud.err.object_type');
     }
@@ -225,14 +230,20 @@ function LogTab() {
         </Button>
       ),
     },
-    { key: 'action', header: t('aud.col.action'), cell: (r) => <code className="cor-mono">{r.action}</code> },
+    {
+      key: 'action',
+      header: t('aud.col.action'),
+      cell: (r) => <code className="cor-mono">{r.action}</code>,
+    },
     {
       key: 'actor',
       header: t('aud.col.actor'),
       cell: (r) => (
         <>
           {r.actor_name ?? t(`aud.actor.${r.actor_type}`)}
-          {r.actor_name ? <span className="cor-muted"> ({t(`aud.actor.${r.actor_type}`)})</span> : null}
+          {r.actor_name ? (
+            <span className="cor-muted"> ({t(`aud.actor.${r.actor_type}`)})</span>
+          ) : null}
         </>
       ),
     },
@@ -371,11 +382,7 @@ function LogTab() {
         onNext={page.next}
         busy={page.status === 'loading'}
       />
-      <SidePanel
-        open={open !== null}
-        title={t('aud.detail_title')}
-        onClose={() => setOpen(null)}
-      >
+      <SidePanel open={open !== null} title={t('aud.detail_title')} onClose={() => setOpen(null)}>
         {open ? <EntryDetail entry={open} centerName={centerName(open.center_id)} /> : null}
       </SidePanel>
     </div>
@@ -536,7 +543,11 @@ function VerifyTab() {
                 ],
                 [
                   t('aud.result.last_hash'),
-                  result.last_hash ? <code className="cor-mono">{result.last_hash}</code> : t('common.no_data'),
+                  result.last_hash ? (
+                    <code className="cor-mono">{result.last_hash}</code>
+                  ) : (
+                    t('common.no_data')
+                  ),
                 ],
                 [t('aud.result.digests'), f.number(result.digests_checked)],
                 [t('aud.result.at'), f.dateTime(result.verified_at)],
@@ -557,7 +568,12 @@ function VerifyTab() {
                     header: t('hist.col.date'),
                     cell: (m) => m.digest_date ?? t('common.no_data'),
                   },
-                  { key: 'seq', header: t('aud.col.seq'), align: 'end', cell: (m) => f.number(m.seq) },
+                  {
+                    key: 'seq',
+                    header: t('aud.col.seq'),
+                    align: 'end',
+                    cell: (m) => f.number(m.seq),
+                  },
                   {
                     key: 'expected',
                     header: t('aud.mismatch.expected'),
@@ -567,7 +583,11 @@ function VerifyTab() {
                     key: 'actual',
                     header: t('aud.mismatch.actual'),
                     cell: (m) =>
-                      m.actual_hash ? <code className="cor-mono">{m.actual_hash}</code> : t('aud.mismatch.missing'),
+                      m.actual_hash ? (
+                        <code className="cor-mono">{m.actual_hash}</code>
+                      ) : (
+                        t('aud.mismatch.missing')
+                      ),
                   },
                 ]}
                 rows={result.digest_mismatches}
@@ -605,7 +625,9 @@ function DigestsTab() {
           </Badge>
         ) : (
           <Badge tone="danger" icon="alert-circle">
-            {r.verify_error ? t('aud.digest.failed_with', { error: r.verify_error }) : t('aud.digest.failed')}
+            {r.verify_error
+              ? t('aud.digest.failed_with', { error: r.verify_error })
+              : t('aud.digest.failed')}
           </Badge>
         ),
     },

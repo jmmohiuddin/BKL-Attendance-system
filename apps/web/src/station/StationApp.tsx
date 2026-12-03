@@ -1,11 +1,29 @@
 import { translate } from '@bkl/contracts';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  applyStationUpdate,
+  checkForStationUpdate,
+  stationUpdateState,
+  subscribeStationUpdate,
+} from '../app/pwa.ts';
+import { ErrorBoundary } from '../shared/ui/ErrorBoundary.tsx';
 import '../shared/ui/tokens.css';
 import '../shared/ui/base.css';
 import './ui/station.css';
 import { webSerial } from './capture/webSerial.ts';
+import {
+  beginBoot,
+  clearRecoveryReport,
+  HEALTHY_AFTER_MS,
+  markHealthy,
+  recoverStation,
+  type BootDecision,
+  type KeyValueStore,
+} from './core/bootGuard.ts';
 import { languagesOf } from './core/config.ts';
 import { StationController } from './core/controller.ts';
+import { STATION_APP_VERSION } from './core/diagnostics.ts';
+import { StationUpdater, type UpdatePort } from './core/update.ts';
 import { WebAudioPlayer } from './core/sound.ts';
 import { IndexedDbStationStore } from './storage/idb.ts';
 import { ChildScreen } from './ui/ChildScreen.tsx';
@@ -32,25 +50,98 @@ export const createStationController: ControllerFactory = () =>
   });
 
 const LONG_PRESS_MS = 2000;
+/** A crashed station screen restarts by itself after this long (counted by the boot guard). */
+const CRASH_RELOAD_MS = 15_000;
+
+/** The service worker registration (src/app/pwa.ts) as the update manager's port. */
+export const browserUpdatePort: UpdatePort = {
+  state: stationUpdateState,
+  subscribe: subscribeStationUpdate,
+  check: checkForStationUpdate,
+  apply: applyStationUpdate,
+};
+
+function browserBootStore(): KeyValueStore | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+const defaultReload = (): void => window.location.reload();
+
+/** One boot decision per page load (React StrictMode runs effects twice in development). */
+let pageBoot: BootDecision | null = null;
+
+function bootOnce(store: KeyValueStore | null): BootDecision {
+  if (pageBoot) return pageBoot;
+  pageBoot = store
+    ? beginBoot(store, STATION_APP_VERSION, Date.now())
+    : { kind: 'continue', report: null };
+  return pageBoot;
+}
+
+/** Tests: forget the boot decision of this page load. */
+export function resetStationBootForTests(): void {
+  pageBoot = null;
+}
 
 export default function StationApp({
   factory = createStationController,
+  updatePort = browserUpdatePort,
+  bootStore = browserBootStore(),
+  reload = defaultReload,
 }: {
   factory?: ControllerFactory;
+  updatePort?: UpdatePort;
+  bootStore?: KeyValueStore | null;
+  reload?: () => void;
 }) {
   const [controller, setController] = useState<StationController | null>(null);
+  const [recovering, setRecovering] = useState(false);
 
   useEffect(() => {
+    // OPS-015: crash-loop guard before anything else starts (core/bootGuard.ts).
+    const boot = bootOnce(bootStore);
+    if (boot.kind === 'recover') {
+      setRecovering(true);
+      void recoverStation({
+        serviceWorker: 'serviceWorker' in navigator ? navigator.serviceWorker : null,
+        caches: typeof caches === 'undefined' ? null : caches,
+        reload,
+      });
+      return undefined;
+    }
     const c = factory();
     setController(c);
     void c.boot();
+    if (boot.report && bootStore) {
+      c.noteRecovery({
+        reason: 'crash_loop_recovery',
+        attempts: boot.report.attempts,
+        version: boot.report.version.slice(0, 40),
+      });
+      clearRecoveryReport(bootStore);
+    }
+    // A start counts as healthy once the station has been up (running or waiting for enrolment)
+    // for HEALTHY_AFTER_MS.
+    let healthyTimer: ReturnType<typeof setTimeout> | null = null;
+    const watch = c.subscribe(() => {
+      const phase = c.getSnapshot().phase;
+      if ((phase === 'running' || phase === 'enrol') && healthyTimer === null && bootStore) {
+        healthyTimer = setTimeout(() => markHealthy(bootStore), HEALTHY_AFTER_MS);
+      }
+    });
     return () => {
+      watch();
+      if (healthyTimer !== null) clearTimeout(healthyTimer);
       c.dispose();
       setController(null);
     };
-  }, [factory]);
+  }, [factory, bootStore, reload]);
 
-  if (!controller) {
+  if (recovering || !controller) {
     return (
       <ChildScreen
         screen="S0"
@@ -61,11 +152,48 @@ export default function StationApp({
       />
     );
   }
-  return <StationView controller={controller} />;
+  return (
+    <ErrorBoundary fallback={() => <CrashScreen reload={reload} />}>
+      <StationView controller={controller} updatePort={updatePort} />
+    </ErrorBoundary>
+  );
 }
 
-function StationView({ controller }: { controller: StationController }) {
+/**
+ * The station screen failed to render: restart by itself after a short pause (OPS-015). Repeated
+ * failures are a crash loop, which the boot guard turns into a recovery at the next start.
+ */
+function CrashScreen({ reload }: { reload: () => void }) {
+  useEffect(() => {
+    const t = setTimeout(reload, CRASH_RELOAD_MS);
+    return () => clearTimeout(t);
+  }, [reload]);
+  return (
+    <main className="stn-panel-page" role="alert">
+      <div className="stn-panel">
+        <p lang="bn">{translate('bn', 'stn.update.crash')}</p>
+        <p lang="en">{translate('en', 'stn.update.crash')}</p>
+      </div>
+    </main>
+  );
+}
+
+function StationView({
+  controller,
+  updatePort,
+}: {
+  controller: StationController;
+  updatePort: UpdatePort;
+}) {
   const s = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
+  const updater = useMemo(
+    () => new StationUpdater(controller, updatePort),
+    [controller, updatePort],
+  );
+  useEffect(() => {
+    updater.start();
+    return () => updater.stop();
+  }, [updater]);
   const [pinOpen, setPinOpen] = useState(false);
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const locale = languagesOf(s.config.languageOrder)[0] ?? 'bn';
@@ -99,13 +227,16 @@ function StationView({ controller }: { controller: StationController }) {
     return <EnrolmentScreen locale={locale} onEnrol={(code, pin) => controller.enrol(code, pin)} />;
   }
   if (s.staffMode && s.phase === 'running') {
-    return <StaffPanel snapshot={s} controller={controller} locale={locale} />;
+    return <StaffPanel snapshot={s} controller={controller} locale={locale} updater={updater} />;
   }
 
+  // Staff-facing note on the child screen; children keep their normal results (scans are kept).
   const staffNote =
     s.phase === 'storage_failed' || !s.storageOk
       ? translate(locale, 'stn.staff.storage.failed')
-      : null;
+      : s.version.outdated
+        ? translate(locale, 'stn.update.outdated_note')
+        : null;
 
   return (
     <>

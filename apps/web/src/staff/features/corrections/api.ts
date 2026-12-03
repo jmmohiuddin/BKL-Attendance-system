@@ -186,9 +186,13 @@ export const paperApi = {
     });
   },
   close(id: string, version: number): Promise<PaperIncident> {
-    return api.post(`/paper-incidents/${enc(id)}/closure`, { version }, {
-      schema: paperIncidentSchema,
-    });
+    return api.post(
+      `/paper-incidents/${enc(id)}/closure`,
+      { version },
+      {
+        schema: paperIncidentSchema,
+      },
+    );
   },
 };
 

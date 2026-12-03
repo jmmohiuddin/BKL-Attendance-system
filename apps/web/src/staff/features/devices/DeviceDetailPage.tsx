@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import type {
   Device,
@@ -165,13 +165,19 @@ export function DeviceDetailPage() {
   const [repairError, setRepairError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // Only the newest load writes: a reload of the previous station (live event or conflict, no abort
+  // signal) must not land on the page of its replacement after navigating there.
+  const seq = useRef(0);
   const load = useCallback(
     async (signal?: AbortSignal) => {
+      const mine = ++seq.current;
       try {
-        setDevice(await devicesApi.get(id, signal));
+        const next = await devicesApi.get(id, signal);
+        if (mine !== seq.current) return;
+        setDevice(next);
         setState('ready');
       } catch (e: unknown) {
-        if (e instanceof AbortedError) return;
+        if (e instanceof AbortedError || mine !== seq.current) return;
         setState(isProblem(e, 'not-found') ? 'not_found' : 'error');
       }
     },
@@ -181,6 +187,8 @@ export function DeviceDetailPage() {
   useEffect(() => {
     setState('loading');
     setDevice(null);
+    // A conflict notice belongs to the station it was raised on (e.g. not to its replacement).
+    setNotice(null);
     const c = new AbortController();
     void load(c.signal);
     return () => c.abort();

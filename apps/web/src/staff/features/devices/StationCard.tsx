@@ -4,6 +4,7 @@ import { useFormat, useT } from '../../../shared/i18n/index.ts';
 import { Badge, Icon, type IconName } from '../../../shared/ui/index.ts';
 import {
   CONNECTION_KEY,
+  honestScannerStatus,
   megabytes,
   readinessLadder,
   SCANNER_ICON,
@@ -66,6 +67,7 @@ export function StatusBadges({ device }: { device: Device }) {
       </Badge>
     );
   }
+  const scanner = honestScannerStatus(device);
   return (
     <span className="dev-badges">
       <Badge
@@ -75,11 +77,8 @@ export function StatusBadges({ device }: { device: Device }) {
         {t(CONNECTION_KEY[device.connection])}
       </Badge>
       {device.connection === 'online' ? (
-        <Badge
-          tone={SCANNER_TONE[device.scanner_status]}
-          icon={SCANNER_ICON[device.scanner_status]}
-        >
-          {t(SCANNER_KEY[device.scanner_status])}
+        <Badge tone={SCANNER_TONE[scanner]} icon={SCANNER_ICON[scanner]}>
+          {t(SCANNER_KEY[scanner])}
         </Badge>
       ) : null}
     </span>

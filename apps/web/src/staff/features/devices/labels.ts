@@ -47,6 +47,20 @@ export const SCANNER_ICON: Record<ScannerStatus, IconName> = {
   disconnected: 'alert-circle',
 };
 
+/**
+ * The scanner status as staff may see it (FR-080, Track 25 C6). `connected` / `disconnected` are
+ * true device states only a Web Serial station can know; for a keyboard-wedge station they are
+ * never shown, even if a report said so (defence in depth beside the server rule, devices/status.ts):
+ * a keyboard station that receives input is "Scan input ready", one without evidence is "not known".
+ */
+export function honestScannerStatus(d: Device): ScannerStatus {
+  const serial = (d.scanner_mode ?? d.mode) === 'web_serial';
+  if (serial) return d.scanner_status;
+  if (d.scanner_status === 'connected') return 'receiving';
+  if (d.scanner_status === 'disconnected') return 'unknown';
+  return d.scanner_status;
+}
+
 /** Ladder rung state (DOC-016 §9): done, not yet, or a problem. */
 export type RungState = 'done' | 'not_yet' | 'problem';
 
@@ -63,7 +77,7 @@ export interface Rung {
 export function readinessLadder(d: Device): Rung[] {
   const serial = (d.scanner_mode ?? d.mode) === 'web_serial';
   const connected = d.connection === 'online';
-  const s = d.scanner_status;
+  const s = honestScannerStatus(d);
   const inputOk = connected && (s === 'receiving' || s === 'verified' || s === 'connected');
   const inputProblem =
     connected &&
@@ -92,21 +106,21 @@ export function stationStatusKey(d: Device): MessageKey {
   if (d.status === 'revoked') return 'dev.status.revoked';
   if (d.status === 'pending') return 'dev.status.pending';
   if (d.connection !== 'online') return CONNECTION_KEY[d.connection];
-  return SCANNER_KEY[d.scanner_status];
+  return SCANNER_KEY[honestScannerStatus(d)];
 }
 
 export function stationStatusTone(d: Device): BadgeTone {
   if (d.status === 'revoked') return 'neutral';
   if (d.status === 'pending') return 'info';
   if (d.connection !== 'online') return 'danger';
-  return SCANNER_TONE[d.scanner_status];
+  return SCANNER_TONE[honestScannerStatus(d)];
 }
 
 export function stationStatusIcon(d: Device): IconName {
   if (d.status === 'revoked') return 'lock';
   if (d.status === 'pending') return 'clock';
   if (d.connection !== 'online') return 'cloud-off';
-  return SCANNER_ICON[d.scanner_status];
+  return SCANNER_ICON[honestScannerStatus(d)];
 }
 
 /** Bytes -> whole megabytes (storage estimate display). */

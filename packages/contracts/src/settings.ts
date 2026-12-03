@@ -573,6 +573,45 @@ export const SETTINGS = {
     source: 'NFR-061 / PRV-006 / DOC-050 §13: data-subject requests answered within 30 days',
     provisional: true,
   }),
+
+  // --- Station version compatibility and updates (seeded by migration 0100) ---------------------
+  station_min_version: def({
+    // Semantic version (see ./station-version.ts). Raised only when the whole fleet has moved and
+    // the server no longer needs the older format (OPS-004: at least two releases).
+    schema: z
+      .string()
+      .max(40)
+      .regex(
+        /^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/,
+        'Expected a semantic version such as 1.4.0',
+      ),
+    default: '0.1.0',
+    scope: 'global',
+    editableBy: 'system',
+    station: true,
+    source:
+      'NFR-094 / OPS-015 / Track 20 NFR-MNT-002: a station older than the minimum supported version cannot submit scans',
+    provisional: false,
+  }),
+  station_update_from: def({
+    schema: hhmm,
+    default: '21:30',
+    scope: 'global',
+    editableBy: 'system',
+    station: true,
+    source:
+      'OPS-015: stations apply optional updates only inside the update window, never during operating hours (infra/release/station-versions.json)',
+    provisional: true,
+  }),
+  station_update_to: def({
+    schema: hhmm,
+    default: '07:30',
+    scope: 'global',
+    editableBy: 'system',
+    station: true,
+    source: 'OPS-015: end of the station update window (local time; may span midnight)',
+    provisional: true,
+  }),
 } as const;
 
 export type SettingKey = keyof typeof SETTINGS;

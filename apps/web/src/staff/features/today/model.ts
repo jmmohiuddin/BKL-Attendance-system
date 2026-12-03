@@ -129,3 +129,11 @@ export function localTimeToInstant(date: string, hhmm: string, timeZone: string)
 export function dayOf(instant: Date | string, timeZone: string): string {
   return businessDate(new Date(instant), timeZone);
 }
+
+/**
+ * An instant inside an attendance day (noon at the center), for formatting the day's date in the
+ * center's zone. `${date}T12:00:00Z` would show the next day in zones east of UTC+12.
+ */
+export function dayInstant(date: string, timeZone: string): Date {
+  return zonedDateTimeToInstant(date, '12:00', timeZone);
+}

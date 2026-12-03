@@ -30,6 +30,8 @@ export interface ExportDialogProps {
   /** Today at the center ('YYYY-MM-DD'), the period of the Unresolved Visits export. */
   today: string;
   timeZone: string;
+  /** Where the file will differ from the screen (filters the export does not take). */
+  notes?: readonly string[];
 }
 
 /** Whether the signed-in session may export at all, and if not, why (permission or MFA). */
@@ -51,6 +53,7 @@ export function ExportDialog({
   provisional,
   today,
   timeZone,
+  notes = [],
 }: ExportDialogProps) {
   const t = useT();
   const access = useExportAccess();
@@ -148,6 +151,11 @@ export function ExportDialog({
               </p>
               <p className="rpt-muted">{t('rpt.export.filename_hint')}</p>
             </div>
+            {notes.map((note) => (
+              <Banner key={note} tone="info">
+                {note}
+              </Banner>
+            ))}
             <ul className="rpt-notes">
               <li>{t('rpt.export.logged')}</li>
               <li>{t('rpt.export.expiry')}</li>

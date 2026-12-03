@@ -129,6 +129,12 @@ export function addDays(date: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Number of attendance days in an inclusive 'YYYY-MM-DD' range (1 when from = to). */
+export function rangeDays(from: string, to: string): number {
+  const ms = new Date(`${to}T00:00:00Z`).getTime() - new Date(`${from}T00:00:00Z`).getTime();
+  return Math.round(ms / 86_400_000) + 1;
+}
+
 /** Default range of the period reports: the last 30 attendance days including today. */
 export const DEFAULT_RANGE_DAYS = 30;
 

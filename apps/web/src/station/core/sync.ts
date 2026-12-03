@@ -20,6 +20,9 @@ import { QUEUE } from './config.ts';
  *  - Whole-request failures: 401 stops sync until re-enrolment; 429 waits for Retry-After;
  *    network, 5xx, 409 and unexpected answers back off exponentially with jitter; a 400/422 for the
  *    whole batch is retried one envelope at a time so one bad envelope cannot block the queue.
+ *  - 426 station-outdated (NFR-094): the server no longer accepts this build. Sync stops, every
+ *    record stays pending with its event ID, and the station updates first (onOutdated); after the
+ *    update the new build sends the same records (no loss, BR-ATT-017).
  *  - Power loss during sync is safe: records are only marked sent after the server answered, and a
  *    resend is deduplicated by event ID on the server (BR-ATT-017).
  */
@@ -34,13 +37,17 @@ export interface SyncHooks {
   onReconciled(records: readonly OutboxRecord[], results: ReadonlyMap<string, ScanResult>): void;
   onConflict(eventId: string): void;
   onStorageFailure(err: unknown): void;
+  /** 426 station-outdated: this build may not submit; update before sending again (NFR-094). */
+  onOutdated?(): void;
 }
 
 export type SyncRunResult =
   | { readonly kind: 'idle' }
   | { readonly kind: 'drained'; readonly sent: number }
   | { readonly kind: 'backoff'; readonly delayMs: number; readonly sent: number }
-  | { readonly kind: 'auth' };
+  | { readonly kind: 'auth' }
+  /** The server refused this build (NFR-094); nothing was sent, records stay pending. */
+  | { readonly kind: 'outdated'; readonly sent: number };
 
 export function toEnvelope(r: OutboxRecord): ScanEnvelope {
   const envelope: ScanEnvelope = {
@@ -133,6 +140,11 @@ export class SyncEngine {
           this.hooks.onAuthFailure();
           return { kind: 'auth' };
         }
+        if (cls === 'outdated') {
+          await this.markAttempt(batch, slug);
+          this.hooks.onOutdated?.();
+          return { kind: 'outdated', sent };
+        }
         if (cls === 'rate_limited') {
           this.failures += 1;
           await this.markAttempt(batch, slug);
@@ -173,6 +185,7 @@ export class SyncEngine {
           updates.push(this.rejectedRecord(record, slug));
           if (cls === 'conflict') this.hooks.onConflict(record.event_id);
         } else {
+          if (cls === 'outdated') this.hooks.onOutdated?.();
           retryable = true;
           updates.push({ ...record, attempts: record.attempts + 1, last_error: slug });
         }
@@ -216,6 +229,10 @@ export class SyncEngine {
         if (cls === 'auth') {
           this.hooks.onAuthFailure();
           return { sent, stop: { kind: 'auth' } };
+        }
+        if (cls === 'outdated') {
+          this.hooks.onOutdated?.();
+          return { sent, stop: { kind: 'outdated', sent } };
         }
       } else if (outcome.kind === 'network') {
         this.hooks.onNetworkFailure();

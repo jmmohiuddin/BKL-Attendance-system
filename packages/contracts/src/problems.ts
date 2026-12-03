@@ -81,6 +81,11 @@ export const PROBLEM_CATALOGUE = {
     title: 'Method not allowed',
     action: 'None.',
   },
+  'station-outdated': {
+    status: 426,
+    title: 'This station version is no longer supported',
+    action: 'Station: keep the scans queued, apply the update, then send them (NFR-094).',
+  },
   'server-error': {
     status: 500,
     title: 'Something went wrong on the server',

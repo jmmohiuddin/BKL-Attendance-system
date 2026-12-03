@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppConfig } from '../../config.ts';
+import { setSecurityEventLogger } from '../audit/security-events.ts';
 import type { Db } from '../db/pool.ts';
 import { AppError, forbidden, mfaRequired, unauthenticated } from '../errors/problem.ts';
 import type { SettingsService } from '../settings/service.ts';
@@ -43,6 +44,8 @@ async function resolvePrincipal(
 
 export function registerAuth(app: FastifyInstance, deps: AuthDeps): void {
   app.decorateRequest('principal', null);
+  // Security event log (SEC-028): audit entries of security actions are copied to this logger.
+  setSecurityEventLogger(app.log);
 
   app.addHook('onRequest', async (request) => {
     const mode = routeMode(request);

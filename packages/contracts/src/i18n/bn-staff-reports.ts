@@ -51,6 +51,7 @@ export const bnStaffReports: Record<keyof typeof enStaffReports, string> = {
   'rpt.filter.range_invalid': 'প্রথম দিন শেষ দিনের আগে বা একই দিন হতে হবে।',
   'rpt.filter.date_required': 'একটি তারিখ দিন।',
   'rpt.filter.month_required': 'একটি মাস দিন।',
+  'rpt.filter.range_too_long': 'সর্বোচ্চ {n} দিনের সময়কাল বেছে নিন।',
 
   'rpt.provisional': 'অস্থায়ী',
   'rpt.final': 'চূড়ান্ত',
@@ -150,6 +151,7 @@ export const bnStaffReports: Record<keyof typeof enStaffReports, string> = {
   'rpt.regenerated': 'আবার হিসাব করা হয়েছে। এখন সংস্করণ {n} চালু।',
   'rpt.regenerate_unchanged': 'কিছু বদলায়নি। সংস্করণ {n} এখনও চালু।',
   'rpt.open_student': '{name} খুলুন',
+  'rpt.view_student': 'শিক্ষার্থীর তথ্য খুলুন',
 
   'rpt.export.title': 'এক্সপোর্ট: {report}',
   'rpt.export.format': 'ফাইলের ধরন',
@@ -172,6 +174,10 @@ export const bnStaffReports: Record<keyof typeof enStaffReports, string> = {
     'এক্সপোর্টের জন্য দুই-ধাপের সাইন-ইন দরকার। সাইন আউট করে যাচাই কোড দিয়ে আবার সাইন ইন করুন।',
   'rpt.export.no_permission': 'আপনার ভূমিকায় রিপোর্ট এক্সপোর্ট করা যায় না। দেখা ও প্রিন্ট করা যায়।',
   'rpt.export.too_large': 'ফাইল খুব বড় হবে। ছোট সময়কাল বেছে নিন।',
+  'rpt.export.note_all_approvals':
+    'ফাইলে সব অনুমোদন অবস্থার সংশোধন থাকবে। অনুমোদন ফিল্টার শুধু পর্দার তালিকা বদলায়।',
+  'rpt.export.note_latest_revision':
+    'ফাইলে মাসের সর্বশেষ সংস্করণ থাকবে, পর্দায় দেখানো পুরোনো সংস্করণ নয়।',
 
   'rpt.exports.title': 'আমার এক্সপোর্ট',
   'rpt.exports.description':
@@ -185,6 +191,9 @@ export const bnStaffReports: Record<keyof typeof enStaffReports, string> = {
   'rpt.exports.col.expires': 'মেয়াদ শেষ',
   'rpt.exports.col.downloads': 'ডাউনলোড সংখ্যা',
   'rpt.exports.col.download': 'ডাউনলোড',
+  'rpt.exports.col.filters': 'কেন্দ্র ও সময়কাল',
+  'rpt.exports.as_of': '{date} অনুযায়ী',
+  'rpt.exports.outcome': 'কারণ: {reason}',
   'rpt.exports.expired': 'মেয়াদ শেষ',
   'rpt.exports.empty': 'আপনি এখনও কোনো ফাইল এক্সপোর্ট করেননি।',
   'rpt.exports.back': 'রিপোর্টে ফিরে যান',

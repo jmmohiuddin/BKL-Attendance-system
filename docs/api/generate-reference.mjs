@@ -67,8 +67,7 @@ export function typeOf(s) {
   if (Array.isArray(s.type)) return s.type.join(' \\| ');
   if (s.type === 'array') return `${typeOf(s.items)}[]`;
   if (s.type === 'string' && s.format) return `string (${s.format})`;
-  if (s.type === 'object' && !s.properties && s.additionalProperties)
-    return 'object (map)';
+  if (s.type === 'object' && !s.properties && s.additionalProperties) return 'object (map)';
   return s.type ?? 'any';
 }
 
@@ -127,9 +126,12 @@ function fieldRows(schema, prefix = '', depth = 1, rows = []) {
 function fieldTable(schema) {
   const rows = fieldRows(schema);
   if (rows.length === 0) return `Type: ${typeOf(schema)}\n`;
-  return ['| Field | Type | Required | Constraints |', '| --- | --- | --- | --- |', ...rows, ''].join(
-    '\n',
-  );
+  return [
+    '| Field | Type | Required | Constraints |',
+    '| --- | --- | --- | --- |',
+    ...rows,
+    '',
+  ].join('\n');
 }
 
 function variantLabel(v, i) {
@@ -162,9 +164,12 @@ function paramTable(params) {
     (p) =>
       `| \`${p.name}\` | ${p.in} | ${typeOf(p.schema)} | ${p.required ? 'yes' : ''} | ${esc(constraints(p.schema))} |`,
   );
-  return ['| Name | In | Type | Required | Constraints |', '| --- | --- | --- | --- | --- |', ...rows, ''].join(
-    '\n',
-  );
+  return [
+    '| Name | In | Type | Required | Constraints |',
+    '| --- | --- | --- | --- | --- |',
+    ...rows,
+    '',
+  ].join('\n');
 }
 
 export function operations(spec) {
@@ -249,7 +254,9 @@ async function main() {
   if (process.argv.includes('--check')) {
     const current = await readFile(OUT, 'utf8').catch(() => '');
     if (current !== text) {
-      console.error('docs/api/reference.md is out of date; run node docs/api/generate-reference.mjs');
+      console.error(
+        'docs/api/reference.md is out of date; run node docs/api/generate-reference.mjs',
+      );
       return 1;
     }
     console.warn('docs/api/reference.md is up to date');

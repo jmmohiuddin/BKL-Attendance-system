@@ -53,6 +53,8 @@ export interface SaveHooks {
   onServerReached(): void;
   /** The local write failed with a quota error (storage full, TC-RES-012). */
   onStorageFailure(full: boolean): void;
+  /** 426 station-outdated (NFR-094): kept on the station, sent after the update. */
+  onOutdated?(): void;
 }
 
 export interface SaveHandle {
@@ -175,6 +177,10 @@ export function saveScan(
         if (cls === 'auth') {
           server = 'auth';
           hooks.onAuthFailure();
+        } else if (cls === 'outdated') {
+          // NFR-094: never refused for good; the durable local copy is sent after the update.
+          server = 'retryable';
+          hooks.onOutdated?.();
         } else if (cls === 'reject' || cls === 'conflict') {
           server = 'definitive';
         } else {

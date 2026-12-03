@@ -47,36 +47,36 @@ Columns: primary requirements; of those, how many are referenced by an automated
 | WP-C16 | C | Ops module: health, readiness, metrics and fleet view | 3 | Done (wave 4); TC-PERF-009 10-hour soak is a staging activity (5xx-ratio instrumentation built and tested) | 3 | 3 | 0 | WP-C8 |
 | WP-F3 | D | Web foundation: router, shell, API client, i18n hook, UI kit and design tokens | 0 (foundation) | Done (foundation wave) | 12 | 2 | 0 | - |
 | WP-D1 | D | Station capture and child feedback (kiosk PWA states S0-S12) | 1 | Partial (wave 2): FR-012 uses a station PIN (deviation awaiting BKL), FR-034 symbol mode waits for OQ-021, stn.* Bangla drafts need native review (LOC-04), HIL and child-usability cases open | 31 | 28 | 0 | WP-F3, WP-A2 |
-| WP-D2 | D | Station durability and offline queue (IndexedDB outbox, roster cache, restart recovery) | 1 | Done (wave 2); power-loss and bench resilience cases (TC-RES-003..007) need the HIL bench | 19 | 18 | 0 | WP-D1, WP-C1, WP-C8 |
+| WP-D2 | D | Station durability and offline queue (IndexedDB outbox, roster cache, restart recovery) | 1 | Done (wave 2); power-loss and bench resilience cases (TC-RES-003..007) need the HIL bench | 19 | 19 | 0 | WP-D1, WP-C1, WP-C8 |
 | WP-D3 | D | Station readiness, scanner modes (keyboard wedge, Web Serial), test card, diagnostics | 2 | Done (wave 2); scanner programming and symbology cases need the HIL bench (WP-HI1) | 7 | 6 | 0 | WP-D1, WP-C8 |
-| WP-D4 | D | Staff Today screen (status strip, Needs attention, In the center now, activity) | 2 | Planned | 5 | 5 | 0 | WP-F3, WP-C9 |
-| WP-D5 | D | Staff history and corrections UI (side panel, undo, approvals, close the day) | 2 | Planned | 6 | 3 | 0 | WP-F3, WP-C10, WP-C13 |
+| WP-D4 | D | Staff Today screen (status strip, Needs attention, In the center now, activity) | 2 | Partial (wave 6): Today, Close the day and resolve panel done (UX-010/015/021, FR-036..040, FR-055); NFR-073 10 s median needs the DOC-038 usability task; FR-100 unsent count missing from the shell offline banner (app shell owner); 5 s p95 freshness not measured | 5 | 5 | 0 | WP-F3, WP-C9 |
+| WP-D5 | D | Staff history and corrections UI (side panel, undo, approvals, close the day) | 2 | Partial (wave 7): history, corrections panel, undo, approvals, close the day, review queue, periods and paper back-entry done; UX-024/TC-UX-007 blocked (no API sets the assisted flag); NFR-074 30 s and UX-023 timings need usability task T3; TC-E2E-002/TC-BK-007 need staging; hist/cor/apr/cday/per/ppr/aud Bangla drafts need native review (LOC-04) | 6 | 5 | 0 | WP-F3, WP-C10, WP-C13 |
 | WP-D6 | D | Staff students, codes and import UI | 2 | Done (wave 5); UX-023 timings not measured, transfer/merge/program dialogs have no component tests, staff-admin Bangla drafts need native review (LOC-04) | 0 | 0 | 0 | WP-F3, WP-C5, WP-C6, WP-C7 |
-| WP-D7 | D | Staff reports and exports UI | 3 | Planned | 0 | 0 | 0 | WP-F3, WP-C13, WP-C14 |
-| WP-D8 | D | Staff administration UI: center settings, users and roles, devices, audit, privacy | 2 | Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device, audit and privacy screens (FR-078, FR-079, FR-081..083, FR-104, FR-113) not built; FR-074 left to the app shell | 0 | 0 | 0 | WP-F3, WP-F1, WP-C8, WP-C12, WP-C15 |
+| WP-D7 | D | Staff reports and exports UI | 3 | Partial (wave 7): all six reports, print view, exports and export log done; FR-090 has no student name and no export (API returns neither); program filter not offered (no API parameter); TC-E2E-008 needs staging; rpt.* Bangla drafts need native review (LOC-04) | 0 | 0 | 0 | WP-F3, WP-C13, WP-C14 |
+| WP-D8 | D | Staff administration UI: center settings, users and roles, devices, audit, privacy | 2 | Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device screens FR-078..083 done (wave 6, hardware-bench TC-HW-013/TC-STF-006 not run); audit viewer FR-104 (filters, MFA export, chain verification, digests) done (wave 7); privacy screen FR-113 owned by the privacy UI work; FR-074 left to the app shell | 0 | 0 | 0 | WP-F3, WP-F1, WP-C8, WP-C12, WP-C15 |
 | WP-D9 | D | Accessibility and responsive conformance (WCAG 2.2 AA, Bangla at 200%) | 3 | Planned | 2 | 0 | 0 | WP-F3 |
 | WP-E1 | E | Data integrity, migrations governance, indexing and capacity review | 2 | Partial (wave 5): DATA-011 and OPS-003 done (schema-compat check per migration, rollback reads newer schema); NFR-066 thresholds Blocked - BKL decision pending | 3 | 1 | 0 | WP-F1 |
 | WP-E2 | E | Synthetic test data and large-scenario data sets | 1 | Done (wave 5); H-1..H-6 volumes hypothetical until BKL confirms them; NFR-010 soak not run | 3 | 1 | 0 | WP-F1 |
 | WP-HI1 | F | Scanner bench test, configuration sheets and approved-configuration record | 2 | Blocked (DEP-001, DEP-006) | 8 | 2 | 0 | WP-D1, WP-D3 |
-| WP-HI2 | F | Station PC set-up, kiosk hardening, placement and replacement procedure | 2 | Planned | 18 | 1 | 0 | WP-D1, WP-D2 |
+| WP-HI2 | F | Station PC set-up, kiosk hardening, placement and replacement procedure | 2 | Planned | 18 | 2 | 0 | WP-D1, WP-D2 |
 | WP-HI3 | F | Companion device agent (deferred, phase 3 trigger only) | Deferred | Deferred (P3) | 1 | 0 | 0 | WP-HI1 |
 | WP-G1 | G | Test strategy, RTM automation and core regression suite | 1 | Partial (wave 5): RTM --gate done; TEST-003 restart 9/19 and permission 3/4 core cases, NFR-097 gate not yet in ci.yml, TEST-004 HIL evidence manual | 5 | 2 | 0 | WP-K1, WP-F1 |
 | WP-G2 | G | End-to-end suites (Playwright): station and staff journeys | 3 | Planned | 0 | 0 | 0 | WP-D1, WP-D2, WP-D4, WP-D5 |
-| WP-G3 | G | Performance and load testing | 3 | Planned | 3 | 0 | 0 | WP-E2, WP-C1, WP-C9 |
-| WP-G4 | G | Resilience testing: offline, network, power loss, restart | 3 | Planned | 1 | 0 | 0 | WP-D2, WP-C4 |
+| WP-G3 | G | Performance and load testing | 3 | Planned | 3 | 1 | 0 | WP-E2, WP-C1, WP-C9 |
+| WP-G4 | G | Resilience testing: offline, network, power loss, restart | 3 | Planned | 1 | 1 | 0 | WP-D2, WP-C4 |
 | WP-G5 | G | Accessibility testing (automated and manual) | 3 | Planned | 1 | 0 | 0 | WP-D9 |
 | WP-G6 | G | Child and staff usability study protocols and instrumentation | 4 | Blocked (needs BKL centers, guardian permission) | 5 | 0 | 0 | WP-D1, WP-D4 |
 | WP-G7 | G | UAT scripts, pilot reconciliation tooling and parallel paper record | 4 | Planned | 4 | 0 | 0 | WP-C13, WP-C14 |
 | WP-G8 | G | Smoke/sanity checklists and supported-configuration matrix | 4 | Planned | 1 | 0 | 0 | WP-I1, WP-HI2 |
-| WP-H1 | H | Application security hardening and security test suite | 3 | Planned | 17 | 10 | 0 | WP-F1 |
-| WP-H2 | H | Authorization matrix test (role x endpoint x own/other center) | 2 | Planned | 1 | 1 | 0 | WP-F1, WP-C8 |
+| WP-H1 | H | Application security hardening and security test suite | 3 | Partial (wave 6): suite done (222 tests); SEC-028 alert rules missing (ops, O-06); NFR-052 dependency findings D-01 zod / D-02 uuid need package updates; SEC-032/NFR-054 external pen test; TEST-013 no SAST/DAST tool; SEC-023 edge rate limiting is infrastructure | 17 | 10 | 0 | WP-F1 |
+| WP-H2 | H | Authorization matrix test (role x endpoint x own/other center) | 2 | Done (wave 6) | 1 | 1 | 0 | WP-F1, WP-C8 |
 | WP-H3 | H | Privacy and child-protection compliance pack (DPIA support, notices, consent, hosting approval) | 3 | Blocked (counsel/BKL decisions) | 9 | 1 | 0 | WP-C15 |
 | WP-H4 | H | Backup, PITR and restore drills | 3 | Partial (wave 4): NFR-039 / OPS-009 off-site bucket and the real-host drill (TC-BK-011, TC-RES-014) wait on OQ-031 (hosting); off-site copy enforced in code | 16 | 0 | 0 | WP-I2 |
 | WP-H5 | H | Incident response and security event alerting | 4 | Done (wave 4); tabletop rehearsal and the P1 restore drill are BKL operational activities | 1 | 0 | 0 | WP-I3 |
-| WP-I1 | I | CI/CD pipeline and release mechanics | 1 | Partial (wave 4): OPS-002 hosted deploy step blocked on OQ-031 (no host chosen); rolling deploy/rollback rehearsed in CI | 5 | 0 | 0 | WP-F1, WP-F3 |
+| WP-I1 | I | CI/CD pipeline and release mechanics | 1 | Partial (wave 4): OPS-002 hosted deploy step blocked on OQ-031 (no host chosen); rolling deploy/rollback rehearsed in CI | 5 | 1 | 0 | WP-F1, WP-F3 |
 | WP-I2 | I | Containerisation, environments, hosting portability and infrastructure hardening | 2 | Done (wave 4); the edge serves the web build from the release image instead of the API (deviation); region-agnostic IaC waits on OQ-031 | 9 | 2 | 0 | WP-I1 |
 | WP-I3 | I | Monitoring, alerting and synthetic checks | 3 | Done (wave 4) | 8 | 1 | 0 | WP-C16, WP-I2 |
-| WP-I4 | I | Station update channel and fleet version control | 3 | Partial (wave 4): NFR-094 station/API version gate not built (needs apps/api + station); OPS-015 / NFR-092 service-worker update prompt and crash-loop rollback are apps/web (WP-D2); channel manifest and edge caching done | 3 | 0 | 0 | WP-D2, WP-I1 |
+| WP-I4 | I | Station update channel and fleet version control | 3 | Partial (wave 4): NFR-094 station/API version gate not built (needs apps/api + station); OPS-015 / NFR-092 service-worker update prompt and crash-loop rollback are apps/web (WP-D2); channel manifest and edge caching done | 3 | 3 | 0 | WP-D2, WP-I1 |
 | WP-J1 | J | API documentation and integration guide alignment | 3 | Planned | 0 | 0 | 0 | WP-B1 |
 | WP-J2 | J | User manuals: station card, staff manual (bn/en), quick guide, fallback and opening/closing checks | 4 | Planned | 3 | 0 | 0 | WP-D4, WP-D5 |
 | WP-J3 | J | Admin and operations manuals, deployment guide and runbooks | 4 | Planned | 4 | 0 | 0 | WP-I2, WP-H4 |

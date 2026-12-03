@@ -2,7 +2,12 @@ import { Link } from 'react-router';
 import type { Device, FreshnessState, MessageKey } from '@bkl/contracts';
 import { useFormat, useT } from '../../../shared/i18n/index.ts';
 import { Badge, Icon, type BadgeTone, type IconName } from '../../../shared/ui/index.ts';
-import { stationStatusIcon, stationStatusKey, stationStatusTone } from '../devices/labels.ts';
+import {
+  honestScannerStatus,
+  stationStatusIcon,
+  stationStatusKey,
+  stationStatusTone,
+} from '../devices/labels.ts';
 
 /**
  * Zone 1, the status strip (FR-036, DOC-008 §3 level 1, UX-011, UX-021, FR-100): station state
@@ -77,6 +82,10 @@ export function StatusStrip({
     .map((s) => s.oldest_queued_at)
     .filter((v): v is string => v !== null)
     .sort()[0];
+  // UX-021 honest offline state: a station that is not connected cannot report what it saved since
+  // its last heartbeat, so "All scans sent" is claimed only while every active station is connected;
+  // otherwise the strip says scans are being saved on the station.
+  const unknownQueue = current.some((s) => s.status === 'active' && s.connection !== 'online');
 
   return (
     <section className="tdy-zone tdy-strip" aria-labelledby="tdy-strip-title">
@@ -104,10 +113,21 @@ export function StatusStrip({
           </li>
         ) : null}
         <li className="tdy-strip__item" data-testid="tdy-unsent">
-          <Icon name={unsentCount > 0 ? 'upload' : 'check'} size={16} />
+          <Icon
+            name={unsentCount > 0 ? 'upload' : unknownQueue ? 'cloud-off' : 'check'}
+            size={16}
+          />
           {unsentCount > 0
             ? t('stf.offline.queue', { n: f.number(unsentCount) })
-            : t('tdy.strip.all_sent')}
+            : unknownQueue
+              ? t('stf.fresh.offline_detail')
+              : t('tdy.strip.all_sent')}
+          {unsentCount > 0 && unknownQueue ? (
+            <span className="tdy-muted">
+              {' · '}
+              {t('stf.fresh.offline_detail')}
+            </span>
+          ) : null}
           {unsentCount > 0 && oldestQueued ? (
             <span className="tdy-muted">
               {' · '}
@@ -146,7 +166,8 @@ export function StatusStrip({
                     status: t(stationStatusKey(s)),
                   })}
                   {s.connection === 'online' &&
-                  s.scanner_status === 'receiving' &&
+                  (honestScannerStatus(s) === 'receiving' ||
+                    honestScannerStatus(s) === 'verified') &&
                   s.last_scan_at ? (
                     <span className="tdy-muted">
                       {' · '}

@@ -94,9 +94,10 @@ export function maskSecrets(value: unknown, depth = 0): unknown {
  * Off-system digest values typed or pasted by an auditor: one "seq hash" pair per line (space,
  * comma, tab or colon between). Returns the anchors or the 1-based numbers of the invalid lines.
  */
-export function parseAnchors(
-  text: string,
-): { anchors: { seq: number; hash: string }[]; invalidLines: number[] } {
+export function parseAnchors(text: string): {
+  anchors: { seq: number; hash: string }[];
+  invalidLines: number[];
+} {
   const anchors: { seq: number; hash: string }[] = [];
   const invalidLines: number[] = [];
   text.split(/\r?\n/).forEach((raw, i) => {

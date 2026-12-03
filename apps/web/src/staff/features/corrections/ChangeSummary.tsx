@@ -9,7 +9,13 @@ import { flagLabel } from './common.tsx';
  */
 type Snapshot = Record<string, unknown>;
 
-const FIELDS = ['arrival_time', 'departure_time', 'state', 'departure_unknown', 'student_id'] as const;
+const FIELDS = [
+  'arrival_time',
+  'departure_time',
+  'state',
+  'departure_unknown',
+  'student_id',
+] as const;
 type Field = (typeof FIELDS)[number];
 
 const FIELD_KEY = {
@@ -48,7 +54,7 @@ export function ChangeSummary({
   const show = (field: Field, v: unknown): ReactNode => {
     if (v === undefined || v === null || v === '') return t('common.no_data');
     if (field === 'arrival_time' || field === 'departure_time') {
-      return typeof v === 'string' ? f.dateTime(v) : String(v);
+      return typeof v === 'string' ? f.dateTime(v) : JSON.stringify(v);
     }
     if (field === 'state' && typeof v === 'string') {
       return v === 'open' || v === 'closed' || v === 'incomplete' || v === 'voided'
@@ -57,7 +63,7 @@ export function ChangeSummary({
     }
     if (field === 'departure_unknown') return v === true ? t('common.yes') : t('common.no');
     if (field === 'student_id') return t('cor.change.other_student');
-    return String(v);
+    return typeof v === 'string' || typeof v === 'number' ? String(v) : JSON.stringify(v);
   };
 
   const rows = FIELDS.flatMap((field) => {

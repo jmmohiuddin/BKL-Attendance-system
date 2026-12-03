@@ -147,7 +147,10 @@ function EvidenceView({
         <Facts
           items={[
             [t('hist.col.date'), f.date(middayOf(s.business_date))],
-            [t('hist.col.arrival'), `${f.time(s.arrival.time)} - ${sourceLabel(t, s.arrival.source)}`],
+            [
+              t('hist.col.arrival'),
+              `${f.time(s.arrival.time)} - ${sourceLabel(t, s.arrival.source)}`,
+            ],
             [
               t('hist.col.departure'),
               s.departure
@@ -159,7 +162,10 @@ function EvidenceView({
             [t('hist.col.duration'), f.duration(s.duration_seconds)],
             [t('hist.col.state'), <StateBadge key="state" state={s.state} />],
             [t('hist.col.source'), sourceMarkLabel(t, s.source_mark)],
-            [t('hist.col.flags'), s.flags.length ? <FlagList key="flags" flags={s.flags} /> : t('common.no_data')],
+            [
+              t('hist.col.flags'),
+              s.flags.length ? <FlagList key="flags" flags={s.flags} /> : t('common.no_data'),
+            ],
             ...(s.student_number
               ? ([[t('hist.col.student_number'), s.student_number]] as const)
               : []),
@@ -175,7 +181,13 @@ function EvidenceView({
               .map((a) => (
                 <Button
                   key={a.mode}
-                  variant={a.mode === 'add_departure' ? 'primary' : a.mode === 'void' ? 'danger' : 'secondary'}
+                  variant={
+                    a.mode === 'add_departure'
+                      ? 'primary'
+                      : a.mode === 'void'
+                        ? 'danger'
+                        : 'secondary'
+                  }
                   onClick={() => setMode(a.mode)}
                 >
                   {a.label}
@@ -225,12 +237,7 @@ function EvidenceView({
         onSaved={onSaved}
         onReload={onChanged}
       />
-      <ReverseDialog
-        correction={reversing}
-        sessionVersion={s.version}
-        onClose={() => setReversing(null)}
-        onDone={onChanged}
-      />
+      <ReverseDialog correction={reversing} onClose={() => setReversing(null)} onDone={onChanged} />
     </div>
   );
 }
@@ -403,12 +410,10 @@ const NOTE_MAX = 200;
 /** BR-ATT-025: reverse an applied correction (a new correction that restores the earlier state). */
 function ReverseDialog({
   correction,
-  sessionVersion,
   onClose,
   onDone,
 }: {
   correction: CorrectionLogItem | null;
-  sessionVersion: number;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -440,20 +445,34 @@ function ReverseDialog({
             setError(t('cor.err.reason_required'));
             return;
           }
-          if ((reason === 'other' || trimmed) && (trimmed.length < NOTE_MIN || trimmed.length > NOTE_MAX)) {
+          if (
+            (reason === 'other' || trimmed) &&
+            (trimmed.length < NOTE_MIN || trimmed.length > NOTE_MAX)
+          ) {
             setError(t('cor.err.note_length', { min: NOTE_MIN, max: NOTE_MAX }));
             return;
           }
           try {
+            // The reversal acts on the session the correction produced, which is not always the
+            // visit on screen (a move creates a new visit for the other student). The server
+            // checks that session's version, so send the version recorded with the correction.
+            const full = await correctionsApi.get(correction.correction_id);
+            const version = full.application?.session_version;
+            if (version === undefined) {
+              setError(t('cor.code.not_applied'));
+              return;
+            }
             const c = await correctionsApi.reverse(correction.correction_id, {
               reason_code: reason,
               ...(trimmed ? { note: trimmed } : {}),
               confirmed: true,
-              version: sessionVersion,
+              version,
             });
             show({
               message:
-                c.approval_status === 'pending' ? t('cor.sent_for_approval') : t('cor.reverse.done'),
+                c.approval_status === 'pending'
+                  ? t('cor.sent_for_approval')
+                  : t('cor.reverse.done'),
               tone: c.approval_status === 'pending' ? 'info' : 'success',
             });
             close();
@@ -468,9 +487,7 @@ function ReverseDialog({
           }
         }}
       >
-        <p>
-          {t('cor.reverse.body', { type: correction ? typeLabel(t, correction.type) : '' })}
-        </p>
+        <p>{t('cor.reverse.body', { type: correction ? typeLabel(t, correction.type) : '' })}</p>
         <Select
           label={t('cor.field.reason')}
           required

@@ -44,7 +44,7 @@ const SECRETS = {
   DATA_ENCRYPTION_KEY: secret(),
 };
 
-describe('WP-H1 log redaction in the production process (TC-SEC-014, NFR-059, NFR-100)', () => {
+describe('WP-H1 log redaction and security event log in the production process (TC-SEC-014, NFR-059, NFR-100, SEC-028)', () => {
   const ctx = useTestApp({ env: SECRETS });
   let child: ChildProcess;
   let base: string;
@@ -258,6 +258,10 @@ describe('WP-H1 log redaction in the production process (TC-SEC-014, NFR-059, NF
       (await call('GET', '/api/v1/auth/me', { bearer: keep('bad bearer', 'B'.repeat(43)) })).status,
     ).toBe(401);
 
+    // Probe another center by id (SEC-028: access denied for another center alerts every time).
+    const otherCenter = (await createCenter(ctx.ownerDb)).centerId;
+    expect((await call('GET', `/api/v1/centers/${otherCenter}/settings`, lead)).status).toBe(404);
+
     // Password change and a validation error that echoes nothing.
     const newPassword = keep('new password', 'Granite-Willow-Comet-58');
     const pw = await call('POST', '/api/v1/auth/password', {
@@ -289,6 +293,30 @@ describe('WP-H1 log redaction in the production process (TC-SEC-014, NFR-059, NF
     }
     expect(notJson).toEqual([]);
     expect(requestLinesWithoutId).toEqual([]);
+
+    // SEC-028 / TC-AUD-001: security events reach the log stream (a copy for the log service and
+    // its alerts), with ids only.
+    const events = lines
+      .map((l) => JSON.parse(l) as Record<string, unknown>)
+      .filter((l) => typeof l.security_event === 'string');
+    const named = (name: string) => events.filter((e) => e.security_event === name);
+    expect(named('auth.sign_in_failed').length).toBeGreaterThanOrEqual(2);
+    expect(named('auth.sign_in_failed').every((e) => e.alert === false)).toBe(true);
+    expect(named('device.enrolled')).toEqual([
+      expect.objectContaining({ alert: true, center_id: center, object_id: deviceId }),
+    ]);
+    expect(named('auth.password_changed')).toEqual([
+      expect.objectContaining({ alert: false, actor_id: leadUser.userId }),
+    ]);
+    expect(named('access.cross_center_denied')).toEqual([
+      expect.objectContaining({
+        alert: true,
+        level: 40,
+        actor_id: leadUser.userId,
+        center_id: otherCenter,
+        permission: 'settings.read',
+      }),
+    ]);
 
     const leaks = sensitive
       .filter(([, value]) => value && value.length >= 6 && output.includes(value))

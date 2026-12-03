@@ -161,12 +161,14 @@ Station fleet: heartbeat, connection, app version, queue depth (center scoped).
 | -------------------------------- | ------------------------------------------- | -------- | ------------------- |
 | `generated_at`                   | string (date-time)                          | yes      |                     |
 | `stale_after_s`                  | integer                                     | yes      | ≥ -9007199254740991 |
+| `min_supported_version`          | string                                      |          |                     |
 | `summary`                        | object                                      | yes      |                     |
 | `summary.stations`               | integer                                     | yes      | ≥ -9007199254740991 |
 | `summary.online`                 | integer                                     | yes      | ≥ -9007199254740991 |
 | `summary.not_connected`          | integer                                     | yes      | ≥ -9007199254740991 |
 | `summary.never_seen`             | integer                                     | yes      | ≥ -9007199254740991 |
 | `summary.queued_scans`           | integer                                     | yes      | ≥ -9007199254740991 |
+| `summary.outdated`               | integer                                     |          | ≥ -9007199254740991 |
 | `summary.versions`               | object[]                                    | yes      |                     |
 | `summary.versions[].app_version` | string \| null                              | yes      |                     |
 | `summary.versions[].stations`    | integer                                     | yes      | ≥ -9007199254740991 |
@@ -187,6 +189,7 @@ Station fleet: heartbeat, connection, app version, queue depth (center scoped).
 | `items[].scanner_readiness`      | string \| null                              | yes      |                     |
 | `items[].last_scan_at`           | string (date-time) \| null                  | yes      |                     |
 | `items[].clock_offset_s`         | integer \| null                             | yes      |                     |
+| `items[].version_status`         | `supported` \| `outdated` \| `unknown`      |          |                     |
 
 ### GET /api/v1/ops/latency
 
@@ -267,36 +270,36 @@ Creates a session cookie. When MFA is enrolled or required the session is limite
 
 **Response 200 (application/json)**
 
-| Field                         | Type                                                                                                                                                                                                                                 | Required | Constraints                 |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | --------------------------- |
-| `status`                      | `ok` \| `mfa_required` \| `mfa_enrolment_required`                                                                                                                                                                                   | yes      |                             |
-| `csrf_token`                  | string                                                                                                                                                                                                                               | yes      |                             |
-| `user`                        | object                                                                                                                                                                                                                               |          |                             |
-| `user.user_id`                | string (uuid)                                                                                                                                                                                                                        | yes      |                             |
-| `user.login`                  | string                                                                                                                                                                                                                               | yes      |                             |
-| `user.display_name`           | string                                                                                                                                                                                                                               | yes      |                             |
-| `user.locale`                 | `bn` \| `en`                                                                                                                                                                                                                         | yes      |                             |
-| `user.roles`                  | object[]                                                                                                                                                                                                                             | yes      |                             |
-| `user.roles[].role`           | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`                                                                                                                                       | yes      |                             |
-| `user.roles[].center_id`      | string (uuid) \| null                                                                                                                                                                                                                | yes      |                             |
-| `user.centers`                | object[]                                                                                                                                                                                                                             | yes      |                             |
-| `user.centers[].center_id`    | string (uuid)                                                                                                                                                                                                                        | yes      |                             |
-| `user.centers[].center_code`  | string                                                                                                                                                                                                                               | yes      |                             |
-| `user.centers[].name`         | string                                                                                                                                                                                                                               | yes      |                             |
-| `user.centers[].time_zone`    | string                                                                                                                                                                                                                               | yes      | min length 1, max length 64 |
-| `user.all_centers`            | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `user.permissions`            | `centers.read` \| `centers.manage` \| `settings.read` \| `settings.write_limited` \| `settings.write` \| `settings.system` \| `today.view` \| `stations.status` \| `attendance.read` \| `attendance.manual_entry` \| … (44 values)[] | yes      |                             |
-| `user.mfa_enrolled`           | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `user.mfa_required`           | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `user.mfa_state`              | `not_required` \| `pending_verification` \| `pending_enrolment` \| `verified`                                                                                                                                                        | yes      |                             |
-| `user.must_change_password`   | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `user.csrf_token`             | string                                                                                                                                                                                                                               | yes      |                             |
-| `user.session_expires_at`     | string (date-time)                                                                                                                                                                                                                   | yes      |                             |
-| `user.idle_timeout_s`         | integer                                                                                                                                                                                                                              | yes      | ≥ -9007199254740991         |
-| `user.break_glass`            | object \| null                                                                                                                                                                                                                       | yes      |                             |
-| `user.break_glass.grant_id`   | string (uuid)                                                                                                                                                                                                                        | yes      |                             |
-| `user.break_glass.center_id`  | string (uuid) \| null                                                                                                                                                                                                                | yes      |                             |
-| `user.break_glass.expires_at` | string (date-time)                                                                                                                                                                                                                   | yes      |                             |
+| Field                         | Type                                                                                                                                          | Required | Constraints                 |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------- |
+| `status`                      | `ok` \| `mfa_required` \| `mfa_enrolment_required`                                                                                            | yes      |                             |
+| `csrf_token`                  | string                                                                                                                                        | yes      |                             |
+| `user`                        | object                                                                                                                                        |          |                             |
+| `user.user_id`                | string (uuid)                                                                                                                                 | yes      |                             |
+| `user.login`                  | string                                                                                                                                        | yes      |                             |
+| `user.display_name`           | string                                                                                                                                        | yes      |                             |
+| `user.locale`                 | `bn` \| `en`                                                                                                                                  | yes      |                             |
+| `user.roles`                  | object[]                                                                                                                                      | yes      |                             |
+| `user.roles[].role`           | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`                                                | yes      |                             |
+| `user.roles[].center_id`      | string (uuid) \| null                                                                                                                         | yes      |                             |
+| `user.centers`                | object[]                                                                                                                                      | yes      |                             |
+| `user.centers[].center_id`    | string (uuid)                                                                                                                                 | yes      |                             |
+| `user.centers[].center_code`  | string                                                                                                                                        | yes      |                             |
+| `user.centers[].name`         | string                                                                                                                                        | yes      |                             |
+| `user.centers[].time_zone`    | string                                                                                                                                        | yes      | min length 1, max length 64 |
+| `user.all_centers`            | boolean                                                                                                                                       | yes      |                             |
+| `user.permissions`            | `centers.read` \| `centers.manage` \| `settings.read` \| `settings.write_limited` \| `settings.write` \| `settings.system` \| … (44 values)[] | yes      |                             |
+| `user.mfa_enrolled`           | boolean                                                                                                                                       | yes      |                             |
+| `user.mfa_required`           | boolean                                                                                                                                       | yes      |                             |
+| `user.mfa_state`              | `not_required` \| `pending_verification` \| `pending_enrolment` \| `verified`                                                                 | yes      |                             |
+| `user.must_change_password`   | boolean                                                                                                                                       | yes      |                             |
+| `user.csrf_token`             | string                                                                                                                                        | yes      |                             |
+| `user.session_expires_at`     | string (date-time)                                                                                                                            | yes      |                             |
+| `user.idle_timeout_s`         | integer                                                                                                                                       | yes      | ≥ -9007199254740991         |
+| `user.break_glass`            | object \| null                                                                                                                                | yes      |                             |
+| `user.break_glass.grant_id`   | string (uuid)                                                                                                                                 | yes      |                             |
+| `user.break_glass.center_id`  | string (uuid) \| null                                                                                                                         | yes      |                             |
+| `user.break_glass.expires_at` | string (date-time)                                                                                                                            | yes      |                             |
 
 ### POST /api/v1/auth/mfa/verify
 
@@ -310,35 +313,35 @@ Verify the TOTP second factor for this session.
 
 **Response 200 (application/json)**
 
-| Field                         | Type                                                                                                                                                                                                                                 | Required | Constraints                 |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | --------------------------- |
-| `status`                      | `ok`                                                                                                                                                                                                                                 | yes      |                             |
-| `user`                        | object                                                                                                                                                                                                                               | yes      |                             |
-| `user.user_id`                | string (uuid)                                                                                                                                                                                                                        | yes      |                             |
-| `user.login`                  | string                                                                                                                                                                                                                               | yes      |                             |
-| `user.display_name`           | string                                                                                                                                                                                                                               | yes      |                             |
-| `user.locale`                 | `bn` \| `en`                                                                                                                                                                                                                         | yes      |                             |
-| `user.roles`                  | object[]                                                                                                                                                                                                                             | yes      |                             |
-| `user.roles[].role`           | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`                                                                                                                                       | yes      |                             |
-| `user.roles[].center_id`      | string (uuid) \| null                                                                                                                                                                                                                | yes      |                             |
-| `user.centers`                | object[]                                                                                                                                                                                                                             | yes      |                             |
-| `user.centers[].center_id`    | string (uuid)                                                                                                                                                                                                                        | yes      |                             |
-| `user.centers[].center_code`  | string                                                                                                                                                                                                                               | yes      |                             |
-| `user.centers[].name`         | string                                                                                                                                                                                                                               | yes      |                             |
-| `user.centers[].time_zone`    | string                                                                                                                                                                                                                               | yes      | min length 1, max length 64 |
-| `user.all_centers`            | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `user.permissions`            | `centers.read` \| `centers.manage` \| `settings.read` \| `settings.write_limited` \| `settings.write` \| `settings.system` \| `today.view` \| `stations.status` \| `attendance.read` \| `attendance.manual_entry` \| … (44 values)[] | yes      |                             |
-| `user.mfa_enrolled`           | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `user.mfa_required`           | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `user.mfa_state`              | `not_required` \| `pending_verification` \| `pending_enrolment` \| `verified`                                                                                                                                                        | yes      |                             |
-| `user.must_change_password`   | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `user.csrf_token`             | string                                                                                                                                                                                                                               | yes      |                             |
-| `user.session_expires_at`     | string (date-time)                                                                                                                                                                                                                   | yes      |                             |
-| `user.idle_timeout_s`         | integer                                                                                                                                                                                                                              | yes      | ≥ -9007199254740991         |
-| `user.break_glass`            | object \| null                                                                                                                                                                                                                       | yes      |                             |
-| `user.break_glass.grant_id`   | string (uuid)                                                                                                                                                                                                                        | yes      |                             |
-| `user.break_glass.center_id`  | string (uuid) \| null                                                                                                                                                                                                                | yes      |                             |
-| `user.break_glass.expires_at` | string (date-time)                                                                                                                                                                                                                   | yes      |                             |
+| Field                         | Type                                                                                                                                          | Required | Constraints                 |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------- |
+| `status`                      | `ok`                                                                                                                                          | yes      |                             |
+| `user`                        | object                                                                                                                                        | yes      |                             |
+| `user.user_id`                | string (uuid)                                                                                                                                 | yes      |                             |
+| `user.login`                  | string                                                                                                                                        | yes      |                             |
+| `user.display_name`           | string                                                                                                                                        | yes      |                             |
+| `user.locale`                 | `bn` \| `en`                                                                                                                                  | yes      |                             |
+| `user.roles`                  | object[]                                                                                                                                      | yes      |                             |
+| `user.roles[].role`           | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`                                                | yes      |                             |
+| `user.roles[].center_id`      | string (uuid) \| null                                                                                                                         | yes      |                             |
+| `user.centers`                | object[]                                                                                                                                      | yes      |                             |
+| `user.centers[].center_id`    | string (uuid)                                                                                                                                 | yes      |                             |
+| `user.centers[].center_code`  | string                                                                                                                                        | yes      |                             |
+| `user.centers[].name`         | string                                                                                                                                        | yes      |                             |
+| `user.centers[].time_zone`    | string                                                                                                                                        | yes      | min length 1, max length 64 |
+| `user.all_centers`            | boolean                                                                                                                                       | yes      |                             |
+| `user.permissions`            | `centers.read` \| `centers.manage` \| `settings.read` \| `settings.write_limited` \| `settings.write` \| `settings.system` \| … (44 values)[] | yes      |                             |
+| `user.mfa_enrolled`           | boolean                                                                                                                                       | yes      |                             |
+| `user.mfa_required`           | boolean                                                                                                                                       | yes      |                             |
+| `user.mfa_state`              | `not_required` \| `pending_verification` \| `pending_enrolment` \| `verified`                                                                 | yes      |                             |
+| `user.must_change_password`   | boolean                                                                                                                                       | yes      |                             |
+| `user.csrf_token`             | string                                                                                                                                        | yes      |                             |
+| `user.session_expires_at`     | string (date-time)                                                                                                                            | yes      |                             |
+| `user.idle_timeout_s`         | integer                                                                                                                                       | yes      | ≥ -9007199254740991         |
+| `user.break_glass`            | object \| null                                                                                                                                | yes      |                             |
+| `user.break_glass.grant_id`   | string (uuid)                                                                                                                                 | yes      |                             |
+| `user.break_glass.center_id`  | string (uuid) \| null                                                                                                                         | yes      |                             |
+| `user.break_glass.expires_at` | string (date-time)                                                                                                                            | yes      |                             |
 
 ### POST /api/v1/auth/mfa/enrol
 
@@ -368,35 +371,35 @@ Confirm TOTP enrolment with a first code.
 
 **Response 200 (application/json)**
 
-| Field                         | Type                                                                                                                                                                                                                                 | Required | Constraints                 |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | --------------------------- |
-| `status`                      | `ok`                                                                                                                                                                                                                                 | yes      |                             |
-| `user`                        | object                                                                                                                                                                                                                               | yes      |                             |
-| `user.user_id`                | string (uuid)                                                                                                                                                                                                                        | yes      |                             |
-| `user.login`                  | string                                                                                                                                                                                                                               | yes      |                             |
-| `user.display_name`           | string                                                                                                                                                                                                                               | yes      |                             |
-| `user.locale`                 | `bn` \| `en`                                                                                                                                                                                                                         | yes      |                             |
-| `user.roles`                  | object[]                                                                                                                                                                                                                             | yes      |                             |
-| `user.roles[].role`           | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`                                                                                                                                       | yes      |                             |
-| `user.roles[].center_id`      | string (uuid) \| null                                                                                                                                                                                                                | yes      |                             |
-| `user.centers`                | object[]                                                                                                                                                                                                                             | yes      |                             |
-| `user.centers[].center_id`    | string (uuid)                                                                                                                                                                                                                        | yes      |                             |
-| `user.centers[].center_code`  | string                                                                                                                                                                                                                               | yes      |                             |
-| `user.centers[].name`         | string                                                                                                                                                                                                                               | yes      |                             |
-| `user.centers[].time_zone`    | string                                                                                                                                                                                                                               | yes      | min length 1, max length 64 |
-| `user.all_centers`            | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `user.permissions`            | `centers.read` \| `centers.manage` \| `settings.read` \| `settings.write_limited` \| `settings.write` \| `settings.system` \| `today.view` \| `stations.status` \| `attendance.read` \| `attendance.manual_entry` \| … (44 values)[] | yes      |                             |
-| `user.mfa_enrolled`           | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `user.mfa_required`           | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `user.mfa_state`              | `not_required` \| `pending_verification` \| `pending_enrolment` \| `verified`                                                                                                                                                        | yes      |                             |
-| `user.must_change_password`   | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `user.csrf_token`             | string                                                                                                                                                                                                                               | yes      |                             |
-| `user.session_expires_at`     | string (date-time)                                                                                                                                                                                                                   | yes      |                             |
-| `user.idle_timeout_s`         | integer                                                                                                                                                                                                                              | yes      | ≥ -9007199254740991         |
-| `user.break_glass`            | object \| null                                                                                                                                                                                                                       | yes      |                             |
-| `user.break_glass.grant_id`   | string (uuid)                                                                                                                                                                                                                        | yes      |                             |
-| `user.break_glass.center_id`  | string (uuid) \| null                                                                                                                                                                                                                | yes      |                             |
-| `user.break_glass.expires_at` | string (date-time)                                                                                                                                                                                                                   | yes      |                             |
+| Field                         | Type                                                                                                                                          | Required | Constraints                 |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------- |
+| `status`                      | `ok`                                                                                                                                          | yes      |                             |
+| `user`                        | object                                                                                                                                        | yes      |                             |
+| `user.user_id`                | string (uuid)                                                                                                                                 | yes      |                             |
+| `user.login`                  | string                                                                                                                                        | yes      |                             |
+| `user.display_name`           | string                                                                                                                                        | yes      |                             |
+| `user.locale`                 | `bn` \| `en`                                                                                                                                  | yes      |                             |
+| `user.roles`                  | object[]                                                                                                                                      | yes      |                             |
+| `user.roles[].role`           | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`                                                | yes      |                             |
+| `user.roles[].center_id`      | string (uuid) \| null                                                                                                                         | yes      |                             |
+| `user.centers`                | object[]                                                                                                                                      | yes      |                             |
+| `user.centers[].center_id`    | string (uuid)                                                                                                                                 | yes      |                             |
+| `user.centers[].center_code`  | string                                                                                                                                        | yes      |                             |
+| `user.centers[].name`         | string                                                                                                                                        | yes      |                             |
+| `user.centers[].time_zone`    | string                                                                                                                                        | yes      | min length 1, max length 64 |
+| `user.all_centers`            | boolean                                                                                                                                       | yes      |                             |
+| `user.permissions`            | `centers.read` \| `centers.manage` \| `settings.read` \| `settings.write_limited` \| `settings.write` \| `settings.system` \| … (44 values)[] | yes      |                             |
+| `user.mfa_enrolled`           | boolean                                                                                                                                       | yes      |                             |
+| `user.mfa_required`           | boolean                                                                                                                                       | yes      |                             |
+| `user.mfa_state`              | `not_required` \| `pending_verification` \| `pending_enrolment` \| `verified`                                                                 | yes      |                             |
+| `user.must_change_password`   | boolean                                                                                                                                       | yes      |                             |
+| `user.csrf_token`             | string                                                                                                                                        | yes      |                             |
+| `user.session_expires_at`     | string (date-time)                                                                                                                            | yes      |                             |
+| `user.idle_timeout_s`         | integer                                                                                                                                       | yes      | ≥ -9007199254740991         |
+| `user.break_glass`            | object \| null                                                                                                                                | yes      |                             |
+| `user.break_glass.grant_id`   | string (uuid)                                                                                                                                 | yes      |                             |
+| `user.break_glass.center_id`  | string (uuid) \| null                                                                                                                         | yes      |                             |
+| `user.break_glass.expires_at` | string (date-time)                                                                                                                            | yes      |                             |
 
 ### POST /api/v1/auth/sign-out
 
@@ -410,33 +413,33 @@ Current user, roles, centers and permissions.
 
 **Response 200 (application/json)**
 
-| Field                    | Type                                                                                                                                                                                                                                 | Required | Constraints                 |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | --------------------------- |
-| `user_id`                | string (uuid)                                                                                                                                                                                                                        | yes      |                             |
-| `login`                  | string                                                                                                                                                                                                                               | yes      |                             |
-| `display_name`           | string                                                                                                                                                                                                                               | yes      |                             |
-| `locale`                 | `bn` \| `en`                                                                                                                                                                                                                         | yes      |                             |
-| `roles`                  | object[]                                                                                                                                                                                                                             | yes      |                             |
-| `roles[].role`           | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`                                                                                                                                       | yes      |                             |
-| `roles[].center_id`      | string (uuid) \| null                                                                                                                                                                                                                | yes      |                             |
-| `centers`                | object[]                                                                                                                                                                                                                             | yes      |                             |
-| `centers[].center_id`    | string (uuid)                                                                                                                                                                                                                        | yes      |                             |
-| `centers[].center_code`  | string                                                                                                                                                                                                                               | yes      |                             |
-| `centers[].name`         | string                                                                                                                                                                                                                               | yes      |                             |
-| `centers[].time_zone`    | string                                                                                                                                                                                                                               | yes      | min length 1, max length 64 |
-| `all_centers`            | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `permissions`            | `centers.read` \| `centers.manage` \| `settings.read` \| `settings.write_limited` \| `settings.write` \| `settings.system` \| `today.view` \| `stations.status` \| `attendance.read` \| `attendance.manual_entry` \| … (44 values)[] | yes      |                             |
-| `mfa_enrolled`           | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `mfa_required`           | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `mfa_state`              | `not_required` \| `pending_verification` \| `pending_enrolment` \| `verified`                                                                                                                                                        | yes      |                             |
-| `must_change_password`   | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `csrf_token`             | string                                                                                                                                                                                                                               | yes      |                             |
-| `session_expires_at`     | string (date-time)                                                                                                                                                                                                                   | yes      |                             |
-| `idle_timeout_s`         | integer                                                                                                                                                                                                                              | yes      | ≥ -9007199254740991         |
-| `break_glass`            | object \| null                                                                                                                                                                                                                       | yes      |                             |
-| `break_glass.grant_id`   | string (uuid)                                                                                                                                                                                                                        | yes      |                             |
-| `break_glass.center_id`  | string (uuid) \| null                                                                                                                                                                                                                | yes      |                             |
-| `break_glass.expires_at` | string (date-time)                                                                                                                                                                                                                   | yes      |                             |
+| Field                    | Type                                                                                                                                          | Required | Constraints                 |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------- |
+| `user_id`                | string (uuid)                                                                                                                                 | yes      |                             |
+| `login`                  | string                                                                                                                                        | yes      |                             |
+| `display_name`           | string                                                                                                                                        | yes      |                             |
+| `locale`                 | `bn` \| `en`                                                                                                                                  | yes      |                             |
+| `roles`                  | object[]                                                                                                                                      | yes      |                             |
+| `roles[].role`           | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`                                                | yes      |                             |
+| `roles[].center_id`      | string (uuid) \| null                                                                                                                         | yes      |                             |
+| `centers`                | object[]                                                                                                                                      | yes      |                             |
+| `centers[].center_id`    | string (uuid)                                                                                                                                 | yes      |                             |
+| `centers[].center_code`  | string                                                                                                                                        | yes      |                             |
+| `centers[].name`         | string                                                                                                                                        | yes      |                             |
+| `centers[].time_zone`    | string                                                                                                                                        | yes      | min length 1, max length 64 |
+| `all_centers`            | boolean                                                                                                                                       | yes      |                             |
+| `permissions`            | `centers.read` \| `centers.manage` \| `settings.read` \| `settings.write_limited` \| `settings.write` \| `settings.system` \| … (44 values)[] | yes      |                             |
+| `mfa_enrolled`           | boolean                                                                                                                                       | yes      |                             |
+| `mfa_required`           | boolean                                                                                                                                       | yes      |                             |
+| `mfa_state`              | `not_required` \| `pending_verification` \| `pending_enrolment` \| `verified`                                                                 | yes      |                             |
+| `must_change_password`   | boolean                                                                                                                                       | yes      |                             |
+| `csrf_token`             | string                                                                                                                                        | yes      |                             |
+| `session_expires_at`     | string (date-time)                                                                                                                            | yes      |                             |
+| `idle_timeout_s`         | integer                                                                                                                                       | yes      | ≥ -9007199254740991         |
+| `break_glass`            | object \| null                                                                                                                                | yes      |                             |
+| `break_glass.grant_id`   | string (uuid)                                                                                                                                 | yes      |                             |
+| `break_glass.center_id`  | string (uuid) \| null                                                                                                                         | yes      |                             |
+| `break_glass.expires_at` | string (date-time)                                                                                                                            | yes      |                             |
 
 ### POST /api/v1/auth/password
 
@@ -453,35 +456,35 @@ Requires the current password and a completed second factor. Other sessions of t
 
 **Response 200 (application/json)**
 
-| Field                         | Type                                                                                                                                                                                                                                 | Required | Constraints                 |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | --------------------------- |
-| `status`                      | `ok`                                                                                                                                                                                                                                 | yes      |                             |
-| `user`                        | object                                                                                                                                                                                                                               | yes      |                             |
-| `user.user_id`                | string (uuid)                                                                                                                                                                                                                        | yes      |                             |
-| `user.login`                  | string                                                                                                                                                                                                                               | yes      |                             |
-| `user.display_name`           | string                                                                                                                                                                                                                               | yes      |                             |
-| `user.locale`                 | `bn` \| `en`                                                                                                                                                                                                                         | yes      |                             |
-| `user.roles`                  | object[]                                                                                                                                                                                                                             | yes      |                             |
-| `user.roles[].role`           | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`                                                                                                                                       | yes      |                             |
-| `user.roles[].center_id`      | string (uuid) \| null                                                                                                                                                                                                                | yes      |                             |
-| `user.centers`                | object[]                                                                                                                                                                                                                             | yes      |                             |
-| `user.centers[].center_id`    | string (uuid)                                                                                                                                                                                                                        | yes      |                             |
-| `user.centers[].center_code`  | string                                                                                                                                                                                                                               | yes      |                             |
-| `user.centers[].name`         | string                                                                                                                                                                                                                               | yes      |                             |
-| `user.centers[].time_zone`    | string                                                                                                                                                                                                                               | yes      | min length 1, max length 64 |
-| `user.all_centers`            | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `user.permissions`            | `centers.read` \| `centers.manage` \| `settings.read` \| `settings.write_limited` \| `settings.write` \| `settings.system` \| `today.view` \| `stations.status` \| `attendance.read` \| `attendance.manual_entry` \| … (44 values)[] | yes      |                             |
-| `user.mfa_enrolled`           | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `user.mfa_required`           | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `user.mfa_state`              | `not_required` \| `pending_verification` \| `pending_enrolment` \| `verified`                                                                                                                                                        | yes      |                             |
-| `user.must_change_password`   | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `user.csrf_token`             | string                                                                                                                                                                                                                               | yes      |                             |
-| `user.session_expires_at`     | string (date-time)                                                                                                                                                                                                                   | yes      |                             |
-| `user.idle_timeout_s`         | integer                                                                                                                                                                                                                              | yes      | ≥ -9007199254740991         |
-| `user.break_glass`            | object \| null                                                                                                                                                                                                                       | yes      |                             |
-| `user.break_glass.grant_id`   | string (uuid)                                                                                                                                                                                                                        | yes      |                             |
-| `user.break_glass.center_id`  | string (uuid) \| null                                                                                                                                                                                                                | yes      |                             |
-| `user.break_glass.expires_at` | string (date-time)                                                                                                                                                                                                                   | yes      |                             |
+| Field                         | Type                                                                                                                                          | Required | Constraints                 |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------- |
+| `status`                      | `ok`                                                                                                                                          | yes      |                             |
+| `user`                        | object                                                                                                                                        | yes      |                             |
+| `user.user_id`                | string (uuid)                                                                                                                                 | yes      |                             |
+| `user.login`                  | string                                                                                                                                        | yes      |                             |
+| `user.display_name`           | string                                                                                                                                        | yes      |                             |
+| `user.locale`                 | `bn` \| `en`                                                                                                                                  | yes      |                             |
+| `user.roles`                  | object[]                                                                                                                                      | yes      |                             |
+| `user.roles[].role`           | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`                                                | yes      |                             |
+| `user.roles[].center_id`      | string (uuid) \| null                                                                                                                         | yes      |                             |
+| `user.centers`                | object[]                                                                                                                                      | yes      |                             |
+| `user.centers[].center_id`    | string (uuid)                                                                                                                                 | yes      |                             |
+| `user.centers[].center_code`  | string                                                                                                                                        | yes      |                             |
+| `user.centers[].name`         | string                                                                                                                                        | yes      |                             |
+| `user.centers[].time_zone`    | string                                                                                                                                        | yes      | min length 1, max length 64 |
+| `user.all_centers`            | boolean                                                                                                                                       | yes      |                             |
+| `user.permissions`            | `centers.read` \| `centers.manage` \| `settings.read` \| `settings.write_limited` \| `settings.write` \| `settings.system` \| … (44 values)[] | yes      |                             |
+| `user.mfa_enrolled`           | boolean                                                                                                                                       | yes      |                             |
+| `user.mfa_required`           | boolean                                                                                                                                       | yes      |                             |
+| `user.mfa_state`              | `not_required` \| `pending_verification` \| `pending_enrolment` \| `verified`                                                                 | yes      |                             |
+| `user.must_change_password`   | boolean                                                                                                                                       | yes      |                             |
+| `user.csrf_token`             | string                                                                                                                                        | yes      |                             |
+| `user.session_expires_at`     | string (date-time)                                                                                                                            | yes      |                             |
+| `user.idle_timeout_s`         | integer                                                                                                                                       | yes      | ≥ -9007199254740991         |
+| `user.break_glass`            | object \| null                                                                                                                                | yes      |                             |
+| `user.break_glass.grant_id`   | string (uuid)                                                                                                                                 | yes      |                             |
+| `user.break_glass.center_id`  | string (uuid) \| null                                                                                                                         | yes      |                             |
+| `user.break_glass.expires_at` | string (date-time)                                                                                                                            | yes      |                             |
 
 ## Staff accounts and roles
 
@@ -679,33 +682,33 @@ FR-106: the interface language is remembered per user. Returns the updated Me.
 
 **Response 200 (application/json)**
 
-| Field                    | Type                                                                                                                                                                                                                                 | Required | Constraints                 |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | --------------------------- |
-| `user_id`                | string (uuid)                                                                                                                                                                                                                        | yes      |                             |
-| `login`                  | string                                                                                                                                                                                                                               | yes      |                             |
-| `display_name`           | string                                                                                                                                                                                                                               | yes      |                             |
-| `locale`                 | `bn` \| `en`                                                                                                                                                                                                                         | yes      |                             |
-| `roles`                  | object[]                                                                                                                                                                                                                             | yes      |                             |
-| `roles[].role`           | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`                                                                                                                                       | yes      |                             |
-| `roles[].center_id`      | string (uuid) \| null                                                                                                                                                                                                                | yes      |                             |
-| `centers`                | object[]                                                                                                                                                                                                                             | yes      |                             |
-| `centers[].center_id`    | string (uuid)                                                                                                                                                                                                                        | yes      |                             |
-| `centers[].center_code`  | string                                                                                                                                                                                                                               | yes      |                             |
-| `centers[].name`         | string                                                                                                                                                                                                                               | yes      |                             |
-| `centers[].time_zone`    | string                                                                                                                                                                                                                               | yes      | min length 1, max length 64 |
-| `all_centers`            | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `permissions`            | `centers.read` \| `centers.manage` \| `settings.read` \| `settings.write_limited` \| `settings.write` \| `settings.system` \| `today.view` \| `stations.status` \| `attendance.read` \| `attendance.manual_entry` \| … (44 values)[] | yes      |                             |
-| `mfa_enrolled`           | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `mfa_required`           | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `mfa_state`              | `not_required` \| `pending_verification` \| `pending_enrolment` \| `verified`                                                                                                                                                        | yes      |                             |
-| `must_change_password`   | boolean                                                                                                                                                                                                                              | yes      |                             |
-| `csrf_token`             | string                                                                                                                                                                                                                               | yes      |                             |
-| `session_expires_at`     | string (date-time)                                                                                                                                                                                                                   | yes      |                             |
-| `idle_timeout_s`         | integer                                                                                                                                                                                                                              | yes      | ≥ -9007199254740991         |
-| `break_glass`            | object \| null                                                                                                                                                                                                                       | yes      |                             |
-| `break_glass.grant_id`   | string (uuid)                                                                                                                                                                                                                        | yes      |                             |
-| `break_glass.center_id`  | string (uuid) \| null                                                                                                                                                                                                                | yes      |                             |
-| `break_glass.expires_at` | string (date-time)                                                                                                                                                                                                                   | yes      |                             |
+| Field                    | Type                                                                                                                                          | Required | Constraints                 |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------- |
+| `user_id`                | string (uuid)                                                                                                                                 | yes      |                             |
+| `login`                  | string                                                                                                                                        | yes      |                             |
+| `display_name`           | string                                                                                                                                        | yes      |                             |
+| `locale`                 | `bn` \| `en`                                                                                                                                  | yes      |                             |
+| `roles`                  | object[]                                                                                                                                      | yes      |                             |
+| `roles[].role`           | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`                                                | yes      |                             |
+| `roles[].center_id`      | string (uuid) \| null                                                                                                                         | yes      |                             |
+| `centers`                | object[]                                                                                                                                      | yes      |                             |
+| `centers[].center_id`    | string (uuid)                                                                                                                                 | yes      |                             |
+| `centers[].center_code`  | string                                                                                                                                        | yes      |                             |
+| `centers[].name`         | string                                                                                                                                        | yes      |                             |
+| `centers[].time_zone`    | string                                                                                                                                        | yes      | min length 1, max length 64 |
+| `all_centers`            | boolean                                                                                                                                       | yes      |                             |
+| `permissions`            | `centers.read` \| `centers.manage` \| `settings.read` \| `settings.write_limited` \| `settings.write` \| `settings.system` \| … (44 values)[] | yes      |                             |
+| `mfa_enrolled`           | boolean                                                                                                                                       | yes      |                             |
+| `mfa_required`           | boolean                                                                                                                                       | yes      |                             |
+| `mfa_state`              | `not_required` \| `pending_verification` \| `pending_enrolment` \| `verified`                                                                 | yes      |                             |
+| `must_change_password`   | boolean                                                                                                                                       | yes      |                             |
+| `csrf_token`             | string                                                                                                                                        | yes      |                             |
+| `session_expires_at`     | string (date-time)                                                                                                                            | yes      |                             |
+| `idle_timeout_s`         | integer                                                                                                                                       | yes      | ≥ -9007199254740991         |
+| `break_glass`            | object \| null                                                                                                                                | yes      |                             |
+| `break_glass.grant_id`   | string (uuid)                                                                                                                                 | yes      |                             |
+| `break_glass.center_id`  | string (uuid) \| null                                                                                                                         | yes      |                             |
+| `break_glass.expires_at` | string (date-time)                                                                                                                            | yes      |                             |
 
 ### POST /api/v1/users/{id}/roles
 
@@ -1013,20 +1016,20 @@ Effective settings of a center (with origin, version and editability).
 
 **Response 200 (application/json)**
 
-| Field                       | Type                                                                                                                                                                                                                    | Required | Constraints         |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
-| `center_id`                 | string (uuid)                                                                                                                                                                                                           | yes      |                     |
-| `config_version`            | integer                                                                                                                                                                                                                 | yes      | ≥ -9007199254740991 |
-| `settings`                  | object[]                                                                                                                                                                                                                | yes      |                     |
-| `settings[].key`            | `arrival_guard_s` \| `departure_guard_s` \| `debounce_ms` \| `multi_visit_policy` \| `reentry_gap_s` \| `day_close_local` \| `long_stay_min` \| `max_stay_min` \| `silence_min` \| `clock_tolerance_s` \| … (49 values) | yes      |                     |
-| `settings[].value`          | any                                                                                                                                                                                                                     | yes      |                     |
-| `settings[].origin`         | `center` \| `global` \| `default`                                                                                                                                                                                       | yes      |                     |
-| `settings[].version`        | integer                                                                                                                                                                                                                 | yes      | ≥ -9007199254740991 |
-| `settings[].effective_from` | string (date-time) \| null                                                                                                                                                                                              | yes      |                     |
-| `settings[].changed_by`     | string (uuid) \| null                                                                                                                                                                                                   | yes      |                     |
-| `settings[].editable`       | boolean                                                                                                                                                                                                                 | yes      |                     |
-| `settings[].scope`          | `center` \| `global`                                                                                                                                                                                                    | yes      |                     |
-| `settings[].provisional`    | boolean                                                                                                                                                                                                                 | yes      |                     |
+| Field                       | Type                                                                                                                                       | Required | Constraints         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ------------------- |
+| `center_id`                 | string (uuid)                                                                                                                              | yes      |                     |
+| `config_version`            | integer                                                                                                                                    | yes      | ≥ -9007199254740991 |
+| `settings`                  | object[]                                                                                                                                   | yes      |                     |
+| `settings[].key`            | `arrival_guard_s` \| `departure_guard_s` \| `debounce_ms` \| `multi_visit_policy` \| `reentry_gap_s` \| `day_close_local` \| … (52 values) | yes      |                     |
+| `settings[].value`          | any                                                                                                                                        | yes      |                     |
+| `settings[].origin`         | `center` \| `global` \| `default`                                                                                                          | yes      |                     |
+| `settings[].version`        | integer                                                                                                                                    | yes      | ≥ -9007199254740991 |
+| `settings[].effective_from` | string (date-time) \| null                                                                                                                 | yes      |                     |
+| `settings[].changed_by`     | string (uuid) \| null                                                                                                                      | yes      |                     |
+| `settings[].editable`       | boolean                                                                                                                                    | yes      |                     |
+| `settings[].scope`          | `center` \| `global`                                                                                                                       | yes      |                     |
+| `settings[].provisional`    | boolean                                                                                                                                    | yes      |                     |
 
 ### PATCH /api/v1/centers/{id}/settings
 
@@ -1040,30 +1043,30 @@ Change center settings (versioned; Center Lead within HQ limits).
 
 **Request body (application/json)**
 
-| Field                     | Type                                                                                                                                                                                                                      | Required | Constraints                  |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------- |
-| `values`                  | object (map)                                                                                                                                                                                                              |          | default `{}`                 |
-| `reset`                   | `arrival_guard_s` \| `departure_guard_s` \| `debounce_ms` \| `multi_visit_policy` \| `reentry_gap_s` \| `day_close_local` \| `long_stay_min` \| `max_stay_min` \| `silence_min` \| `clock_tolerance_s` \| … (49 values)[] |          | max items 64, default `[]`   |
-| `expected_config_version` | integer                                                                                                                                                                                                                   |          | ≥ 0                          |
-| `reason`                  | string                                                                                                                                                                                                                    | yes      | min length 3, max length 200 |
-| `effective_from`          | string (date-time)                                                                                                                                                                                                        |          |                              |
+| Field                     | Type                                                                                                                                         | Required | Constraints                  |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------- |
+| `values`                  | object (map)                                                                                                                                 |          | default `{}`                 |
+| `reset`                   | `arrival_guard_s` \| `departure_guard_s` \| `debounce_ms` \| `multi_visit_policy` \| `reentry_gap_s` \| `day_close_local` \| … (52 values)[] |          | max items 64, default `[]`   |
+| `expected_config_version` | integer                                                                                                                                      |          | ≥ 0                          |
+| `reason`                  | string                                                                                                                                       | yes      | min length 3, max length 200 |
+| `effective_from`          | string (date-time)                                                                                                                           |          |                              |
 
 **Response 200 (application/json)**
 
-| Field                       | Type                                                                                                                                                                                                                    | Required | Constraints         |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
-| `center_id`                 | string (uuid)                                                                                                                                                                                                           | yes      |                     |
-| `config_version`            | integer                                                                                                                                                                                                                 | yes      | ≥ -9007199254740991 |
-| `settings`                  | object[]                                                                                                                                                                                                                | yes      |                     |
-| `settings[].key`            | `arrival_guard_s` \| `departure_guard_s` \| `debounce_ms` \| `multi_visit_policy` \| `reentry_gap_s` \| `day_close_local` \| `long_stay_min` \| `max_stay_min` \| `silence_min` \| `clock_tolerance_s` \| … (49 values) | yes      |                     |
-| `settings[].value`          | any                                                                                                                                                                                                                     | yes      |                     |
-| `settings[].origin`         | `center` \| `global` \| `default`                                                                                                                                                                                       | yes      |                     |
-| `settings[].version`        | integer                                                                                                                                                                                                                 | yes      | ≥ -9007199254740991 |
-| `settings[].effective_from` | string (date-time) \| null                                                                                                                                                                                              | yes      |                     |
-| `settings[].changed_by`     | string (uuid) \| null                                                                                                                                                                                                   | yes      |                     |
-| `settings[].editable`       | boolean                                                                                                                                                                                                                 | yes      |                     |
-| `settings[].scope`          | `center` \| `global`                                                                                                                                                                                                    | yes      |                     |
-| `settings[].provisional`    | boolean                                                                                                                                                                                                                 | yes      |                     |
+| Field                       | Type                                                                                                                                       | Required | Constraints         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ------------------- |
+| `center_id`                 | string (uuid)                                                                                                                              | yes      |                     |
+| `config_version`            | integer                                                                                                                                    | yes      | ≥ -9007199254740991 |
+| `settings`                  | object[]                                                                                                                                   | yes      |                     |
+| `settings[].key`            | `arrival_guard_s` \| `departure_guard_s` \| `debounce_ms` \| `multi_visit_policy` \| `reentry_gap_s` \| `day_close_local` \| … (52 values) | yes      |                     |
+| `settings[].value`          | any                                                                                                                                        | yes      |                     |
+| `settings[].origin`         | `center` \| `global` \| `default`                                                                                                          | yes      |                     |
+| `settings[].version`        | integer                                                                                                                                    | yes      | ≥ -9007199254740991 |
+| `settings[].effective_from` | string (date-time) \| null                                                                                                                 | yes      |                     |
+| `settings[].changed_by`     | string (uuid) \| null                                                                                                                      | yes      |                     |
+| `settings[].editable`       | boolean                                                                                                                                    | yes      |                     |
+| `settings[].scope`          | `center` \| `global`                                                                                                                       | yes      |                     |
+| `settings[].provisional`    | boolean                                                                                                                                    | yes      |                     |
 
 ### GET /api/v1/settings/global
 
@@ -1071,19 +1074,19 @@ Global setting defaults.
 
 **Response 200 (application/json)**
 
-| Field                       | Type                                                                                                                                                                                                                    | Required | Constraints         |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
-| `config_version`            | integer                                                                                                                                                                                                                 | yes      | ≥ -9007199254740991 |
-| `settings`                  | object[]                                                                                                                                                                                                                | yes      |                     |
-| `settings[].key`            | `arrival_guard_s` \| `departure_guard_s` \| `debounce_ms` \| `multi_visit_policy` \| `reentry_gap_s` \| `day_close_local` \| `long_stay_min` \| `max_stay_min` \| `silence_min` \| `clock_tolerance_s` \| … (49 values) | yes      |                     |
-| `settings[].value`          | any                                                                                                                                                                                                                     | yes      |                     |
-| `settings[].origin`         | `center` \| `global` \| `default`                                                                                                                                                                                       | yes      |                     |
-| `settings[].version`        | integer                                                                                                                                                                                                                 | yes      | ≥ -9007199254740991 |
-| `settings[].effective_from` | string (date-time) \| null                                                                                                                                                                                              | yes      |                     |
-| `settings[].changed_by`     | string (uuid) \| null                                                                                                                                                                                                   | yes      |                     |
-| `settings[].editable`       | boolean                                                                                                                                                                                                                 | yes      |                     |
-| `settings[].scope`          | `center` \| `global`                                                                                                                                                                                                    | yes      |                     |
-| `settings[].provisional`    | boolean                                                                                                                                                                                                                 | yes      |                     |
+| Field                       | Type                                                                                                                                       | Required | Constraints         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ------------------- |
+| `config_version`            | integer                                                                                                                                    | yes      | ≥ -9007199254740991 |
+| `settings`                  | object[]                                                                                                                                   | yes      |                     |
+| `settings[].key`            | `arrival_guard_s` \| `departure_guard_s` \| `debounce_ms` \| `multi_visit_policy` \| `reentry_gap_s` \| `day_close_local` \| … (52 values) | yes      |                     |
+| `settings[].value`          | any                                                                                                                                        | yes      |                     |
+| `settings[].origin`         | `center` \| `global` \| `default`                                                                                                          | yes      |                     |
+| `settings[].version`        | integer                                                                                                                                    | yes      | ≥ -9007199254740991 |
+| `settings[].effective_from` | string (date-time) \| null                                                                                                                 | yes      |                     |
+| `settings[].changed_by`     | string (uuid) \| null                                                                                                                      | yes      |                     |
+| `settings[].editable`       | boolean                                                                                                                                    | yes      |                     |
+| `settings[].scope`          | `center` \| `global`                                                                                                                       | yes      |                     |
+| `settings[].provisional`    | boolean                                                                                                                                    | yes      |                     |
 
 ### PATCH /api/v1/settings/global
 
@@ -1099,19 +1102,19 @@ Change global setting defaults (HQ administrator; system keys: technical adminis
 
 **Response 200 (application/json)**
 
-| Field                       | Type                                                                                                                                                                                                                    | Required | Constraints         |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
-| `config_version`            | integer                                                                                                                                                                                                                 | yes      | ≥ -9007199254740991 |
-| `settings`                  | object[]                                                                                                                                                                                                                | yes      |                     |
-| `settings[].key`            | `arrival_guard_s` \| `departure_guard_s` \| `debounce_ms` \| `multi_visit_policy` \| `reentry_gap_s` \| `day_close_local` \| `long_stay_min` \| `max_stay_min` \| `silence_min` \| `clock_tolerance_s` \| … (49 values) | yes      |                     |
-| `settings[].value`          | any                                                                                                                                                                                                                     | yes      |                     |
-| `settings[].origin`         | `center` \| `global` \| `default`                                                                                                                                                                                       | yes      |                     |
-| `settings[].version`        | integer                                                                                                                                                                                                                 | yes      | ≥ -9007199254740991 |
-| `settings[].effective_from` | string (date-time) \| null                                                                                                                                                                                              | yes      |                     |
-| `settings[].changed_by`     | string (uuid) \| null                                                                                                                                                                                                   | yes      |                     |
-| `settings[].editable`       | boolean                                                                                                                                                                                                                 | yes      |                     |
-| `settings[].scope`          | `center` \| `global`                                                                                                                                                                                                    | yes      |                     |
-| `settings[].provisional`    | boolean                                                                                                                                                                                                                 | yes      |                     |
+| Field                       | Type                                                                                                                                       | Required | Constraints         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ------------------- |
+| `config_version`            | integer                                                                                                                                    | yes      | ≥ -9007199254740991 |
+| `settings`                  | object[]                                                                                                                                   | yes      |                     |
+| `settings[].key`            | `arrival_guard_s` \| `departure_guard_s` \| `debounce_ms` \| `multi_visit_policy` \| `reentry_gap_s` \| `day_close_local` \| … (52 values) | yes      |                     |
+| `settings[].value`          | any                                                                                                                                        | yes      |                     |
+| `settings[].origin`         | `center` \| `global` \| `default`                                                                                                          | yes      |                     |
+| `settings[].version`        | integer                                                                                                                                    | yes      | ≥ -9007199254740991 |
+| `settings[].effective_from` | string (date-time) \| null                                                                                                                 | yes      |                     |
+| `settings[].changed_by`     | string (uuid) \| null                                                                                                                      | yes      |                     |
+| `settings[].editable`       | boolean                                                                                                                                    | yes      |                     |
+| `settings[].scope`          | `center` \| `global`                                                                                                                       | yes      |                     |
+| `settings[].provisional`    | boolean                                                                                                                                    | yes      |                     |
 
 ## Students
 
@@ -1695,47 +1698,47 @@ Upload a template file as a dry run: row-level report and preview, nothing impor
 
 **Response 201 (application/json)**
 
-| Field                             | Type                                                                              | Required | Constraints         |
-| --------------------------------- | --------------------------------------------------------------------------------- | -------- | ------------------- |
-| `batch_id`                        | string (uuid)                                                                     | yes      |                     |
-| `center_id`                       | string (uuid) \| null                                                             | yes      |                     |
-| `file_name`                       | string                                                                            | yes      |                     |
-| `file_sha256`                     | string                                                                            | yes      |                     |
-| `format`                          | `csv` \| `xlsx` \| null                                                           | yes      |                     |
-| `rows_total`                      | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `rows_ok`                         | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `rows_error`                      | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `rows_duplicate`                  | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `status`                          | `dry_run` \| `committed` \| `reversed`                                            | yes      |                     |
-| `reversible`                      | boolean                                                                           | yes      |                     |
-| `created_by`                      | string (uuid)                                                                     | yes      |                     |
-| `created_at`                      | string (date-time)                                                                | yes      |                     |
-| `committed_by`                    | string (uuid) \| null                                                             | yes      |                     |
-| `committed_at`                    | string (date-time) \| null                                                        | yes      |                     |
-| `reversed_by`                     | string (uuid) \| null                                                             | yes      |                     |
-| `reversed_at`                     | string (date-time) \| null                                                        | yes      |                     |
-| `version`                         | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `rows`                            | object[]                                                                          | yes      |                     |
-| `rows[].row`                      | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `rows[].outcome`                  | `ok` \| `error` \| `duplicate` \| `imported` \| `rejected` \| `removed` \| `kept` | yes      |                     |
-| `rows[].issues`                   | object[]                                                                          | yes      |                     |
-| `rows[].issues[].field`           | string                                                                            | yes      |                     |
-| `rows[].issues[].code`            | string                                                                            | yes      |                     |
-| `rows[].issues[].message`         | string                                                                            | yes      |                     |
-| `rows[].duplicate_of`             | string (uuid)[]                                                                   | yes      |                     |
-| `rows[].duplicate_rows`           | integer[]                                                                         | yes      |                     |
-| `rows[].student_id`               | string (uuid) \| null                                                             | yes      |                     |
-| `preview`                         | object[]                                                                          | yes      |                     |
-| `preview[].row`                   | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `preview[].center_code`           | string \| null                                                                    | yes      |                     |
-| `preview[].display_name`          | string \| null                                                                    | yes      |                     |
-| `preview[].display_name_alt`      | string \| null                                                                    | yes      |                     |
-| `preview[].short_display_name`    | string \| null                                                                    | yes      |                     |
-| `preview[].status`                | string \| null                                                                    | yes      |                     |
-| `preview[].programs`              | string[]                                                                          | yes      |                     |
-| `preview[].has_student_number`    | boolean                                                                           | yes      |                     |
-| `preview[].has_consent_reference` | boolean                                                                           | yes      |                     |
-| `preview[].code_masked`           | string \| null                                                                    | yes      |                     |
+| Field                             | Type                                                                                    | Required | Constraints         |
+| --------------------------------- | --------------------------------------------------------------------------------------- | -------- | ------------------- |
+| `batch_id`                        | string (uuid)                                                                           | yes      |                     |
+| `center_id`                       | string (uuid) \| null                                                                   | yes      |                     |
+| `file_name`                       | string                                                                                  | yes      |                     |
+| `file_sha256`                     | string                                                                                  | yes      |                     |
+| `format`                          | `csv` \| `xlsx` \| null                                                                 | yes      |                     |
+| `rows_total`                      | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `rows_ok`                         | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `rows_error`                      | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `rows_duplicate`                  | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `status`                          | `dry_run` \| `committed` \| `reversed`                                                  | yes      |                     |
+| `reversible`                      | boolean                                                                                 | yes      |                     |
+| `created_by`                      | string (uuid)                                                                           | yes      |                     |
+| `created_at`                      | string (date-time)                                                                      | yes      |                     |
+| `committed_by`                    | string (uuid) \| null                                                                   | yes      |                     |
+| `committed_at`                    | string (date-time) \| null                                                              | yes      |                     |
+| `reversed_by`                     | string (uuid) \| null                                                                   | yes      |                     |
+| `reversed_at`                     | string (date-time) \| null                                                              | yes      |                     |
+| `version`                         | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `rows`                            | object[]                                                                                | yes      |                     |
+| `rows[].row`                      | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `rows[].outcome`                  | `ok` \| `error` \| `duplicate` \| `imported` \| `rejected` \| `removed` \| … (7 values) | yes      |                     |
+| `rows[].issues`                   | object[]                                                                                | yes      |                     |
+| `rows[].issues[].field`           | string                                                                                  | yes      |                     |
+| `rows[].issues[].code`            | string                                                                                  | yes      |                     |
+| `rows[].issues[].message`         | string                                                                                  | yes      |                     |
+| `rows[].duplicate_of`             | string (uuid)[]                                                                         | yes      |                     |
+| `rows[].duplicate_rows`           | integer[]                                                                               | yes      |                     |
+| `rows[].student_id`               | string (uuid) \| null                                                                   | yes      |                     |
+| `preview`                         | object[]                                                                                | yes      |                     |
+| `preview[].row`                   | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `preview[].center_code`           | string \| null                                                                          | yes      |                     |
+| `preview[].display_name`          | string \| null                                                                          | yes      |                     |
+| `preview[].display_name_alt`      | string \| null                                                                          | yes      |                     |
+| `preview[].short_display_name`    | string \| null                                                                          | yes      |                     |
+| `preview[].status`                | string \| null                                                                          | yes      |                     |
+| `preview[].programs`              | string[]                                                                                | yes      |                     |
+| `preview[].has_student_number`    | boolean                                                                                 | yes      |                     |
+| `preview[].has_consent_reference` | boolean                                                                                 | yes      |                     |
+| `preview[].code_masked`           | string \| null                                                                          | yes      |                     |
 
 ### GET /api/v1/imports/{id}
 
@@ -1749,36 +1752,36 @@ Import batch with its row-level report.
 
 **Response 200 (application/json)**
 
-| Field                     | Type                                                                              | Required | Constraints         |
-| ------------------------- | --------------------------------------------------------------------------------- | -------- | ------------------- |
-| `batch_id`                | string (uuid)                                                                     | yes      |                     |
-| `center_id`               | string (uuid) \| null                                                             | yes      |                     |
-| `file_name`               | string                                                                            | yes      |                     |
-| `file_sha256`             | string                                                                            | yes      |                     |
-| `format`                  | `csv` \| `xlsx` \| null                                                           | yes      |                     |
-| `rows_total`              | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `rows_ok`                 | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `rows_error`              | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `rows_duplicate`          | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `status`                  | `dry_run` \| `committed` \| `reversed`                                            | yes      |                     |
-| `reversible`              | boolean                                                                           | yes      |                     |
-| `created_by`              | string (uuid)                                                                     | yes      |                     |
-| `created_at`              | string (date-time)                                                                | yes      |                     |
-| `committed_by`            | string (uuid) \| null                                                             | yes      |                     |
-| `committed_at`            | string (date-time) \| null                                                        | yes      |                     |
-| `reversed_by`             | string (uuid) \| null                                                             | yes      |                     |
-| `reversed_at`             | string (date-time) \| null                                                        | yes      |                     |
-| `version`                 | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `rows`                    | object[]                                                                          | yes      |                     |
-| `rows[].row`              | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `rows[].outcome`          | `ok` \| `error` \| `duplicate` \| `imported` \| `rejected` \| `removed` \| `kept` | yes      |                     |
-| `rows[].issues`           | object[]                                                                          | yes      |                     |
-| `rows[].issues[].field`   | string                                                                            | yes      |                     |
-| `rows[].issues[].code`    | string                                                                            | yes      |                     |
-| `rows[].issues[].message` | string                                                                            | yes      |                     |
-| `rows[].duplicate_of`     | string (uuid)[]                                                                   | yes      |                     |
-| `rows[].duplicate_rows`   | integer[]                                                                         | yes      |                     |
-| `rows[].student_id`       | string (uuid) \| null                                                             | yes      |                     |
+| Field                     | Type                                                                                    | Required | Constraints         |
+| ------------------------- | --------------------------------------------------------------------------------------- | -------- | ------------------- |
+| `batch_id`                | string (uuid)                                                                           | yes      |                     |
+| `center_id`               | string (uuid) \| null                                                                   | yes      |                     |
+| `file_name`               | string                                                                                  | yes      |                     |
+| `file_sha256`             | string                                                                                  | yes      |                     |
+| `format`                  | `csv` \| `xlsx` \| null                                                                 | yes      |                     |
+| `rows_total`              | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `rows_ok`                 | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `rows_error`              | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `rows_duplicate`          | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `status`                  | `dry_run` \| `committed` \| `reversed`                                                  | yes      |                     |
+| `reversible`              | boolean                                                                                 | yes      |                     |
+| `created_by`              | string (uuid)                                                                           | yes      |                     |
+| `created_at`              | string (date-time)                                                                      | yes      |                     |
+| `committed_by`            | string (uuid) \| null                                                                   | yes      |                     |
+| `committed_at`            | string (date-time) \| null                                                              | yes      |                     |
+| `reversed_by`             | string (uuid) \| null                                                                   | yes      |                     |
+| `reversed_at`             | string (date-time) \| null                                                              | yes      |                     |
+| `version`                 | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `rows`                    | object[]                                                                                | yes      |                     |
+| `rows[].row`              | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `rows[].outcome`          | `ok` \| `error` \| `duplicate` \| `imported` \| `rejected` \| `removed` \| … (7 values) | yes      |                     |
+| `rows[].issues`           | object[]                                                                                | yes      |                     |
+| `rows[].issues[].field`   | string                                                                                  | yes      |                     |
+| `rows[].issues[].code`    | string                                                                                  | yes      |                     |
+| `rows[].issues[].message` | string                                                                                  | yes      |                     |
+| `rows[].duplicate_of`     | string (uuid)[]                                                                         | yes      |                     |
+| `rows[].duplicate_rows`   | integer[]                                                                               | yes      |                     |
+| `rows[].student_id`       | string (uuid) \| null                                                                   | yes      |                     |
 
 ### POST /api/v1/imports/{id}/commit
 
@@ -1800,36 +1803,36 @@ Commit a dry-run batch: valid and confirmed rows are imported, the rest rejected
 
 **Response 200 (application/json)**
 
-| Field                     | Type                                                                              | Required | Constraints         |
-| ------------------------- | --------------------------------------------------------------------------------- | -------- | ------------------- |
-| `batch_id`                | string (uuid)                                                                     | yes      |                     |
-| `center_id`               | string (uuid) \| null                                                             | yes      |                     |
-| `file_name`               | string                                                                            | yes      |                     |
-| `file_sha256`             | string                                                                            | yes      |                     |
-| `format`                  | `csv` \| `xlsx` \| null                                                           | yes      |                     |
-| `rows_total`              | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `rows_ok`                 | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `rows_error`              | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `rows_duplicate`          | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `status`                  | `dry_run` \| `committed` \| `reversed`                                            | yes      |                     |
-| `reversible`              | boolean                                                                           | yes      |                     |
-| `created_by`              | string (uuid)                                                                     | yes      |                     |
-| `created_at`              | string (date-time)                                                                | yes      |                     |
-| `committed_by`            | string (uuid) \| null                                                             | yes      |                     |
-| `committed_at`            | string (date-time) \| null                                                        | yes      |                     |
-| `reversed_by`             | string (uuid) \| null                                                             | yes      |                     |
-| `reversed_at`             | string (date-time) \| null                                                        | yes      |                     |
-| `version`                 | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `rows`                    | object[]                                                                          | yes      |                     |
-| `rows[].row`              | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `rows[].outcome`          | `ok` \| `error` \| `duplicate` \| `imported` \| `rejected` \| `removed` \| `kept` | yes      |                     |
-| `rows[].issues`           | object[]                                                                          | yes      |                     |
-| `rows[].issues[].field`   | string                                                                            | yes      |                     |
-| `rows[].issues[].code`    | string                                                                            | yes      |                     |
-| `rows[].issues[].message` | string                                                                            | yes      |                     |
-| `rows[].duplicate_of`     | string (uuid)[]                                                                   | yes      |                     |
-| `rows[].duplicate_rows`   | integer[]                                                                         | yes      |                     |
-| `rows[].student_id`       | string (uuid) \| null                                                             | yes      |                     |
+| Field                     | Type                                                                                    | Required | Constraints         |
+| ------------------------- | --------------------------------------------------------------------------------------- | -------- | ------------------- |
+| `batch_id`                | string (uuid)                                                                           | yes      |                     |
+| `center_id`               | string (uuid) \| null                                                                   | yes      |                     |
+| `file_name`               | string                                                                                  | yes      |                     |
+| `file_sha256`             | string                                                                                  | yes      |                     |
+| `format`                  | `csv` \| `xlsx` \| null                                                                 | yes      |                     |
+| `rows_total`              | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `rows_ok`                 | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `rows_error`              | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `rows_duplicate`          | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `status`                  | `dry_run` \| `committed` \| `reversed`                                                  | yes      |                     |
+| `reversible`              | boolean                                                                                 | yes      |                     |
+| `created_by`              | string (uuid)                                                                           | yes      |                     |
+| `created_at`              | string (date-time)                                                                      | yes      |                     |
+| `committed_by`            | string (uuid) \| null                                                                   | yes      |                     |
+| `committed_at`            | string (date-time) \| null                                                              | yes      |                     |
+| `reversed_by`             | string (uuid) \| null                                                                   | yes      |                     |
+| `reversed_at`             | string (date-time) \| null                                                              | yes      |                     |
+| `version`                 | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `rows`                    | object[]                                                                                | yes      |                     |
+| `rows[].row`              | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `rows[].outcome`          | `ok` \| `error` \| `duplicate` \| `imported` \| `rejected` \| `removed` \| … (7 values) | yes      |                     |
+| `rows[].issues`           | object[]                                                                                | yes      |                     |
+| `rows[].issues[].field`   | string                                                                                  | yes      |                     |
+| `rows[].issues[].code`    | string                                                                                  | yes      |                     |
+| `rows[].issues[].message` | string                                                                                  | yes      |                     |
+| `rows[].duplicate_of`     | string (uuid)[]                                                                         | yes      |                     |
+| `rows[].duplicate_rows`   | integer[]                                                                               | yes      |                     |
+| `rows[].student_id`       | string (uuid) \| null                                                                   | yes      |                     |
 
 ### POST /api/v1/imports/{id}/reversal
 
@@ -1850,36 +1853,36 @@ Reverse a committed batch (students without attendance removed, others deactivat
 
 **Response 200 (application/json)**
 
-| Field                     | Type                                                                              | Required | Constraints         |
-| ------------------------- | --------------------------------------------------------------------------------- | -------- | ------------------- |
-| `batch_id`                | string (uuid)                                                                     | yes      |                     |
-| `center_id`               | string (uuid) \| null                                                             | yes      |                     |
-| `file_name`               | string                                                                            | yes      |                     |
-| `file_sha256`             | string                                                                            | yes      |                     |
-| `format`                  | `csv` \| `xlsx` \| null                                                           | yes      |                     |
-| `rows_total`              | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `rows_ok`                 | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `rows_error`              | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `rows_duplicate`          | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `status`                  | `dry_run` \| `committed` \| `reversed`                                            | yes      |                     |
-| `reversible`              | boolean                                                                           | yes      |                     |
-| `created_by`              | string (uuid)                                                                     | yes      |                     |
-| `created_at`              | string (date-time)                                                                | yes      |                     |
-| `committed_by`            | string (uuid) \| null                                                             | yes      |                     |
-| `committed_at`            | string (date-time) \| null                                                        | yes      |                     |
-| `reversed_by`             | string (uuid) \| null                                                             | yes      |                     |
-| `reversed_at`             | string (date-time) \| null                                                        | yes      |                     |
-| `version`                 | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `rows`                    | object[]                                                                          | yes      |                     |
-| `rows[].row`              | integer                                                                           | yes      | ≥ -9007199254740991 |
-| `rows[].outcome`          | `ok` \| `error` \| `duplicate` \| `imported` \| `rejected` \| `removed` \| `kept` | yes      |                     |
-| `rows[].issues`           | object[]                                                                          | yes      |                     |
-| `rows[].issues[].field`   | string                                                                            | yes      |                     |
-| `rows[].issues[].code`    | string                                                                            | yes      |                     |
-| `rows[].issues[].message` | string                                                                            | yes      |                     |
-| `rows[].duplicate_of`     | string (uuid)[]                                                                   | yes      |                     |
-| `rows[].duplicate_rows`   | integer[]                                                                         | yes      |                     |
-| `rows[].student_id`       | string (uuid) \| null                                                             | yes      |                     |
+| Field                     | Type                                                                                    | Required | Constraints         |
+| ------------------------- | --------------------------------------------------------------------------------------- | -------- | ------------------- |
+| `batch_id`                | string (uuid)                                                                           | yes      |                     |
+| `center_id`               | string (uuid) \| null                                                                   | yes      |                     |
+| `file_name`               | string                                                                                  | yes      |                     |
+| `file_sha256`             | string                                                                                  | yes      |                     |
+| `format`                  | `csv` \| `xlsx` \| null                                                                 | yes      |                     |
+| `rows_total`              | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `rows_ok`                 | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `rows_error`              | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `rows_duplicate`          | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `status`                  | `dry_run` \| `committed` \| `reversed`                                                  | yes      |                     |
+| `reversible`              | boolean                                                                                 | yes      |                     |
+| `created_by`              | string (uuid)                                                                           | yes      |                     |
+| `created_at`              | string (date-time)                                                                      | yes      |                     |
+| `committed_by`            | string (uuid) \| null                                                                   | yes      |                     |
+| `committed_at`            | string (date-time) \| null                                                              | yes      |                     |
+| `reversed_by`             | string (uuid) \| null                                                                   | yes      |                     |
+| `reversed_at`             | string (date-time) \| null                                                              | yes      |                     |
+| `version`                 | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `rows`                    | object[]                                                                                | yes      |                     |
+| `rows[].row`              | integer                                                                                 | yes      | ≥ -9007199254740991 |
+| `rows[].outcome`          | `ok` \| `error` \| `duplicate` \| `imported` \| `rejected` \| `removed` \| … (7 values) | yes      |                     |
+| `rows[].issues`           | object[]                                                                                | yes      |                     |
+| `rows[].issues[].field`   | string                                                                                  | yes      |                     |
+| `rows[].issues[].code`    | string                                                                                  | yes      |                     |
+| `rows[].issues[].message` | string                                                                                  | yes      |                     |
+| `rows[].duplicate_of`     | string (uuid)[]                                                                         | yes      |                     |
+| `rows[].duplicate_rows`   | integer[]                                                                               | yes      |                     |
+| `rows[].student_id`       | string (uuid) \| null                                                                   | yes      |                     |
 
 ## Codes (credentials)
 
@@ -2160,41 +2163,41 @@ Enrol a station: creates it and returns a one-time pairing code (shown once).
 
 **Response 201 (application/json)**
 
-| Field                          | Type                                                                                                                   | Required | Constraints |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `device`                       | object                                                                                                                 | yes      |             |
-| `device.device_id`             | string (uuid)                                                                                                          | yes      |             |
-| `device.center_id`             | string (uuid)                                                                                                          | yes      |             |
-| `device.device_type`           | `scanning_station`                                                                                                     | yes      |             |
-| `device.label`                 | string                                                                                                                 | yes      |             |
-| `device.mode`                  | `keyboard_wedge` \| `web_serial`                                                                                       | yes      |             |
-| `device.status`                | `pending` \| `active` \| `revoked`                                                                                     | yes      |             |
-| `device.registered_at`         | string (date-time) \| null                                                                                             | yes      |             |
-| `device.enrolled_by`           | string (uuid) \| null                                                                                                  | yes      |             |
-| `device.revoked_at`            | string (date-time) \| null                                                                                             | yes      |             |
-| `device.revoke_reason`         | string \| null                                                                                                         | yes      |             |
-| `device.pairing_pending`       | boolean                                                                                                                | yes      |             |
-| `device.pairing_expires_at`    | string (date-time) \| null                                                                                             | yes      |             |
-| `device.replaced_by`           | string (uuid) \| null                                                                                                  | yes      |             |
-| `device.last_seen_at`          | string (date-time) \| null                                                                                             | yes      |             |
-| `device.last_clock_offset_s`   | integer \| null                                                                                                        | yes      |             |
-| `device.app_version`           | string \| null                                                                                                         | yes      |             |
-| `device.queue_depth`           | integer \| null                                                                                                        | yes      |             |
-| `device.oldest_queued_at`      | string (date-time) \| null                                                                                             | yes      |             |
-| `device.persistence_granted`   | boolean \| null                                                                                                        | yes      |             |
-| `device.storage_usage_bytes`   | integer \| null                                                                                                        | yes      |             |
-| `device.storage_quota_bytes`   | integer \| null                                                                                                        | yes      |             |
-| `device.scanner_mode`          | `keyboard_wedge` \| `web_serial` \| null                                                                               | yes      |             |
-| `device.scanner_readiness`     | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded` \| null                                            | yes      |             |
-| `device.last_scan_at`          | string (date-time) \| null                                                                                             | yes      |             |
-| `device.connection`            | `online` \| `not_connected` \| `never_seen`                                                                            | yes      |             |
-| `device.scanner_status`        | `unknown` \| `receiving` \| `verified` \| `degraded` \| `not_ready` \| `not_detected` \| `connected` \| `disconnected` | yes      |             |
-| `device.test_card_verified_at` | string (date-time) \| null                                                                                             | yes      |             |
-| `device.created_at`            | string (date-time)                                                                                                     | yes      |             |
-| `device.updated_at`            | string (date-time)                                                                                                     | yes      |             |
-| `device.version`               | integer                                                                                                                | yes      | ≥ 1         |
-| `pairing_code`                 | string                                                                                                                 | yes      |             |
-| `pairing_expires_at`           | string (date-time)                                                                                                     | yes      |             |
+| Field                          | Type                                                                                                  | Required | Constraints |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `device`                       | object                                                                                                | yes      |             |
+| `device.device_id`             | string (uuid)                                                                                         | yes      |             |
+| `device.center_id`             | string (uuid)                                                                                         | yes      |             |
+| `device.device_type`           | `scanning_station`                                                                                    | yes      |             |
+| `device.label`                 | string                                                                                                | yes      |             |
+| `device.mode`                  | `keyboard_wedge` \| `web_serial`                                                                      | yes      |             |
+| `device.status`                | `pending` \| `active` \| `revoked`                                                                    | yes      |             |
+| `device.registered_at`         | string (date-time) \| null                                                                            | yes      |             |
+| `device.enrolled_by`           | string (uuid) \| null                                                                                 | yes      |             |
+| `device.revoked_at`            | string (date-time) \| null                                                                            | yes      |             |
+| `device.revoke_reason`         | string \| null                                                                                        | yes      |             |
+| `device.pairing_pending`       | boolean                                                                                               | yes      |             |
+| `device.pairing_expires_at`    | string (date-time) \| null                                                                            | yes      |             |
+| `device.replaced_by`           | string (uuid) \| null                                                                                 | yes      |             |
+| `device.last_seen_at`          | string (date-time) \| null                                                                            | yes      |             |
+| `device.last_clock_offset_s`   | integer \| null                                                                                       | yes      |             |
+| `device.app_version`           | string \| null                                                                                        | yes      |             |
+| `device.queue_depth`           | integer \| null                                                                                       | yes      |             |
+| `device.oldest_queued_at`      | string (date-time) \| null                                                                            | yes      |             |
+| `device.persistence_granted`   | boolean \| null                                                                                       | yes      |             |
+| `device.storage_usage_bytes`   | integer \| null                                                                                       | yes      |             |
+| `device.storage_quota_bytes`   | integer \| null                                                                                       | yes      |             |
+| `device.scanner_mode`          | `keyboard_wedge` \| `web_serial` \| null                                                              | yes      |             |
+| `device.scanner_readiness`     | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded` \| null                           | yes      |             |
+| `device.last_scan_at`          | string (date-time) \| null                                                                            | yes      |             |
+| `device.connection`            | `online` \| `not_connected` \| `never_seen`                                                           | yes      |             |
+| `device.scanner_status`        | `unknown` \| `receiving` \| `verified` \| `degraded` \| `not_ready` \| `not_detected` \| … (8 values) | yes      |             |
+| `device.test_card_verified_at` | string (date-time) \| null                                                                            | yes      |             |
+| `device.created_at`            | string (date-time)                                                                                    | yes      |             |
+| `device.updated_at`            | string (date-time)                                                                                    | yes      |             |
+| `device.version`               | integer                                                                                               | yes      | ≥ 1         |
+| `pairing_code`                 | string                                                                                                | yes      |             |
+| `pairing_expires_at`           | string (date-time)                                                                                    | yes      |             |
 
 ### POST /api/v1/devices/enrolment/redeem
 
@@ -2233,40 +2236,40 @@ Stations with status, last seen, app version, queue and clock offset.
 
 **Response 200 (application/json)**
 
-| Field                           | Type                                                                                                                   | Required | Constraints |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `items`                         | object[]                                                                                                               | yes      |             |
-| `items[].device_id`             | string (uuid)                                                                                                          | yes      |             |
-| `items[].center_id`             | string (uuid)                                                                                                          | yes      |             |
-| `items[].device_type`           | `scanning_station`                                                                                                     | yes      |             |
-| `items[].label`                 | string                                                                                                                 | yes      |             |
-| `items[].mode`                  | `keyboard_wedge` \| `web_serial`                                                                                       | yes      |             |
-| `items[].status`                | `pending` \| `active` \| `revoked`                                                                                     | yes      |             |
-| `items[].registered_at`         | string (date-time) \| null                                                                                             | yes      |             |
-| `items[].enrolled_by`           | string (uuid) \| null                                                                                                  | yes      |             |
-| `items[].revoked_at`            | string (date-time) \| null                                                                                             | yes      |             |
-| `items[].revoke_reason`         | string \| null                                                                                                         | yes      |             |
-| `items[].pairing_pending`       | boolean                                                                                                                | yes      |             |
-| `items[].pairing_expires_at`    | string (date-time) \| null                                                                                             | yes      |             |
-| `items[].replaced_by`           | string (uuid) \| null                                                                                                  | yes      |             |
-| `items[].last_seen_at`          | string (date-time) \| null                                                                                             | yes      |             |
-| `items[].last_clock_offset_s`   | integer \| null                                                                                                        | yes      |             |
-| `items[].app_version`           | string \| null                                                                                                         | yes      |             |
-| `items[].queue_depth`           | integer \| null                                                                                                        | yes      |             |
-| `items[].oldest_queued_at`      | string (date-time) \| null                                                                                             | yes      |             |
-| `items[].persistence_granted`   | boolean \| null                                                                                                        | yes      |             |
-| `items[].storage_usage_bytes`   | integer \| null                                                                                                        | yes      |             |
-| `items[].storage_quota_bytes`   | integer \| null                                                                                                        | yes      |             |
-| `items[].scanner_mode`          | `keyboard_wedge` \| `web_serial` \| null                                                                               | yes      |             |
-| `items[].scanner_readiness`     | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded` \| null                                            | yes      |             |
-| `items[].last_scan_at`          | string (date-time) \| null                                                                                             | yes      |             |
-| `items[].connection`            | `online` \| `not_connected` \| `never_seen`                                                                            | yes      |             |
-| `items[].scanner_status`        | `unknown` \| `receiving` \| `verified` \| `degraded` \| `not_ready` \| `not_detected` \| `connected` \| `disconnected` | yes      |             |
-| `items[].test_card_verified_at` | string (date-time) \| null                                                                                             | yes      |             |
-| `items[].created_at`            | string (date-time)                                                                                                     | yes      |             |
-| `items[].updated_at`            | string (date-time)                                                                                                     | yes      |             |
-| `items[].version`               | integer                                                                                                                | yes      | ≥ 1         |
-| `next_cursor`                   | string \| null                                                                                                         | yes      |             |
+| Field                           | Type                                                                                                  | Required | Constraints |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `items`                         | object[]                                                                                              | yes      |             |
+| `items[].device_id`             | string (uuid)                                                                                         | yes      |             |
+| `items[].center_id`             | string (uuid)                                                                                         | yes      |             |
+| `items[].device_type`           | `scanning_station`                                                                                    | yes      |             |
+| `items[].label`                 | string                                                                                                | yes      |             |
+| `items[].mode`                  | `keyboard_wedge` \| `web_serial`                                                                      | yes      |             |
+| `items[].status`                | `pending` \| `active` \| `revoked`                                                                    | yes      |             |
+| `items[].registered_at`         | string (date-time) \| null                                                                            | yes      |             |
+| `items[].enrolled_by`           | string (uuid) \| null                                                                                 | yes      |             |
+| `items[].revoked_at`            | string (date-time) \| null                                                                            | yes      |             |
+| `items[].revoke_reason`         | string \| null                                                                                        | yes      |             |
+| `items[].pairing_pending`       | boolean                                                                                               | yes      |             |
+| `items[].pairing_expires_at`    | string (date-time) \| null                                                                            | yes      |             |
+| `items[].replaced_by`           | string (uuid) \| null                                                                                 | yes      |             |
+| `items[].last_seen_at`          | string (date-time) \| null                                                                            | yes      |             |
+| `items[].last_clock_offset_s`   | integer \| null                                                                                       | yes      |             |
+| `items[].app_version`           | string \| null                                                                                        | yes      |             |
+| `items[].queue_depth`           | integer \| null                                                                                       | yes      |             |
+| `items[].oldest_queued_at`      | string (date-time) \| null                                                                            | yes      |             |
+| `items[].persistence_granted`   | boolean \| null                                                                                       | yes      |             |
+| `items[].storage_usage_bytes`   | integer \| null                                                                                       | yes      |             |
+| `items[].storage_quota_bytes`   | integer \| null                                                                                       | yes      |             |
+| `items[].scanner_mode`          | `keyboard_wedge` \| `web_serial` \| null                                                              | yes      |             |
+| `items[].scanner_readiness`     | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded` \| null                           | yes      |             |
+| `items[].last_scan_at`          | string (date-time) \| null                                                                            | yes      |             |
+| `items[].connection`            | `online` \| `not_connected` \| `never_seen`                                                           | yes      |             |
+| `items[].scanner_status`        | `unknown` \| `receiving` \| `verified` \| `degraded` \| `not_ready` \| `not_detected` \| … (8 values) | yes      |             |
+| `items[].test_card_verified_at` | string (date-time) \| null                                                                            | yes      |             |
+| `items[].created_at`            | string (date-time)                                                                                    | yes      |             |
+| `items[].updated_at`            | string (date-time)                                                                                    | yes      |             |
+| `items[].version`               | integer                                                                                               | yes      | ≥ 1         |
+| `next_cursor`                   | string \| null                                                                                        | yes      |             |
 
 ### GET /api/v1/devices/{id}
 
@@ -2280,38 +2283,38 @@ One station with its honest readiness status.
 
 **Response 200 (application/json)**
 
-| Field                   | Type                                                                                                                   | Required | Constraints |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `device_id`             | string (uuid)                                                                                                          | yes      |             |
-| `center_id`             | string (uuid)                                                                                                          | yes      |             |
-| `device_type`           | `scanning_station`                                                                                                     | yes      |             |
-| `label`                 | string                                                                                                                 | yes      |             |
-| `mode`                  | `keyboard_wedge` \| `web_serial`                                                                                       | yes      |             |
-| `status`                | `pending` \| `active` \| `revoked`                                                                                     | yes      |             |
-| `registered_at`         | string (date-time) \| null                                                                                             | yes      |             |
-| `enrolled_by`           | string (uuid) \| null                                                                                                  | yes      |             |
-| `revoked_at`            | string (date-time) \| null                                                                                             | yes      |             |
-| `revoke_reason`         | string \| null                                                                                                         | yes      |             |
-| `pairing_pending`       | boolean                                                                                                                | yes      |             |
-| `pairing_expires_at`    | string (date-time) \| null                                                                                             | yes      |             |
-| `replaced_by`           | string (uuid) \| null                                                                                                  | yes      |             |
-| `last_seen_at`          | string (date-time) \| null                                                                                             | yes      |             |
-| `last_clock_offset_s`   | integer \| null                                                                                                        | yes      |             |
-| `app_version`           | string \| null                                                                                                         | yes      |             |
-| `queue_depth`           | integer \| null                                                                                                        | yes      |             |
-| `oldest_queued_at`      | string (date-time) \| null                                                                                             | yes      |             |
-| `persistence_granted`   | boolean \| null                                                                                                        | yes      |             |
-| `storage_usage_bytes`   | integer \| null                                                                                                        | yes      |             |
-| `storage_quota_bytes`   | integer \| null                                                                                                        | yes      |             |
-| `scanner_mode`          | `keyboard_wedge` \| `web_serial` \| null                                                                               | yes      |             |
-| `scanner_readiness`     | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded` \| null                                            | yes      |             |
-| `last_scan_at`          | string (date-time) \| null                                                                                             | yes      |             |
-| `connection`            | `online` \| `not_connected` \| `never_seen`                                                                            | yes      |             |
-| `scanner_status`        | `unknown` \| `receiving` \| `verified` \| `degraded` \| `not_ready` \| `not_detected` \| `connected` \| `disconnected` | yes      |             |
-| `test_card_verified_at` | string (date-time) \| null                                                                                             | yes      |             |
-| `created_at`            | string (date-time)                                                                                                     | yes      |             |
-| `updated_at`            | string (date-time)                                                                                                     | yes      |             |
-| `version`               | integer                                                                                                                | yes      | ≥ 1         |
+| Field                   | Type                                                                                                  | Required | Constraints |
+| ----------------------- | ----------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `device_id`             | string (uuid)                                                                                         | yes      |             |
+| `center_id`             | string (uuid)                                                                                         | yes      |             |
+| `device_type`           | `scanning_station`                                                                                    | yes      |             |
+| `label`                 | string                                                                                                | yes      |             |
+| `mode`                  | `keyboard_wedge` \| `web_serial`                                                                      | yes      |             |
+| `status`                | `pending` \| `active` \| `revoked`                                                                    | yes      |             |
+| `registered_at`         | string (date-time) \| null                                                                            | yes      |             |
+| `enrolled_by`           | string (uuid) \| null                                                                                 | yes      |             |
+| `revoked_at`            | string (date-time) \| null                                                                            | yes      |             |
+| `revoke_reason`         | string \| null                                                                                        | yes      |             |
+| `pairing_pending`       | boolean                                                                                               | yes      |             |
+| `pairing_expires_at`    | string (date-time) \| null                                                                            | yes      |             |
+| `replaced_by`           | string (uuid) \| null                                                                                 | yes      |             |
+| `last_seen_at`          | string (date-time) \| null                                                                            | yes      |             |
+| `last_clock_offset_s`   | integer \| null                                                                                       | yes      |             |
+| `app_version`           | string \| null                                                                                        | yes      |             |
+| `queue_depth`           | integer \| null                                                                                       | yes      |             |
+| `oldest_queued_at`      | string (date-time) \| null                                                                            | yes      |             |
+| `persistence_granted`   | boolean \| null                                                                                       | yes      |             |
+| `storage_usage_bytes`   | integer \| null                                                                                       | yes      |             |
+| `storage_quota_bytes`   | integer \| null                                                                                       | yes      |             |
+| `scanner_mode`          | `keyboard_wedge` \| `web_serial` \| null                                                              | yes      |             |
+| `scanner_readiness`     | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded` \| null                           | yes      |             |
+| `last_scan_at`          | string (date-time) \| null                                                                            | yes      |             |
+| `connection`            | `online` \| `not_connected` \| `never_seen`                                                           | yes      |             |
+| `scanner_status`        | `unknown` \| `receiving` \| `verified` \| `degraded` \| `not_ready` \| `not_detected` \| … (8 values) | yes      |             |
+| `test_card_verified_at` | string (date-time) \| null                                                                            | yes      |             |
+| `created_at`            | string (date-time)                                                                                    | yes      |             |
+| `updated_at`            | string (date-time)                                                                                    | yes      |             |
+| `version`               | integer                                                                                               | yes      | ≥ 1         |
 
 ### PATCH /api/v1/devices/{id}
 
@@ -2333,38 +2336,38 @@ Rename a station or change its scanner mode (If-Match or body version required).
 
 **Response 200 (application/json)**
 
-| Field                   | Type                                                                                                                   | Required | Constraints |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `device_id`             | string (uuid)                                                                                                          | yes      |             |
-| `center_id`             | string (uuid)                                                                                                          | yes      |             |
-| `device_type`           | `scanning_station`                                                                                                     | yes      |             |
-| `label`                 | string                                                                                                                 | yes      |             |
-| `mode`                  | `keyboard_wedge` \| `web_serial`                                                                                       | yes      |             |
-| `status`                | `pending` \| `active` \| `revoked`                                                                                     | yes      |             |
-| `registered_at`         | string (date-time) \| null                                                                                             | yes      |             |
-| `enrolled_by`           | string (uuid) \| null                                                                                                  | yes      |             |
-| `revoked_at`            | string (date-time) \| null                                                                                             | yes      |             |
-| `revoke_reason`         | string \| null                                                                                                         | yes      |             |
-| `pairing_pending`       | boolean                                                                                                                | yes      |             |
-| `pairing_expires_at`    | string (date-time) \| null                                                                                             | yes      |             |
-| `replaced_by`           | string (uuid) \| null                                                                                                  | yes      |             |
-| `last_seen_at`          | string (date-time) \| null                                                                                             | yes      |             |
-| `last_clock_offset_s`   | integer \| null                                                                                                        | yes      |             |
-| `app_version`           | string \| null                                                                                                         | yes      |             |
-| `queue_depth`           | integer \| null                                                                                                        | yes      |             |
-| `oldest_queued_at`      | string (date-time) \| null                                                                                             | yes      |             |
-| `persistence_granted`   | boolean \| null                                                                                                        | yes      |             |
-| `storage_usage_bytes`   | integer \| null                                                                                                        | yes      |             |
-| `storage_quota_bytes`   | integer \| null                                                                                                        | yes      |             |
-| `scanner_mode`          | `keyboard_wedge` \| `web_serial` \| null                                                                               | yes      |             |
-| `scanner_readiness`     | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded` \| null                                            | yes      |             |
-| `last_scan_at`          | string (date-time) \| null                                                                                             | yes      |             |
-| `connection`            | `online` \| `not_connected` \| `never_seen`                                                                            | yes      |             |
-| `scanner_status`        | `unknown` \| `receiving` \| `verified` \| `degraded` \| `not_ready` \| `not_detected` \| `connected` \| `disconnected` | yes      |             |
-| `test_card_verified_at` | string (date-time) \| null                                                                                             | yes      |             |
-| `created_at`            | string (date-time)                                                                                                     | yes      |             |
-| `updated_at`            | string (date-time)                                                                                                     | yes      |             |
-| `version`               | integer                                                                                                                | yes      | ≥ 1         |
+| Field                   | Type                                                                                                  | Required | Constraints |
+| ----------------------- | ----------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `device_id`             | string (uuid)                                                                                         | yes      |             |
+| `center_id`             | string (uuid)                                                                                         | yes      |             |
+| `device_type`           | `scanning_station`                                                                                    | yes      |             |
+| `label`                 | string                                                                                                | yes      |             |
+| `mode`                  | `keyboard_wedge` \| `web_serial`                                                                      | yes      |             |
+| `status`                | `pending` \| `active` \| `revoked`                                                                    | yes      |             |
+| `registered_at`         | string (date-time) \| null                                                                            | yes      |             |
+| `enrolled_by`           | string (uuid) \| null                                                                                 | yes      |             |
+| `revoked_at`            | string (date-time) \| null                                                                            | yes      |             |
+| `revoke_reason`         | string \| null                                                                                        | yes      |             |
+| `pairing_pending`       | boolean                                                                                               | yes      |             |
+| `pairing_expires_at`    | string (date-time) \| null                                                                            | yes      |             |
+| `replaced_by`           | string (uuid) \| null                                                                                 | yes      |             |
+| `last_seen_at`          | string (date-time) \| null                                                                            | yes      |             |
+| `last_clock_offset_s`   | integer \| null                                                                                       | yes      |             |
+| `app_version`           | string \| null                                                                                        | yes      |             |
+| `queue_depth`           | integer \| null                                                                                       | yes      |             |
+| `oldest_queued_at`      | string (date-time) \| null                                                                            | yes      |             |
+| `persistence_granted`   | boolean \| null                                                                                       | yes      |             |
+| `storage_usage_bytes`   | integer \| null                                                                                       | yes      |             |
+| `storage_quota_bytes`   | integer \| null                                                                                       | yes      |             |
+| `scanner_mode`          | `keyboard_wedge` \| `web_serial` \| null                                                              | yes      |             |
+| `scanner_readiness`     | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded` \| null                           | yes      |             |
+| `last_scan_at`          | string (date-time) \| null                                                                            | yes      |             |
+| `connection`            | `online` \| `not_connected` \| `never_seen`                                                           | yes      |             |
+| `scanner_status`        | `unknown` \| `receiving` \| `verified` \| `degraded` \| `not_ready` \| `not_detected` \| … (8 values) | yes      |             |
+| `test_card_verified_at` | string (date-time) \| null                                                                            | yes      |             |
+| `created_at`            | string (date-time)                                                                                    | yes      |             |
+| `updated_at`            | string (date-time)                                                                                    | yes      |             |
+| `version`               | integer                                                                                               | yes      | ≥ 1         |
 
 ### POST /api/v1/devices/{id}/revocation
 
@@ -2386,38 +2389,38 @@ Revoke (retire) a station: its credential is refused from the next request.
 
 **Response 200 (application/json)**
 
-| Field                   | Type                                                                                                                   | Required | Constraints |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `device_id`             | string (uuid)                                                                                                          | yes      |             |
-| `center_id`             | string (uuid)                                                                                                          | yes      |             |
-| `device_type`           | `scanning_station`                                                                                                     | yes      |             |
-| `label`                 | string                                                                                                                 | yes      |             |
-| `mode`                  | `keyboard_wedge` \| `web_serial`                                                                                       | yes      |             |
-| `status`                | `pending` \| `active` \| `revoked`                                                                                     | yes      |             |
-| `registered_at`         | string (date-time) \| null                                                                                             | yes      |             |
-| `enrolled_by`           | string (uuid) \| null                                                                                                  | yes      |             |
-| `revoked_at`            | string (date-time) \| null                                                                                             | yes      |             |
-| `revoke_reason`         | string \| null                                                                                                         | yes      |             |
-| `pairing_pending`       | boolean                                                                                                                | yes      |             |
-| `pairing_expires_at`    | string (date-time) \| null                                                                                             | yes      |             |
-| `replaced_by`           | string (uuid) \| null                                                                                                  | yes      |             |
-| `last_seen_at`          | string (date-time) \| null                                                                                             | yes      |             |
-| `last_clock_offset_s`   | integer \| null                                                                                                        | yes      |             |
-| `app_version`           | string \| null                                                                                                         | yes      |             |
-| `queue_depth`           | integer \| null                                                                                                        | yes      |             |
-| `oldest_queued_at`      | string (date-time) \| null                                                                                             | yes      |             |
-| `persistence_granted`   | boolean \| null                                                                                                        | yes      |             |
-| `storage_usage_bytes`   | integer \| null                                                                                                        | yes      |             |
-| `storage_quota_bytes`   | integer \| null                                                                                                        | yes      |             |
-| `scanner_mode`          | `keyboard_wedge` \| `web_serial` \| null                                                                               | yes      |             |
-| `scanner_readiness`     | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded` \| null                                            | yes      |             |
-| `last_scan_at`          | string (date-time) \| null                                                                                             | yes      |             |
-| `connection`            | `online` \| `not_connected` \| `never_seen`                                                                            | yes      |             |
-| `scanner_status`        | `unknown` \| `receiving` \| `verified` \| `degraded` \| `not_ready` \| `not_detected` \| `connected` \| `disconnected` | yes      |             |
-| `test_card_verified_at` | string (date-time) \| null                                                                                             | yes      |             |
-| `created_at`            | string (date-time)                                                                                                     | yes      |             |
-| `updated_at`            | string (date-time)                                                                                                     | yes      |             |
-| `version`               | integer                                                                                                                | yes      | ≥ 1         |
+| Field                   | Type                                                                                                  | Required | Constraints |
+| ----------------------- | ----------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `device_id`             | string (uuid)                                                                                         | yes      |             |
+| `center_id`             | string (uuid)                                                                                         | yes      |             |
+| `device_type`           | `scanning_station`                                                                                    | yes      |             |
+| `label`                 | string                                                                                                | yes      |             |
+| `mode`                  | `keyboard_wedge` \| `web_serial`                                                                      | yes      |             |
+| `status`                | `pending` \| `active` \| `revoked`                                                                    | yes      |             |
+| `registered_at`         | string (date-time) \| null                                                                            | yes      |             |
+| `enrolled_by`           | string (uuid) \| null                                                                                 | yes      |             |
+| `revoked_at`            | string (date-time) \| null                                                                            | yes      |             |
+| `revoke_reason`         | string \| null                                                                                        | yes      |             |
+| `pairing_pending`       | boolean                                                                                               | yes      |             |
+| `pairing_expires_at`    | string (date-time) \| null                                                                            | yes      |             |
+| `replaced_by`           | string (uuid) \| null                                                                                 | yes      |             |
+| `last_seen_at`          | string (date-time) \| null                                                                            | yes      |             |
+| `last_clock_offset_s`   | integer \| null                                                                                       | yes      |             |
+| `app_version`           | string \| null                                                                                        | yes      |             |
+| `queue_depth`           | integer \| null                                                                                       | yes      |             |
+| `oldest_queued_at`      | string (date-time) \| null                                                                            | yes      |             |
+| `persistence_granted`   | boolean \| null                                                                                       | yes      |             |
+| `storage_usage_bytes`   | integer \| null                                                                                       | yes      |             |
+| `storage_quota_bytes`   | integer \| null                                                                                       | yes      |             |
+| `scanner_mode`          | `keyboard_wedge` \| `web_serial` \| null                                                              | yes      |             |
+| `scanner_readiness`     | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded` \| null                           | yes      |             |
+| `last_scan_at`          | string (date-time) \| null                                                                            | yes      |             |
+| `connection`            | `online` \| `not_connected` \| `never_seen`                                                           | yes      |             |
+| `scanner_status`        | `unknown` \| `receiving` \| `verified` \| `degraded` \| `not_ready` \| `not_detected` \| … (8 values) | yes      |             |
+| `test_card_verified_at` | string (date-time) \| null                                                                            | yes      |             |
+| `created_at`            | string (date-time)                                                                                    | yes      |             |
+| `updated_at`            | string (date-time)                                                                                    | yes      |             |
+| `version`               | integer                                                                                               | yes      | ≥ 1         |
 
 ### POST /api/v1/devices/{id}/replacement
 
@@ -2440,72 +2443,72 @@ Replace a station: revoke it and enrol its replacement (one-time pairing code).
 
 **Response 201 (application/json)**
 
-| Field                               | Type                                                                                                                   | Required | Constraints |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `revoked`                           | object                                                                                                                 | yes      |             |
-| `revoked.device_id`                 | string (uuid)                                                                                                          | yes      |             |
-| `revoked.center_id`                 | string (uuid)                                                                                                          | yes      |             |
-| `revoked.device_type`               | `scanning_station`                                                                                                     | yes      |             |
-| `revoked.label`                     | string                                                                                                                 | yes      |             |
-| `revoked.mode`                      | `keyboard_wedge` \| `web_serial`                                                                                       | yes      |             |
-| `revoked.status`                    | `pending` \| `active` \| `revoked`                                                                                     | yes      |             |
-| `revoked.registered_at`             | string (date-time) \| null                                                                                             | yes      |             |
-| `revoked.enrolled_by`               | string (uuid) \| null                                                                                                  | yes      |             |
-| `revoked.revoked_at`                | string (date-time) \| null                                                                                             | yes      |             |
-| `revoked.revoke_reason`             | string \| null                                                                                                         | yes      |             |
-| `revoked.pairing_pending`           | boolean                                                                                                                | yes      |             |
-| `revoked.pairing_expires_at`        | string (date-time) \| null                                                                                             | yes      |             |
-| `revoked.replaced_by`               | string (uuid) \| null                                                                                                  | yes      |             |
-| `revoked.last_seen_at`              | string (date-time) \| null                                                                                             | yes      |             |
-| `revoked.last_clock_offset_s`       | integer \| null                                                                                                        | yes      |             |
-| `revoked.app_version`               | string \| null                                                                                                         | yes      |             |
-| `revoked.queue_depth`               | integer \| null                                                                                                        | yes      |             |
-| `revoked.oldest_queued_at`          | string (date-time) \| null                                                                                             | yes      |             |
-| `revoked.persistence_granted`       | boolean \| null                                                                                                        | yes      |             |
-| `revoked.storage_usage_bytes`       | integer \| null                                                                                                        | yes      |             |
-| `revoked.storage_quota_bytes`       | integer \| null                                                                                                        | yes      |             |
-| `revoked.scanner_mode`              | `keyboard_wedge` \| `web_serial` \| null                                                                               | yes      |             |
-| `revoked.scanner_readiness`         | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded` \| null                                            | yes      |             |
-| `revoked.last_scan_at`              | string (date-time) \| null                                                                                             | yes      |             |
-| `revoked.connection`                | `online` \| `not_connected` \| `never_seen`                                                                            | yes      |             |
-| `revoked.scanner_status`            | `unknown` \| `receiving` \| `verified` \| `degraded` \| `not_ready` \| `not_detected` \| `connected` \| `disconnected` | yes      |             |
-| `revoked.test_card_verified_at`     | string (date-time) \| null                                                                                             | yes      |             |
-| `revoked.created_at`                | string (date-time)                                                                                                     | yes      |             |
-| `revoked.updated_at`                | string (date-time)                                                                                                     | yes      |             |
-| `revoked.version`                   | integer                                                                                                                | yes      | ≥ 1         |
-| `replacement`                       | object                                                                                                                 | yes      |             |
-| `replacement.device_id`             | string (uuid)                                                                                                          | yes      |             |
-| `replacement.center_id`             | string (uuid)                                                                                                          | yes      |             |
-| `replacement.device_type`           | `scanning_station`                                                                                                     | yes      |             |
-| `replacement.label`                 | string                                                                                                                 | yes      |             |
-| `replacement.mode`                  | `keyboard_wedge` \| `web_serial`                                                                                       | yes      |             |
-| `replacement.status`                | `pending` \| `active` \| `revoked`                                                                                     | yes      |             |
-| `replacement.registered_at`         | string (date-time) \| null                                                                                             | yes      |             |
-| `replacement.enrolled_by`           | string (uuid) \| null                                                                                                  | yes      |             |
-| `replacement.revoked_at`            | string (date-time) \| null                                                                                             | yes      |             |
-| `replacement.revoke_reason`         | string \| null                                                                                                         | yes      |             |
-| `replacement.pairing_pending`       | boolean                                                                                                                | yes      |             |
-| `replacement.pairing_expires_at`    | string (date-time) \| null                                                                                             | yes      |             |
-| `replacement.replaced_by`           | string (uuid) \| null                                                                                                  | yes      |             |
-| `replacement.last_seen_at`          | string (date-time) \| null                                                                                             | yes      |             |
-| `replacement.last_clock_offset_s`   | integer \| null                                                                                                        | yes      |             |
-| `replacement.app_version`           | string \| null                                                                                                         | yes      |             |
-| `replacement.queue_depth`           | integer \| null                                                                                                        | yes      |             |
-| `replacement.oldest_queued_at`      | string (date-time) \| null                                                                                             | yes      |             |
-| `replacement.persistence_granted`   | boolean \| null                                                                                                        | yes      |             |
-| `replacement.storage_usage_bytes`   | integer \| null                                                                                                        | yes      |             |
-| `replacement.storage_quota_bytes`   | integer \| null                                                                                                        | yes      |             |
-| `replacement.scanner_mode`          | `keyboard_wedge` \| `web_serial` \| null                                                                               | yes      |             |
-| `replacement.scanner_readiness`     | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded` \| null                                            | yes      |             |
-| `replacement.last_scan_at`          | string (date-time) \| null                                                                                             | yes      |             |
-| `replacement.connection`            | `online` \| `not_connected` \| `never_seen`                                                                            | yes      |             |
-| `replacement.scanner_status`        | `unknown` \| `receiving` \| `verified` \| `degraded` \| `not_ready` \| `not_detected` \| `connected` \| `disconnected` | yes      |             |
-| `replacement.test_card_verified_at` | string (date-time) \| null                                                                                             | yes      |             |
-| `replacement.created_at`            | string (date-time)                                                                                                     | yes      |             |
-| `replacement.updated_at`            | string (date-time)                                                                                                     | yes      |             |
-| `replacement.version`               | integer                                                                                                                | yes      | ≥ 1         |
-| `pairing_code`                      | string                                                                                                                 | yes      |             |
-| `pairing_expires_at`                | string (date-time)                                                                                                     | yes      |             |
+| Field                               | Type                                                                                                  | Required | Constraints |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `revoked`                           | object                                                                                                | yes      |             |
+| `revoked.device_id`                 | string (uuid)                                                                                         | yes      |             |
+| `revoked.center_id`                 | string (uuid)                                                                                         | yes      |             |
+| `revoked.device_type`               | `scanning_station`                                                                                    | yes      |             |
+| `revoked.label`                     | string                                                                                                | yes      |             |
+| `revoked.mode`                      | `keyboard_wedge` \| `web_serial`                                                                      | yes      |             |
+| `revoked.status`                    | `pending` \| `active` \| `revoked`                                                                    | yes      |             |
+| `revoked.registered_at`             | string (date-time) \| null                                                                            | yes      |             |
+| `revoked.enrolled_by`               | string (uuid) \| null                                                                                 | yes      |             |
+| `revoked.revoked_at`                | string (date-time) \| null                                                                            | yes      |             |
+| `revoked.revoke_reason`             | string \| null                                                                                        | yes      |             |
+| `revoked.pairing_pending`           | boolean                                                                                               | yes      |             |
+| `revoked.pairing_expires_at`        | string (date-time) \| null                                                                            | yes      |             |
+| `revoked.replaced_by`               | string (uuid) \| null                                                                                 | yes      |             |
+| `revoked.last_seen_at`              | string (date-time) \| null                                                                            | yes      |             |
+| `revoked.last_clock_offset_s`       | integer \| null                                                                                       | yes      |             |
+| `revoked.app_version`               | string \| null                                                                                        | yes      |             |
+| `revoked.queue_depth`               | integer \| null                                                                                       | yes      |             |
+| `revoked.oldest_queued_at`          | string (date-time) \| null                                                                            | yes      |             |
+| `revoked.persistence_granted`       | boolean \| null                                                                                       | yes      |             |
+| `revoked.storage_usage_bytes`       | integer \| null                                                                                       | yes      |             |
+| `revoked.storage_quota_bytes`       | integer \| null                                                                                       | yes      |             |
+| `revoked.scanner_mode`              | `keyboard_wedge` \| `web_serial` \| null                                                              | yes      |             |
+| `revoked.scanner_readiness`         | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded` \| null                           | yes      |             |
+| `revoked.last_scan_at`              | string (date-time) \| null                                                                            | yes      |             |
+| `revoked.connection`                | `online` \| `not_connected` \| `never_seen`                                                           | yes      |             |
+| `revoked.scanner_status`            | `unknown` \| `receiving` \| `verified` \| `degraded` \| `not_ready` \| `not_detected` \| … (8 values) | yes      |             |
+| `revoked.test_card_verified_at`     | string (date-time) \| null                                                                            | yes      |             |
+| `revoked.created_at`                | string (date-time)                                                                                    | yes      |             |
+| `revoked.updated_at`                | string (date-time)                                                                                    | yes      |             |
+| `revoked.version`                   | integer                                                                                               | yes      | ≥ 1         |
+| `replacement`                       | object                                                                                                | yes      |             |
+| `replacement.device_id`             | string (uuid)                                                                                         | yes      |             |
+| `replacement.center_id`             | string (uuid)                                                                                         | yes      |             |
+| `replacement.device_type`           | `scanning_station`                                                                                    | yes      |             |
+| `replacement.label`                 | string                                                                                                | yes      |             |
+| `replacement.mode`                  | `keyboard_wedge` \| `web_serial`                                                                      | yes      |             |
+| `replacement.status`                | `pending` \| `active` \| `revoked`                                                                    | yes      |             |
+| `replacement.registered_at`         | string (date-time) \| null                                                                            | yes      |             |
+| `replacement.enrolled_by`           | string (uuid) \| null                                                                                 | yes      |             |
+| `replacement.revoked_at`            | string (date-time) \| null                                                                            | yes      |             |
+| `replacement.revoke_reason`         | string \| null                                                                                        | yes      |             |
+| `replacement.pairing_pending`       | boolean                                                                                               | yes      |             |
+| `replacement.pairing_expires_at`    | string (date-time) \| null                                                                            | yes      |             |
+| `replacement.replaced_by`           | string (uuid) \| null                                                                                 | yes      |             |
+| `replacement.last_seen_at`          | string (date-time) \| null                                                                            | yes      |             |
+| `replacement.last_clock_offset_s`   | integer \| null                                                                                       | yes      |             |
+| `replacement.app_version`           | string \| null                                                                                        | yes      |             |
+| `replacement.queue_depth`           | integer \| null                                                                                       | yes      |             |
+| `replacement.oldest_queued_at`      | string (date-time) \| null                                                                            | yes      |             |
+| `replacement.persistence_granted`   | boolean \| null                                                                                       | yes      |             |
+| `replacement.storage_usage_bytes`   | integer \| null                                                                                       | yes      |             |
+| `replacement.storage_quota_bytes`   | integer \| null                                                                                       | yes      |             |
+| `replacement.scanner_mode`          | `keyboard_wedge` \| `web_serial` \| null                                                              | yes      |             |
+| `replacement.scanner_readiness`     | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded` \| null                           | yes      |             |
+| `replacement.last_scan_at`          | string (date-time) \| null                                                                            | yes      |             |
+| `replacement.connection`            | `online` \| `not_connected` \| `never_seen`                                                           | yes      |             |
+| `replacement.scanner_status`        | `unknown` \| `receiving` \| `verified` \| `degraded` \| `not_ready` \| `not_detected` \| … (8 values) | yes      |             |
+| `replacement.test_card_verified_at` | string (date-time) \| null                                                                            | yes      |             |
+| `replacement.created_at`            | string (date-time)                                                                                    | yes      |             |
+| `replacement.updated_at`            | string (date-time)                                                                                    | yes      |             |
+| `replacement.version`               | integer                                                                                               | yes      | ≥ 1         |
+| `pairing_code`                      | string                                                                                                | yes      |             |
+| `pairing_expires_at`                | string (date-time)                                                                                    | yes      |             |
 
 ### POST /api/v1/devices/{id}/pairing-code
 
@@ -2525,41 +2528,41 @@ New one-time pairing code (expired code, re-pairing or credential rotation).
 
 **Response 200 (application/json)**
 
-| Field                          | Type                                                                                                                   | Required | Constraints |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `device`                       | object                                                                                                                 | yes      |             |
-| `device.device_id`             | string (uuid)                                                                                                          | yes      |             |
-| `device.center_id`             | string (uuid)                                                                                                          | yes      |             |
-| `device.device_type`           | `scanning_station`                                                                                                     | yes      |             |
-| `device.label`                 | string                                                                                                                 | yes      |             |
-| `device.mode`                  | `keyboard_wedge` \| `web_serial`                                                                                       | yes      |             |
-| `device.status`                | `pending` \| `active` \| `revoked`                                                                                     | yes      |             |
-| `device.registered_at`         | string (date-time) \| null                                                                                             | yes      |             |
-| `device.enrolled_by`           | string (uuid) \| null                                                                                                  | yes      |             |
-| `device.revoked_at`            | string (date-time) \| null                                                                                             | yes      |             |
-| `device.revoke_reason`         | string \| null                                                                                                         | yes      |             |
-| `device.pairing_pending`       | boolean                                                                                                                | yes      |             |
-| `device.pairing_expires_at`    | string (date-time) \| null                                                                                             | yes      |             |
-| `device.replaced_by`           | string (uuid) \| null                                                                                                  | yes      |             |
-| `device.last_seen_at`          | string (date-time) \| null                                                                                             | yes      |             |
-| `device.last_clock_offset_s`   | integer \| null                                                                                                        | yes      |             |
-| `device.app_version`           | string \| null                                                                                                         | yes      |             |
-| `device.queue_depth`           | integer \| null                                                                                                        | yes      |             |
-| `device.oldest_queued_at`      | string (date-time) \| null                                                                                             | yes      |             |
-| `device.persistence_granted`   | boolean \| null                                                                                                        | yes      |             |
-| `device.storage_usage_bytes`   | integer \| null                                                                                                        | yes      |             |
-| `device.storage_quota_bytes`   | integer \| null                                                                                                        | yes      |             |
-| `device.scanner_mode`          | `keyboard_wedge` \| `web_serial` \| null                                                                               | yes      |             |
-| `device.scanner_readiness`     | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded` \| null                                            | yes      |             |
-| `device.last_scan_at`          | string (date-time) \| null                                                                                             | yes      |             |
-| `device.connection`            | `online` \| `not_connected` \| `never_seen`                                                                            | yes      |             |
-| `device.scanner_status`        | `unknown` \| `receiving` \| `verified` \| `degraded` \| `not_ready` \| `not_detected` \| `connected` \| `disconnected` | yes      |             |
-| `device.test_card_verified_at` | string (date-time) \| null                                                                                             | yes      |             |
-| `device.created_at`            | string (date-time)                                                                                                     | yes      |             |
-| `device.updated_at`            | string (date-time)                                                                                                     | yes      |             |
-| `device.version`               | integer                                                                                                                | yes      | ≥ 1         |
-| `pairing_code`                 | string                                                                                                                 | yes      |             |
-| `pairing_expires_at`           | string (date-time)                                                                                                     | yes      |             |
+| Field                          | Type                                                                                                  | Required | Constraints |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `device`                       | object                                                                                                | yes      |             |
+| `device.device_id`             | string (uuid)                                                                                         | yes      |             |
+| `device.center_id`             | string (uuid)                                                                                         | yes      |             |
+| `device.device_type`           | `scanning_station`                                                                                    | yes      |             |
+| `device.label`                 | string                                                                                                | yes      |             |
+| `device.mode`                  | `keyboard_wedge` \| `web_serial`                                                                      | yes      |             |
+| `device.status`                | `pending` \| `active` \| `revoked`                                                                    | yes      |             |
+| `device.registered_at`         | string (date-time) \| null                                                                            | yes      |             |
+| `device.enrolled_by`           | string (uuid) \| null                                                                                 | yes      |             |
+| `device.revoked_at`            | string (date-time) \| null                                                                            | yes      |             |
+| `device.revoke_reason`         | string \| null                                                                                        | yes      |             |
+| `device.pairing_pending`       | boolean                                                                                               | yes      |             |
+| `device.pairing_expires_at`    | string (date-time) \| null                                                                            | yes      |             |
+| `device.replaced_by`           | string (uuid) \| null                                                                                 | yes      |             |
+| `device.last_seen_at`          | string (date-time) \| null                                                                            | yes      |             |
+| `device.last_clock_offset_s`   | integer \| null                                                                                       | yes      |             |
+| `device.app_version`           | string \| null                                                                                        | yes      |             |
+| `device.queue_depth`           | integer \| null                                                                                       | yes      |             |
+| `device.oldest_queued_at`      | string (date-time) \| null                                                                            | yes      |             |
+| `device.persistence_granted`   | boolean \| null                                                                                       | yes      |             |
+| `device.storage_usage_bytes`   | integer \| null                                                                                       | yes      |             |
+| `device.storage_quota_bytes`   | integer \| null                                                                                       | yes      |             |
+| `device.scanner_mode`          | `keyboard_wedge` \| `web_serial` \| null                                                              | yes      |             |
+| `device.scanner_readiness`     | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded` \| null                           | yes      |             |
+| `device.last_scan_at`          | string (date-time) \| null                                                                            | yes      |             |
+| `device.connection`            | `online` \| `not_connected` \| `never_seen`                                                           | yes      |             |
+| `device.scanner_status`        | `unknown` \| `receiving` \| `verified` \| `degraded` \| `not_ready` \| `not_detected` \| … (8 values) | yes      |             |
+| `device.test_card_verified_at` | string (date-time) \| null                                                                            | yes      |             |
+| `device.created_at`            | string (date-time)                                                                                    | yes      |             |
+| `device.updated_at`            | string (date-time)                                                                                    | yes      |             |
+| `device.version`               | integer                                                                                               | yes      | ≥ 1         |
+| `pairing_code`                 | string                                                                                                | yes      |             |
+| `pairing_expires_at`           | string (date-time)                                                                                    | yes      |             |
 
 ### GET /api/v1/devices/{id}/status-log
 
@@ -2567,29 +2570,29 @@ Station status history (heartbeats, readiness changes, outages; no student data)
 
 **Parameters**
 
-| Name     | In    | Type                                                                                                                      | Required | Constraints                  |
-| -------- | ----- | ------------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------- |
-| `event`  | query | `heartbeat` \| `readiness_changed` \| `stale` \| `recovered` \| `enrolled` \| `revoked` \| `self_test` \| `station_event` |          |                              |
-| `limit`  | query | integer                                                                                                                   |          | ≥ 1, ≤ 200, default `50`     |
-| `cursor` | query | string                                                                                                                    |          | min length 1, max length 512 |
-| `id`     | path  | string (uuid)                                                                                                             | yes      |                              |
+| Name     | In    | Type                                                                                                    | Required | Constraints                  |
+| -------- | ----- | ------------------------------------------------------------------------------------------------------- | -------- | ---------------------------- |
+| `event`  | query | `heartbeat` \| `readiness_changed` \| `stale` \| `recovered` \| `enrolled` \| `revoked` \| … (8 values) |          |                              |
+| `limit`  | query | integer                                                                                                 |          | ≥ 1, ≤ 200, default `50`     |
+| `cursor` | query | string                                                                                                  |          | min length 1, max length 512 |
+| `id`     | path  | string (uuid)                                                                                           | yes      |                              |
 
 **Response 200 (application/json)**
 
-| Field                         | Type                                                                                                                      | Required | Constraints         |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
-| `items`                       | object[]                                                                                                                  | yes      |                     |
-| `items[].id`                  | integer                                                                                                                   | yes      | ≥ -9007199254740991 |
-| `items[].device_id`           | string (uuid)                                                                                                             | yes      |                     |
-| `items[].event`               | `heartbeat` \| `readiness_changed` \| `stale` \| `recovered` \| `enrolled` \| `revoked` \| `self_test` \| `station_event` | yes      |                     |
-| `items[].readiness`           | string \| null                                                                                                            | yes      |                     |
-| `items[].queue_depth`         | integer \| null                                                                                                           | yes      |                     |
-| `items[].persistence_granted` | boolean \| null                                                                                                           | yes      |                     |
-| `items[].clock_offset_s`      | integer \| null                                                                                                           | yes      |                     |
-| `items[].app_version`         | string \| null                                                                                                            | yes      |                     |
-| `items[].detail`              | object (map) \| null                                                                                                      | yes      |                     |
-| `items[].at`                  | string (date-time)                                                                                                        | yes      |                     |
-| `next_cursor`                 | string \| null                                                                                                            | yes      |                     |
+| Field                         | Type                                                                                                    | Required | Constraints         |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
+| `items`                       | object[]                                                                                                | yes      |                     |
+| `items[].id`                  | integer                                                                                                 | yes      | ≥ -9007199254740991 |
+| `items[].device_id`           | string (uuid)                                                                                           | yes      |                     |
+| `items[].event`               | `heartbeat` \| `readiness_changed` \| `stale` \| `recovered` \| `enrolled` \| `revoked` \| … (8 values) | yes      |                     |
+| `items[].readiness`           | string \| null                                                                                          | yes      |                     |
+| `items[].queue_depth`         | integer \| null                                                                                         | yes      |                     |
+| `items[].persistence_granted` | boolean \| null                                                                                         | yes      |                     |
+| `items[].clock_offset_s`      | integer \| null                                                                                         | yes      |                     |
+| `items[].app_version`         | string \| null                                                                                          | yes      |                     |
+| `items[].detail`              | object (map) \| null                                                                                    | yes      |                     |
+| `items[].at`                  | string (date-time)                                                                                      | yes      |                     |
+| `next_cursor`                 | string \| null                                                                                          | yes      |                     |
 
 ### GET /api/v1/centers/{id}/stations
 
@@ -2603,42 +2606,42 @@ Stations of a center for the status strip, with the unsent total.
 
 **Response 200 (application/json)**
 
-| Field                           | Type                                                                                                                   | Required | Constraints |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `center_id`                     | string (uuid)                                                                                                          | yes      |             |
-| `server_time`                   | string (date-time)                                                                                                     | yes      |             |
-| `items`                         | object[]                                                                                                               | yes      |             |
-| `items[].device_id`             | string (uuid)                                                                                                          | yes      |             |
-| `items[].center_id`             | string (uuid)                                                                                                          | yes      |             |
-| `items[].device_type`           | `scanning_station`                                                                                                     | yes      |             |
-| `items[].label`                 | string                                                                                                                 | yes      |             |
-| `items[].mode`                  | `keyboard_wedge` \| `web_serial`                                                                                       | yes      |             |
-| `items[].status`                | `pending` \| `active` \| `revoked`                                                                                     | yes      |             |
-| `items[].registered_at`         | string (date-time) \| null                                                                                             | yes      |             |
-| `items[].enrolled_by`           | string (uuid) \| null                                                                                                  | yes      |             |
-| `items[].revoked_at`            | string (date-time) \| null                                                                                             | yes      |             |
-| `items[].revoke_reason`         | string \| null                                                                                                         | yes      |             |
-| `items[].pairing_pending`       | boolean                                                                                                                | yes      |             |
-| `items[].pairing_expires_at`    | string (date-time) \| null                                                                                             | yes      |             |
-| `items[].replaced_by`           | string (uuid) \| null                                                                                                  | yes      |             |
-| `items[].last_seen_at`          | string (date-time) \| null                                                                                             | yes      |             |
-| `items[].last_clock_offset_s`   | integer \| null                                                                                                        | yes      |             |
-| `items[].app_version`           | string \| null                                                                                                         | yes      |             |
-| `items[].queue_depth`           | integer \| null                                                                                                        | yes      |             |
-| `items[].oldest_queued_at`      | string (date-time) \| null                                                                                             | yes      |             |
-| `items[].persistence_granted`   | boolean \| null                                                                                                        | yes      |             |
-| `items[].storage_usage_bytes`   | integer \| null                                                                                                        | yes      |             |
-| `items[].storage_quota_bytes`   | integer \| null                                                                                                        | yes      |             |
-| `items[].scanner_mode`          | `keyboard_wedge` \| `web_serial` \| null                                                                               | yes      |             |
-| `items[].scanner_readiness`     | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded` \| null                                            | yes      |             |
-| `items[].last_scan_at`          | string (date-time) \| null                                                                                             | yes      |             |
-| `items[].connection`            | `online` \| `not_connected` \| `never_seen`                                                                            | yes      |             |
-| `items[].scanner_status`        | `unknown` \| `receiving` \| `verified` \| `degraded` \| `not_ready` \| `not_detected` \| `connected` \| `disconnected` | yes      |             |
-| `items[].test_card_verified_at` | string (date-time) \| null                                                                                             | yes      |             |
-| `items[].created_at`            | string (date-time)                                                                                                     | yes      |             |
-| `items[].updated_at`            | string (date-time)                                                                                                     | yes      |             |
-| `items[].version`               | integer                                                                                                                | yes      | ≥ 1         |
-| `unsent_count`                  | integer                                                                                                                | yes      | ≥ 0         |
+| Field                           | Type                                                                                                  | Required | Constraints |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `center_id`                     | string (uuid)                                                                                         | yes      |             |
+| `server_time`                   | string (date-time)                                                                                    | yes      |             |
+| `items`                         | object[]                                                                                              | yes      |             |
+| `items[].device_id`             | string (uuid)                                                                                         | yes      |             |
+| `items[].center_id`             | string (uuid)                                                                                         | yes      |             |
+| `items[].device_type`           | `scanning_station`                                                                                    | yes      |             |
+| `items[].label`                 | string                                                                                                | yes      |             |
+| `items[].mode`                  | `keyboard_wedge` \| `web_serial`                                                                      | yes      |             |
+| `items[].status`                | `pending` \| `active` \| `revoked`                                                                    | yes      |             |
+| `items[].registered_at`         | string (date-time) \| null                                                                            | yes      |             |
+| `items[].enrolled_by`           | string (uuid) \| null                                                                                 | yes      |             |
+| `items[].revoked_at`            | string (date-time) \| null                                                                            | yes      |             |
+| `items[].revoke_reason`         | string \| null                                                                                        | yes      |             |
+| `items[].pairing_pending`       | boolean                                                                                               | yes      |             |
+| `items[].pairing_expires_at`    | string (date-time) \| null                                                                            | yes      |             |
+| `items[].replaced_by`           | string (uuid) \| null                                                                                 | yes      |             |
+| `items[].last_seen_at`          | string (date-time) \| null                                                                            | yes      |             |
+| `items[].last_clock_offset_s`   | integer \| null                                                                                       | yes      |             |
+| `items[].app_version`           | string \| null                                                                                        | yes      |             |
+| `items[].queue_depth`           | integer \| null                                                                                       | yes      |             |
+| `items[].oldest_queued_at`      | string (date-time) \| null                                                                            | yes      |             |
+| `items[].persistence_granted`   | boolean \| null                                                                                       | yes      |             |
+| `items[].storage_usage_bytes`   | integer \| null                                                                                       | yes      |             |
+| `items[].storage_quota_bytes`   | integer \| null                                                                                       | yes      |             |
+| `items[].scanner_mode`          | `keyboard_wedge` \| `web_serial` \| null                                                              | yes      |             |
+| `items[].scanner_readiness`     | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded` \| null                           | yes      |             |
+| `items[].last_scan_at`          | string (date-time) \| null                                                                            | yes      |             |
+| `items[].connection`            | `online` \| `not_connected` \| `never_seen`                                                           | yes      |             |
+| `items[].scanner_status`        | `unknown` \| `receiving` \| `verified` \| `degraded` \| `not_ready` \| `not_detected` \| … (8 values) | yes      |             |
+| `items[].test_card_verified_at` | string (date-time) \| null                                                                            | yes      |             |
+| `items[].created_at`            | string (date-time)                                                                                    | yes      |             |
+| `items[].updated_at`            | string (date-time)                                                                                    | yes      |             |
+| `items[].version`               | integer                                                                                               | yes      | ≥ 1         |
+| `unsent_count`                  | integer                                                                                               | yes      | ≥ 0         |
 
 ## Station-only endpoints
 
@@ -2654,24 +2657,24 @@ Station heartbeat: telemetry in; server time, clock offset and versions out.
 
 **Request body (application/json)**
 
-| Field                     | Type                                                                                                                                                                                                    | Required | Constraints                 |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------- |
-| `app_version`             | string                                                                                                                                                                                                  | yes      | min length 1, max length 40 |
-| `queue_depth`             | integer                                                                                                                                                                                                 | yes      | ≥ 0                         |
-| `oldest_queued_at`        | string (date-time) \| null                                                                                                                                                                              |          |                             |
-| `persistence_granted`     | boolean                                                                                                                                                                                                 | yes      |                             |
-| `storage_estimate`        | object \| null                                                                                                                                                                                          |          |                             |
-| `storage_estimate.usage`  | number                                                                                                                                                                                                  | yes      | ≥ 0                         |
-| `storage_estimate.quota`  | number                                                                                                                                                                                                  | yes      | ≥ 0                         |
-| `scanner_mode`            | `keyboard_wedge` \| `web_serial`                                                                                                                                                                        | yes      |                             |
-| `readiness`               | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded`                                                                                                                                     | yes      |                             |
-| `last_scan_at`            | string (date-time) \| null                                                                                                                                                                              |          |                             |
-| `device_time`             | string (date-time)                                                                                                                                                                                      | yes      |                             |
-| `station_events`          | object[]                                                                                                                                                                                                |          | max items 50                |
-| `station_events[].type`   | `assistance_required` \| `not_saved` \| `restarted` \| `persistence_refused` \| `storage_failed` \| `partial_frame` \| `focus_lost` \| `scanner_disconnected` \| `scanner_connected` \| `sync_conflict` | yes      |                             |
-| `station_events[].at`     | string (date-time)                                                                                                                                                                                      | yes      |                             |
-| `station_events[].detail` | object (map)                                                                                                                                                                                            |          |                             |
-| `verified_at`             | string (date-time) \| null                                                                                                                                                                              |          |                             |
+| Field                     | Type                                                                                                                                 | Required | Constraints                 |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------- | --------------------------- |
+| `app_version`             | string                                                                                                                               | yes      | min length 1, max length 40 |
+| `queue_depth`             | integer                                                                                                                              | yes      | ≥ 0                         |
+| `oldest_queued_at`        | string (date-time) \| null                                                                                                           |          |                             |
+| `persistence_granted`     | boolean                                                                                                                              | yes      |                             |
+| `storage_estimate`        | object \| null                                                                                                                       |          |                             |
+| `storage_estimate.usage`  | number                                                                                                                               | yes      | ≥ 0                         |
+| `storage_estimate.quota`  | number                                                                                                                               | yes      | ≥ 0                         |
+| `scanner_mode`            | `keyboard_wedge` \| `web_serial`                                                                                                     | yes      |                             |
+| `readiness`               | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded`                                                                  | yes      |                             |
+| `last_scan_at`            | string (date-time) \| null                                                                                                           |          |                             |
+| `device_time`             | string (date-time)                                                                                                                   | yes      |                             |
+| `station_events`          | object[]                                                                                                                             |          | max items 50                |
+| `station_events[].type`   | `assistance_required` \| `not_saved` \| `restarted` \| `persistence_refused` \| `storage_failed` \| `partial_frame` \| … (10 values) | yes      |                             |
+| `station_events[].at`     | string (date-time)                                                                                                                   | yes      |                             |
+| `station_events[].detail` | object (map)                                                                                                                         |          |                             |
+| `verified_at`             | string (date-time) \| null                                                                                                           |          |                             |
 
 **Response 200 (application/json)**
 
@@ -2724,28 +2727,28 @@ One of 2 shapes:
 
 _variant 1_
 
-| Field                 | Type                                                                                                                                                     | Required | Constraints                 |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------- |
-| `event_id`            | string (uuid)                                                                                                                                            | yes      |                             |
-| `station_id`          | string (uuid)                                                                                                                                            | yes      |                             |
-| `occurred_at`         | string (date-time)                                                                                                                                       | yes      |                             |
-| `sequence`            | integer                                                                                                                                                  | yes      | ≥ 0                         |
-| `value`               | string                                                                                                                                                   | yes      | min length 1, max length 64 |
-| `offline`             | boolean                                                                                                                                                  |          |                             |
-| `provisional_outcome` | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| `other_center` \| `checked_out_today` \| `suppressed` \| `error` |          |                             |
+| Field                 | Type                                                                                                  | Required | Constraints                 |
+| --------------------- | ----------------------------------------------------------------------------------------------------- | -------- | --------------------------- |
+| `event_id`            | string (uuid)                                                                                         | yes      |                             |
+| `station_id`          | string (uuid)                                                                                         | yes      |                             |
+| `occurred_at`         | string (date-time)                                                                                    | yes      |                             |
+| `sequence`            | integer                                                                                               | yes      | ≥ 0                         |
+| `value`               | string                                                                                                | yes      | min length 1, max length 64 |
+| `offline`             | boolean                                                                                               |          |                             |
+| `provisional_outcome` | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values) |          |                             |
 
 _batch of envelopes_
 
-| Field                         | Type                                                                                                                                                     | Required | Constraints                 |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------- |
-| `batch`                       | object[]                                                                                                                                                 | yes      | min items 1, max items 100  |
-| `batch[].event_id`            | string (uuid)                                                                                                                                            | yes      |                             |
-| `batch[].station_id`          | string (uuid)                                                                                                                                            | yes      |                             |
-| `batch[].occurred_at`         | string (date-time)                                                                                                                                       | yes      |                             |
-| `batch[].sequence`            | integer                                                                                                                                                  | yes      | ≥ 0                         |
-| `batch[].value`               | string                                                                                                                                                   | yes      | min length 1, max length 64 |
-| `batch[].offline`             | boolean                                                                                                                                                  |          |                             |
-| `batch[].provisional_outcome` | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| `other_center` \| `checked_out_today` \| `suppressed` \| `error` |          |                             |
+| Field                         | Type                                                                                                  | Required | Constraints                 |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------- | -------- | --------------------------- |
+| `batch`                       | object[]                                                                                              | yes      | min items 1, max items 100  |
+| `batch[].event_id`            | string (uuid)                                                                                         | yes      |                             |
+| `batch[].station_id`          | string (uuid)                                                                                         | yes      |                             |
+| `batch[].occurred_at`         | string (date-time)                                                                                    | yes      |                             |
+| `batch[].sequence`            | integer                                                                                               | yes      | ≥ 0                         |
+| `batch[].value`               | string                                                                                                | yes      | min length 1, max length 64 |
+| `batch[].offline`             | boolean                                                                                               |          |                             |
+| `batch[].provisional_outcome` | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values) |          |                             |
 
 **Response 200 (application/json)**
 
@@ -2753,15 +2756,15 @@ One of 2 shapes:
 
 _variant 1_
 
-| Field                | Type                                                                                                                                                     | Required | Constraints   |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------- |
-| `event_id`           | string (uuid)                                                                                                                                            | yes      |               |
-| `outcome`            | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| `other_center` \| `checked_out_today` \| `suppressed` \| `error` | yes      |               |
-| `display`            | object                                                                                                                                                   | yes      |               |
-| `display.family`     | `youre_in` \| `goodbye` \| `already_done` \| `ask_teacher`                                                                                               | yes      |               |
-| `display.short_name` | string                                                                                                                                                   |          | max length 20 |
-| `recorded_at`        | string (date-time)                                                                                                                                       | yes      |               |
-| `readiness_check`    | `true`                                                                                                                                                   |          |               |
+| Field                | Type                                                                                                  | Required | Constraints   |
+| -------------------- | ----------------------------------------------------------------------------------------------------- | -------- | ------------- |
+| `event_id`           | string (uuid)                                                                                         | yes      |               |
+| `outcome`            | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values) | yes      |               |
+| `display`            | object                                                                                                | yes      |               |
+| `display.family`     | `youre_in` \| `goodbye` \| `already_done` \| `ask_teacher`                                            | yes      |               |
+| `display.short_name` | string                                                                                                |          | max length 20 |
+| `recorded_at`        | string (date-time)                                                                                    | yes      |               |
+| `readiness_check`    | `true`                                                                                                |          |               |
 
 _variant 2_
 
@@ -2781,23 +2784,23 @@ Who is present now at a center (Open sessions of today).
 
 **Response 200 (application/json)**
 
-| Field                        | Type                                                                                                                                                                                                   | Required | Constraints |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ----------- |
-| `center_id`                  | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `business_date`              | string (date)                                                                                                                                                                                          | yes      |             |
-| `count`                      | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `items`                      | object[]                                                                                                                                                                                               | yes      |             |
-| `items[].session_id`         | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].student_id`         | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].display_name`       | string                                                                                                                                                                                                 | yes      |             |
-| `items[].short_display_name` | string                                                                                                                                                                                                 | yes      |             |
-| `items[].arrived_at`         | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].so_far_min`         | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `items[].source`             | `scan` \| `staff` \| `paper` \| `system`                                                                                                                                                               | yes      |             |
-| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| `second_visit` \| `clock_offset` \| `invalid_times` \| `long_stay` \| … (14 values)[] | yes      |             |
-| `items[].presence_uncertain` | boolean                                                                                                                                                                                                | yes      |             |
-| `items[].version`            | integer                                                                                                                                                                                                | yes      | ≥ 1         |
-| `updated_at`                 | string (date-time)                                                                                                                                                                                     | yes      |             |
+| Field                        | Type                                                                                                                             | Required | Constraints |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `center_id`                  | string (uuid)                                                                                                                    | yes      |             |
+| `business_date`              | string (date)                                                                                                                    | yes      |             |
+| `count`                      | integer                                                                                                                          | yes      | ≥ 0         |
+| `items`                      | object[]                                                                                                                         | yes      |             |
+| `items[].session_id`         | string (uuid)                                                                                                                    | yes      |             |
+| `items[].student_id`         | string (uuid)                                                                                                                    | yes      |             |
+| `items[].display_name`       | string                                                                                                                           | yes      |             |
+| `items[].short_display_name` | string                                                                                                                           | yes      |             |
+| `items[].arrived_at`         | string (date-time)                                                                                                               | yes      |             |
+| `items[].so_far_min`         | integer                                                                                                                          | yes      | ≥ 0         |
+| `items[].source`             | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
+| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values)[] | yes      |             |
+| `items[].presence_uncertain` | boolean                                                                                                                          | yes      |             |
+| `items[].version`            | integer                                                                                                                          | yes      | ≥ 1         |
+| `updated_at`                 | string (date-time)                                                                                                               | yes      |             |
 
 ### GET /api/v1/centers/{id}/sessions
 
@@ -2816,36 +2819,36 @@ Sessions of a center on one attendance day.
 
 **Response 200 (application/json)**
 
-| Field                        | Type                                                                                                                                                                                                   | Required | Constraints |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ----------- |
-| `business_date`              | string                                                                                                                                                                                                 | yes      |             |
-| `items`                      | object[]                                                                                                                                                                                               | yes      |             |
-| `items[].session_id`         | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].student_id`         | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].center_id`          | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].business_date`      | string (date)                                                                                                                                                                                          | yes      |             |
-| `items[].display_name`       | string                                                                                                                                                                                                 | yes      |             |
-| `items[].short_display_name` | string                                                                                                                                                                                                 | yes      |             |
-| `items[].arrival`            | object                                                                                                                                                                                                 | yes      |             |
-| `items[].arrival.event_id`   | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].arrival.time`       | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].arrival.source`     | `scan` \| `staff` \| `paper` \| `system`                                                                                                                                                               | yes      |             |
-| `items[].departure`          | object \| null                                                                                                                                                                                         | yes      |             |
-| `items[].departure.event_id` | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].departure.time`     | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].departure.source`   | `scan` \| `staff` \| `paper` \| `system`                                                                                                                                                               | yes      |             |
-| `items[].state`              | `open` \| `closed` \| `incomplete` \| `voided`                                                                                                                                                         | yes      |             |
-| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| `second_visit` \| `clock_offset` \| `invalid_times` \| `long_stay` \| … (14 values)[] | yes      |             |
-| `items[].duration_minutes`   | integer \| null                                                                                                                                                                                        | yes      |             |
-| `items[].so_far_min`         | integer \| null                                                                                                                                                                                        | yes      |             |
-| `items[].departure_unknown`  | boolean                                                                                                                                                                                                | yes      |             |
-| `items[].presence_uncertain` | boolean                                                                                                                                                                                                | yes      |             |
-| `items[].gaps`               | object[]                                                                                                                                                                                               | yes      |             |
-| `items[].gaps[].from`        | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].gaps[].to`          | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].version`            | integer                                                                                                                                                                                                | yes      | ≥ 1         |
-| `items[].updated_at`         | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `next_cursor`                | string \| null                                                                                                                                                                                         | yes      |             |
+| Field                        | Type                                                                                                                             | Required | Constraints |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `business_date`              | string                                                                                                                           | yes      |             |
+| `items`                      | object[]                                                                                                                         | yes      |             |
+| `items[].session_id`         | string (uuid)                                                                                                                    | yes      |             |
+| `items[].student_id`         | string (uuid)                                                                                                                    | yes      |             |
+| `items[].center_id`          | string (uuid)                                                                                                                    | yes      |             |
+| `items[].business_date`      | string (date)                                                                                                                    | yes      |             |
+| `items[].display_name`       | string                                                                                                                           | yes      |             |
+| `items[].short_display_name` | string                                                                                                                           | yes      |             |
+| `items[].arrival`            | object                                                                                                                           | yes      |             |
+| `items[].arrival.event_id`   | string (uuid)                                                                                                                    | yes      |             |
+| `items[].arrival.time`       | string (date-time)                                                                                                               | yes      |             |
+| `items[].arrival.source`     | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
+| `items[].departure`          | object \| null                                                                                                                   | yes      |             |
+| `items[].departure.event_id` | string (uuid)                                                                                                                    | yes      |             |
+| `items[].departure.time`     | string (date-time)                                                                                                               | yes      |             |
+| `items[].departure.source`   | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
+| `items[].state`              | `open` \| `closed` \| `incomplete` \| `voided`                                                                                   | yes      |             |
+| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values)[] | yes      |             |
+| `items[].duration_minutes`   | integer \| null                                                                                                                  | yes      |             |
+| `items[].so_far_min`         | integer \| null                                                                                                                  | yes      |             |
+| `items[].departure_unknown`  | boolean                                                                                                                          | yes      |             |
+| `items[].presence_uncertain` | boolean                                                                                                                          | yes      |             |
+| `items[].gaps`               | object[]                                                                                                                         | yes      |             |
+| `items[].gaps[].from`        | string (date-time)                                                                                                               | yes      |             |
+| `items[].gaps[].to`          | string (date-time)                                                                                                               | yes      |             |
+| `items[].version`            | integer                                                                                                                          | yes      | ≥ 1         |
+| `items[].updated_at`         | string (date-time)                                                                                                               | yes      |             |
+| `next_cursor`                | string \| null                                                                                                                   | yes      |             |
 
 ### GET /api/v1/sessions/{id}
 
@@ -2859,33 +2862,33 @@ One session.
 
 **Response 200 (application/json)**
 
-| Field                | Type                                                                                                                                                                                                   | Required | Constraints |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ----------- |
-| `session_id`         | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `student_id`         | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `center_id`          | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `business_date`      | string (date)                                                                                                                                                                                          | yes      |             |
-| `display_name`       | string                                                                                                                                                                                                 | yes      |             |
-| `short_display_name` | string                                                                                                                                                                                                 | yes      |             |
-| `arrival`            | object                                                                                                                                                                                                 | yes      |             |
-| `arrival.event_id`   | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `arrival.time`       | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `arrival.source`     | `scan` \| `staff` \| `paper` \| `system`                                                                                                                                                               | yes      |             |
-| `departure`          | object \| null                                                                                                                                                                                         | yes      |             |
-| `departure.event_id` | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `departure.time`     | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `departure.source`   | `scan` \| `staff` \| `paper` \| `system`                                                                                                                                                               | yes      |             |
-| `state`              | `open` \| `closed` \| `incomplete` \| `voided`                                                                                                                                                         | yes      |             |
-| `flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| `second_visit` \| `clock_offset` \| `invalid_times` \| `long_stay` \| … (14 values)[] | yes      |             |
-| `duration_minutes`   | integer \| null                                                                                                                                                                                        | yes      |             |
-| `so_far_min`         | integer \| null                                                                                                                                                                                        | yes      |             |
-| `departure_unknown`  | boolean                                                                                                                                                                                                | yes      |             |
-| `presence_uncertain` | boolean                                                                                                                                                                                                | yes      |             |
-| `gaps`               | object[]                                                                                                                                                                                               | yes      |             |
-| `gaps[].from`        | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `gaps[].to`          | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `version`            | integer                                                                                                                                                                                                | yes      | ≥ 1         |
-| `updated_at`         | string (date-time)                                                                                                                                                                                     | yes      |             |
+| Field                | Type                                                                                                                             | Required | Constraints |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `session_id`         | string (uuid)                                                                                                                    | yes      |             |
+| `student_id`         | string (uuid)                                                                                                                    | yes      |             |
+| `center_id`          | string (uuid)                                                                                                                    | yes      |             |
+| `business_date`      | string (date)                                                                                                                    | yes      |             |
+| `display_name`       | string                                                                                                                           | yes      |             |
+| `short_display_name` | string                                                                                                                           | yes      |             |
+| `arrival`            | object                                                                                                                           | yes      |             |
+| `arrival.event_id`   | string (uuid)                                                                                                                    | yes      |             |
+| `arrival.time`       | string (date-time)                                                                                                               | yes      |             |
+| `arrival.source`     | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
+| `departure`          | object \| null                                                                                                                   | yes      |             |
+| `departure.event_id` | string (uuid)                                                                                                                    | yes      |             |
+| `departure.time`     | string (date-time)                                                                                                               | yes      |             |
+| `departure.source`   | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
+| `state`              | `open` \| `closed` \| `incomplete` \| `voided`                                                                                   | yes      |             |
+| `flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values)[] | yes      |             |
+| `duration_minutes`   | integer \| null                                                                                                                  | yes      |             |
+| `so_far_min`         | integer \| null                                                                                                                  | yes      |             |
+| `departure_unknown`  | boolean                                                                                                                          | yes      |             |
+| `presence_uncertain` | boolean                                                                                                                          | yes      |             |
+| `gaps`               | object[]                                                                                                                         | yes      |             |
+| `gaps[].from`        | string (date-time)                                                                                                               | yes      |             |
+| `gaps[].to`          | string (date-time)                                                                                                               | yes      |             |
+| `version`            | integer                                                                                                                          | yes      | ≥ 1         |
+| `updated_at`         | string (date-time)                                                                                                               | yes      |             |
 
 ### GET /api/v1/centers/{id}/unresolved-visits
 
@@ -2901,35 +2904,35 @@ Visits that need staff review, oldest first.
 
 **Response 200 (application/json)**
 
-| Field                        | Type                                                                                                                                                                                                   | Required | Constraints |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ----------- |
-| `items`                      | object[]                                                                                                                                                                                               | yes      |             |
-| `items[].session_id`         | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].student_id`         | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].center_id`          | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].business_date`      | string (date)                                                                                                                                                                                          | yes      |             |
-| `items[].display_name`       | string                                                                                                                                                                                                 | yes      |             |
-| `items[].short_display_name` | string                                                                                                                                                                                                 | yes      |             |
-| `items[].arrival`            | object                                                                                                                                                                                                 | yes      |             |
-| `items[].arrival.event_id`   | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].arrival.time`       | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].arrival.source`     | `scan` \| `staff` \| `paper` \| `system`                                                                                                                                                               | yes      |             |
-| `items[].departure`          | object \| null                                                                                                                                                                                         | yes      |             |
-| `items[].departure.event_id` | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].departure.time`     | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].departure.source`   | `scan` \| `staff` \| `paper` \| `system`                                                                                                                                                               | yes      |             |
-| `items[].state`              | `open` \| `closed` \| `incomplete` \| `voided`                                                                                                                                                         | yes      |             |
-| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| `second_visit` \| `clock_offset` \| `invalid_times` \| `long_stay` \| … (14 values)[] | yes      |             |
-| `items[].duration_minutes`   | integer \| null                                                                                                                                                                                        | yes      |             |
-| `items[].so_far_min`         | integer \| null                                                                                                                                                                                        | yes      |             |
-| `items[].departure_unknown`  | boolean                                                                                                                                                                                                | yes      |             |
-| `items[].presence_uncertain` | boolean                                                                                                                                                                                                | yes      |             |
-| `items[].gaps`               | object[]                                                                                                                                                                                               | yes      |             |
-| `items[].gaps[].from`        | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].gaps[].to`          | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].version`            | integer                                                                                                                                                                                                | yes      | ≥ 1         |
-| `items[].updated_at`         | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `next_cursor`                | string \| null                                                                                                                                                                                         | yes      |             |
+| Field                        | Type                                                                                                                             | Required | Constraints |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `items`                      | object[]                                                                                                                         | yes      |             |
+| `items[].session_id`         | string (uuid)                                                                                                                    | yes      |             |
+| `items[].student_id`         | string (uuid)                                                                                                                    | yes      |             |
+| `items[].center_id`          | string (uuid)                                                                                                                    | yes      |             |
+| `items[].business_date`      | string (date)                                                                                                                    | yes      |             |
+| `items[].display_name`       | string                                                                                                                           | yes      |             |
+| `items[].short_display_name` | string                                                                                                                           | yes      |             |
+| `items[].arrival`            | object                                                                                                                           | yes      |             |
+| `items[].arrival.event_id`   | string (uuid)                                                                                                                    | yes      |             |
+| `items[].arrival.time`       | string (date-time)                                                                                                               | yes      |             |
+| `items[].arrival.source`     | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
+| `items[].departure`          | object \| null                                                                                                                   | yes      |             |
+| `items[].departure.event_id` | string (uuid)                                                                                                                    | yes      |             |
+| `items[].departure.time`     | string (date-time)                                                                                                               | yes      |             |
+| `items[].departure.source`   | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
+| `items[].state`              | `open` \| `closed` \| `incomplete` \| `voided`                                                                                   | yes      |             |
+| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values)[] | yes      |             |
+| `items[].duration_minutes`   | integer \| null                                                                                                                  | yes      |             |
+| `items[].so_far_min`         | integer \| null                                                                                                                  | yes      |             |
+| `items[].departure_unknown`  | boolean                                                                                                                          | yes      |             |
+| `items[].presence_uncertain` | boolean                                                                                                                          | yes      |             |
+| `items[].gaps`               | object[]                                                                                                                         | yes      |             |
+| `items[].gaps[].from`        | string (date-time)                                                                                                               | yes      |             |
+| `items[].gaps[].to`          | string (date-time)                                                                                                               | yes      |             |
+| `items[].version`            | integer                                                                                                                          | yes      | ≥ 1         |
+| `items[].updated_at`         | string (date-time)                                                                                                               | yes      |             |
+| `next_cursor`                | string \| null                                                                                                                   | yes      |             |
 
 ### POST /api/v1/sessions/{id}/resolution
 
@@ -2943,45 +2946,45 @@ Resolve an unresolved visit (known departure, departure unknown, void, confirm).
 
 **Request body (application/json)**
 
-| Field            | Type                                                                                                                                        | Required | Constraints                   |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
-| `resolution`     | `departure_known` \| `departure_unknown` \| `void` \| `confirm`                                                                             | yes      |                               |
-| `departure_time` | string (date-time)                                                                                                                          |          |                               |
-| `source`         | `staff` \| `paper`                                                                                                                          |          |                               |
-| `source_ref`     | string                                                                                                                                      |          | min length 1, max length 40   |
-| `reason_code`    | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| `paper_fallback` \| `other` | yes      |                               |
-| `note`           | string                                                                                                                                      |          | min length 10, max length 200 |
-| `version`        | integer                                                                                                                                     | yes      | ≥ 1                           |
+| Field            | Type                                                                                                                         | Required | Constraints                   |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
+| `resolution`     | `departure_known` \| `departure_unknown` \| `void` \| `confirm`                                                              | yes      |                               |
+| `departure_time` | string (date-time)                                                                                                           |          |                               |
+| `source`         | `staff` \| `paper`                                                                                                           |          |                               |
+| `source_ref`     | string                                                                                                                       |          | min length 1, max length 40   |
+| `reason_code`    | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values) | yes      |                               |
+| `note`           | string                                                                                                                       |          | min length 10, max length 200 |
+| `version`        | integer                                                                                                                      | yes      | ≥ 1                           |
 
 **Response 200 (application/json)**
 
-| Field                | Type                                                                                                                                                                                                   | Required | Constraints |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ----------- |
-| `session_id`         | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `student_id`         | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `center_id`          | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `business_date`      | string (date)                                                                                                                                                                                          | yes      |             |
-| `display_name`       | string                                                                                                                                                                                                 | yes      |             |
-| `short_display_name` | string                                                                                                                                                                                                 | yes      |             |
-| `arrival`            | object                                                                                                                                                                                                 | yes      |             |
-| `arrival.event_id`   | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `arrival.time`       | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `arrival.source`     | `scan` \| `staff` \| `paper` \| `system`                                                                                                                                                               | yes      |             |
-| `departure`          | object \| null                                                                                                                                                                                         | yes      |             |
-| `departure.event_id` | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `departure.time`     | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `departure.source`   | `scan` \| `staff` \| `paper` \| `system`                                                                                                                                                               | yes      |             |
-| `state`              | `open` \| `closed` \| `incomplete` \| `voided`                                                                                                                                                         | yes      |             |
-| `flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| `second_visit` \| `clock_offset` \| `invalid_times` \| `long_stay` \| … (14 values)[] | yes      |             |
-| `duration_minutes`   | integer \| null                                                                                                                                                                                        | yes      |             |
-| `so_far_min`         | integer \| null                                                                                                                                                                                        | yes      |             |
-| `departure_unknown`  | boolean                                                                                                                                                                                                | yes      |             |
-| `presence_uncertain` | boolean                                                                                                                                                                                                | yes      |             |
-| `gaps`               | object[]                                                                                                                                                                                               | yes      |             |
-| `gaps[].from`        | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `gaps[].to`          | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `version`            | integer                                                                                                                                                                                                | yes      | ≥ 1         |
-| `updated_at`         | string (date-time)                                                                                                                                                                                     | yes      |             |
+| Field                | Type                                                                                                                             | Required | Constraints |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `session_id`         | string (uuid)                                                                                                                    | yes      |             |
+| `student_id`         | string (uuid)                                                                                                                    | yes      |             |
+| `center_id`          | string (uuid)                                                                                                                    | yes      |             |
+| `business_date`      | string (date)                                                                                                                    | yes      |             |
+| `display_name`       | string                                                                                                                           | yes      |             |
+| `short_display_name` | string                                                                                                                           | yes      |             |
+| `arrival`            | object                                                                                                                           | yes      |             |
+| `arrival.event_id`   | string (uuid)                                                                                                                    | yes      |             |
+| `arrival.time`       | string (date-time)                                                                                                               | yes      |             |
+| `arrival.source`     | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
+| `departure`          | object \| null                                                                                                                   | yes      |             |
+| `departure.event_id` | string (uuid)                                                                                                                    | yes      |             |
+| `departure.time`     | string (date-time)                                                                                                               | yes      |             |
+| `departure.source`   | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
+| `state`              | `open` \| `closed` \| `incomplete` \| `voided`                                                                                   | yes      |             |
+| `flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values)[] | yes      |             |
+| `duration_minutes`   | integer \| null                                                                                                                  | yes      |             |
+| `so_far_min`         | integer \| null                                                                                                                  | yes      |             |
+| `departure_unknown`  | boolean                                                                                                                          | yes      |             |
+| `presence_uncertain` | boolean                                                                                                                          | yes      |             |
+| `gaps`               | object[]                                                                                                                         | yes      |             |
+| `gaps[].from`        | string (date-time)                                                                                                               | yes      |             |
+| `gaps[].to`          | string (date-time)                                                                                                               | yes      |             |
+| `version`            | integer                                                                                                                          | yes      | ≥ 1         |
+| `updated_at`         | string (date-time)                                                                                                               | yes      |             |
 
 ### GET /api/v1/centers/{id}/scans
 
@@ -2989,35 +2992,35 @@ Raw scan log of a center for one day (masked values, staff-facing reasons).
 
 **Parameters**
 
-| Name      | In    | Type                                                                                                                                                     | Required | Constraints                  |
-| --------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------- |
-| `date`    | query | string (date)                                                                                                                                            |          |                              |
-| `outcome` | query | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| `other_center` \| `checked_out_today` \| `suppressed` \| `error` |          |                              |
-| `limit`   | query | integer                                                                                                                                                  |          | ≥ 1, ≤ 200, default `50`     |
-| `cursor`  | query | string                                                                                                                                                   |          | min length 1, max length 512 |
-| `id`      | path  | string (uuid)                                                                                                                                            | yes      |                              |
+| Name      | In    | Type                                                                                                  | Required | Constraints                  |
+| --------- | ----- | ----------------------------------------------------------------------------------------------------- | -------- | ---------------------------- |
+| `date`    | query | string (date)                                                                                         |          |                              |
+| `outcome` | query | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values) |          |                              |
+| `limit`   | query | integer                                                                                               |          | ≥ 1, ≤ 200, default `50`     |
+| `cursor`  | query | string                                                                                                |          | min length 1, max length 512 |
+| `id`      | path  | string (uuid)                                                                                         | yes      |                              |
 
 **Response 200 (application/json)**
 
-| Field                         | Type                                                                                                                                                             | Required | Constraints |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `business_date`               | string                                                                                                                                                           | yes      |             |
-| `items`                       | object[]                                                                                                                                                         | yes      |             |
-| `items[].scan_id`             | string (uuid)                                                                                                                                                    | yes      |             |
-| `items[].device_id`           | string (uuid)                                                                                                                                                    | yes      |             |
-| `items[].occurred_at`         | string (date-time)                                                                                                                                               | yes      |             |
-| `items[].received_at`         | string (date-time)                                                                                                                                               | yes      |             |
-| `items[].sequence`            | integer                                                                                                                                                          | yes      | ≥ 0         |
-| `items[].outcome`             | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| `other_center` \| `checked_out_today` \| `suppressed` \| `error`         | yes      |             |
-| `items[].reason`              | string \| null                                                                                                                                                   | yes      |             |
-| `items[].value_masked`        | string                                                                                                                                                           | yes      |             |
-| `items[].student_id`          | string (uuid) \| null                                                                                                                                            | yes      |             |
-| `items[].short_display_name`  | string \| null                                                                                                                                                   | yes      |             |
-| `items[].offline`             | boolean                                                                                                                                                          | yes      |             |
-| `items[].provisional_outcome` | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| `other_center` \| `checked_out_today` \| `suppressed` \| `error` \| null | yes      |             |
-| `items[].flags`               | string[]                                                                                                                                                         | yes      |             |
-| `items[].reinterpreted_as`    | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| `other_center` \| `checked_out_today` \| `suppressed` \| `error` \| null | yes      |             |
-| `next_cursor`                 | string \| null                                                                                                                                                   | yes      |             |
+| Field                         | Type                                                                                                          | Required | Constraints |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `business_date`               | string                                                                                                        | yes      |             |
+| `items`                       | object[]                                                                                                      | yes      |             |
+| `items[].scan_id`             | string (uuid)                                                                                                 | yes      |             |
+| `items[].device_id`           | string (uuid)                                                                                                 | yes      |             |
+| `items[].occurred_at`         | string (date-time)                                                                                            | yes      |             |
+| `items[].received_at`         | string (date-time)                                                                                            | yes      |             |
+| `items[].sequence`            | integer                                                                                                       | yes      | ≥ 0         |
+| `items[].outcome`             | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values)         | yes      |             |
+| `items[].reason`              | string \| null                                                                                                | yes      |             |
+| `items[].value_masked`        | string                                                                                                        | yes      |             |
+| `items[].student_id`          | string (uuid) \| null                                                                                         | yes      |             |
+| `items[].short_display_name`  | string \| null                                                                                                | yes      |             |
+| `items[].offline`             | boolean                                                                                                       | yes      |             |
+| `items[].provisional_outcome` | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values) \| null | yes      |             |
+| `items[].flags`               | string[]                                                                                                      | yes      |             |
+| `items[].reinterpreted_as`    | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values) \| null | yes      |             |
+| `next_cursor`                 | string \| null                                                                                                | yes      |             |
 
 ### GET /api/v1/centers/{id}/test-card
 
@@ -3114,104 +3117,104 @@ Today screen: status strip, needs attention, in the center now, recent activity.
 
 **Response 200 (application/json)**
 
-| Field                                           | Type                                                                                                                                                                                                   | Required | Constraints |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ----------- |
-| `center_id`                                     | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `business_date`                                 | string (date)                                                                                                                                                                                          | yes      |             |
-| `server_time`                                   | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `last_event_id`                                 | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `status_strip`                                  | object                                                                                                                                                                                                 | yes      |             |
-| `status_strip.station_state`                    | `ok` \| `attention` \| `not_connected` \| `no_station`                                                                                                                                                 | yes      |             |
-| `status_strip.stations`                         | object[]                                                                                                                                                                                               | yes      |             |
-| `status_strip.stations[].device_id`             | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `status_strip.stations[].center_id`             | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `status_strip.stations[].device_type`           | `scanning_station`                                                                                                                                                                                     | yes      |             |
-| `status_strip.stations[].label`                 | string                                                                                                                                                                                                 | yes      |             |
-| `status_strip.stations[].mode`                  | `keyboard_wedge` \| `web_serial`                                                                                                                                                                       | yes      |             |
-| `status_strip.stations[].status`                | `pending` \| `active` \| `revoked`                                                                                                                                                                     | yes      |             |
-| `status_strip.stations[].registered_at`         | string (date-time) \| null                                                                                                                                                                             | yes      |             |
-| `status_strip.stations[].enrolled_by`           | string (uuid) \| null                                                                                                                                                                                  | yes      |             |
-| `status_strip.stations[].revoked_at`            | string (date-time) \| null                                                                                                                                                                             | yes      |             |
-| `status_strip.stations[].revoke_reason`         | string \| null                                                                                                                                                                                         | yes      |             |
-| `status_strip.stations[].pairing_pending`       | boolean                                                                                                                                                                                                | yes      |             |
-| `status_strip.stations[].pairing_expires_at`    | string (date-time) \| null                                                                                                                                                                             | yes      |             |
-| `status_strip.stations[].replaced_by`           | string (uuid) \| null                                                                                                                                                                                  | yes      |             |
-| `status_strip.stations[].last_seen_at`          | string (date-time) \| null                                                                                                                                                                             | yes      |             |
-| `status_strip.stations[].last_clock_offset_s`   | integer \| null                                                                                                                                                                                        | yes      |             |
-| `status_strip.stations[].app_version`           | string \| null                                                                                                                                                                                         | yes      |             |
-| `status_strip.stations[].queue_depth`           | integer \| null                                                                                                                                                                                        | yes      |             |
-| `status_strip.stations[].oldest_queued_at`      | string (date-time) \| null                                                                                                                                                                             | yes      |             |
-| `status_strip.stations[].persistence_granted`   | boolean \| null                                                                                                                                                                                        | yes      |             |
-| `status_strip.stations[].storage_usage_bytes`   | integer \| null                                                                                                                                                                                        | yes      |             |
-| `status_strip.stations[].storage_quota_bytes`   | integer \| null                                                                                                                                                                                        | yes      |             |
-| `status_strip.stations[].scanner_mode`          | `keyboard_wedge` \| `web_serial` \| null                                                                                                                                                               | yes      |             |
-| `status_strip.stations[].scanner_readiness`     | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded` \| null                                                                                                                            | yes      |             |
-| `status_strip.stations[].last_scan_at`          | string (date-time) \| null                                                                                                                                                                             | yes      |             |
-| `status_strip.stations[].connection`            | `online` \| `not_connected` \| `never_seen`                                                                                                                                                            | yes      |             |
-| `status_strip.stations[].scanner_status`        | `unknown` \| `receiving` \| `verified` \| `degraded` \| `not_ready` \| `not_detected` \| `connected` \| `disconnected`                                                                                 | yes      |             |
-| `status_strip.stations[].test_card_verified_at` | string (date-time) \| null                                                                                                                                                                             | yes      |             |
-| `status_strip.stations[].created_at`            | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `status_strip.stations[].updated_at`            | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `status_strip.stations[].version`               | integer                                                                                                                                                                                                | yes      | ≥ 1         |
-| `status_strip.unsent_count`                     | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `status_strip.present_count`                    | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `status_strip.attention_count`                  | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `status_strip.stations_freshness`               | `live` \| `delayed` \| `stale` \| `offline`                                                                                                                                                            | yes      |             |
-| `needs_attention`                               | object                                                                                                                                                                                                 | yes      |             |
-| `needs_attention.items`                         | object[]                                                                                                                                                                                               | yes      |             |
-| `needs_attention.items[].item_key`              | string                                                                                                                                                                                                 | yes      |             |
-| `needs_attention.items[].kind`                  | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| `not_saved` \| `storage_failed` \| `unknown_code` \| `rejected_scan` \| … (14 values)        | yes      |             |
-| `needs_attention.items[].subject_id`            | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `needs_attention.items[].status`                | `open` \| `acknowledged` \| `resolved`                                                                                                                                                                 | yes      |             |
-| `needs_attention.items[].raised_at`             | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `needs_attention.items[].device_id`             | string (uuid) \| null                                                                                                                                                                                  | yes      |             |
-| `needs_attention.items[].session_id`            | string (uuid) \| null                                                                                                                                                                                  | yes      |             |
-| `needs_attention.items[].scan_id`               | string (uuid) \| null                                                                                                                                                                                  | yes      |             |
-| `needs_attention.items[].student_id`            | string (uuid) \| null                                                                                                                                                                                  | yes      |             |
-| `needs_attention.items[].display_name`          | string \| null                                                                                                                                                                                         | yes      |             |
-| `needs_attention.items[].short_display_name`    | string \| null                                                                                                                                                                                         | yes      |             |
-| `needs_attention.items[].value_masked`          | string \| null                                                                                                                                                                                         | yes      |             |
-| `needs_attention.items[].outcome`               | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| `other_center` \| `checked_out_today` \| `suppressed` \| `error` \| null                                       | yes      |             |
-| `needs_attention.items[].detail`                | object (map)                                                                                                                                                                                           | yes      |             |
-| `needs_attention.items[].fix`                   | `check_station` \| `scan_test_card` \| `check_unsent` \| `check_storage` \| `check_scanner` \| `help_student` \| `review_scan` \| `convert_repeat` \| `check_out` \| `resolve_visit`                   | yes      |             |
-| `needs_attention.items[].can_dismiss`           | boolean                                                                                                                                                                                                | yes      |             |
-| `needs_attention.items[].acknowledged_at`       | string (date-time) \| null                                                                                                                                                                             | yes      |             |
-| `needs_attention.items[].acknowledged_by`       | string (uuid) \| null                                                                                                                                                                                  | yes      |             |
-| `needs_attention.items[].resolved_at`           | string (date-time) \| null                                                                                                                                                                             | yes      |             |
-| `needs_attention.count`                         | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `needs_attention.next_cursor`                   | string \| null                                                                                                                                                                                         | yes      |             |
-| `in_center_now`                                 | object                                                                                                                                                                                                 | yes      |             |
-| `in_center_now.count`                           | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `in_center_now.items`                           | object[]                                                                                                                                                                                               | yes      |             |
-| `in_center_now.items[].session_id`              | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `in_center_now.items[].student_id`              | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `in_center_now.items[].display_name`            | string                                                                                                                                                                                                 | yes      |             |
-| `in_center_now.items[].short_display_name`      | string                                                                                                                                                                                                 | yes      |             |
-| `in_center_now.items[].arrived_at`              | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `in_center_now.items[].so_far_min`              | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `in_center_now.items[].source`                  | `scan` \| `staff` \| `paper` \| `system`                                                                                                                                                               | yes      |             |
-| `in_center_now.items[].flags`                   | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| `second_visit` \| `clock_offset` \| `invalid_times` \| `long_stay` \| … (14 values)[] | yes      |             |
-| `in_center_now.items[].presence_uncertain`      | boolean                                                                                                                                                                                                | yes      |             |
-| `in_center_now.items[].version`                 | integer                                                                                                                                                                                                | yes      | ≥ 1         |
-| `recent_activity`                               | object                                                                                                                                                                                                 | yes      |             |
-| `recent_activity.items`                         | object[]                                                                                                                                                                                               | yes      |             |
-| `recent_activity.items[].activity_id`           | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `recent_activity.items[].kind`                  | `arrival` \| `departure` \| `rejected` \| `ignored_repeat`                                                                                                                                             | yes      |             |
-| `recent_activity.items[].at`                    | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `recent_activity.items[].recorded_at`           | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `recent_activity.items[].student_id`            | string (uuid) \| null                                                                                                                                                                                  | yes      |             |
-| `recent_activity.items[].display_name`          | string \| null                                                                                                                                                                                         | yes      |             |
-| `recent_activity.items[].short_display_name`    | string \| null                                                                                                                                                                                         | yes      |             |
-| `recent_activity.items[].outcome`               | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| `other_center` \| `checked_out_today` \| `suppressed` \| `error` \| null                                       | yes      |             |
-| `recent_activity.items[].reason`                | string \| null                                                                                                                                                                                         | yes      |             |
-| `recent_activity.items[].value_masked`          | string \| null                                                                                                                                                                                         | yes      |             |
-| `recent_activity.items[].source_mark`           | `scanned` \| `manual` \| `corrected` \| `synced_late`                                                                                                                                                  | yes      |             |
-| `recent_activity.items[].event_status`          | `effective` \| `voided` \| `superseded` \| null                                                                                                                                                        | yes      |             |
-| `recent_activity.items[].session_id`            | string (uuid) \| null                                                                                                                                                                                  | yes      |             |
-| `recent_activity.items[].duration_min`          | integer \| null                                                                                                                                                                                        | yes      |             |
-| `recent_activity.items[].correction_id`         | string (uuid) \| null                                                                                                                                                                                  | yes      |             |
-| `recent_activity.items[].device_id`             | string (uuid) \| null                                                                                                                                                                                  | yes      |             |
-| `recent_activity.next_cursor`                   | string \| null                                                                                                                                                                                         | yes      |             |
+| Field                                           | Type                                                                                                                             | Required | Constraints |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `center_id`                                     | string (uuid)                                                                                                                    | yes      |             |
+| `business_date`                                 | string (date)                                                                                                                    | yes      |             |
+| `server_time`                                   | string (date-time)                                                                                                               | yes      |             |
+| `last_event_id`                                 | integer                                                                                                                          | yes      | ≥ 0         |
+| `status_strip`                                  | object                                                                                                                           | yes      |             |
+| `status_strip.station_state`                    | `ok` \| `attention` \| `not_connected` \| `no_station`                                                                           | yes      |             |
+| `status_strip.stations`                         | object[]                                                                                                                         | yes      |             |
+| `status_strip.stations[].device_id`             | string (uuid)                                                                                                                    | yes      |             |
+| `status_strip.stations[].center_id`             | string (uuid)                                                                                                                    | yes      |             |
+| `status_strip.stations[].device_type`           | `scanning_station`                                                                                                               | yes      |             |
+| `status_strip.stations[].label`                 | string                                                                                                                           | yes      |             |
+| `status_strip.stations[].mode`                  | `keyboard_wedge` \| `web_serial`                                                                                                 | yes      |             |
+| `status_strip.stations[].status`                | `pending` \| `active` \| `revoked`                                                                                               | yes      |             |
+| `status_strip.stations[].registered_at`         | string (date-time) \| null                                                                                                       | yes      |             |
+| `status_strip.stations[].enrolled_by`           | string (uuid) \| null                                                                                                            | yes      |             |
+| `status_strip.stations[].revoked_at`            | string (date-time) \| null                                                                                                       | yes      |             |
+| `status_strip.stations[].revoke_reason`         | string \| null                                                                                                                   | yes      |             |
+| `status_strip.stations[].pairing_pending`       | boolean                                                                                                                          | yes      |             |
+| `status_strip.stations[].pairing_expires_at`    | string (date-time) \| null                                                                                                       | yes      |             |
+| `status_strip.stations[].replaced_by`           | string (uuid) \| null                                                                                                            | yes      |             |
+| `status_strip.stations[].last_seen_at`          | string (date-time) \| null                                                                                                       | yes      |             |
+| `status_strip.stations[].last_clock_offset_s`   | integer \| null                                                                                                                  | yes      |             |
+| `status_strip.stations[].app_version`           | string \| null                                                                                                                   | yes      |             |
+| `status_strip.stations[].queue_depth`           | integer \| null                                                                                                                  | yes      |             |
+| `status_strip.stations[].oldest_queued_at`      | string (date-time) \| null                                                                                                       | yes      |             |
+| `status_strip.stations[].persistence_granted`   | boolean \| null                                                                                                                  | yes      |             |
+| `status_strip.stations[].storage_usage_bytes`   | integer \| null                                                                                                                  | yes      |             |
+| `status_strip.stations[].storage_quota_bytes`   | integer \| null                                                                                                                  | yes      |             |
+| `status_strip.stations[].scanner_mode`          | `keyboard_wedge` \| `web_serial` \| null                                                                                         | yes      |             |
+| `status_strip.stations[].scanner_readiness`     | `ready` \| `not_detected` \| `not_ready` \| `unknown` \| `degraded` \| null                                                      | yes      |             |
+| `status_strip.stations[].last_scan_at`          | string (date-time) \| null                                                                                                       | yes      |             |
+| `status_strip.stations[].connection`            | `online` \| `not_connected` \| `never_seen`                                                                                      | yes      |             |
+| `status_strip.stations[].scanner_status`        | `unknown` \| `receiving` \| `verified` \| `degraded` \| `not_ready` \| `not_detected` \| … (8 values)                            | yes      |             |
+| `status_strip.stations[].test_card_verified_at` | string (date-time) \| null                                                                                                       | yes      |             |
+| `status_strip.stations[].created_at`            | string (date-time)                                                                                                               | yes      |             |
+| `status_strip.stations[].updated_at`            | string (date-time)                                                                                                               | yes      |             |
+| `status_strip.stations[].version`               | integer                                                                                                                          | yes      | ≥ 1         |
+| `status_strip.unsent_count`                     | integer                                                                                                                          | yes      | ≥ 0         |
+| `status_strip.present_count`                    | integer                                                                                                                          | yes      | ≥ 0         |
+| `status_strip.attention_count`                  | integer                                                                                                                          | yes      | ≥ 0         |
+| `status_strip.stations_freshness`               | `live` \| `delayed` \| `stale` \| `offline`                                                                                      | yes      |             |
+| `needs_attention`                               | object                                                                                                                           | yes      |             |
+| `needs_attention.items`                         | object[]                                                                                                                         | yes      |             |
+| `needs_attention.items[].item_key`              | string                                                                                                                           | yes      |             |
+| `needs_attention.items[].kind`                  | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| … (14 values)          | yes      |             |
+| `needs_attention.items[].subject_id`            | string (uuid)                                                                                                                    | yes      |             |
+| `needs_attention.items[].status`                | `open` \| `acknowledged` \| `resolved`                                                                                           | yes      |             |
+| `needs_attention.items[].raised_at`             | string (date-time)                                                                                                               | yes      |             |
+| `needs_attention.items[].device_id`             | string (uuid) \| null                                                                                                            | yes      |             |
+| `needs_attention.items[].session_id`            | string (uuid) \| null                                                                                                            | yes      |             |
+| `needs_attention.items[].scan_id`               | string (uuid) \| null                                                                                                            | yes      |             |
+| `needs_attention.items[].student_id`            | string (uuid) \| null                                                                                                            | yes      |             |
+| `needs_attention.items[].display_name`          | string \| null                                                                                                                   | yes      |             |
+| `needs_attention.items[].short_display_name`    | string \| null                                                                                                                   | yes      |             |
+| `needs_attention.items[].value_masked`          | string \| null                                                                                                                   | yes      |             |
+| `needs_attention.items[].outcome`               | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values) \| null                    | yes      |             |
+| `needs_attention.items[].detail`                | object (map)                                                                                                                     | yes      |             |
+| `needs_attention.items[].fix`                   | `check_station` \| `scan_test_card` \| `check_unsent` \| `check_storage` \| `check_scanner` \| `help_student` \| … (10 values)   | yes      |             |
+| `needs_attention.items[].can_dismiss`           | boolean                                                                                                                          | yes      |             |
+| `needs_attention.items[].acknowledged_at`       | string (date-time) \| null                                                                                                       | yes      |             |
+| `needs_attention.items[].acknowledged_by`       | string (uuid) \| null                                                                                                            | yes      |             |
+| `needs_attention.items[].resolved_at`           | string (date-time) \| null                                                                                                       | yes      |             |
+| `needs_attention.count`                         | integer                                                                                                                          | yes      | ≥ 0         |
+| `needs_attention.next_cursor`                   | string \| null                                                                                                                   | yes      |             |
+| `in_center_now`                                 | object                                                                                                                           | yes      |             |
+| `in_center_now.count`                           | integer                                                                                                                          | yes      | ≥ 0         |
+| `in_center_now.items`                           | object[]                                                                                                                         | yes      |             |
+| `in_center_now.items[].session_id`              | string (uuid)                                                                                                                    | yes      |             |
+| `in_center_now.items[].student_id`              | string (uuid)                                                                                                                    | yes      |             |
+| `in_center_now.items[].display_name`            | string                                                                                                                           | yes      |             |
+| `in_center_now.items[].short_display_name`      | string                                                                                                                           | yes      |             |
+| `in_center_now.items[].arrived_at`              | string (date-time)                                                                                                               | yes      |             |
+| `in_center_now.items[].so_far_min`              | integer                                                                                                                          | yes      | ≥ 0         |
+| `in_center_now.items[].source`                  | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
+| `in_center_now.items[].flags`                   | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values)[] | yes      |             |
+| `in_center_now.items[].presence_uncertain`      | boolean                                                                                                                          | yes      |             |
+| `in_center_now.items[].version`                 | integer                                                                                                                          | yes      | ≥ 1         |
+| `recent_activity`                               | object                                                                                                                           | yes      |             |
+| `recent_activity.items`                         | object[]                                                                                                                         | yes      |             |
+| `recent_activity.items[].activity_id`           | string (uuid)                                                                                                                    | yes      |             |
+| `recent_activity.items[].kind`                  | `arrival` \| `departure` \| `rejected` \| `ignored_repeat`                                                                       | yes      |             |
+| `recent_activity.items[].at`                    | string (date-time)                                                                                                               | yes      |             |
+| `recent_activity.items[].recorded_at`           | string (date-time)                                                                                                               | yes      |             |
+| `recent_activity.items[].student_id`            | string (uuid) \| null                                                                                                            | yes      |             |
+| `recent_activity.items[].display_name`          | string \| null                                                                                                                   | yes      |             |
+| `recent_activity.items[].short_display_name`    | string \| null                                                                                                                   | yes      |             |
+| `recent_activity.items[].outcome`               | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values) \| null                    | yes      |             |
+| `recent_activity.items[].reason`                | string \| null                                                                                                                   | yes      |             |
+| `recent_activity.items[].value_masked`          | string \| null                                                                                                                   | yes      |             |
+| `recent_activity.items[].source_mark`           | `scanned` \| `manual` \| `corrected` \| `synced_late`                                                                            | yes      |             |
+| `recent_activity.items[].event_status`          | `effective` \| `voided` \| `superseded` \| null                                                                                  | yes      |             |
+| `recent_activity.items[].session_id`            | string (uuid) \| null                                                                                                            | yes      |             |
+| `recent_activity.items[].duration_min`          | integer \| null                                                                                                                  | yes      |             |
+| `recent_activity.items[].correction_id`         | string (uuid) \| null                                                                                                            | yes      |             |
+| `recent_activity.items[].device_id`             | string (uuid) \| null                                                                                                            | yes      |             |
+| `recent_activity.next_cursor`                   | string \| null                                                                                                                   | yes      |             |
 
 ### GET /api/v1/centers/{id}/activity
 
@@ -3229,28 +3232,28 @@ Arrivals and departures feed with source marks (newest first).
 
 **Response 200 (application/json)**
 
-| Field                        | Type                                                                                                                                                             | Required | Constraints |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `center_id`                  | string (uuid)                                                                                                                                                    | yes      |             |
-| `business_date`              | string (date)                                                                                                                                                    | yes      |             |
-| `items`                      | object[]                                                                                                                                                         | yes      |             |
-| `items[].activity_id`        | string (uuid)                                                                                                                                                    | yes      |             |
-| `items[].kind`               | `arrival` \| `departure` \| `rejected` \| `ignored_repeat`                                                                                                       | yes      |             |
-| `items[].at`                 | string (date-time)                                                                                                                                               | yes      |             |
-| `items[].recorded_at`        | string (date-time)                                                                                                                                               | yes      |             |
-| `items[].student_id`         | string (uuid) \| null                                                                                                                                            | yes      |             |
-| `items[].display_name`       | string \| null                                                                                                                                                   | yes      |             |
-| `items[].short_display_name` | string \| null                                                                                                                                                   | yes      |             |
-| `items[].outcome`            | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| `other_center` \| `checked_out_today` \| `suppressed` \| `error` \| null | yes      |             |
-| `items[].reason`             | string \| null                                                                                                                                                   | yes      |             |
-| `items[].value_masked`       | string \| null                                                                                                                                                   | yes      |             |
-| `items[].source_mark`        | `scanned` \| `manual` \| `corrected` \| `synced_late`                                                                                                            | yes      |             |
-| `items[].event_status`       | `effective` \| `voided` \| `superseded` \| null                                                                                                                  | yes      |             |
-| `items[].session_id`         | string (uuid) \| null                                                                                                                                            | yes      |             |
-| `items[].duration_min`       | integer \| null                                                                                                                                                  | yes      |             |
-| `items[].correction_id`      | string (uuid) \| null                                                                                                                                            | yes      |             |
-| `items[].device_id`          | string (uuid) \| null                                                                                                                                            | yes      |             |
-| `next_cursor`                | string \| null                                                                                                                                                   | yes      |             |
+| Field                        | Type                                                                                                          | Required | Constraints |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `center_id`                  | string (uuid)                                                                                                 | yes      |             |
+| `business_date`              | string (date)                                                                                                 | yes      |             |
+| `items`                      | object[]                                                                                                      | yes      |             |
+| `items[].activity_id`        | string (uuid)                                                                                                 | yes      |             |
+| `items[].kind`               | `arrival` \| `departure` \| `rejected` \| `ignored_repeat`                                                    | yes      |             |
+| `items[].at`                 | string (date-time)                                                                                            | yes      |             |
+| `items[].recorded_at`        | string (date-time)                                                                                            | yes      |             |
+| `items[].student_id`         | string (uuid) \| null                                                                                         | yes      |             |
+| `items[].display_name`       | string \| null                                                                                                | yes      |             |
+| `items[].short_display_name` | string \| null                                                                                                | yes      |             |
+| `items[].outcome`            | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values) \| null | yes      |             |
+| `items[].reason`             | string \| null                                                                                                | yes      |             |
+| `items[].value_masked`       | string \| null                                                                                                | yes      |             |
+| `items[].source_mark`        | `scanned` \| `manual` \| `corrected` \| `synced_late`                                                         | yes      |             |
+| `items[].event_status`       | `effective` \| `voided` \| `superseded` \| null                                                               | yes      |             |
+| `items[].session_id`         | string (uuid) \| null                                                                                         | yes      |             |
+| `items[].duration_min`       | integer \| null                                                                                               | yes      |             |
+| `items[].correction_id`      | string (uuid) \| null                                                                                         | yes      |             |
+| `items[].device_id`          | string (uuid) \| null                                                                                         | yes      |             |
+| `next_cursor`                | string \| null                                                                                                | yes      |             |
 
 ### GET /api/v1/centers/{id}/attention
 
@@ -3258,42 +3261,42 @@ Needs-attention queue (oldest first) with the route to each fix.
 
 **Parameters**
 
-| Name     | In    | Type                                                                                                                                                                                            | Required | Constraints                  |
-| -------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------- |
-| `kind`   | query | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| `not_saved` \| `storage_failed` \| `unknown_code` \| `rejected_scan` \| … (14 values) |          |                              |
-| `limit`  | query | integer                                                                                                                                                                                         |          | ≥ 1, ≤ 200, default `50`     |
-| `cursor` | query | string                                                                                                                                                                                          |          | min length 1, max length 512 |
-| `id`     | path  | string (uuid)                                                                                                                                                                                   | yes      |                              |
+| Name     | In    | Type                                                                                                                    | Required | Constraints                  |
+| -------- | ----- | ----------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------- |
+| `kind`   | query | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| … (14 values) |          |                              |
+| `limit`  | query | integer                                                                                                                 |          | ≥ 1, ≤ 200, default `50`     |
+| `cursor` | query | string                                                                                                                  |          | min length 1, max length 512 |
+| `id`     | path  | string (uuid)                                                                                                           | yes      |                              |
 
 **Response 200 (application/json)**
 
-| Field                        | Type                                                                                                                                                                                            | Required | Constraints |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `center_id`                  | string (uuid)                                                                                                                                                                                   | yes      |             |
-| `business_date`              | string (date)                                                                                                                                                                                   | yes      |             |
-| `items`                      | object[]                                                                                                                                                                                        | yes      |             |
-| `items[].item_key`           | string                                                                                                                                                                                          | yes      |             |
-| `items[].kind`               | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| `not_saved` \| `storage_failed` \| `unknown_code` \| `rejected_scan` \| … (14 values) | yes      |             |
-| `items[].subject_id`         | string (uuid)                                                                                                                                                                                   | yes      |             |
-| `items[].status`             | `open` \| `acknowledged` \| `resolved`                                                                                                                                                          | yes      |             |
-| `items[].raised_at`          | string (date-time)                                                                                                                                                                              | yes      |             |
-| `items[].device_id`          | string (uuid) \| null                                                                                                                                                                           | yes      |             |
-| `items[].session_id`         | string (uuid) \| null                                                                                                                                                                           | yes      |             |
-| `items[].scan_id`            | string (uuid) \| null                                                                                                                                                                           | yes      |             |
-| `items[].student_id`         | string (uuid) \| null                                                                                                                                                                           | yes      |             |
-| `items[].display_name`       | string \| null                                                                                                                                                                                  | yes      |             |
-| `items[].short_display_name` | string \| null                                                                                                                                                                                  | yes      |             |
-| `items[].value_masked`       | string \| null                                                                                                                                                                                  | yes      |             |
-| `items[].outcome`            | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| `other_center` \| `checked_out_today` \| `suppressed` \| `error` \| null                                | yes      |             |
-| `items[].detail`             | object (map)                                                                                                                                                                                    | yes      |             |
-| `items[].fix`                | `check_station` \| `scan_test_card` \| `check_unsent` \| `check_storage` \| `check_scanner` \| `help_student` \| `review_scan` \| `convert_repeat` \| `check_out` \| `resolve_visit`            | yes      |             |
-| `items[].can_dismiss`        | boolean                                                                                                                                                                                         | yes      |             |
-| `items[].acknowledged_at`    | string (date-time) \| null                                                                                                                                                                      | yes      |             |
-| `items[].acknowledged_by`    | string (uuid) \| null                                                                                                                                                                           | yes      |             |
-| `items[].resolved_at`        | string (date-time) \| null                                                                                                                                                                      | yes      |             |
-| `next_cursor`                | string \| null                                                                                                                                                                                  | yes      |             |
-| `count`                      | integer                                                                                                                                                                                         | yes      | ≥ 0         |
-| `counts`                     | object (map)                                                                                                                                                                                    | yes      |             |
+| Field                        | Type                                                                                                                           | Required | Constraints |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------- | ----------- |
+| `center_id`                  | string (uuid)                                                                                                                  | yes      |             |
+| `business_date`              | string (date)                                                                                                                  | yes      |             |
+| `items`                      | object[]                                                                                                                       | yes      |             |
+| `items[].item_key`           | string                                                                                                                         | yes      |             |
+| `items[].kind`               | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| … (14 values)        | yes      |             |
+| `items[].subject_id`         | string (uuid)                                                                                                                  | yes      |             |
+| `items[].status`             | `open` \| `acknowledged` \| `resolved`                                                                                         | yes      |             |
+| `items[].raised_at`          | string (date-time)                                                                                                             | yes      |             |
+| `items[].device_id`          | string (uuid) \| null                                                                                                          | yes      |             |
+| `items[].session_id`         | string (uuid) \| null                                                                                                          | yes      |             |
+| `items[].scan_id`            | string (uuid) \| null                                                                                                          | yes      |             |
+| `items[].student_id`         | string (uuid) \| null                                                                                                          | yes      |             |
+| `items[].display_name`       | string \| null                                                                                                                 | yes      |             |
+| `items[].short_display_name` | string \| null                                                                                                                 | yes      |             |
+| `items[].value_masked`       | string \| null                                                                                                                 | yes      |             |
+| `items[].outcome`            | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values) \| null                  | yes      |             |
+| `items[].detail`             | object (map)                                                                                                                   | yes      |             |
+| `items[].fix`                | `check_station` \| `scan_test_card` \| `check_unsent` \| `check_storage` \| `check_scanner` \| `help_student` \| … (10 values) | yes      |             |
+| `items[].can_dismiss`        | boolean                                                                                                                        | yes      |             |
+| `items[].acknowledged_at`    | string (date-time) \| null                                                                                                     | yes      |             |
+| `items[].acknowledged_by`    | string (uuid) \| null                                                                                                          | yes      |             |
+| `items[].resolved_at`        | string (date-time) \| null                                                                                                     | yes      |             |
+| `next_cursor`                | string \| null                                                                                                                 | yes      |             |
+| `count`                      | integer                                                                                                                        | yes      | ≥ 0         |
+| `counts`                     | object (map)                                                                                                                   | yes      |             |
 
 ### POST /api/v1/centers/{id}/attention/{kind}/{subject_id}/acknowledgement
 
@@ -3301,11 +3304,11 @@ Acknowledge a needs-attention item (someone is on it).
 
 **Parameters**
 
-| Name         | In   | Type                                                                                                                                                                                            | Required | Constraints |
-| ------------ | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `id`         | path | string (uuid)                                                                                                                                                                                   | yes      |             |
-| `kind`       | path | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| `not_saved` \| `storage_failed` \| `unknown_code` \| `rejected_scan` \| … (14 values) | yes      |             |
-| `subject_id` | path | string (uuid)                                                                                                                                                                                   | yes      |             |
+| Name         | In   | Type                                                                                                                    | Required | Constraints |
+| ------------ | ---- | ----------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `id`         | path | string (uuid)                                                                                                           | yes      |             |
+| `kind`       | path | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| … (14 values) | yes      |             |
+| `subject_id` | path | string (uuid)                                                                                                           | yes      |             |
 
 **Request body (application/json)**
 
@@ -3315,27 +3318,27 @@ Acknowledge a needs-attention item (someone is on it).
 
 **Response 200 (application/json)**
 
-| Field                | Type                                                                                                                                                                                            | Required | Constraints |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `item_key`           | string                                                                                                                                                                                          | yes      |             |
-| `kind`               | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| `not_saved` \| `storage_failed` \| `unknown_code` \| `rejected_scan` \| … (14 values) | yes      |             |
-| `subject_id`         | string (uuid)                                                                                                                                                                                   | yes      |             |
-| `status`             | `open` \| `acknowledged` \| `resolved`                                                                                                                                                          | yes      |             |
-| `raised_at`          | string (date-time)                                                                                                                                                                              | yes      |             |
-| `device_id`          | string (uuid) \| null                                                                                                                                                                           | yes      |             |
-| `session_id`         | string (uuid) \| null                                                                                                                                                                           | yes      |             |
-| `scan_id`            | string (uuid) \| null                                                                                                                                                                           | yes      |             |
-| `student_id`         | string (uuid) \| null                                                                                                                                                                           | yes      |             |
-| `display_name`       | string \| null                                                                                                                                                                                  | yes      |             |
-| `short_display_name` | string \| null                                                                                                                                                                                  | yes      |             |
-| `value_masked`       | string \| null                                                                                                                                                                                  | yes      |             |
-| `outcome`            | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| `other_center` \| `checked_out_today` \| `suppressed` \| `error` \| null                                | yes      |             |
-| `detail`             | object (map)                                                                                                                                                                                    | yes      |             |
-| `fix`                | `check_station` \| `scan_test_card` \| `check_unsent` \| `check_storage` \| `check_scanner` \| `help_student` \| `review_scan` \| `convert_repeat` \| `check_out` \| `resolve_visit`            | yes      |             |
-| `can_dismiss`        | boolean                                                                                                                                                                                         | yes      |             |
-| `acknowledged_at`    | string (date-time) \| null                                                                                                                                                                      | yes      |             |
-| `acknowledged_by`    | string (uuid) \| null                                                                                                                                                                           | yes      |             |
-| `resolved_at`        | string (date-time) \| null                                                                                                                                                                      | yes      |             |
+| Field                | Type                                                                                                                           | Required | Constraints |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------- | ----------- |
+| `item_key`           | string                                                                                                                         | yes      |             |
+| `kind`               | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| … (14 values)        | yes      |             |
+| `subject_id`         | string (uuid)                                                                                                                  | yes      |             |
+| `status`             | `open` \| `acknowledged` \| `resolved`                                                                                         | yes      |             |
+| `raised_at`          | string (date-time)                                                                                                             | yes      |             |
+| `device_id`          | string (uuid) \| null                                                                                                          | yes      |             |
+| `session_id`         | string (uuid) \| null                                                                                                          | yes      |             |
+| `scan_id`            | string (uuid) \| null                                                                                                          | yes      |             |
+| `student_id`         | string (uuid) \| null                                                                                                          | yes      |             |
+| `display_name`       | string \| null                                                                                                                 | yes      |             |
+| `short_display_name` | string \| null                                                                                                                 | yes      |             |
+| `value_masked`       | string \| null                                                                                                                 | yes      |             |
+| `outcome`            | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values) \| null                  | yes      |             |
+| `detail`             | object (map)                                                                                                                   | yes      |             |
+| `fix`                | `check_station` \| `scan_test_card` \| `check_unsent` \| `check_storage` \| `check_scanner` \| `help_student` \| … (10 values) | yes      |             |
+| `can_dismiss`        | boolean                                                                                                                        | yes      |             |
+| `acknowledged_at`    | string (date-time) \| null                                                                                                     | yes      |             |
+| `acknowledged_by`    | string (uuid) \| null                                                                                                          | yes      |             |
+| `resolved_at`        | string (date-time) \| null                                                                                                     | yes      |             |
 
 ### POST /api/v1/centers/{id}/attention/{kind}/{subject_id}/resolution
 
@@ -3343,11 +3346,11 @@ Dismiss a needs-attention item (not for station conditions or unresolved visits)
 
 **Parameters**
 
-| Name         | In   | Type                                                                                                                                                                                            | Required | Constraints |
-| ------------ | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `id`         | path | string (uuid)                                                                                                                                                                                   | yes      |             |
-| `kind`       | path | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| `not_saved` \| `storage_failed` \| `unknown_code` \| `rejected_scan` \| … (14 values) | yes      |             |
-| `subject_id` | path | string (uuid)                                                                                                                                                                                   | yes      |             |
+| Name         | In   | Type                                                                                                                    | Required | Constraints |
+| ------------ | ---- | ----------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `id`         | path | string (uuid)                                                                                                           | yes      |             |
+| `kind`       | path | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| … (14 values) | yes      |             |
+| `subject_id` | path | string (uuid)                                                                                                           | yes      |             |
 
 **Request body (application/json)**
 
@@ -3357,27 +3360,27 @@ Dismiss a needs-attention item (not for station conditions or unresolved visits)
 
 **Response 200 (application/json)**
 
-| Field                | Type                                                                                                                                                                                            | Required | Constraints |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `item_key`           | string                                                                                                                                                                                          | yes      |             |
-| `kind`               | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| `not_saved` \| `storage_failed` \| `unknown_code` \| `rejected_scan` \| … (14 values) | yes      |             |
-| `subject_id`         | string (uuid)                                                                                                                                                                                   | yes      |             |
-| `status`             | `open` \| `acknowledged` \| `resolved`                                                                                                                                                          | yes      |             |
-| `raised_at`          | string (date-time)                                                                                                                                                                              | yes      |             |
-| `device_id`          | string (uuid) \| null                                                                                                                                                                           | yes      |             |
-| `session_id`         | string (uuid) \| null                                                                                                                                                                           | yes      |             |
-| `scan_id`            | string (uuid) \| null                                                                                                                                                                           | yes      |             |
-| `student_id`         | string (uuid) \| null                                                                                                                                                                           | yes      |             |
-| `display_name`       | string \| null                                                                                                                                                                                  | yes      |             |
-| `short_display_name` | string \| null                                                                                                                                                                                  | yes      |             |
-| `value_masked`       | string \| null                                                                                                                                                                                  | yes      |             |
-| `outcome`            | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| `other_center` \| `checked_out_today` \| `suppressed` \| `error` \| null                                | yes      |             |
-| `detail`             | object (map)                                                                                                                                                                                    | yes      |             |
-| `fix`                | `check_station` \| `scan_test_card` \| `check_unsent` \| `check_storage` \| `check_scanner` \| `help_student` \| `review_scan` \| `convert_repeat` \| `check_out` \| `resolve_visit`            | yes      |             |
-| `can_dismiss`        | boolean                                                                                                                                                                                         | yes      |             |
-| `acknowledged_at`    | string (date-time) \| null                                                                                                                                                                      | yes      |             |
-| `acknowledged_by`    | string (uuid) \| null                                                                                                                                                                           | yes      |             |
-| `resolved_at`        | string (date-time) \| null                                                                                                                                                                      | yes      |             |
+| Field                | Type                                                                                                                           | Required | Constraints |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------- | ----------- |
+| `item_key`           | string                                                                                                                         | yes      |             |
+| `kind`               | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| … (14 values)        | yes      |             |
+| `subject_id`         | string (uuid)                                                                                                                  | yes      |             |
+| `status`             | `open` \| `acknowledged` \| `resolved`                                                                                         | yes      |             |
+| `raised_at`          | string (date-time)                                                                                                             | yes      |             |
+| `device_id`          | string (uuid) \| null                                                                                                          | yes      |             |
+| `session_id`         | string (uuid) \| null                                                                                                          | yes      |             |
+| `scan_id`            | string (uuid) \| null                                                                                                          | yes      |             |
+| `student_id`         | string (uuid) \| null                                                                                                          | yes      |             |
+| `display_name`       | string \| null                                                                                                                 | yes      |             |
+| `short_display_name` | string \| null                                                                                                                 | yes      |             |
+| `value_masked`       | string \| null                                                                                                                 | yes      |             |
+| `outcome`            | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values) \| null                  | yes      |             |
+| `detail`             | object (map)                                                                                                                   | yes      |             |
+| `fix`                | `check_station` \| `scan_test_card` \| `check_unsent` \| `check_storage` \| `check_scanner` \| `help_student` \| … (10 values) | yes      |             |
+| `can_dismiss`        | boolean                                                                                                                        | yes      |             |
+| `acknowledged_at`    | string (date-time) \| null                                                                                                     | yes      |             |
+| `acknowledged_by`    | string (uuid) \| null                                                                                                          | yes      |             |
+| `resolved_at`        | string (date-time) \| null                                                                                                     | yes      |             |
 
 ## Corrections, reporting periods and paper back-entry
 
@@ -3393,143 +3396,143 @@ One of 7 shapes:
 
 _`type` = `add_arrival`_
 
-| Field            | Type                                                                                                                                        | Required | Constraints                   |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
-| `type`           | `add_arrival`                                                                                                                               | yes      |                               |
-| `center_id`      | string (uuid)                                                                                                                               | yes      |                               |
-| `student_id`     | string (uuid)                                                                                                                               | yes      |                               |
-| `arrival_time`   | string (date-time)                                                                                                                          | yes      |                               |
-| `departure_time` | string (date-time)                                                                                                                          |          |                               |
-| `business_date`  | string (date)                                                                                                                               |          |                               |
-| `reason_code`    | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| `paper_fallback` \| `other` | yes      |                               |
-| `note`           | string                                                                                                                                      |          | min length 10, max length 200 |
-| `source`         | `staff` \| `paper`                                                                                                                          |          |                               |
-| `source_ref`     | string                                                                                                                                      |          | min length 1, max length 40   |
+| Field            | Type                                                                                                                         | Required | Constraints                   |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
+| `type`           | `add_arrival`                                                                                                                | yes      |                               |
+| `center_id`      | string (uuid)                                                                                                                | yes      |                               |
+| `student_id`     | string (uuid)                                                                                                                | yes      |                               |
+| `arrival_time`   | string (date-time)                                                                                                           | yes      |                               |
+| `departure_time` | string (date-time)                                                                                                           |          |                               |
+| `business_date`  | string (date)                                                                                                                |          |                               |
+| `reason_code`    | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values) | yes      |                               |
+| `note`           | string                                                                                                                       |          | min length 10, max length 200 |
+| `source`         | `staff` \| `paper`                                                                                                           |          |                               |
+| `source_ref`     | string                                                                                                                       |          | min length 1, max length 40   |
 
 _`type` = `add_departure`_
 
-| Field            | Type                                                                                                                                        | Required | Constraints                   |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
-| `type`           | `add_departure`                                                                                                                             | yes      |                               |
-| `session_id`     | string (uuid)                                                                                                                               | yes      |                               |
-| `departure_time` | string (date-time)                                                                                                                          | yes      |                               |
-| `version`        | integer                                                                                                                                     | yes      | ≥ 1                           |
-| `reason_code`    | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| `paper_fallback` \| `other` | yes      |                               |
-| `note`           | string                                                                                                                                      |          | min length 10, max length 200 |
-| `source`         | `staff` \| `paper`                                                                                                                          |          |                               |
-| `source_ref`     | string                                                                                                                                      |          | min length 1, max length 40   |
+| Field            | Type                                                                                                                         | Required | Constraints                   |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
+| `type`           | `add_departure`                                                                                                              | yes      |                               |
+| `session_id`     | string (uuid)                                                                                                                | yes      |                               |
+| `departure_time` | string (date-time)                                                                                                           | yes      |                               |
+| `version`        | integer                                                                                                                      | yes      | ≥ 1                           |
+| `reason_code`    | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values) | yes      |                               |
+| `note`           | string                                                                                                                       |          | min length 10, max length 200 |
+| `source`         | `staff` \| `paper`                                                                                                           |          |                               |
+| `source_ref`     | string                                                                                                                       |          | min length 1, max length 40   |
 
 _`type` = `convert_repeat`_
 
-| Field         | Type                                                                                                                                        | Required | Constraints                   |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
-| `type`        | `convert_repeat`                                                                                                                            | yes      |                               |
-| `session_id`  | string (uuid)                                                                                                                               | yes      |                               |
-| `scan_id`     | string (uuid)                                                                                                                               | yes      |                               |
-| `version`     | integer                                                                                                                                     | yes      | ≥ 1                           |
-| `reason_code` | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| `paper_fallback` \| `other` | yes      |                               |
-| `note`        | string                                                                                                                                      |          | min length 10, max length 200 |
-| `source`      | `staff` \| `paper`                                                                                                                          |          |                               |
-| `source_ref`  | string                                                                                                                                      |          | min length 1, max length 40   |
+| Field         | Type                                                                                                                         | Required | Constraints                   |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
+| `type`        | `convert_repeat`                                                                                                             | yes      |                               |
+| `session_id`  | string (uuid)                                                                                                                | yes      |                               |
+| `scan_id`     | string (uuid)                                                                                                                | yes      |                               |
+| `version`     | integer                                                                                                                      | yes      | ≥ 1                           |
+| `reason_code` | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values) | yes      |                               |
+| `note`        | string                                                                                                                       |          | min length 10, max length 200 |
+| `source`      | `staff` \| `paper`                                                                                                           |          |                               |
+| `source_ref`  | string                                                                                                                       |          | min length 1, max length 40   |
 
 _`type` = `void`_
 
-| Field         | Type                                                                                                                                        | Required | Constraints                   |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
-| `type`        | `void`                                                                                                                                      | yes      |                               |
-| `session_id`  | string (uuid)                                                                                                                               | yes      |                               |
-| `target`      | `session` \| `departure`                                                                                                                    |          | default `"session"`           |
-| `version`     | integer                                                                                                                                     | yes      | ≥ 1                           |
-| `confirmed`   | boolean                                                                                                                                     |          |                               |
-| `reason_code` | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| `paper_fallback` \| `other` | yes      |                               |
-| `note`        | string                                                                                                                                      |          | min length 10, max length 200 |
-| `source`      | `staff` \| `paper`                                                                                                                          |          |                               |
-| `source_ref`  | string                                                                                                                                      |          | min length 1, max length 40   |
+| Field         | Type                                                                                                                         | Required | Constraints                   |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
+| `type`        | `void`                                                                                                                       | yes      |                               |
+| `session_id`  | string (uuid)                                                                                                                | yes      |                               |
+| `target`      | `session` \| `departure`                                                                                                     |          | default `"session"`           |
+| `version`     | integer                                                                                                                      | yes      | ≥ 1                           |
+| `confirmed`   | boolean                                                                                                                      |          |                               |
+| `reason_code` | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values) | yes      |                               |
+| `note`        | string                                                                                                                       |          | min length 10, max length 200 |
+| `source`      | `staff` \| `paper`                                                                                                           |          |                               |
+| `source_ref`  | string                                                                                                                       |          | min length 1, max length 40   |
 
 _`type` = `replace_time`_
 
-| Field            | Type                                                                                                                                        | Required | Constraints                   |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
-| `type`           | `replace_time`                                                                                                                              | yes      |                               |
-| `session_id`     | string (uuid)                                                                                                                               | yes      |                               |
-| `arrival_time`   | string (date-time)                                                                                                                          |          |                               |
-| `departure_time` | string (date-time)                                                                                                                          |          |                               |
-| `version`        | integer                                                                                                                                     | yes      | ≥ 1                           |
-| `confirmed`      | boolean                                                                                                                                     |          |                               |
-| `reason_code`    | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| `paper_fallback` \| `other` | yes      |                               |
-| `note`           | string                                                                                                                                      |          | min length 10, max length 200 |
-| `source`         | `staff` \| `paper`                                                                                                                          |          |                               |
-| `source_ref`     | string                                                                                                                                      |          | min length 1, max length 40   |
+| Field            | Type                                                                                                                         | Required | Constraints                   |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
+| `type`           | `replace_time`                                                                                                               | yes      |                               |
+| `session_id`     | string (uuid)                                                                                                                | yes      |                               |
+| `arrival_time`   | string (date-time)                                                                                                           |          |                               |
+| `departure_time` | string (date-time)                                                                                                           |          |                               |
+| `version`        | integer                                                                                                                      | yes      | ≥ 1                           |
+| `confirmed`      | boolean                                                                                                                      |          |                               |
+| `reason_code`    | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values) | yes      |                               |
+| `note`           | string                                                                                                                       |          | min length 10, max length 200 |
+| `source`         | `staff` \| `paper`                                                                                                           |          |                               |
+| `source_ref`     | string                                                                                                                       |          | min length 1, max length 40   |
 
 _`type` = `move_student`_
 
-| Field           | Type                                                                                                                                        | Required | Constraints                   |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
-| `type`          | `move_student`                                                                                                                              | yes      |                               |
-| `session_id`    | string (uuid)                                                                                                                               | yes      |                               |
-| `to_student_id` | string (uuid)                                                                                                                               | yes      |                               |
-| `version`       | integer                                                                                                                                     | yes      | ≥ 1                           |
-| `confirmed`     | boolean                                                                                                                                     |          |                               |
-| `reason_code`   | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| `paper_fallback` \| `other` | yes      |                               |
-| `note`          | string                                                                                                                                      |          | min length 10, max length 200 |
-| `source`        | `staff` \| `paper`                                                                                                                          |          |                               |
-| `source_ref`    | string                                                                                                                                      |          | min length 1, max length 40   |
+| Field           | Type                                                                                                                         | Required | Constraints                   |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
+| `type`          | `move_student`                                                                                                               | yes      |                               |
+| `session_id`    | string (uuid)                                                                                                                | yes      |                               |
+| `to_student_id` | string (uuid)                                                                                                                | yes      |                               |
+| `version`       | integer                                                                                                                      | yes      | ≥ 1                           |
+| `confirmed`     | boolean                                                                                                                      |          |                               |
+| `reason_code`   | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values) | yes      |                               |
+| `note`          | string                                                                                                                       |          | min length 10, max length 200 |
+| `source`        | `staff` \| `paper`                                                                                                           |          |                               |
+| `source_ref`    | string                                                                                                                       |          | min length 1, max length 40   |
 
 _`type` = `reopen`_
 
-| Field         | Type                                                                                                                                        | Required | Constraints                   |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
-| `type`        | `reopen`                                                                                                                                    | yes      |                               |
-| `session_id`  | string (uuid)                                                                                                                               | yes      |                               |
-| `version`     | integer                                                                                                                                     | yes      | ≥ 1                           |
-| `reason_code` | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| `paper_fallback` \| `other` | yes      |                               |
-| `note`        | string                                                                                                                                      |          | min length 10, max length 200 |
-| `source`      | `staff` \| `paper`                                                                                                                          |          |                               |
-| `source_ref`  | string                                                                                                                                      |          | min length 1, max length 40   |
+| Field         | Type                                                                                                                         | Required | Constraints                   |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
+| `type`        | `reopen`                                                                                                                     | yes      |                               |
+| `session_id`  | string (uuid)                                                                                                                | yes      |                               |
+| `version`     | integer                                                                                                                      | yes      | ≥ 1                           |
+| `reason_code` | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values) | yes      |                               |
+| `note`        | string                                                                                                                       |          | min length 10, max length 200 |
+| `source`      | `staff` \| `paper`                                                                                                           |          |                               |
+| `source_ref`  | string                                                                                                                       |          | min length 1, max length 40   |
 
 **Response 201 (application/json)**
 
-| Field                         | Type                                                                                                                                        | Required | Constraints         |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
-| `correction_id`               | string (uuid)                                                                                                                               | yes      |                     |
-| `center_id`                   | string (uuid)                                                                                                                               | yes      |                     |
-| `type`                        | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| `reopen`                              | yes      |                     |
-| `student_id`                  | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `session_id`                  | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `business_date`               | string (date) \| null                                                                                                                       | yes      |                     |
-| `target_ids`                  | string (uuid)[]                                                                                                                             | yes      |                     |
-| `before`                      | object (map)                                                                                                                                | yes      |                     |
-| `after`                       | object (map)                                                                                                                                | yes      |                     |
-| `reason_code`                 | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| `paper_fallback` \| `other` | yes      |                     |
-| `note`                        | string \| null                                                                                                                              | yes      |                     |
-| `source`                      | `staff` \| `paper`                                                                                                                          | yes      |                     |
-| `source_ref`                  | string \| null                                                                                                                              | yes      |                     |
-| `actor_id`                    | string (uuid)                                                                                                                               | yes      |                     |
-| `actor_name`                  | string \| null                                                                                                                              | yes      |                     |
-| `created_at`                  | string (date-time)                                                                                                                          | yes      |                     |
-| `approval_status`             | `not_required` \| `pending` \| `approved` \| `rejected`                                                                                     | yes      |                     |
-| `approval_reason`             | `propose_only` \| `older_than_previous_month` \| `period_locked` \| `hq_initiated` \| null                                                  | yes      |                     |
-| `approver_roles`              | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`[]                                            | yes      |                     |
-| `self_approval_allowed`       | boolean                                                                                                                                     | yes      |                     |
-| `approval`                    | object \| null                                                                                                                              | yes      |                     |
-| `approval.decision`           | `approved` \| `rejected`                                                                                                                    | yes      |                     |
-| `approval.approver_id`        | string (uuid)                                                                                                                               | yes      |                     |
-| `approval.approver_name`      | string \| null                                                                                                                              | yes      |                     |
-| `approval.decided_at`         | string (date-time)                                                                                                                          | yes      |                     |
-| `approval.self_approval`      | boolean                                                                                                                                     | yes      |                     |
-| `approval.note`               | string \| null                                                                                                                              | yes      |                     |
-| `period_state`                | `open` \| `locked`                                                                                                                          | yes      |                     |
-| `period_month`                | string \| null                                                                                                                              | yes      |                     |
-| `changed_after_reporting`     | boolean                                                                                                                                     | yes      |                     |
-| `application`                 | object \| null                                                                                                                              | yes      |                     |
-| `application.session_id`      | string (uuid)                                                                                                                               | yes      |                     |
-| `application.session_version` | integer                                                                                                                                     | yes      | ≥ -9007199254740991 |
-| `application.period_state`    | `open` \| `locked`                                                                                                                          | yes      |                     |
-| `application.applied_at`      | string (date-time)                                                                                                                          | yes      |                     |
-| `application.applied_by`      | string (uuid)                                                                                                                               | yes      |                     |
-| `reverses`                    | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `reversed_by`                 | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `undo_until`                  | string (date-time) \| null                                                                                                                  | yes      |                     |
+| Field                         | Type                                                                                                                         | Required | Constraints         |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
+| `correction_id`               | string (uuid)                                                                                                                | yes      |                     |
+| `center_id`                   | string (uuid)                                                                                                                | yes      |                     |
+| `type`                        | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| … (7 values)           | yes      |                     |
+| `student_id`                  | string (uuid) \| null                                                                                                        | yes      |                     |
+| `session_id`                  | string (uuid) \| null                                                                                                        | yes      |                     |
+| `business_date`               | string (date) \| null                                                                                                        | yes      |                     |
+| `target_ids`                  | string (uuid)[]                                                                                                              | yes      |                     |
+| `before`                      | object (map)                                                                                                                 | yes      |                     |
+| `after`                       | object (map)                                                                                                                 | yes      |                     |
+| `reason_code`                 | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values) | yes      |                     |
+| `note`                        | string \| null                                                                                                               | yes      |                     |
+| `source`                      | `staff` \| `paper`                                                                                                           | yes      |                     |
+| `source_ref`                  | string \| null                                                                                                               | yes      |                     |
+| `actor_id`                    | string (uuid)                                                                                                                | yes      |                     |
+| `actor_name`                  | string \| null                                                                                                               | yes      |                     |
+| `created_at`                  | string (date-time)                                                                                                           | yes      |                     |
+| `approval_status`             | `not_required` \| `pending` \| `approved` \| `rejected`                                                                      | yes      |                     |
+| `approval_reason`             | `propose_only` \| `older_than_previous_month` \| `period_locked` \| `hq_initiated` \| null                                   | yes      |                     |
+| `approver_roles`              | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`[]                             | yes      |                     |
+| `self_approval_allowed`       | boolean                                                                                                                      | yes      |                     |
+| `approval`                    | object \| null                                                                                                               | yes      |                     |
+| `approval.decision`           | `approved` \| `rejected`                                                                                                     | yes      |                     |
+| `approval.approver_id`        | string (uuid)                                                                                                                | yes      |                     |
+| `approval.approver_name`      | string \| null                                                                                                               | yes      |                     |
+| `approval.decided_at`         | string (date-time)                                                                                                           | yes      |                     |
+| `approval.self_approval`      | boolean                                                                                                                      | yes      |                     |
+| `approval.note`               | string \| null                                                                                                               | yes      |                     |
+| `period_state`                | `open` \| `locked`                                                                                                           | yes      |                     |
+| `period_month`                | string \| null                                                                                                               | yes      |                     |
+| `changed_after_reporting`     | boolean                                                                                                                      | yes      |                     |
+| `application`                 | object \| null                                                                                                               | yes      |                     |
+| `application.session_id`      | string (uuid)                                                                                                                | yes      |                     |
+| `application.session_version` | integer                                                                                                                      | yes      | ≥ -9007199254740991 |
+| `application.period_state`    | `open` \| `locked`                                                                                                           | yes      |                     |
+| `application.applied_at`      | string (date-time)                                                                                                           | yes      |                     |
+| `application.applied_by`      | string (uuid)                                                                                                                | yes      |                     |
+| `reverses`                    | string (uuid) \| null                                                                                                        | yes      |                     |
+| `reversed_by`                 | string (uuid) \| null                                                                                                        | yes      |                     |
+| `undo_until`                  | string (date-time) \| null                                                                                                   | yes      |                     |
 
 ### GET /api/v1/corrections
 
@@ -3537,65 +3540,65 @@ Corrections in scope (filters, cursor paging, oldest first).
 
 **Parameters**
 
-| Name                      | In    | Type                                                                                                           | Required | Constraints                  |
-| ------------------------- | ----- | -------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------- |
-| `center_id`               | query | string (uuid)                                                                                                  |          |                              |
-| `status`                  | query | `not_required` \| `pending` \| `approved` \| `rejected`                                                        |          |                              |
-| `student_id`              | query | string (uuid)                                                                                                  |          |                              |
-| `session_id`              | query | string (uuid)                                                                                                  |          |                              |
-| `type`                    | query | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| `reopen` |          |                              |
-| `from`                    | query | string (date)                                                                                                  |          |                              |
-| `to`                      | query | string (date)                                                                                                  |          |                              |
-| `self_approved`           | query | `true` \| `false`                                                                                              |          |                              |
-| `changed_after_reporting` | query | `true` \| `false`                                                                                              |          |                              |
-| `limit`                   | query | integer                                                                                                        |          | ≥ 1, ≤ 200, default `50`     |
-| `cursor`                  | query | string                                                                                                         |          | min length 1, max length 512 |
+| Name                      | In    | Type                                                                                                               | Required | Constraints                  |
+| ------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------ | -------- | ---------------------------- |
+| `center_id`               | query | string (uuid)                                                                                                      |          |                              |
+| `status`                  | query | `not_required` \| `pending` \| `approved` \| `rejected`                                                            |          |                              |
+| `student_id`              | query | string (uuid)                                                                                                      |          |                              |
+| `session_id`              | query | string (uuid)                                                                                                      |          |                              |
+| `type`                    | query | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| … (7 values) |          |                              |
+| `from`                    | query | string (date)                                                                                                      |          |                              |
+| `to`                      | query | string (date)                                                                                                      |          |                              |
+| `self_approved`           | query | `true` \| `false`                                                                                                  |          |                              |
+| `changed_after_reporting` | query | `true` \| `false`                                                                                                  |          |                              |
+| `limit`                   | query | integer                                                                                                            |          | ≥ 1, ≤ 200, default `50`     |
+| `cursor`                  | query | string                                                                                                             |          | min length 1, max length 512 |
 
 **Response 200 (application/json)**
 
-| Field                                 | Type                                                                                                                                        | Required | Constraints         |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
-| `items`                               | object[]                                                                                                                                    | yes      |                     |
-| `items[].correction_id`               | string (uuid)                                                                                                                               | yes      |                     |
-| `items[].center_id`                   | string (uuid)                                                                                                                               | yes      |                     |
-| `items[].type`                        | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| `reopen`                              | yes      |                     |
-| `items[].student_id`                  | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `items[].session_id`                  | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `items[].business_date`               | string (date) \| null                                                                                                                       | yes      |                     |
-| `items[].target_ids`                  | string (uuid)[]                                                                                                                             | yes      |                     |
-| `items[].before`                      | object (map)                                                                                                                                | yes      |                     |
-| `items[].after`                       | object (map)                                                                                                                                | yes      |                     |
-| `items[].reason_code`                 | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| `paper_fallback` \| `other` | yes      |                     |
-| `items[].note`                        | string \| null                                                                                                                              | yes      |                     |
-| `items[].source`                      | `staff` \| `paper`                                                                                                                          | yes      |                     |
-| `items[].source_ref`                  | string \| null                                                                                                                              | yes      |                     |
-| `items[].actor_id`                    | string (uuid)                                                                                                                               | yes      |                     |
-| `items[].actor_name`                  | string \| null                                                                                                                              | yes      |                     |
-| `items[].created_at`                  | string (date-time)                                                                                                                          | yes      |                     |
-| `items[].approval_status`             | `not_required` \| `pending` \| `approved` \| `rejected`                                                                                     | yes      |                     |
-| `items[].approval_reason`             | `propose_only` \| `older_than_previous_month` \| `period_locked` \| `hq_initiated` \| null                                                  | yes      |                     |
-| `items[].approver_roles`              | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`[]                                            | yes      |                     |
-| `items[].self_approval_allowed`       | boolean                                                                                                                                     | yes      |                     |
-| `items[].approval`                    | object \| null                                                                                                                              | yes      |                     |
-| `items[].approval.decision`           | `approved` \| `rejected`                                                                                                                    | yes      |                     |
-| `items[].approval.approver_id`        | string (uuid)                                                                                                                               | yes      |                     |
-| `items[].approval.approver_name`      | string \| null                                                                                                                              | yes      |                     |
-| `items[].approval.decided_at`         | string (date-time)                                                                                                                          | yes      |                     |
-| `items[].approval.self_approval`      | boolean                                                                                                                                     | yes      |                     |
-| `items[].approval.note`               | string \| null                                                                                                                              | yes      |                     |
-| `items[].period_state`                | `open` \| `locked`                                                                                                                          | yes      |                     |
-| `items[].period_month`                | string \| null                                                                                                                              | yes      |                     |
-| `items[].changed_after_reporting`     | boolean                                                                                                                                     | yes      |                     |
-| `items[].application`                 | object \| null                                                                                                                              | yes      |                     |
-| `items[].application.session_id`      | string (uuid)                                                                                                                               | yes      |                     |
-| `items[].application.session_version` | integer                                                                                                                                     | yes      | ≥ -9007199254740991 |
-| `items[].application.period_state`    | `open` \| `locked`                                                                                                                          | yes      |                     |
-| `items[].application.applied_at`      | string (date-time)                                                                                                                          | yes      |                     |
-| `items[].application.applied_by`      | string (uuid)                                                                                                                               | yes      |                     |
-| `items[].reverses`                    | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `items[].reversed_by`                 | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `items[].undo_until`                  | string (date-time) \| null                                                                                                                  | yes      |                     |
-| `next_cursor`                         | string \| null                                                                                                                              | yes      |                     |
+| Field                                 | Type                                                                                                                         | Required | Constraints         |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
+| `items`                               | object[]                                                                                                                     | yes      |                     |
+| `items[].correction_id`               | string (uuid)                                                                                                                | yes      |                     |
+| `items[].center_id`                   | string (uuid)                                                                                                                | yes      |                     |
+| `items[].type`                        | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| … (7 values)           | yes      |                     |
+| `items[].student_id`                  | string (uuid) \| null                                                                                                        | yes      |                     |
+| `items[].session_id`                  | string (uuid) \| null                                                                                                        | yes      |                     |
+| `items[].business_date`               | string (date) \| null                                                                                                        | yes      |                     |
+| `items[].target_ids`                  | string (uuid)[]                                                                                                              | yes      |                     |
+| `items[].before`                      | object (map)                                                                                                                 | yes      |                     |
+| `items[].after`                       | object (map)                                                                                                                 | yes      |                     |
+| `items[].reason_code`                 | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values) | yes      |                     |
+| `items[].note`                        | string \| null                                                                                                               | yes      |                     |
+| `items[].source`                      | `staff` \| `paper`                                                                                                           | yes      |                     |
+| `items[].source_ref`                  | string \| null                                                                                                               | yes      |                     |
+| `items[].actor_id`                    | string (uuid)                                                                                                                | yes      |                     |
+| `items[].actor_name`                  | string \| null                                                                                                               | yes      |                     |
+| `items[].created_at`                  | string (date-time)                                                                                                           | yes      |                     |
+| `items[].approval_status`             | `not_required` \| `pending` \| `approved` \| `rejected`                                                                      | yes      |                     |
+| `items[].approval_reason`             | `propose_only` \| `older_than_previous_month` \| `period_locked` \| `hq_initiated` \| null                                   | yes      |                     |
+| `items[].approver_roles`              | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`[]                             | yes      |                     |
+| `items[].self_approval_allowed`       | boolean                                                                                                                      | yes      |                     |
+| `items[].approval`                    | object \| null                                                                                                               | yes      |                     |
+| `items[].approval.decision`           | `approved` \| `rejected`                                                                                                     | yes      |                     |
+| `items[].approval.approver_id`        | string (uuid)                                                                                                                | yes      |                     |
+| `items[].approval.approver_name`      | string \| null                                                                                                               | yes      |                     |
+| `items[].approval.decided_at`         | string (date-time)                                                                                                           | yes      |                     |
+| `items[].approval.self_approval`      | boolean                                                                                                                      | yes      |                     |
+| `items[].approval.note`               | string \| null                                                                                                               | yes      |                     |
+| `items[].period_state`                | `open` \| `locked`                                                                                                           | yes      |                     |
+| `items[].period_month`                | string \| null                                                                                                               | yes      |                     |
+| `items[].changed_after_reporting`     | boolean                                                                                                                      | yes      |                     |
+| `items[].application`                 | object \| null                                                                                                               | yes      |                     |
+| `items[].application.session_id`      | string (uuid)                                                                                                                | yes      |                     |
+| `items[].application.session_version` | integer                                                                                                                      | yes      | ≥ -9007199254740991 |
+| `items[].application.period_state`    | `open` \| `locked`                                                                                                           | yes      |                     |
+| `items[].application.applied_at`      | string (date-time)                                                                                                           | yes      |                     |
+| `items[].application.applied_by`      | string (uuid)                                                                                                                | yes      |                     |
+| `items[].reverses`                    | string (uuid) \| null                                                                                                        | yes      |                     |
+| `items[].reversed_by`                 | string (uuid) \| null                                                                                                        | yes      |                     |
+| `items[].undo_until`                  | string (date-time) \| null                                                                                                   | yes      |                     |
+| `next_cursor`                         | string \| null                                                                                                               | yes      |                     |
 
 ### GET /api/v1/corrections/{id}
 
@@ -3609,47 +3612,47 @@ One correction with its approval and application.
 
 **Response 200 (application/json)**
 
-| Field                         | Type                                                                                                                                        | Required | Constraints         |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
-| `correction_id`               | string (uuid)                                                                                                                               | yes      |                     |
-| `center_id`                   | string (uuid)                                                                                                                               | yes      |                     |
-| `type`                        | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| `reopen`                              | yes      |                     |
-| `student_id`                  | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `session_id`                  | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `business_date`               | string (date) \| null                                                                                                                       | yes      |                     |
-| `target_ids`                  | string (uuid)[]                                                                                                                             | yes      |                     |
-| `before`                      | object (map)                                                                                                                                | yes      |                     |
-| `after`                       | object (map)                                                                                                                                | yes      |                     |
-| `reason_code`                 | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| `paper_fallback` \| `other` | yes      |                     |
-| `note`                        | string \| null                                                                                                                              | yes      |                     |
-| `source`                      | `staff` \| `paper`                                                                                                                          | yes      |                     |
-| `source_ref`                  | string \| null                                                                                                                              | yes      |                     |
-| `actor_id`                    | string (uuid)                                                                                                                               | yes      |                     |
-| `actor_name`                  | string \| null                                                                                                                              | yes      |                     |
-| `created_at`                  | string (date-time)                                                                                                                          | yes      |                     |
-| `approval_status`             | `not_required` \| `pending` \| `approved` \| `rejected`                                                                                     | yes      |                     |
-| `approval_reason`             | `propose_only` \| `older_than_previous_month` \| `period_locked` \| `hq_initiated` \| null                                                  | yes      |                     |
-| `approver_roles`              | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`[]                                            | yes      |                     |
-| `self_approval_allowed`       | boolean                                                                                                                                     | yes      |                     |
-| `approval`                    | object \| null                                                                                                                              | yes      |                     |
-| `approval.decision`           | `approved` \| `rejected`                                                                                                                    | yes      |                     |
-| `approval.approver_id`        | string (uuid)                                                                                                                               | yes      |                     |
-| `approval.approver_name`      | string \| null                                                                                                                              | yes      |                     |
-| `approval.decided_at`         | string (date-time)                                                                                                                          | yes      |                     |
-| `approval.self_approval`      | boolean                                                                                                                                     | yes      |                     |
-| `approval.note`               | string \| null                                                                                                                              | yes      |                     |
-| `period_state`                | `open` \| `locked`                                                                                                                          | yes      |                     |
-| `period_month`                | string \| null                                                                                                                              | yes      |                     |
-| `changed_after_reporting`     | boolean                                                                                                                                     | yes      |                     |
-| `application`                 | object \| null                                                                                                                              | yes      |                     |
-| `application.session_id`      | string (uuid)                                                                                                                               | yes      |                     |
-| `application.session_version` | integer                                                                                                                                     | yes      | ≥ -9007199254740991 |
-| `application.period_state`    | `open` \| `locked`                                                                                                                          | yes      |                     |
-| `application.applied_at`      | string (date-time)                                                                                                                          | yes      |                     |
-| `application.applied_by`      | string (uuid)                                                                                                                               | yes      |                     |
-| `reverses`                    | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `reversed_by`                 | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `undo_until`                  | string (date-time) \| null                                                                                                                  | yes      |                     |
+| Field                         | Type                                                                                                                         | Required | Constraints         |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
+| `correction_id`               | string (uuid)                                                                                                                | yes      |                     |
+| `center_id`                   | string (uuid)                                                                                                                | yes      |                     |
+| `type`                        | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| … (7 values)           | yes      |                     |
+| `student_id`                  | string (uuid) \| null                                                                                                        | yes      |                     |
+| `session_id`                  | string (uuid) \| null                                                                                                        | yes      |                     |
+| `business_date`               | string (date) \| null                                                                                                        | yes      |                     |
+| `target_ids`                  | string (uuid)[]                                                                                                              | yes      |                     |
+| `before`                      | object (map)                                                                                                                 | yes      |                     |
+| `after`                       | object (map)                                                                                                                 | yes      |                     |
+| `reason_code`                 | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values) | yes      |                     |
+| `note`                        | string \| null                                                                                                               | yes      |                     |
+| `source`                      | `staff` \| `paper`                                                                                                           | yes      |                     |
+| `source_ref`                  | string \| null                                                                                                               | yes      |                     |
+| `actor_id`                    | string (uuid)                                                                                                                | yes      |                     |
+| `actor_name`                  | string \| null                                                                                                               | yes      |                     |
+| `created_at`                  | string (date-time)                                                                                                           | yes      |                     |
+| `approval_status`             | `not_required` \| `pending` \| `approved` \| `rejected`                                                                      | yes      |                     |
+| `approval_reason`             | `propose_only` \| `older_than_previous_month` \| `period_locked` \| `hq_initiated` \| null                                   | yes      |                     |
+| `approver_roles`              | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`[]                             | yes      |                     |
+| `self_approval_allowed`       | boolean                                                                                                                      | yes      |                     |
+| `approval`                    | object \| null                                                                                                               | yes      |                     |
+| `approval.decision`           | `approved` \| `rejected`                                                                                                     | yes      |                     |
+| `approval.approver_id`        | string (uuid)                                                                                                                | yes      |                     |
+| `approval.approver_name`      | string \| null                                                                                                               | yes      |                     |
+| `approval.decided_at`         | string (date-time)                                                                                                           | yes      |                     |
+| `approval.self_approval`      | boolean                                                                                                                      | yes      |                     |
+| `approval.note`               | string \| null                                                                                                               | yes      |                     |
+| `period_state`                | `open` \| `locked`                                                                                                           | yes      |                     |
+| `period_month`                | string \| null                                                                                                               | yes      |                     |
+| `changed_after_reporting`     | boolean                                                                                                                      | yes      |                     |
+| `application`                 | object \| null                                                                                                               | yes      |                     |
+| `application.session_id`      | string (uuid)                                                                                                                | yes      |                     |
+| `application.session_version` | integer                                                                                                                      | yes      | ≥ -9007199254740991 |
+| `application.period_state`    | `open` \| `locked`                                                                                                           | yes      |                     |
+| `application.applied_at`      | string (date-time)                                                                                                           | yes      |                     |
+| `application.applied_by`      | string (uuid)                                                                                                                | yes      |                     |
+| `reverses`                    | string (uuid) \| null                                                                                                        | yes      |                     |
+| `reversed_by`                 | string (uuid) \| null                                                                                                        | yes      |                     |
+| `undo_until`                  | string (date-time) \| null                                                                                                   | yes      |                     |
 
 ### POST /api/v1/corrections/{id}/approval
 
@@ -3671,47 +3674,47 @@ A different person with an allowed approver role (BR-ATT-026); a single-staff ce
 
 **Response 200 (application/json)**
 
-| Field                         | Type                                                                                                                                        | Required | Constraints         |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
-| `correction_id`               | string (uuid)                                                                                                                               | yes      |                     |
-| `center_id`                   | string (uuid)                                                                                                                               | yes      |                     |
-| `type`                        | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| `reopen`                              | yes      |                     |
-| `student_id`                  | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `session_id`                  | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `business_date`               | string (date) \| null                                                                                                                       | yes      |                     |
-| `target_ids`                  | string (uuid)[]                                                                                                                             | yes      |                     |
-| `before`                      | object (map)                                                                                                                                | yes      |                     |
-| `after`                       | object (map)                                                                                                                                | yes      |                     |
-| `reason_code`                 | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| `paper_fallback` \| `other` | yes      |                     |
-| `note`                        | string \| null                                                                                                                              | yes      |                     |
-| `source`                      | `staff` \| `paper`                                                                                                                          | yes      |                     |
-| `source_ref`                  | string \| null                                                                                                                              | yes      |                     |
-| `actor_id`                    | string (uuid)                                                                                                                               | yes      |                     |
-| `actor_name`                  | string \| null                                                                                                                              | yes      |                     |
-| `created_at`                  | string (date-time)                                                                                                                          | yes      |                     |
-| `approval_status`             | `not_required` \| `pending` \| `approved` \| `rejected`                                                                                     | yes      |                     |
-| `approval_reason`             | `propose_only` \| `older_than_previous_month` \| `period_locked` \| `hq_initiated` \| null                                                  | yes      |                     |
-| `approver_roles`              | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`[]                                            | yes      |                     |
-| `self_approval_allowed`       | boolean                                                                                                                                     | yes      |                     |
-| `approval`                    | object \| null                                                                                                                              | yes      |                     |
-| `approval.decision`           | `approved` \| `rejected`                                                                                                                    | yes      |                     |
-| `approval.approver_id`        | string (uuid)                                                                                                                               | yes      |                     |
-| `approval.approver_name`      | string \| null                                                                                                                              | yes      |                     |
-| `approval.decided_at`         | string (date-time)                                                                                                                          | yes      |                     |
-| `approval.self_approval`      | boolean                                                                                                                                     | yes      |                     |
-| `approval.note`               | string \| null                                                                                                                              | yes      |                     |
-| `period_state`                | `open` \| `locked`                                                                                                                          | yes      |                     |
-| `period_month`                | string \| null                                                                                                                              | yes      |                     |
-| `changed_after_reporting`     | boolean                                                                                                                                     | yes      |                     |
-| `application`                 | object \| null                                                                                                                              | yes      |                     |
-| `application.session_id`      | string (uuid)                                                                                                                               | yes      |                     |
-| `application.session_version` | integer                                                                                                                                     | yes      | ≥ -9007199254740991 |
-| `application.period_state`    | `open` \| `locked`                                                                                                                          | yes      |                     |
-| `application.applied_at`      | string (date-time)                                                                                                                          | yes      |                     |
-| `application.applied_by`      | string (uuid)                                                                                                                               | yes      |                     |
-| `reverses`                    | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `reversed_by`                 | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `undo_until`                  | string (date-time) \| null                                                                                                                  | yes      |                     |
+| Field                         | Type                                                                                                                         | Required | Constraints         |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
+| `correction_id`               | string (uuid)                                                                                                                | yes      |                     |
+| `center_id`                   | string (uuid)                                                                                                                | yes      |                     |
+| `type`                        | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| … (7 values)           | yes      |                     |
+| `student_id`                  | string (uuid) \| null                                                                                                        | yes      |                     |
+| `session_id`                  | string (uuid) \| null                                                                                                        | yes      |                     |
+| `business_date`               | string (date) \| null                                                                                                        | yes      |                     |
+| `target_ids`                  | string (uuid)[]                                                                                                              | yes      |                     |
+| `before`                      | object (map)                                                                                                                 | yes      |                     |
+| `after`                       | object (map)                                                                                                                 | yes      |                     |
+| `reason_code`                 | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values) | yes      |                     |
+| `note`                        | string \| null                                                                                                               | yes      |                     |
+| `source`                      | `staff` \| `paper`                                                                                                           | yes      |                     |
+| `source_ref`                  | string \| null                                                                                                               | yes      |                     |
+| `actor_id`                    | string (uuid)                                                                                                                | yes      |                     |
+| `actor_name`                  | string \| null                                                                                                               | yes      |                     |
+| `created_at`                  | string (date-time)                                                                                                           | yes      |                     |
+| `approval_status`             | `not_required` \| `pending` \| `approved` \| `rejected`                                                                      | yes      |                     |
+| `approval_reason`             | `propose_only` \| `older_than_previous_month` \| `period_locked` \| `hq_initiated` \| null                                   | yes      |                     |
+| `approver_roles`              | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`[]                             | yes      |                     |
+| `self_approval_allowed`       | boolean                                                                                                                      | yes      |                     |
+| `approval`                    | object \| null                                                                                                               | yes      |                     |
+| `approval.decision`           | `approved` \| `rejected`                                                                                                     | yes      |                     |
+| `approval.approver_id`        | string (uuid)                                                                                                                | yes      |                     |
+| `approval.approver_name`      | string \| null                                                                                                               | yes      |                     |
+| `approval.decided_at`         | string (date-time)                                                                                                           | yes      |                     |
+| `approval.self_approval`      | boolean                                                                                                                      | yes      |                     |
+| `approval.note`               | string \| null                                                                                                               | yes      |                     |
+| `period_state`                | `open` \| `locked`                                                                                                           | yes      |                     |
+| `period_month`                | string \| null                                                                                                               | yes      |                     |
+| `changed_after_reporting`     | boolean                                                                                                                      | yes      |                     |
+| `application`                 | object \| null                                                                                                               | yes      |                     |
+| `application.session_id`      | string (uuid)                                                                                                                | yes      |                     |
+| `application.session_version` | integer                                                                                                                      | yes      | ≥ -9007199254740991 |
+| `application.period_state`    | `open` \| `locked`                                                                                                           | yes      |                     |
+| `application.applied_at`      | string (date-time)                                                                                                           | yes      |                     |
+| `application.applied_by`      | string (uuid)                                                                                                                | yes      |                     |
+| `reverses`                    | string (uuid) \| null                                                                                                        | yes      |                     |
+| `reversed_by`                 | string (uuid) \| null                                                                                                        | yes      |                     |
+| `undo_until`                  | string (date-time) \| null                                                                                                   | yes      |                     |
 
 ### POST /api/v1/corrections/{id}/rejection
 
@@ -3731,47 +3734,47 @@ Reject a pending correction (nothing is applied).
 
 **Response 200 (application/json)**
 
-| Field                         | Type                                                                                                                                        | Required | Constraints         |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
-| `correction_id`               | string (uuid)                                                                                                                               | yes      |                     |
-| `center_id`                   | string (uuid)                                                                                                                               | yes      |                     |
-| `type`                        | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| `reopen`                              | yes      |                     |
-| `student_id`                  | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `session_id`                  | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `business_date`               | string (date) \| null                                                                                                                       | yes      |                     |
-| `target_ids`                  | string (uuid)[]                                                                                                                             | yes      |                     |
-| `before`                      | object (map)                                                                                                                                | yes      |                     |
-| `after`                       | object (map)                                                                                                                                | yes      |                     |
-| `reason_code`                 | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| `paper_fallback` \| `other` | yes      |                     |
-| `note`                        | string \| null                                                                                                                              | yes      |                     |
-| `source`                      | `staff` \| `paper`                                                                                                                          | yes      |                     |
-| `source_ref`                  | string \| null                                                                                                                              | yes      |                     |
-| `actor_id`                    | string (uuid)                                                                                                                               | yes      |                     |
-| `actor_name`                  | string \| null                                                                                                                              | yes      |                     |
-| `created_at`                  | string (date-time)                                                                                                                          | yes      |                     |
-| `approval_status`             | `not_required` \| `pending` \| `approved` \| `rejected`                                                                                     | yes      |                     |
-| `approval_reason`             | `propose_only` \| `older_than_previous_month` \| `period_locked` \| `hq_initiated` \| null                                                  | yes      |                     |
-| `approver_roles`              | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`[]                                            | yes      |                     |
-| `self_approval_allowed`       | boolean                                                                                                                                     | yes      |                     |
-| `approval`                    | object \| null                                                                                                                              | yes      |                     |
-| `approval.decision`           | `approved` \| `rejected`                                                                                                                    | yes      |                     |
-| `approval.approver_id`        | string (uuid)                                                                                                                               | yes      |                     |
-| `approval.approver_name`      | string \| null                                                                                                                              | yes      |                     |
-| `approval.decided_at`         | string (date-time)                                                                                                                          | yes      |                     |
-| `approval.self_approval`      | boolean                                                                                                                                     | yes      |                     |
-| `approval.note`               | string \| null                                                                                                                              | yes      |                     |
-| `period_state`                | `open` \| `locked`                                                                                                                          | yes      |                     |
-| `period_month`                | string \| null                                                                                                                              | yes      |                     |
-| `changed_after_reporting`     | boolean                                                                                                                                     | yes      |                     |
-| `application`                 | object \| null                                                                                                                              | yes      |                     |
-| `application.session_id`      | string (uuid)                                                                                                                               | yes      |                     |
-| `application.session_version` | integer                                                                                                                                     | yes      | ≥ -9007199254740991 |
-| `application.period_state`    | `open` \| `locked`                                                                                                                          | yes      |                     |
-| `application.applied_at`      | string (date-time)                                                                                                                          | yes      |                     |
-| `application.applied_by`      | string (uuid)                                                                                                                               | yes      |                     |
-| `reverses`                    | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `reversed_by`                 | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `undo_until`                  | string (date-time) \| null                                                                                                                  | yes      |                     |
+| Field                         | Type                                                                                                                         | Required | Constraints         |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
+| `correction_id`               | string (uuid)                                                                                                                | yes      |                     |
+| `center_id`                   | string (uuid)                                                                                                                | yes      |                     |
+| `type`                        | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| … (7 values)           | yes      |                     |
+| `student_id`                  | string (uuid) \| null                                                                                                        | yes      |                     |
+| `session_id`                  | string (uuid) \| null                                                                                                        | yes      |                     |
+| `business_date`               | string (date) \| null                                                                                                        | yes      |                     |
+| `target_ids`                  | string (uuid)[]                                                                                                              | yes      |                     |
+| `before`                      | object (map)                                                                                                                 | yes      |                     |
+| `after`                       | object (map)                                                                                                                 | yes      |                     |
+| `reason_code`                 | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values) | yes      |                     |
+| `note`                        | string \| null                                                                                                               | yes      |                     |
+| `source`                      | `staff` \| `paper`                                                                                                           | yes      |                     |
+| `source_ref`                  | string \| null                                                                                                               | yes      |                     |
+| `actor_id`                    | string (uuid)                                                                                                                | yes      |                     |
+| `actor_name`                  | string \| null                                                                                                               | yes      |                     |
+| `created_at`                  | string (date-time)                                                                                                           | yes      |                     |
+| `approval_status`             | `not_required` \| `pending` \| `approved` \| `rejected`                                                                      | yes      |                     |
+| `approval_reason`             | `propose_only` \| `older_than_previous_month` \| `period_locked` \| `hq_initiated` \| null                                   | yes      |                     |
+| `approver_roles`              | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`[]                             | yes      |                     |
+| `self_approval_allowed`       | boolean                                                                                                                      | yes      |                     |
+| `approval`                    | object \| null                                                                                                               | yes      |                     |
+| `approval.decision`           | `approved` \| `rejected`                                                                                                     | yes      |                     |
+| `approval.approver_id`        | string (uuid)                                                                                                                | yes      |                     |
+| `approval.approver_name`      | string \| null                                                                                                               | yes      |                     |
+| `approval.decided_at`         | string (date-time)                                                                                                           | yes      |                     |
+| `approval.self_approval`      | boolean                                                                                                                      | yes      |                     |
+| `approval.note`               | string \| null                                                                                                               | yes      |                     |
+| `period_state`                | `open` \| `locked`                                                                                                           | yes      |                     |
+| `period_month`                | string \| null                                                                                                               | yes      |                     |
+| `changed_after_reporting`     | boolean                                                                                                                      | yes      |                     |
+| `application`                 | object \| null                                                                                                               | yes      |                     |
+| `application.session_id`      | string (uuid)                                                                                                                | yes      |                     |
+| `application.session_version` | integer                                                                                                                      | yes      | ≥ -9007199254740991 |
+| `application.period_state`    | `open` \| `locked`                                                                                                           | yes      |                     |
+| `application.applied_at`      | string (date-time)                                                                                                           | yes      |                     |
+| `application.applied_by`      | string (uuid)                                                                                                                | yes      |                     |
+| `reverses`                    | string (uuid) \| null                                                                                                        | yes      |                     |
+| `reversed_by`                 | string (uuid) \| null                                                                                                        | yes      |                     |
+| `undo_until`                  | string (date-time) \| null                                                                                                   | yes      |                     |
 
 ### POST /api/v1/corrections/{id}/reversal
 
@@ -3785,56 +3788,56 @@ Reverse an applied correction with a new, linked correction (BR-ATT-025).
 
 **Request body (application/json)**
 
-| Field         | Type                                                                                                                                        | Required | Constraints                   |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
-| `reason_code` | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| `paper_fallback` \| `other` | yes      |                               |
-| `note`        | string                                                                                                                                      |          | min length 10, max length 200 |
-| `confirmed`   | boolean                                                                                                                                     |          |                               |
-| `version`     | integer                                                                                                                                     | yes      | ≥ 1                           |
+| Field         | Type                                                                                                                         | Required | Constraints                   |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
+| `reason_code` | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values) | yes      |                               |
+| `note`        | string                                                                                                                       |          | min length 10, max length 200 |
+| `confirmed`   | boolean                                                                                                                      |          |                               |
+| `version`     | integer                                                                                                                      | yes      | ≥ 1                           |
 
 **Response 201 (application/json)**
 
-| Field                         | Type                                                                                                                                        | Required | Constraints         |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
-| `correction_id`               | string (uuid)                                                                                                                               | yes      |                     |
-| `center_id`                   | string (uuid)                                                                                                                               | yes      |                     |
-| `type`                        | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| `reopen`                              | yes      |                     |
-| `student_id`                  | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `session_id`                  | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `business_date`               | string (date) \| null                                                                                                                       | yes      |                     |
-| `target_ids`                  | string (uuid)[]                                                                                                                             | yes      |                     |
-| `before`                      | object (map)                                                                                                                                | yes      |                     |
-| `after`                       | object (map)                                                                                                                                | yes      |                     |
-| `reason_code`                 | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| `paper_fallback` \| `other` | yes      |                     |
-| `note`                        | string \| null                                                                                                                              | yes      |                     |
-| `source`                      | `staff` \| `paper`                                                                                                                          | yes      |                     |
-| `source_ref`                  | string \| null                                                                                                                              | yes      |                     |
-| `actor_id`                    | string (uuid)                                                                                                                               | yes      |                     |
-| `actor_name`                  | string \| null                                                                                                                              | yes      |                     |
-| `created_at`                  | string (date-time)                                                                                                                          | yes      |                     |
-| `approval_status`             | `not_required` \| `pending` \| `approved` \| `rejected`                                                                                     | yes      |                     |
-| `approval_reason`             | `propose_only` \| `older_than_previous_month` \| `period_locked` \| `hq_initiated` \| null                                                  | yes      |                     |
-| `approver_roles`              | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`[]                                            | yes      |                     |
-| `self_approval_allowed`       | boolean                                                                                                                                     | yes      |                     |
-| `approval`                    | object \| null                                                                                                                              | yes      |                     |
-| `approval.decision`           | `approved` \| `rejected`                                                                                                                    | yes      |                     |
-| `approval.approver_id`        | string (uuid)                                                                                                                               | yes      |                     |
-| `approval.approver_name`      | string \| null                                                                                                                              | yes      |                     |
-| `approval.decided_at`         | string (date-time)                                                                                                                          | yes      |                     |
-| `approval.self_approval`      | boolean                                                                                                                                     | yes      |                     |
-| `approval.note`               | string \| null                                                                                                                              | yes      |                     |
-| `period_state`                | `open` \| `locked`                                                                                                                          | yes      |                     |
-| `period_month`                | string \| null                                                                                                                              | yes      |                     |
-| `changed_after_reporting`     | boolean                                                                                                                                     | yes      |                     |
-| `application`                 | object \| null                                                                                                                              | yes      |                     |
-| `application.session_id`      | string (uuid)                                                                                                                               | yes      |                     |
-| `application.session_version` | integer                                                                                                                                     | yes      | ≥ -9007199254740991 |
-| `application.period_state`    | `open` \| `locked`                                                                                                                          | yes      |                     |
-| `application.applied_at`      | string (date-time)                                                                                                                          | yes      |                     |
-| `application.applied_by`      | string (uuid)                                                                                                                               | yes      |                     |
-| `reverses`                    | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `reversed_by`                 | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `undo_until`                  | string (date-time) \| null                                                                                                                  | yes      |                     |
+| Field                         | Type                                                                                                                         | Required | Constraints         |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
+| `correction_id`               | string (uuid)                                                                                                                | yes      |                     |
+| `center_id`                   | string (uuid)                                                                                                                | yes      |                     |
+| `type`                        | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| … (7 values)           | yes      |                     |
+| `student_id`                  | string (uuid) \| null                                                                                                        | yes      |                     |
+| `session_id`                  | string (uuid) \| null                                                                                                        | yes      |                     |
+| `business_date`               | string (date) \| null                                                                                                        | yes      |                     |
+| `target_ids`                  | string (uuid)[]                                                                                                              | yes      |                     |
+| `before`                      | object (map)                                                                                                                 | yes      |                     |
+| `after`                       | object (map)                                                                                                                 | yes      |                     |
+| `reason_code`                 | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values) | yes      |                     |
+| `note`                        | string \| null                                                                                                               | yes      |                     |
+| `source`                      | `staff` \| `paper`                                                                                                           | yes      |                     |
+| `source_ref`                  | string \| null                                                                                                               | yes      |                     |
+| `actor_id`                    | string (uuid)                                                                                                                | yes      |                     |
+| `actor_name`                  | string \| null                                                                                                               | yes      |                     |
+| `created_at`                  | string (date-time)                                                                                                           | yes      |                     |
+| `approval_status`             | `not_required` \| `pending` \| `approved` \| `rejected`                                                                      | yes      |                     |
+| `approval_reason`             | `propose_only` \| `older_than_previous_month` \| `period_locked` \| `hq_initiated` \| null                                   | yes      |                     |
+| `approver_roles`              | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`[]                             | yes      |                     |
+| `self_approval_allowed`       | boolean                                                                                                                      | yes      |                     |
+| `approval`                    | object \| null                                                                                                               | yes      |                     |
+| `approval.decision`           | `approved` \| `rejected`                                                                                                     | yes      |                     |
+| `approval.approver_id`        | string (uuid)                                                                                                                | yes      |                     |
+| `approval.approver_name`      | string \| null                                                                                                               | yes      |                     |
+| `approval.decided_at`         | string (date-time)                                                                                                           | yes      |                     |
+| `approval.self_approval`      | boolean                                                                                                                      | yes      |                     |
+| `approval.note`               | string \| null                                                                                                               | yes      |                     |
+| `period_state`                | `open` \| `locked`                                                                                                           | yes      |                     |
+| `period_month`                | string \| null                                                                                                               | yes      |                     |
+| `changed_after_reporting`     | boolean                                                                                                                      | yes      |                     |
+| `application`                 | object \| null                                                                                                               | yes      |                     |
+| `application.session_id`      | string (uuid)                                                                                                                | yes      |                     |
+| `application.session_version` | integer                                                                                                                      | yes      | ≥ -9007199254740991 |
+| `application.period_state`    | `open` \| `locked`                                                                                                           | yes      |                     |
+| `application.applied_at`      | string (date-time)                                                                                                           | yes      |                     |
+| `application.applied_by`      | string (uuid)                                                                                                                | yes      |                     |
+| `reverses`                    | string (uuid) \| null                                                                                                        | yes      |                     |
+| `reversed_by`                 | string (uuid) \| null                                                                                                        | yes      |                     |
+| `undo_until`                  | string (date-time) \| null                                                                                                   | yes      |                     |
 
 ### POST /api/v1/corrections/{id}/undo
 
@@ -3852,47 +3855,47 @@ Type: object
 
 **Response 201 (application/json)**
 
-| Field                         | Type                                                                                                                                        | Required | Constraints         |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
-| `correction_id`               | string (uuid)                                                                                                                               | yes      |                     |
-| `center_id`                   | string (uuid)                                                                                                                               | yes      |                     |
-| `type`                        | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| `reopen`                              | yes      |                     |
-| `student_id`                  | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `session_id`                  | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `business_date`               | string (date) \| null                                                                                                                       | yes      |                     |
-| `target_ids`                  | string (uuid)[]                                                                                                                             | yes      |                     |
-| `before`                      | object (map)                                                                                                                                | yes      |                     |
-| `after`                       | object (map)                                                                                                                                | yes      |                     |
-| `reason_code`                 | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| `paper_fallback` \| `other` | yes      |                     |
-| `note`                        | string \| null                                                                                                                              | yes      |                     |
-| `source`                      | `staff` \| `paper`                                                                                                                          | yes      |                     |
-| `source_ref`                  | string \| null                                                                                                                              | yes      |                     |
-| `actor_id`                    | string (uuid)                                                                                                                               | yes      |                     |
-| `actor_name`                  | string \| null                                                                                                                              | yes      |                     |
-| `created_at`                  | string (date-time)                                                                                                                          | yes      |                     |
-| `approval_status`             | `not_required` \| `pending` \| `approved` \| `rejected`                                                                                     | yes      |                     |
-| `approval_reason`             | `propose_only` \| `older_than_previous_month` \| `period_locked` \| `hq_initiated` \| null                                                  | yes      |                     |
-| `approver_roles`              | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`[]                                            | yes      |                     |
-| `self_approval_allowed`       | boolean                                                                                                                                     | yes      |                     |
-| `approval`                    | object \| null                                                                                                                              | yes      |                     |
-| `approval.decision`           | `approved` \| `rejected`                                                                                                                    | yes      |                     |
-| `approval.approver_id`        | string (uuid)                                                                                                                               | yes      |                     |
-| `approval.approver_name`      | string \| null                                                                                                                              | yes      |                     |
-| `approval.decided_at`         | string (date-time)                                                                                                                          | yes      |                     |
-| `approval.self_approval`      | boolean                                                                                                                                     | yes      |                     |
-| `approval.note`               | string \| null                                                                                                                              | yes      |                     |
-| `period_state`                | `open` \| `locked`                                                                                                                          | yes      |                     |
-| `period_month`                | string \| null                                                                                                                              | yes      |                     |
-| `changed_after_reporting`     | boolean                                                                                                                                     | yes      |                     |
-| `application`                 | object \| null                                                                                                                              | yes      |                     |
-| `application.session_id`      | string (uuid)                                                                                                                               | yes      |                     |
-| `application.session_version` | integer                                                                                                                                     | yes      | ≥ -9007199254740991 |
-| `application.period_state`    | `open` \| `locked`                                                                                                                          | yes      |                     |
-| `application.applied_at`      | string (date-time)                                                                                                                          | yes      |                     |
-| `application.applied_by`      | string (uuid)                                                                                                                               | yes      |                     |
-| `reverses`                    | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `reversed_by`                 | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `undo_until`                  | string (date-time) \| null                                                                                                                  | yes      |                     |
+| Field                         | Type                                                                                                                         | Required | Constraints         |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
+| `correction_id`               | string (uuid)                                                                                                                | yes      |                     |
+| `center_id`                   | string (uuid)                                                                                                                | yes      |                     |
+| `type`                        | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| … (7 values)           | yes      |                     |
+| `student_id`                  | string (uuid) \| null                                                                                                        | yes      |                     |
+| `session_id`                  | string (uuid) \| null                                                                                                        | yes      |                     |
+| `business_date`               | string (date) \| null                                                                                                        | yes      |                     |
+| `target_ids`                  | string (uuid)[]                                                                                                              | yes      |                     |
+| `before`                      | object (map)                                                                                                                 | yes      |                     |
+| `after`                       | object (map)                                                                                                                 | yes      |                     |
+| `reason_code`                 | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values) | yes      |                     |
+| `note`                        | string \| null                                                                                                               | yes      |                     |
+| `source`                      | `staff` \| `paper`                                                                                                           | yes      |                     |
+| `source_ref`                  | string \| null                                                                                                               | yes      |                     |
+| `actor_id`                    | string (uuid)                                                                                                                | yes      |                     |
+| `actor_name`                  | string \| null                                                                                                               | yes      |                     |
+| `created_at`                  | string (date-time)                                                                                                           | yes      |                     |
+| `approval_status`             | `not_required` \| `pending` \| `approved` \| `rejected`                                                                      | yes      |                     |
+| `approval_reason`             | `propose_only` \| `older_than_previous_month` \| `period_locked` \| `hq_initiated` \| null                                   | yes      |                     |
+| `approver_roles`              | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`[]                             | yes      |                     |
+| `self_approval_allowed`       | boolean                                                                                                                      | yes      |                     |
+| `approval`                    | object \| null                                                                                                               | yes      |                     |
+| `approval.decision`           | `approved` \| `rejected`                                                                                                     | yes      |                     |
+| `approval.approver_id`        | string (uuid)                                                                                                                | yes      |                     |
+| `approval.approver_name`      | string \| null                                                                                                               | yes      |                     |
+| `approval.decided_at`         | string (date-time)                                                                                                           | yes      |                     |
+| `approval.self_approval`      | boolean                                                                                                                      | yes      |                     |
+| `approval.note`               | string \| null                                                                                                               | yes      |                     |
+| `period_state`                | `open` \| `locked`                                                                                                           | yes      |                     |
+| `period_month`                | string \| null                                                                                                               | yes      |                     |
+| `changed_after_reporting`     | boolean                                                                                                                      | yes      |                     |
+| `application`                 | object \| null                                                                                                               | yes      |                     |
+| `application.session_id`      | string (uuid)                                                                                                                | yes      |                     |
+| `application.session_version` | integer                                                                                                                      | yes      | ≥ -9007199254740991 |
+| `application.period_state`    | `open` \| `locked`                                                                                                           | yes      |                     |
+| `application.applied_at`      | string (date-time)                                                                                                           | yes      |                     |
+| `application.applied_by`      | string (uuid)                                                                                                                | yes      |                     |
+| `reverses`                    | string (uuid) \| null                                                                                                        | yes      |                     |
+| `reversed_by`                 | string (uuid) \| null                                                                                                        | yes      |                     |
+| `undo_until`                  | string (date-time) \| null                                                                                                   | yes      |                     |
 
 ### GET /api/v1/reporting-periods
 
@@ -4006,49 +4009,49 @@ Corrections applied to a locked month ("changed after reporting", FR-090).
 
 **Response 200 (application/json)**
 
-| Field                                 | Type                                                                                                                                        | Required | Constraints         |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
-| `items`                               | object[]                                                                                                                                    | yes      |                     |
-| `items[].correction_id`               | string (uuid)                                                                                                                               | yes      |                     |
-| `items[].center_id`                   | string (uuid)                                                                                                                               | yes      |                     |
-| `items[].type`                        | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| `reopen`                              | yes      |                     |
-| `items[].student_id`                  | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `items[].session_id`                  | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `items[].business_date`               | string (date) \| null                                                                                                                       | yes      |                     |
-| `items[].target_ids`                  | string (uuid)[]                                                                                                                             | yes      |                     |
-| `items[].before`                      | object (map)                                                                                                                                | yes      |                     |
-| `items[].after`                       | object (map)                                                                                                                                | yes      |                     |
-| `items[].reason_code`                 | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| `paper_fallback` \| `other` | yes      |                     |
-| `items[].note`                        | string \| null                                                                                                                              | yes      |                     |
-| `items[].source`                      | `staff` \| `paper`                                                                                                                          | yes      |                     |
-| `items[].source_ref`                  | string \| null                                                                                                                              | yes      |                     |
-| `items[].actor_id`                    | string (uuid)                                                                                                                               | yes      |                     |
-| `items[].actor_name`                  | string \| null                                                                                                                              | yes      |                     |
-| `items[].created_at`                  | string (date-time)                                                                                                                          | yes      |                     |
-| `items[].approval_status`             | `not_required` \| `pending` \| `approved` \| `rejected`                                                                                     | yes      |                     |
-| `items[].approval_reason`             | `propose_only` \| `older_than_previous_month` \| `period_locked` \| `hq_initiated` \| null                                                  | yes      |                     |
-| `items[].approver_roles`              | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`[]                                            | yes      |                     |
-| `items[].self_approval_allowed`       | boolean                                                                                                                                     | yes      |                     |
-| `items[].approval`                    | object \| null                                                                                                                              | yes      |                     |
-| `items[].approval.decision`           | `approved` \| `rejected`                                                                                                                    | yes      |                     |
-| `items[].approval.approver_id`        | string (uuid)                                                                                                                               | yes      |                     |
-| `items[].approval.approver_name`      | string \| null                                                                                                                              | yes      |                     |
-| `items[].approval.decided_at`         | string (date-time)                                                                                                                          | yes      |                     |
-| `items[].approval.self_approval`      | boolean                                                                                                                                     | yes      |                     |
-| `items[].approval.note`               | string \| null                                                                                                                              | yes      |                     |
-| `items[].period_state`                | `open` \| `locked`                                                                                                                          | yes      |                     |
-| `items[].period_month`                | string \| null                                                                                                                              | yes      |                     |
-| `items[].changed_after_reporting`     | boolean                                                                                                                                     | yes      |                     |
-| `items[].application`                 | object \| null                                                                                                                              | yes      |                     |
-| `items[].application.session_id`      | string (uuid)                                                                                                                               | yes      |                     |
-| `items[].application.session_version` | integer                                                                                                                                     | yes      | ≥ -9007199254740991 |
-| `items[].application.period_state`    | `open` \| `locked`                                                                                                                          | yes      |                     |
-| `items[].application.applied_at`      | string (date-time)                                                                                                                          | yes      |                     |
-| `items[].application.applied_by`      | string (uuid)                                                                                                                               | yes      |                     |
-| `items[].reverses`                    | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `items[].reversed_by`                 | string (uuid) \| null                                                                                                                       | yes      |                     |
-| `items[].undo_until`                  | string (date-time) \| null                                                                                                                  | yes      |                     |
-| `next_cursor`                         | string \| null                                                                                                                              | yes      |                     |
+| Field                                 | Type                                                                                                                         | Required | Constraints         |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
+| `items`                               | object[]                                                                                                                     | yes      |                     |
+| `items[].correction_id`               | string (uuid)                                                                                                                | yes      |                     |
+| `items[].center_id`                   | string (uuid)                                                                                                                | yes      |                     |
+| `items[].type`                        | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| … (7 values)           | yes      |                     |
+| `items[].student_id`                  | string (uuid) \| null                                                                                                        | yes      |                     |
+| `items[].session_id`                  | string (uuid) \| null                                                                                                        | yes      |                     |
+| `items[].business_date`               | string (date) \| null                                                                                                        | yes      |                     |
+| `items[].target_ids`                  | string (uuid)[]                                                                                                              | yes      |                     |
+| `items[].before`                      | object (map)                                                                                                                 | yes      |                     |
+| `items[].after`                       | object (map)                                                                                                                 | yes      |                     |
+| `items[].reason_code`                 | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values) | yes      |                     |
+| `items[].note`                        | string \| null                                                                                                               | yes      |                     |
+| `items[].source`                      | `staff` \| `paper`                                                                                                           | yes      |                     |
+| `items[].source_ref`                  | string \| null                                                                                                               | yes      |                     |
+| `items[].actor_id`                    | string (uuid)                                                                                                                | yes      |                     |
+| `items[].actor_name`                  | string \| null                                                                                                               | yes      |                     |
+| `items[].created_at`                  | string (date-time)                                                                                                           | yes      |                     |
+| `items[].approval_status`             | `not_required` \| `pending` \| `approved` \| `rejected`                                                                      | yes      |                     |
+| `items[].approval_reason`             | `propose_only` \| `older_than_previous_month` \| `period_locked` \| `hq_initiated` \| null                                   | yes      |                     |
+| `items[].approver_roles`              | `center_staff` \| `center_lead` \| `hq_viewer` \| `hq_admin` \| `technical_admin` \| `auditor`[]                             | yes      |                     |
+| `items[].self_approval_allowed`       | boolean                                                                                                                      | yes      |                     |
+| `items[].approval`                    | object \| null                                                                                                               | yes      |                     |
+| `items[].approval.decision`           | `approved` \| `rejected`                                                                                                     | yes      |                     |
+| `items[].approval.approver_id`        | string (uuid)                                                                                                                | yes      |                     |
+| `items[].approval.approver_name`      | string \| null                                                                                                               | yes      |                     |
+| `items[].approval.decided_at`         | string (date-time)                                                                                                           | yes      |                     |
+| `items[].approval.self_approval`      | boolean                                                                                                                      | yes      |                     |
+| `items[].approval.note`               | string \| null                                                                                                               | yes      |                     |
+| `items[].period_state`                | `open` \| `locked`                                                                                                           | yes      |                     |
+| `items[].period_month`                | string \| null                                                                                                               | yes      |                     |
+| `items[].changed_after_reporting`     | boolean                                                                                                                      | yes      |                     |
+| `items[].application`                 | object \| null                                                                                                               | yes      |                     |
+| `items[].application.session_id`      | string (uuid)                                                                                                                | yes      |                     |
+| `items[].application.session_version` | integer                                                                                                                      | yes      | ≥ -9007199254740991 |
+| `items[].application.period_state`    | `open` \| `locked`                                                                                                           | yes      |                     |
+| `items[].application.applied_at`      | string (date-time)                                                                                                           | yes      |                     |
+| `items[].application.applied_by`      | string (uuid)                                                                                                                | yes      |                     |
+| `items[].reverses`                    | string (uuid) \| null                                                                                                        | yes      |                     |
+| `items[].reversed_by`                 | string (uuid) \| null                                                                                                        | yes      |                     |
+| `items[].undo_until`                  | string (date-time) \| null                                                                                                   | yes      |                     |
+| `next_cursor`                         | string \| null                                                                                                               | yes      |                     |
 
 ### POST /api/v1/centers/{id}/paper-incidents
 
@@ -4161,40 +4164,40 @@ Each row is its own transaction: a refused row is reported and the others still 
 
 **Request body (application/json)**
 
-| Field                        | Type                                                                                                                                        | Required | Constraints                   |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
-| `rows`                       | object[]                                                                                                                                    | yes      | min items 1, max items 100    |
-| `rows[].row_ref`             | string                                                                                                                                      | yes      | min length 1, max length 20   |
-| `rows[].student_id`          | string (uuid)                                                                                                                               | yes      |                               |
-| `rows[].arrival_time`        | string (date-time)                                                                                                                          | yes      |                               |
-| `rows[].departure_time`      | string (date-time)                                                                                                                          |          |                               |
-| `rows[].decision`            | `keep` \| `correct`                                                                                                                         |          |                               |
-| `rows[].existing_session_id` | string (uuid)                                                                                                                               |          |                               |
-| `rows[].version`             | integer                                                                                                                                     |          | ≥ 1                           |
-| `dry_run`                    | boolean                                                                                                                                     |          |                               |
-| `reason_code`                | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| `paper_fallback` \| `other` |          | default `"paper_fallback"`    |
-| `note`                       | string                                                                                                                                      |          | min length 10, max length 200 |
+| Field                        | Type                                                                                                                         | Required | Constraints                   |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
+| `rows`                       | object[]                                                                                                                     | yes      | min items 1, max items 100    |
+| `rows[].row_ref`             | string                                                                                                                       | yes      | min length 1, max length 20   |
+| `rows[].student_id`          | string (uuid)                                                                                                                | yes      |                               |
+| `rows[].arrival_time`        | string (date-time)                                                                                                           | yes      |                               |
+| `rows[].departure_time`      | string (date-time)                                                                                                           |          |                               |
+| `rows[].decision`            | `keep` \| `correct`                                                                                                          |          |                               |
+| `rows[].existing_session_id` | string (uuid)                                                                                                                |          |                               |
+| `rows[].version`             | integer                                                                                                                      |          | ≥ 1                           |
+| `dry_run`                    | boolean                                                                                                                      |          |                               |
+| `reason_code`                | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values) |          | default `"paper_fallback"`    |
+| `note`                       | string                                                                                                                       |          | min length 10, max length 200 |
 
 **Response 200 (application/json)**
 
-| Field                                       | Type                                                                                                                              | Required | Constraints         |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
-| `incident_id`                               | string (uuid)                                                                                                                     | yes      |                     |
-| `dry_run`                                   | boolean                                                                                                                           | yes      |                     |
-| `results`                                   | object[]                                                                                                                          | yes      |                     |
-| `results[].row_ref`                         | string                                                                                                                            | yes      |                     |
-| `results[].outcome`                         | `would_create` \| `created` \| `needs_decision` \| `kept` \| `corrected` \| `pending_approval` \| `already_entered` \| `rejected` | yes      |                     |
-| `results[].correction_ids`                  | string (uuid)[]                                                                                                                   | yes      |                     |
-| `results[].session_id`                      | string (uuid) \| null                                                                                                             | yes      |                     |
-| `results[].existing_session`                | object \| null                                                                                                                    | yes      |                     |
-| `results[].existing_session.session_id`     | string (uuid)                                                                                                                     | yes      |                     |
-| `results[].existing_session.state`          | string                                                                                                                            | yes      |                     |
-| `results[].existing_session.arrival_time`   | string (date-time)                                                                                                                | yes      |                     |
-| `results[].existing_session.departure_time` | string (date-time) \| null                                                                                                        | yes      |                     |
-| `results[].existing_session.version`        | integer                                                                                                                           | yes      | ≥ -9007199254740991 |
-| `results[].errors`                          | object[]                                                                                                                          | yes      |                     |
-| `results[].errors[].code`                   | string                                                                                                                            | yes      |                     |
-| `results[].errors[].message`                | string                                                                                                                            | yes      |                     |
+| Field                                       | Type                                                                                                           | Required | Constraints         |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
+| `incident_id`                               | string (uuid)                                                                                                  | yes      |                     |
+| `dry_run`                                   | boolean                                                                                                        | yes      |                     |
+| `results`                                   | object[]                                                                                                       | yes      |                     |
+| `results[].row_ref`                         | string                                                                                                         | yes      |                     |
+| `results[].outcome`                         | `would_create` \| `created` \| `needs_decision` \| `kept` \| `corrected` \| `pending_approval` \| … (8 values) | yes      |                     |
+| `results[].correction_ids`                  | string (uuid)[]                                                                                                | yes      |                     |
+| `results[].session_id`                      | string (uuid) \| null                                                                                          | yes      |                     |
+| `results[].existing_session`                | object \| null                                                                                                 | yes      |                     |
+| `results[].existing_session.session_id`     | string (uuid)                                                                                                  | yes      |                     |
+| `results[].existing_session.state`          | string                                                                                                         | yes      |                     |
+| `results[].existing_session.arrival_time`   | string (date-time)                                                                                             | yes      |                     |
+| `results[].existing_session.departure_time` | string (date-time) \| null                                                                                     | yes      |                     |
+| `results[].existing_session.version`        | integer                                                                                                        | yes      | ≥ -9007199254740991 |
+| `results[].errors`                          | object[]                                                                                                       | yes      |                     |
+| `results[].errors[].code`                   | string                                                                                                         | yes      |                     |
+| `results[].errors[].message`                | string                                                                                                         | yes      |                     |
 
 ### POST /api/v1/paper-incidents/{id}/closure
 
@@ -4240,57 +4243,57 @@ Sessions of one center (or every center in scope) between `from` and `to` (inclu
 
 **Parameters**
 
-| Name         | In    | Type                                                                                                                                                                                                 | Required | Constraints                  |
-| ------------ | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------- |
-| `center_id`  | query | string (uuid)                                                                                                                                                                                        |          |                              |
-| `student_id` | query | string (uuid)                                                                                                                                                                                        |          |                              |
-| `q`          | query | string                                                                                                                                                                                               |          | min length 1, max length 64  |
-| `from`       | query | string (date)                                                                                                                                                                                        |          |                              |
-| `to`         | query | string (date)                                                                                                                                                                                        |          |                              |
-| `state`      | query | `open` \| `closed` \| `incomplete` \| `voided`                                                                                                                                                       |          |                              |
-| `source`     | query | `scanned` \| `manual` \| `corrected` \| `synced_late`                                                                                                                                                |          |                              |
-| `flag`       | query | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| `second_visit` \| `clock_offset` \| `invalid_times` \| `long_stay` \| … (14 values) |          |                              |
-| `program_id` | query | string (uuid)                                                                                                                                                                                        |          |                              |
-| `limit`      | query | integer                                                                                                                                                                                              |          | ≥ 1, ≤ 200, default `50`     |
-| `cursor`     | query | string                                                                                                                                                                                               |          | min length 1, max length 512 |
+| Name         | In    | Type                                                                                                                           | Required | Constraints                  |
+| ------------ | ----- | ------------------------------------------------------------------------------------------------------------------------------ | -------- | ---------------------------- |
+| `center_id`  | query | string (uuid)                                                                                                                  |          |                              |
+| `student_id` | query | string (uuid)                                                                                                                  |          |                              |
+| `q`          | query | string                                                                                                                         |          | min length 1, max length 64  |
+| `from`       | query | string (date)                                                                                                                  |          |                              |
+| `to`         | query | string (date)                                                                                                                  |          |                              |
+| `state`      | query | `open` \| `closed` \| `incomplete` \| `voided`                                                                                 |          |                              |
+| `source`     | query | `scanned` \| `manual` \| `corrected` \| `synced_late`                                                                          |          |                              |
+| `flag`       | query | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values) |          |                              |
+| `program_id` | query | string (uuid)                                                                                                                  |          |                              |
+| `limit`      | query | integer                                                                                                                        |          | ≥ 1, ≤ 200, default `50`     |
+| `cursor`     | query | string                                                                                                                         |          | min length 1, max length 512 |
 
 **Response 200 (application/json)**
 
-| Field                        | Type                                                                                                                                                                                                   | Required | Constraints |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ----------- |
-| `from`                       | string (date)                                                                                                                                                                                          | yes      |             |
-| `to`                         | string (date)                                                                                                                                                                                          | yes      |             |
-| `items`                      | object[]                                                                                                                                                                                               | yes      |             |
-| `items[].session_id`         | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].student_id`         | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].center_id`          | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].business_date`      | string (date)                                                                                                                                                                                          | yes      |             |
-| `items[].display_name`       | string                                                                                                                                                                                                 | yes      |             |
-| `items[].short_display_name` | string                                                                                                                                                                                                 | yes      |             |
-| `items[].arrival`            | object                                                                                                                                                                                                 | yes      |             |
-| `items[].arrival.event_id`   | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].arrival.time`       | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].arrival.source`     | `scan` \| `staff` \| `paper` \| `system`                                                                                                                                                               | yes      |             |
-| `items[].departure`          | object \| null                                                                                                                                                                                         | yes      |             |
-| `items[].departure.event_id` | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].departure.time`     | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].departure.source`   | `scan` \| `staff` \| `paper` \| `system`                                                                                                                                                               | yes      |             |
-| `items[].state`              | `open` \| `closed` \| `incomplete` \| `voided`                                                                                                                                                         | yes      |             |
-| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| `second_visit` \| `clock_offset` \| `invalid_times` \| `long_stay` \| … (14 values)[] | yes      |             |
-| `items[].duration_minutes`   | integer \| null                                                                                                                                                                                        | yes      |             |
-| `items[].so_far_min`         | integer \| null                                                                                                                                                                                        | yes      |             |
-| `items[].departure_unknown`  | boolean                                                                                                                                                                                                | yes      |             |
-| `items[].presence_uncertain` | boolean                                                                                                                                                                                                | yes      |             |
-| `items[].gaps`               | object[]                                                                                                                                                                                               | yes      |             |
-| `items[].gaps[].from`        | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].gaps[].to`          | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].version`            | integer                                                                                                                                                                                                | yes      | ≥ 1         |
-| `items[].updated_at`         | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].student_number`     | string \| null                                                                                                                                                                                         | yes      |             |
-| `items[].source_mark`        | `scanned` \| `manual` \| `corrected` \| `synced_late`                                                                                                                                                  | yes      |             |
-| `items[].correction_count`   | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `items[].duration_seconds`   | integer \| null                                                                                                                                                                                        | yes      |             |
-| `next_cursor`                | string \| null                                                                                                                                                                                         | yes      |             |
+| Field                        | Type                                                                                                                             | Required | Constraints |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `from`                       | string (date)                                                                                                                    | yes      |             |
+| `to`                         | string (date)                                                                                                                    | yes      |             |
+| `items`                      | object[]                                                                                                                         | yes      |             |
+| `items[].session_id`         | string (uuid)                                                                                                                    | yes      |             |
+| `items[].student_id`         | string (uuid)                                                                                                                    | yes      |             |
+| `items[].center_id`          | string (uuid)                                                                                                                    | yes      |             |
+| `items[].business_date`      | string (date)                                                                                                                    | yes      |             |
+| `items[].display_name`       | string                                                                                                                           | yes      |             |
+| `items[].short_display_name` | string                                                                                                                           | yes      |             |
+| `items[].arrival`            | object                                                                                                                           | yes      |             |
+| `items[].arrival.event_id`   | string (uuid)                                                                                                                    | yes      |             |
+| `items[].arrival.time`       | string (date-time)                                                                                                               | yes      |             |
+| `items[].arrival.source`     | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
+| `items[].departure`          | object \| null                                                                                                                   | yes      |             |
+| `items[].departure.event_id` | string (uuid)                                                                                                                    | yes      |             |
+| `items[].departure.time`     | string (date-time)                                                                                                               | yes      |             |
+| `items[].departure.source`   | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
+| `items[].state`              | `open` \| `closed` \| `incomplete` \| `voided`                                                                                   | yes      |             |
+| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values)[] | yes      |             |
+| `items[].duration_minutes`   | integer \| null                                                                                                                  | yes      |             |
+| `items[].so_far_min`         | integer \| null                                                                                                                  | yes      |             |
+| `items[].departure_unknown`  | boolean                                                                                                                          | yes      |             |
+| `items[].presence_uncertain` | boolean                                                                                                                          | yes      |             |
+| `items[].gaps`               | object[]                                                                                                                         | yes      |             |
+| `items[].gaps[].from`        | string (date-time)                                                                                                               | yes      |             |
+| `items[].gaps[].to`          | string (date-time)                                                                                                               | yes      |             |
+| `items[].version`            | integer                                                                                                                          | yes      | ≥ 1         |
+| `items[].updated_at`         | string (date-time)                                                                                                               | yes      |             |
+| `items[].student_number`     | string \| null                                                                                                                   | yes      |             |
+| `items[].source_mark`        | `scanned` \| `manual` \| `corrected` \| `synced_late`                                                                            | yes      |             |
+| `items[].correction_count`   | integer                                                                                                                          | yes      | ≥ 0         |
+| `items[].duration_seconds`   | integer \| null                                                                                                                  | yes      |             |
+| `next_cursor`                | string \| null                                                                                                                   | yes      |             |
 
 ### GET /api/v1/history/sessions/{id}
 
@@ -4304,105 +4307,105 @@ Session detail with its original scans and events beside every correction.
 
 **Response 200 (application/json)**
 
-| Field                                   | Type                                                                                                                                                                                                   | Required | Constraints |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ----------- |
-| `session`                               | object                                                                                                                                                                                                 | yes      |             |
-| `session.session_id`                    | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `session.student_id`                    | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `session.center_id`                     | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `session.business_date`                 | string (date)                                                                                                                                                                                          | yes      |             |
-| `session.display_name`                  | string                                                                                                                                                                                                 | yes      |             |
-| `session.short_display_name`            | string                                                                                                                                                                                                 | yes      |             |
-| `session.arrival`                       | object                                                                                                                                                                                                 | yes      |             |
-| `session.arrival.event_id`              | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `session.arrival.time`                  | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `session.arrival.source`                | `scan` \| `staff` \| `paper` \| `system`                                                                                                                                                               | yes      |             |
-| `session.departure`                     | object \| null                                                                                                                                                                                         | yes      |             |
-| `session.departure.event_id`            | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `session.departure.time`                | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `session.departure.source`              | `scan` \| `staff` \| `paper` \| `system`                                                                                                                                                               | yes      |             |
-| `session.state`                         | `open` \| `closed` \| `incomplete` \| `voided`                                                                                                                                                         | yes      |             |
-| `session.flags`                         | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| `second_visit` \| `clock_offset` \| `invalid_times` \| `long_stay` \| … (14 values)[] | yes      |             |
-| `session.duration_minutes`              | integer \| null                                                                                                                                                                                        | yes      |             |
-| `session.so_far_min`                    | integer \| null                                                                                                                                                                                        | yes      |             |
-| `session.departure_unknown`             | boolean                                                                                                                                                                                                | yes      |             |
-| `session.presence_uncertain`            | boolean                                                                                                                                                                                                | yes      |             |
-| `session.gaps`                          | object[]                                                                                                                                                                                               | yes      |             |
-| `session.gaps[].from`                   | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `session.gaps[].to`                     | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `session.version`                       | integer                                                                                                                                                                                                | yes      | ≥ 1         |
-| `session.updated_at`                    | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `session.student_number`                | string \| null                                                                                                                                                                                         | yes      |             |
-| `session.source_mark`                   | `scanned` \| `manual` \| `corrected` \| `synced_late`                                                                                                                                                  | yes      |             |
-| `session.correction_count`              | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `session.duration_seconds`              | integer \| null                                                                                                                                                                                        | yes      |             |
-| `events`                                | object[]                                                                                                                                                                                               | yes      |             |
-| `events[].attendance_event_id`          | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `events[].type`                         | `arrival` \| `departure`                                                                                                                                                                               | yes      |             |
-| `events[].effective_time`               | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `events[].business_date`                | string (date)                                                                                                                                                                                          | yes      |             |
-| `events[].recorded_at`                  | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `events[].source`                       | `scan` \| `staff` \| `paper` \| `system`                                                                                                                                                               | yes      |             |
-| `events[].source_ref`                   | string \| null                                                                                                                                                                                         | yes      |             |
-| `events[].status`                       | `effective` \| `voided` \| `superseded`                                                                                                                                                                | yes      |             |
-| `events[].status_changed_at`            | string (date-time) \| null                                                                                                                                                                             | yes      |             |
-| `events[].scan_id`                      | string (uuid) \| null                                                                                                                                                                                  | yes      |             |
-| `events[].correction_id`                | string (uuid) \| null                                                                                                                                                                                  | yes      |             |
-| `events[].status_correction_id`         | string (uuid) \| null                                                                                                                                                                                  | yes      |             |
-| `events[].supersedes`                   | string (uuid) \| null                                                                                                                                                                                  | yes      |             |
-| `events[].created_by`                   | object \| null                                                                                                                                                                                         | yes      |             |
-| `events[].created_by.user_id`           | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `events[].created_by.display_name`      | string                                                                                                                                                                                                 | yes      |             |
-| `events[].flags`                        | string[]                                                                                                                                                                                               | yes      |             |
-| `scans`                                 | object[]                                                                                                                                                                                               | yes      |             |
-| `scans[].scan_id`                       | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `scans[].device_id`                     | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `scans[].device_label`                  | string \| null                                                                                                                                                                                         | yes      |             |
-| `scans[].occurred_at`                   | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `scans[].received_at`                   | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `scans[].recorded_at`                   | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `scans[].sequence`                      | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `scans[].outcome`                       | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| `other_center` \| `checked_out_today` \| `suppressed` \| `error`                                               | yes      |             |
-| `scans[].reason`                        | string \| null                                                                                                                                                                                         | yes      |             |
-| `scans[].value_masked`                  | string                                                                                                                                                                                                 | yes      |             |
-| `scans[].offline`                       | boolean                                                                                                                                                                                                | yes      |             |
-| `scans[].flags`                         | string[]                                                                                                                                                                                               | yes      |             |
-| `scans[].reinterpreted_as`              | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| `other_center` \| `checked_out_today` \| `suppressed` \| `error` \| null                                       | yes      |             |
-| `corrections`                           | object[]                                                                                                                                                                                               | yes      |             |
-| `corrections[].correction_id`           | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `corrections[].center_id`               | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `corrections[].created_at`              | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `corrections[].type`                    | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| `reopen`                                                                                         | yes      |             |
-| `corrections[].student_id`              | string (uuid) \| null                                                                                                                                                                                  | yes      |             |
-| `corrections[].student_display_name`    | string \| null                                                                                                                                                                                         | yes      |             |
-| `corrections[].session_id`              | string (uuid) \| null                                                                                                                                                                                  | yes      |             |
-| `corrections[].business_date`           | string (date) \| null                                                                                                                                                                                  | yes      |             |
-| `corrections[].before`                  | object (map)                                                                                                                                                                                           | yes      |             |
-| `corrections[].after`                   | object (map)                                                                                                                                                                                           | yes      |             |
-| `corrections[].reason_code`             | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| `paper_fallback` \| `other`                                                            | yes      |             |
-| `corrections[].note`                    | string \| null                                                                                                                                                                                         | yes      |             |
-| `corrections[].source`                  | `staff` \| `paper`                                                                                                                                                                                     | yes      |             |
-| `corrections[].source_ref`              | string \| null                                                                                                                                                                                         | yes      |             |
-| `corrections[].actor`                   | object \| null                                                                                                                                                                                         | yes      |             |
-| `corrections[].actor.user_id`           | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `corrections[].actor.display_name`      | string                                                                                                                                                                                                 | yes      |             |
-| `corrections[].approval_status`         | `not_required` \| `pending` \| `approved` \| `rejected`                                                                                                                                                | yes      |             |
-| `corrections[].approver`                | object \| null                                                                                                                                                                                         | yes      |             |
-| `corrections[].approver.user_id`        | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `corrections[].approver.display_name`   | string                                                                                                                                                                                                 | yes      |             |
-| `corrections[].decided_at`              | string (date-time) \| null                                                                                                                                                                             | yes      |             |
-| `corrections[].self_approval`           | boolean                                                                                                                                                                                                | yes      |             |
-| `corrections[].period_state`            | `open` \| `locked`                                                                                                                                                                                     | yes      |             |
-| `corrections[].period_month`            | string \| null                                                                                                                                                                                         | yes      |             |
-| `corrections[].applied_at`              | string (date-time) \| null                                                                                                                                                                             | yes      |             |
-| `corrections[].reverses`                | string (uuid) \| null                                                                                                                                                                                  | yes      |             |
-| `reinterpretations`                     | object[]                                                                                                                                                                                               | yes      |             |
-| `reinterpretations[].scan_id`           | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `reinterpretations[].previous_outcome`  | string                                                                                                                                                                                                 | yes      |             |
-| `reinterpretations[].new_outcome`       | string                                                                                                                                                                                                 | yes      |             |
-| `reinterpretations[].previous_event_id` | string (uuid) \| null                                                                                                                                                                                  | yes      |             |
-| `reinterpretations[].new_event_id`      | string (uuid) \| null                                                                                                                                                                                  | yes      |             |
-| `reinterpretations[].created_at`        | string (date-time)                                                                                                                                                                                     | yes      |             |
+| Field                                   | Type                                                                                                                             | Required | Constraints |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `session`                               | object                                                                                                                           | yes      |             |
+| `session.session_id`                    | string (uuid)                                                                                                                    | yes      |             |
+| `session.student_id`                    | string (uuid)                                                                                                                    | yes      |             |
+| `session.center_id`                     | string (uuid)                                                                                                                    | yes      |             |
+| `session.business_date`                 | string (date)                                                                                                                    | yes      |             |
+| `session.display_name`                  | string                                                                                                                           | yes      |             |
+| `session.short_display_name`            | string                                                                                                                           | yes      |             |
+| `session.arrival`                       | object                                                                                                                           | yes      |             |
+| `session.arrival.event_id`              | string (uuid)                                                                                                                    | yes      |             |
+| `session.arrival.time`                  | string (date-time)                                                                                                               | yes      |             |
+| `session.arrival.source`                | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
+| `session.departure`                     | object \| null                                                                                                                   | yes      |             |
+| `session.departure.event_id`            | string (uuid)                                                                                                                    | yes      |             |
+| `session.departure.time`                | string (date-time)                                                                                                               | yes      |             |
+| `session.departure.source`              | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
+| `session.state`                         | `open` \| `closed` \| `incomplete` \| `voided`                                                                                   | yes      |             |
+| `session.flags`                         | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values)[] | yes      |             |
+| `session.duration_minutes`              | integer \| null                                                                                                                  | yes      |             |
+| `session.so_far_min`                    | integer \| null                                                                                                                  | yes      |             |
+| `session.departure_unknown`             | boolean                                                                                                                          | yes      |             |
+| `session.presence_uncertain`            | boolean                                                                                                                          | yes      |             |
+| `session.gaps`                          | object[]                                                                                                                         | yes      |             |
+| `session.gaps[].from`                   | string (date-time)                                                                                                               | yes      |             |
+| `session.gaps[].to`                     | string (date-time)                                                                                                               | yes      |             |
+| `session.version`                       | integer                                                                                                                          | yes      | ≥ 1         |
+| `session.updated_at`                    | string (date-time)                                                                                                               | yes      |             |
+| `session.student_number`                | string \| null                                                                                                                   | yes      |             |
+| `session.source_mark`                   | `scanned` \| `manual` \| `corrected` \| `synced_late`                                                                            | yes      |             |
+| `session.correction_count`              | integer                                                                                                                          | yes      | ≥ 0         |
+| `session.duration_seconds`              | integer \| null                                                                                                                  | yes      |             |
+| `events`                                | object[]                                                                                                                         | yes      |             |
+| `events[].attendance_event_id`          | string (uuid)                                                                                                                    | yes      |             |
+| `events[].type`                         | `arrival` \| `departure`                                                                                                         | yes      |             |
+| `events[].effective_time`               | string (date-time)                                                                                                               | yes      |             |
+| `events[].business_date`                | string (date)                                                                                                                    | yes      |             |
+| `events[].recorded_at`                  | string (date-time)                                                                                                               | yes      |             |
+| `events[].source`                       | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
+| `events[].source_ref`                   | string \| null                                                                                                                   | yes      |             |
+| `events[].status`                       | `effective` \| `voided` \| `superseded`                                                                                          | yes      |             |
+| `events[].status_changed_at`            | string (date-time) \| null                                                                                                       | yes      |             |
+| `events[].scan_id`                      | string (uuid) \| null                                                                                                            | yes      |             |
+| `events[].correction_id`                | string (uuid) \| null                                                                                                            | yes      |             |
+| `events[].status_correction_id`         | string (uuid) \| null                                                                                                            | yes      |             |
+| `events[].supersedes`                   | string (uuid) \| null                                                                                                            | yes      |             |
+| `events[].created_by`                   | object \| null                                                                                                                   | yes      |             |
+| `events[].created_by.user_id`           | string (uuid)                                                                                                                    | yes      |             |
+| `events[].created_by.display_name`      | string                                                                                                                           | yes      |             |
+| `events[].flags`                        | string[]                                                                                                                         | yes      |             |
+| `scans`                                 | object[]                                                                                                                         | yes      |             |
+| `scans[].scan_id`                       | string (uuid)                                                                                                                    | yes      |             |
+| `scans[].device_id`                     | string (uuid)                                                                                                                    | yes      |             |
+| `scans[].device_label`                  | string \| null                                                                                                                   | yes      |             |
+| `scans[].occurred_at`                   | string (date-time)                                                                                                               | yes      |             |
+| `scans[].received_at`                   | string (date-time)                                                                                                               | yes      |             |
+| `scans[].recorded_at`                   | string (date-time)                                                                                                               | yes      |             |
+| `scans[].sequence`                      | integer                                                                                                                          | yes      | ≥ 0         |
+| `scans[].outcome`                       | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values)                            | yes      |             |
+| `scans[].reason`                        | string \| null                                                                                                                   | yes      |             |
+| `scans[].value_masked`                  | string                                                                                                                           | yes      |             |
+| `scans[].offline`                       | boolean                                                                                                                          | yes      |             |
+| `scans[].flags`                         | string[]                                                                                                                         | yes      |             |
+| `scans[].reinterpreted_as`              | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values) \| null                    | yes      |             |
+| `corrections`                           | object[]                                                                                                                         | yes      |             |
+| `corrections[].correction_id`           | string (uuid)                                                                                                                    | yes      |             |
+| `corrections[].center_id`               | string (uuid)                                                                                                                    | yes      |             |
+| `corrections[].created_at`              | string (date-time)                                                                                                               | yes      |             |
+| `corrections[].type`                    | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| … (7 values)               | yes      |             |
+| `corrections[].student_id`              | string (uuid) \| null                                                                                                            | yes      |             |
+| `corrections[].student_display_name`    | string \| null                                                                                                                   | yes      |             |
+| `corrections[].session_id`              | string (uuid) \| null                                                                                                            | yes      |             |
+| `corrections[].business_date`           | string (date) \| null                                                                                                            | yes      |             |
+| `corrections[].before`                  | object (map)                                                                                                                     | yes      |             |
+| `corrections[].after`                   | object (map)                                                                                                                     | yes      |             |
+| `corrections[].reason_code`             | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values)     | yes      |             |
+| `corrections[].note`                    | string \| null                                                                                                                   | yes      |             |
+| `corrections[].source`                  | `staff` \| `paper`                                                                                                               | yes      |             |
+| `corrections[].source_ref`              | string \| null                                                                                                                   | yes      |             |
+| `corrections[].actor`                   | object \| null                                                                                                                   | yes      |             |
+| `corrections[].actor.user_id`           | string (uuid)                                                                                                                    | yes      |             |
+| `corrections[].actor.display_name`      | string                                                                                                                           | yes      |             |
+| `corrections[].approval_status`         | `not_required` \| `pending` \| `approved` \| `rejected`                                                                          | yes      |             |
+| `corrections[].approver`                | object \| null                                                                                                                   | yes      |             |
+| `corrections[].approver.user_id`        | string (uuid)                                                                                                                    | yes      |             |
+| `corrections[].approver.display_name`   | string                                                                                                                           | yes      |             |
+| `corrections[].decided_at`              | string (date-time) \| null                                                                                                       | yes      |             |
+| `corrections[].self_approval`           | boolean                                                                                                                          | yes      |             |
+| `corrections[].period_state`            | `open` \| `locked`                                                                                                               | yes      |             |
+| `corrections[].period_month`            | string \| null                                                                                                                   | yes      |             |
+| `corrections[].applied_at`              | string (date-time) \| null                                                                                                       | yes      |             |
+| `corrections[].reverses`                | string (uuid) \| null                                                                                                            | yes      |             |
+| `reinterpretations`                     | object[]                                                                                                                         | yes      |             |
+| `reinterpretations[].scan_id`           | string (uuid)                                                                                                                    | yes      |             |
+| `reinterpretations[].previous_outcome`  | string                                                                                                                           | yes      |             |
+| `reinterpretations[].new_outcome`       | string                                                                                                                           | yes      |             |
+| `reinterpretations[].previous_event_id` | string (uuid) \| null                                                                                                            | yes      |             |
+| `reinterpretations[].new_event_id`      | string (uuid) \| null                                                                                                            | yes      |             |
+| `reinterpretations[].created_at`        | string (date-time)                                                                                                               | yes      |             |
 
 ### GET /api/v1/history/corrections
 
@@ -4422,40 +4425,40 @@ Corrections tab of History: corrections made at a center in a period.
 
 **Response 200 (application/json)**
 
-| Field                           | Type                                                                                                                                        | Required | Constraints |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `center_id`                     | string (uuid)                                                                                                                               | yes      |             |
-| `from`                          | string (date)                                                                                                                               | yes      |             |
-| `to`                            | string (date)                                                                                                                               | yes      |             |
-| `items`                         | object[]                                                                                                                                    | yes      |             |
-| `items[].correction_id`         | string (uuid)                                                                                                                               | yes      |             |
-| `items[].center_id`             | string (uuid)                                                                                                                               | yes      |             |
-| `items[].created_at`            | string (date-time)                                                                                                                          | yes      |             |
-| `items[].type`                  | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| `reopen`                              | yes      |             |
-| `items[].student_id`            | string (uuid) \| null                                                                                                                       | yes      |             |
-| `items[].student_display_name`  | string \| null                                                                                                                              | yes      |             |
-| `items[].session_id`            | string (uuid) \| null                                                                                                                       | yes      |             |
-| `items[].business_date`         | string (date) \| null                                                                                                                       | yes      |             |
-| `items[].before`                | object (map)                                                                                                                                | yes      |             |
-| `items[].after`                 | object (map)                                                                                                                                | yes      |             |
-| `items[].reason_code`           | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| `paper_fallback` \| `other` | yes      |             |
-| `items[].note`                  | string \| null                                                                                                                              | yes      |             |
-| `items[].source`                | `staff` \| `paper`                                                                                                                          | yes      |             |
-| `items[].source_ref`            | string \| null                                                                                                                              | yes      |             |
-| `items[].actor`                 | object \| null                                                                                                                              | yes      |             |
-| `items[].actor.user_id`         | string (uuid)                                                                                                                               | yes      |             |
-| `items[].actor.display_name`    | string                                                                                                                                      | yes      |             |
-| `items[].approval_status`       | `not_required` \| `pending` \| `approved` \| `rejected`                                                                                     | yes      |             |
-| `items[].approver`              | object \| null                                                                                                                              | yes      |             |
-| `items[].approver.user_id`      | string (uuid)                                                                                                                               | yes      |             |
-| `items[].approver.display_name` | string                                                                                                                                      | yes      |             |
-| `items[].decided_at`            | string (date-time) \| null                                                                                                                  | yes      |             |
-| `items[].self_approval`         | boolean                                                                                                                                     | yes      |             |
-| `items[].period_state`          | `open` \| `locked`                                                                                                                          | yes      |             |
-| `items[].period_month`          | string \| null                                                                                                                              | yes      |             |
-| `items[].applied_at`            | string (date-time) \| null                                                                                                                  | yes      |             |
-| `items[].reverses`              | string (uuid) \| null                                                                                                                       | yes      |             |
-| `next_cursor`                   | string \| null                                                                                                                              | yes      |             |
+| Field                           | Type                                                                                                                         | Required | Constraints |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `center_id`                     | string (uuid)                                                                                                                | yes      |             |
+| `from`                          | string (date)                                                                                                                | yes      |             |
+| `to`                            | string (date)                                                                                                                | yes      |             |
+| `items`                         | object[]                                                                                                                     | yes      |             |
+| `items[].correction_id`         | string (uuid)                                                                                                                | yes      |             |
+| `items[].center_id`             | string (uuid)                                                                                                                | yes      |             |
+| `items[].created_at`            | string (date-time)                                                                                                           | yes      |             |
+| `items[].type`                  | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| … (7 values)           | yes      |             |
+| `items[].student_id`            | string (uuid) \| null                                                                                                        | yes      |             |
+| `items[].student_display_name`  | string \| null                                                                                                               | yes      |             |
+| `items[].session_id`            | string (uuid) \| null                                                                                                        | yes      |             |
+| `items[].business_date`         | string (date) \| null                                                                                                        | yes      |             |
+| `items[].before`                | object (map)                                                                                                                 | yes      |             |
+| `items[].after`                 | object (map)                                                                                                                 | yes      |             |
+| `items[].reason_code`           | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values) | yes      |             |
+| `items[].note`                  | string \| null                                                                                                               | yes      |             |
+| `items[].source`                | `staff` \| `paper`                                                                                                           | yes      |             |
+| `items[].source_ref`            | string \| null                                                                                                               | yes      |             |
+| `items[].actor`                 | object \| null                                                                                                               | yes      |             |
+| `items[].actor.user_id`         | string (uuid)                                                                                                                | yes      |             |
+| `items[].actor.display_name`    | string                                                                                                                       | yes      |             |
+| `items[].approval_status`       | `not_required` \| `pending` \| `approved` \| `rejected`                                                                      | yes      |             |
+| `items[].approver`              | object \| null                                                                                                               | yes      |             |
+| `items[].approver.user_id`      | string (uuid)                                                                                                                | yes      |             |
+| `items[].approver.display_name` | string                                                                                                                       | yes      |             |
+| `items[].decided_at`            | string (date-time) \| null                                                                                                   | yes      |             |
+| `items[].self_approval`         | boolean                                                                                                                      | yes      |             |
+| `items[].period_state`          | `open` \| `locked`                                                                                                           | yes      |             |
+| `items[].period_month`          | string \| null                                                                                                               | yes      |             |
+| `items[].applied_at`            | string (date-time) \| null                                                                                                   | yes      |             |
+| `items[].reverses`              | string (uuid) \| null                                                                                                        | yes      |             |
+| `next_cursor`                   | string \| null                                                                                                               | yes      |             |
 
 ### GET /api/v1/history/activity
 
@@ -4509,53 +4512,53 @@ R2 Daily Register: visits of a day with status and source; unique students apart
 
 **Response 200 (application/json)**
 
-| Field                        | Type                                                                                                                                                                                                   | Required | Constraints |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ----------- |
-| `center_id`                  | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `business_date`              | string (date)                                                                                                                                                                                          | yes      |             |
-| `generated_at`               | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `provisional`                | boolean                                                                                                                                                                                                | yes      |             |
-| `totals`                     | object                                                                                                                                                                                                 | yes      |             |
-| `totals.visits`              | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `totals.unique_students`     | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `totals.open`                | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `totals.closed`              | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `totals.incomplete`          | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `totals.voided`              | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `totals.unresolved`          | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `totals.total_minutes`       | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `totals.by_source`           | object (map)                                                                                                                                                                                           | yes      |             |
-| `items`                      | object[]                                                                                                                                                                                               | yes      |             |
-| `items[].session_id`         | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].student_id`         | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].center_id`          | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].business_date`      | string (date)                                                                                                                                                                                          | yes      |             |
-| `items[].display_name`       | string                                                                                                                                                                                                 | yes      |             |
-| `items[].short_display_name` | string                                                                                                                                                                                                 | yes      |             |
-| `items[].arrival`            | object                                                                                                                                                                                                 | yes      |             |
-| `items[].arrival.event_id`   | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].arrival.time`       | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].arrival.source`     | `scan` \| `staff` \| `paper` \| `system`                                                                                                                                                               | yes      |             |
-| `items[].departure`          | object \| null                                                                                                                                                                                         | yes      |             |
-| `items[].departure.event_id` | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].departure.time`     | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].departure.source`   | `scan` \| `staff` \| `paper` \| `system`                                                                                                                                                               | yes      |             |
-| `items[].state`              | `open` \| `closed` \| `incomplete` \| `voided`                                                                                                                                                         | yes      |             |
-| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| `second_visit` \| `clock_offset` \| `invalid_times` \| `long_stay` \| … (14 values)[] | yes      |             |
-| `items[].duration_minutes`   | integer \| null                                                                                                                                                                                        | yes      |             |
-| `items[].so_far_min`         | integer \| null                                                                                                                                                                                        | yes      |             |
-| `items[].departure_unknown`  | boolean                                                                                                                                                                                                | yes      |             |
-| `items[].presence_uncertain` | boolean                                                                                                                                                                                                | yes      |             |
-| `items[].gaps`               | object[]                                                                                                                                                                                               | yes      |             |
-| `items[].gaps[].from`        | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].gaps[].to`          | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].version`            | integer                                                                                                                                                                                                | yes      | ≥ 1         |
-| `items[].updated_at`         | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].student_number`     | string \| null                                                                                                                                                                                         | yes      |             |
-| `items[].source_mark`        | `scanned` \| `manual` \| `corrected` \| `synced_late`                                                                                                                                                  | yes      |             |
-| `items[].correction_count`   | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `items[].duration_seconds`   | integer \| null                                                                                                                                                                                        | yes      |             |
-| `next_cursor`                | string \| null                                                                                                                                                                                         | yes      |             |
+| Field                        | Type                                                                                                                             | Required | Constraints |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `center_id`                  | string (uuid)                                                                                                                    | yes      |             |
+| `business_date`              | string (date)                                                                                                                    | yes      |             |
+| `generated_at`               | string (date-time)                                                                                                               | yes      |             |
+| `provisional`                | boolean                                                                                                                          | yes      |             |
+| `totals`                     | object                                                                                                                           | yes      |             |
+| `totals.visits`              | integer                                                                                                                          | yes      | ≥ 0         |
+| `totals.unique_students`     | integer                                                                                                                          | yes      | ≥ 0         |
+| `totals.open`                | integer                                                                                                                          | yes      | ≥ 0         |
+| `totals.closed`              | integer                                                                                                                          | yes      | ≥ 0         |
+| `totals.incomplete`          | integer                                                                                                                          | yes      | ≥ 0         |
+| `totals.voided`              | integer                                                                                                                          | yes      | ≥ 0         |
+| `totals.unresolved`          | integer                                                                                                                          | yes      | ≥ 0         |
+| `totals.total_minutes`       | integer                                                                                                                          | yes      | ≥ 0         |
+| `totals.by_source`           | object (map)                                                                                                                     | yes      |             |
+| `items`                      | object[]                                                                                                                         | yes      |             |
+| `items[].session_id`         | string (uuid)                                                                                                                    | yes      |             |
+| `items[].student_id`         | string (uuid)                                                                                                                    | yes      |             |
+| `items[].center_id`          | string (uuid)                                                                                                                    | yes      |             |
+| `items[].business_date`      | string (date)                                                                                                                    | yes      |             |
+| `items[].display_name`       | string                                                                                                                           | yes      |             |
+| `items[].short_display_name` | string                                                                                                                           | yes      |             |
+| `items[].arrival`            | object                                                                                                                           | yes      |             |
+| `items[].arrival.event_id`   | string (uuid)                                                                                                                    | yes      |             |
+| `items[].arrival.time`       | string (date-time)                                                                                                               | yes      |             |
+| `items[].arrival.source`     | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
+| `items[].departure`          | object \| null                                                                                                                   | yes      |             |
+| `items[].departure.event_id` | string (uuid)                                                                                                                    | yes      |             |
+| `items[].departure.time`     | string (date-time)                                                                                                               | yes      |             |
+| `items[].departure.source`   | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
+| `items[].state`              | `open` \| `closed` \| `incomplete` \| `voided`                                                                                   | yes      |             |
+| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values)[] | yes      |             |
+| `items[].duration_minutes`   | integer \| null                                                                                                                  | yes      |             |
+| `items[].so_far_min`         | integer \| null                                                                                                                  | yes      |             |
+| `items[].departure_unknown`  | boolean                                                                                                                          | yes      |             |
+| `items[].presence_uncertain` | boolean                                                                                                                          | yes      |             |
+| `items[].gaps`               | object[]                                                                                                                         | yes      |             |
+| `items[].gaps[].from`        | string (date-time)                                                                                                               | yes      |             |
+| `items[].gaps[].to`          | string (date-time)                                                                                                               | yes      |             |
+| `items[].version`            | integer                                                                                                                          | yes      | ≥ 1         |
+| `items[].updated_at`         | string (date-time)                                                                                                               | yes      |             |
+| `items[].student_number`     | string \| null                                                                                                                   | yes      |             |
+| `items[].source_mark`        | `scanned` \| `manual` \| `corrected` \| `synced_late`                                                                            | yes      |             |
+| `items[].correction_count`   | integer                                                                                                                          | yes      | ≥ 0         |
+| `items[].duration_seconds`   | integer \| null                                                                                                                  | yes      |             |
+| `next_cursor`                | string \| null                                                                                                                   | yes      |             |
 
 ### GET /api/v1/reports/unresolved-visits
 
@@ -4571,45 +4574,45 @@ R3 Unresolved Visits: Incomplete and Needs-review visits, oldest first.
 
 **Response 200 (application/json)**
 
-| Field                        | Type                                                                                                                                                                                                   | Required | Constraints |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ----------- |
-| `center_id`                  | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `generated_at`               | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `total`                      | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `items`                      | object[]                                                                                                                                                                                               | yes      |             |
-| `items[].session_id`         | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].student_id`         | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].center_id`          | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].business_date`      | string (date)                                                                                                                                                                                          | yes      |             |
-| `items[].display_name`       | string                                                                                                                                                                                                 | yes      |             |
-| `items[].short_display_name` | string                                                                                                                                                                                                 | yes      |             |
-| `items[].arrival`            | object                                                                                                                                                                                                 | yes      |             |
-| `items[].arrival.event_id`   | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].arrival.time`       | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].arrival.source`     | `scan` \| `staff` \| `paper` \| `system`                                                                                                                                                               | yes      |             |
-| `items[].departure`          | object \| null                                                                                                                                                                                         | yes      |             |
-| `items[].departure.event_id` | string (uuid)                                                                                                                                                                                          | yes      |             |
-| `items[].departure.time`     | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].departure.source`   | `scan` \| `staff` \| `paper` \| `system`                                                                                                                                                               | yes      |             |
-| `items[].state`              | `open` \| `closed` \| `incomplete` \| `voided`                                                                                                                                                         | yes      |             |
-| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| `second_visit` \| `clock_offset` \| `invalid_times` \| `long_stay` \| … (14 values)[] | yes      |             |
-| `items[].duration_minutes`   | integer \| null                                                                                                                                                                                        | yes      |             |
-| `items[].so_far_min`         | integer \| null                                                                                                                                                                                        | yes      |             |
-| `items[].departure_unknown`  | boolean                                                                                                                                                                                                | yes      |             |
-| `items[].presence_uncertain` | boolean                                                                                                                                                                                                | yes      |             |
-| `items[].gaps`               | object[]                                                                                                                                                                                               | yes      |             |
-| `items[].gaps[].from`        | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].gaps[].to`          | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].version`            | integer                                                                                                                                                                                                | yes      | ≥ 1         |
-| `items[].updated_at`         | string (date-time)                                                                                                                                                                                     | yes      |             |
-| `items[].student_number`     | string \| null                                                                                                                                                                                         | yes      |             |
-| `items[].source_mark`        | `scanned` \| `manual` \| `corrected` \| `synced_late`                                                                                                                                                  | yes      |             |
-| `items[].correction_count`   | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `items[].duration_seconds`   | integer \| null                                                                                                                                                                                        | yes      |             |
-| `items[].age_days`           | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `items[].age_hours`          | integer                                                                                                                                                                                                | yes      | ≥ 0         |
-| `items[].reasons`            | string[]                                                                                                                                                                                               | yes      |             |
-| `next_cursor`                | string \| null                                                                                                                                                                                         | yes      |             |
+| Field                        | Type                                                                                                                             | Required | Constraints |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `center_id`                  | string (uuid)                                                                                                                    | yes      |             |
+| `generated_at`               | string (date-time)                                                                                                               | yes      |             |
+| `total`                      | integer                                                                                                                          | yes      | ≥ 0         |
+| `items`                      | object[]                                                                                                                         | yes      |             |
+| `items[].session_id`         | string (uuid)                                                                                                                    | yes      |             |
+| `items[].student_id`         | string (uuid)                                                                                                                    | yes      |             |
+| `items[].center_id`          | string (uuid)                                                                                                                    | yes      |             |
+| `items[].business_date`      | string (date)                                                                                                                    | yes      |             |
+| `items[].display_name`       | string                                                                                                                           | yes      |             |
+| `items[].short_display_name` | string                                                                                                                           | yes      |             |
+| `items[].arrival`            | object                                                                                                                           | yes      |             |
+| `items[].arrival.event_id`   | string (uuid)                                                                                                                    | yes      |             |
+| `items[].arrival.time`       | string (date-time)                                                                                                               | yes      |             |
+| `items[].arrival.source`     | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
+| `items[].departure`          | object \| null                                                                                                                   | yes      |             |
+| `items[].departure.event_id` | string (uuid)                                                                                                                    | yes      |             |
+| `items[].departure.time`     | string (date-time)                                                                                                               | yes      |             |
+| `items[].departure.source`   | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
+| `items[].state`              | `open` \| `closed` \| `incomplete` \| `voided`                                                                                   | yes      |             |
+| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values)[] | yes      |             |
+| `items[].duration_minutes`   | integer \| null                                                                                                                  | yes      |             |
+| `items[].so_far_min`         | integer \| null                                                                                                                  | yes      |             |
+| `items[].departure_unknown`  | boolean                                                                                                                          | yes      |             |
+| `items[].presence_uncertain` | boolean                                                                                                                          | yes      |             |
+| `items[].gaps`               | object[]                                                                                                                         | yes      |             |
+| `items[].gaps[].from`        | string (date-time)                                                                                                               | yes      |             |
+| `items[].gaps[].to`          | string (date-time)                                                                                                               | yes      |             |
+| `items[].version`            | integer                                                                                                                          | yes      | ≥ 1         |
+| `items[].updated_at`         | string (date-time)                                                                                                               | yes      |             |
+| `items[].student_number`     | string \| null                                                                                                                   | yes      |             |
+| `items[].source_mark`        | `scanned` \| `manual` \| `corrected` \| `synced_late`                                                                            | yes      |             |
+| `items[].correction_count`   | integer                                                                                                                          | yes      | ≥ 0         |
+| `items[].duration_seconds`   | integer \| null                                                                                                                  | yes      |             |
+| `items[].age_days`           | integer                                                                                                                          | yes      | ≥ 0         |
+| `items[].age_hours`          | integer                                                                                                                          | yes      | ≥ 0         |
+| `items[].reasons`            | string[]                                                                                                                         | yes      |             |
+| `next_cursor`                | string \| null                                                                                                                   | yes      |             |
 
 ### GET /api/v1/reports/corrections-log
 
@@ -4629,40 +4632,40 @@ R4 Corrections Log: before/after, actor, reason and approval for a period.
 
 **Response 200 (application/json)**
 
-| Field                           | Type                                                                                                                                        | Required | Constraints |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `center_id`                     | string (uuid)                                                                                                                               | yes      |             |
-| `from`                          | string (date)                                                                                                                               | yes      |             |
-| `to`                            | string (date)                                                                                                                               | yes      |             |
-| `items`                         | object[]                                                                                                                                    | yes      |             |
-| `items[].correction_id`         | string (uuid)                                                                                                                               | yes      |             |
-| `items[].center_id`             | string (uuid)                                                                                                                               | yes      |             |
-| `items[].created_at`            | string (date-time)                                                                                                                          | yes      |             |
-| `items[].type`                  | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| `reopen`                              | yes      |             |
-| `items[].student_id`            | string (uuid) \| null                                                                                                                       | yes      |             |
-| `items[].student_display_name`  | string \| null                                                                                                                              | yes      |             |
-| `items[].session_id`            | string (uuid) \| null                                                                                                                       | yes      |             |
-| `items[].business_date`         | string (date) \| null                                                                                                                       | yes      |             |
-| `items[].before`                | object (map)                                                                                                                                | yes      |             |
-| `items[].after`                 | object (map)                                                                                                                                | yes      |             |
-| `items[].reason_code`           | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| `paper_fallback` \| `other` | yes      |             |
-| `items[].note`                  | string \| null                                                                                                                              | yes      |             |
-| `items[].source`                | `staff` \| `paper`                                                                                                                          | yes      |             |
-| `items[].source_ref`            | string \| null                                                                                                                              | yes      |             |
-| `items[].actor`                 | object \| null                                                                                                                              | yes      |             |
-| `items[].actor.user_id`         | string (uuid)                                                                                                                               | yes      |             |
-| `items[].actor.display_name`    | string                                                                                                                                      | yes      |             |
-| `items[].approval_status`       | `not_required` \| `pending` \| `approved` \| `rejected`                                                                                     | yes      |             |
-| `items[].approver`              | object \| null                                                                                                                              | yes      |             |
-| `items[].approver.user_id`      | string (uuid)                                                                                                                               | yes      |             |
-| `items[].approver.display_name` | string                                                                                                                                      | yes      |             |
-| `items[].decided_at`            | string (date-time) \| null                                                                                                                  | yes      |             |
-| `items[].self_approval`         | boolean                                                                                                                                     | yes      |             |
-| `items[].period_state`          | `open` \| `locked`                                                                                                                          | yes      |             |
-| `items[].period_month`          | string \| null                                                                                                                              | yes      |             |
-| `items[].applied_at`            | string (date-time) \| null                                                                                                                  | yes      |             |
-| `items[].reverses`              | string (uuid) \| null                                                                                                                       | yes      |             |
-| `next_cursor`                   | string \| null                                                                                                                              | yes      |             |
+| Field                           | Type                                                                                                                         | Required | Constraints |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `center_id`                     | string (uuid)                                                                                                                | yes      |             |
+| `from`                          | string (date)                                                                                                                | yes      |             |
+| `to`                            | string (date)                                                                                                                | yes      |             |
+| `items`                         | object[]                                                                                                                     | yes      |             |
+| `items[].correction_id`         | string (uuid)                                                                                                                | yes      |             |
+| `items[].center_id`             | string (uuid)                                                                                                                | yes      |             |
+| `items[].created_at`            | string (date-time)                                                                                                           | yes      |             |
+| `items[].type`                  | `add_arrival` \| `add_departure` \| `void` \| `replace_time` \| `move_student` \| `convert_repeat` \| … (7 values)           | yes      |             |
+| `items[].student_id`            | string (uuid) \| null                                                                                                        | yes      |             |
+| `items[].student_display_name`  | string \| null                                                                                                               | yes      |             |
+| `items[].session_id`            | string (uuid) \| null                                                                                                        | yes      |             |
+| `items[].business_date`         | string (date) \| null                                                                                                        | yes      |             |
+| `items[].before`                | object (map)                                                                                                                 | yes      |             |
+| `items[].after`                 | object (map)                                                                                                                 | yes      |             |
+| `items[].reason_code`           | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values) | yes      |             |
+| `items[].note`                  | string \| null                                                                                                               | yes      |             |
+| `items[].source`                | `staff` \| `paper`                                                                                                           | yes      |             |
+| `items[].source_ref`            | string \| null                                                                                                               | yes      |             |
+| `items[].actor`                 | object \| null                                                                                                               | yes      |             |
+| `items[].actor.user_id`         | string (uuid)                                                                                                                | yes      |             |
+| `items[].actor.display_name`    | string                                                                                                                       | yes      |             |
+| `items[].approval_status`       | `not_required` \| `pending` \| `approved` \| `rejected`                                                                      | yes      |             |
+| `items[].approver`              | object \| null                                                                                                               | yes      |             |
+| `items[].approver.user_id`      | string (uuid)                                                                                                                | yes      |             |
+| `items[].approver.display_name` | string                                                                                                                       | yes      |             |
+| `items[].decided_at`            | string (date-time) \| null                                                                                                   | yes      |             |
+| `items[].self_approval`         | boolean                                                                                                                      | yes      |             |
+| `items[].period_state`          | `open` \| `locked`                                                                                                           | yes      |             |
+| `items[].period_month`          | string \| null                                                                                                               | yes      |             |
+| `items[].applied_at`            | string (date-time) \| null                                                                                                   | yes      |             |
+| `items[].reverses`              | string (uuid) \| null                                                                                                        | yes      |             |
+| `next_cursor`                   | string \| null                                                                                                               | yes      |             |
 
 ### GET /api/v1/reports/rejected-scans
 

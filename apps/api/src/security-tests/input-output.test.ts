@@ -384,6 +384,61 @@ describe('WP-H1 input validation, injection and output safety', () => {
     });
   });
 
+  describe('TC-SEC-004 AC-S3 unknown and revoked codes are rejected and logged', () => {
+    it('TC-SEC-004 SEC-004 SEC-005 a revoked and an unknown code create no attendance; each is kept masked', async () => {
+      const { studentId } = await createStudent(ctx.ownerDb, {
+        centerId: center,
+        createdBy: adminId,
+        displayName: 'Revoked Code Child',
+      });
+      const cred = await createCredential(ctx.ownerDb, ctx.config, {
+        studentId,
+        centerId: center,
+        createdBy: adminId,
+        value: 'WS9R3V0K7Q',
+      });
+      await ctx.ownerDb.query(
+        `UPDATE scan_credential SET status = 'revoked' WHERE credential_id = $1`,
+        [cred.credentialId],
+      );
+      for (const value of [cred.value, 'WS0NKN0WN55']) {
+        const eventId = uuidv7();
+        const r = await ctx.app.inject({
+          method: 'POST',
+          url: '/api/v1/scans',
+          headers: { authorization: `Bearer ${station.token}`, 'idempotency-key': eventId },
+          payload: {
+            event_id: eventId,
+            station_id: station.deviceId,
+            occurred_at: new Date().toISOString(),
+            sequence: Math.floor(Math.random() * 1e6),
+            value,
+          },
+        });
+        expect(r.statusCode).toBe(200);
+        const body = r.json<{ outcome: string; display: { family: string } }>();
+        expect(['revoked', 'unknown']).toContain(body.outcome);
+        expect(body.display.family).toBe('ask_teacher');
+        expect(r.body).not.toContain(value);
+        const raw = await ctx.ownerDb.query<{
+          value_masked: string;
+          attendance_event_id: string | null;
+        }>('SELECT value_masked, attendance_event_id FROM raw_scan_event WHERE scan_id = $1', [
+          eventId,
+        ]);
+        // Logged: one rejected-scan row, holding a masked value and no attendance.
+        expect(raw.rows).toHaveLength(1);
+        expect(raw.rows[0]!.attendance_event_id).toBeNull();
+        expect(raw.rows[0]!.value_masked).not.toBe(value);
+        expect(raw.rows[0]!.value_masked.replace(/^[•*]+/u, '').length).toBeLessThanOrEqual(3);
+      }
+      const att = await ctx.ownerDb.query('SELECT 1 FROM attendance_event WHERE student_id = $1', [
+        studentId,
+      ]);
+      expect(att.rowCount).toBe(0);
+    });
+  });
+
   describe('SEC-030 TC-SEC-014 problem+json never leaks internals', () => {
     it('a 500 carries no stack trace, SQL, error message or personal data', async () => {
       const app = Fastify({ logger: false });

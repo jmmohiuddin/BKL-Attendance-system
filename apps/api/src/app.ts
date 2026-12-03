@@ -13,6 +13,7 @@ import {
   type RateLimitOptions,
 } from './core/http/rate-limit.ts';
 import { registerSecurityHeaders } from './core/http/security.ts';
+import { registerStationVersionGate } from './core/http/station-version.ts';
 import { registerCoreJobs } from './core/jobs/housekeeping.ts';
 import { JobQueue } from './core/jobs/queue.ts';
 import { Scheduler } from './core/jobs/scheduler.ts';
@@ -95,6 +96,8 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   await registerSecurityHeaders(app, config);
   registerErrorHandling(app, config.baseUrl);
   registerAuth(app, { db, config, settings });
+  // NFR-094: outdated stations cannot submit (after auth, before body validation).
+  registerStationVersionGate(app, { db, settings });
   await registerRateLimit(app, services.rateLimits);
   await registerOpenApi(app, config);
 

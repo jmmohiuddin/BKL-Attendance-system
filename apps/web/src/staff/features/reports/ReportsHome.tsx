@@ -1,10 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
-import { REJECTED_SCAN_OUTCOMES, APPROVAL_STATUSES } from '@bkl/contracts';
+import { APPROVAL_STATUSES, MAX_REPORT_RANGE_DAYS, REJECTED_SCAN_OUTCOMES } from '@bkl/contracts';
 import { useAuth } from '../../../app/providers/AuthProvider.tsx';
 import { useCenter, type MeCenter } from '../../../app/providers/CenterProvider.tsx';
 import { todayBusinessDate } from '../../../shared/format/index.ts';
-import { useT } from '../../../shared/i18n/index.ts';
+import { useFormat, useT } from '../../../shared/i18n/index.ts';
 import {
   Button,
   EmptyState,
@@ -18,6 +18,7 @@ import {
   isDate,
   isMonth,
   permittedReports,
+  rangeDays,
   readFilters,
   REPORTS,
   type ReportFilters,
@@ -116,10 +117,20 @@ interface FilterFormProps {
 /** Period and report-specific filters; applied on submit and validated before (DOC-010 §21). */
 function FilterForm({ filters, today, centers, center, onCenterChange, onApply }: FilterFormProps) {
   const t = useT();
+  const f = useFormat(center.time_zone);
   const def = REPORTS[filters.report];
   const [draft, setDraft] = useState(filters);
   const [errors, setErrors] = useState<Partial<Record<'date' | 'month' | 'range', string>>>({});
-  useEffect(() => setDraft(filters), [filters]);
+  // Reset the draft only when the applied filters really change (the URL), not on every render of
+  // the page: `filters` is a new object each render, and a re-render (a session refresh after an
+  // MFA prompt, a language switch) must not throw away what the user is typing.
+  const appliedKey = filtersToParams(filters).toString();
+  const appliedRef = useRef(filters);
+  appliedRef.current = filters;
+  useEffect(() => {
+    setDraft(appliedRef.current);
+    setErrors({});
+  }, [appliedKey]);
 
   const hasFields =
     centers.length > 1 ||
@@ -138,6 +149,9 @@ function FilterForm({ filters, today, centers, center, onCenterChange, onApply }
     if (def.period === 'range') {
       if (!isDate(draft.from) || !isDate(draft.to) || draft.from > draft.to) {
         next.range = t('rpt.filter.range_invalid');
+      } else if (rangeDays(draft.from, draft.to) > MAX_REPORT_RANGE_DAYS) {
+        // Same limit as the server (400 otherwise): say so before asking.
+        next.range = t('rpt.filter.range_too_long', { n: f.number(MAX_REPORT_RANGE_DAYS) });
       }
     }
     setErrors(next);

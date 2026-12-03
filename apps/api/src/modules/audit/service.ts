@@ -322,24 +322,58 @@ async function hashesAt(tx: Tx, seqs: number[]): Promise<Map<number, string | nu
 }
 
 /**
+ * Seq of the first row still in the chain when an older prefix left through the audit retention purge
+ * (privacy module, policy `audit_events`), else null. The purge writes `retention.purged` with
+ * `policy: 'audit_events'` in the same transaction as the delete, so the evidence is itself a chain row
+ * newer than everything it removed. A chain that starts after seq 1 WITHOUT that evidence is reported
+ * as broken (a prefix was deleted outside the retention path).
+ */
+async function purgedPrefixEnd(tx: Tx, firstSeq: number | null): Promise<number | null> {
+  if (firstSeq === null || firstSeq <= 1) return null;
+  const { rows } = await tx.query(
+    `SELECT 1 FROM audit_event
+      WHERE seq >= $1 AND action = 'retention.purged'
+        AND after_summary ->> 'policy' = 'audit_events'
+        AND coalesce((after_summary ->> 'rows_affected')::bigint, 0) > 0
+      LIMIT 1`,
+    [firstSeq],
+  );
+  return rows.length > 0 ? firstSeq : null;
+}
+
+/**
  * Full verification: the chain itself (links, content hashes, head), every stored daily digest and
  * any digest values supplied from outside the system. Needs all-centers (RLS) scope.
+ *
+ * Retention (NFR-060, NFR-109): after the audit retention purge removed the oldest prefix, digests and
+ * anchors whose `last_seq` lies below the first remaining row are "retained out": their rows are gone
+ * by policy, so they are neither compared nor reported as mismatches. Digests whose last row is still
+ * present are compared as usual.
  */
 export async function verifyAll(tx: Tx, body: AuditVerifyBody = {}): Promise<AuditVerification> {
-  const chain = await verifyAuditChain(tx);
-  const { rows: digests } = await tx.query<DigestRow>(`${DIGEST_SELECT} ORDER BY digest_date`);
-  const anchors = body.anchors ?? [];
+  const verified = await verifyAuditChain(tx);
+  let chain = verified;
+  const retainedFrom = await purgedPrefixEnd(tx, verified.firstSeq);
+  if (verified.ok && verified.firstSeq !== null && verified.firstSeq > 1 && retainedFrom === null) {
+    chain = {
+      ...verified,
+      ok: false,
+      brokenAtSeq: 1,
+      problem: `chain starts at seq ${verified.firstSeq} without a recorded audit retention purge`,
+    };
+  }
+  /** Rows below this seq left through the retention purge; 0 when nothing was purged. */
+  const floor = retainedFrom ?? 0;
+  const { rows: allDigests } = await tx.query<DigestRow>(`${DIGEST_SELECT} ORDER BY digest_date`);
+  const digests = allDigests.filter((d) => Number(d.last_seq) > 0 && Number(d.last_seq) >= floor);
+  const anchors = (body.anchors ?? []).filter((a) => a.seq >= floor);
   const wanted = [
-    ...new Set([
-      ...digests.filter((d) => Number(d.last_seq) > 0).map((d) => Number(d.last_seq)),
-      ...anchors.map((a) => a.seq),
-    ]),
+    ...new Set([...digests.map((d) => Number(d.last_seq)), ...anchors.map((a) => a.seq)]),
   ];
   const actual = await hashesAt(tx, wanted);
   const mismatches: Mismatch[] = [];
   for (const d of digests) {
     const seq = Number(d.last_seq);
-    if (seq === 0) continue;
     const expected = d.last_hash.toString('hex');
     const got = actual.get(seq) ?? null;
     if (got !== expected) {
@@ -373,7 +407,7 @@ export async function verifyAll(tx: Tx, body: AuditVerifyBody = {}): Promise<Aud
     broken_at_seq: chain.brokenAtSeq,
     problem:
       chain.problem ?? (mismatches.length > 0 ? 'stored digest does not match the chain' : null),
-    digests_checked: digests.filter((d) => Number(d.last_seq) > 0).length + anchors.length,
+    digests_checked: digests.length + anchors.length,
     digest_mismatches: mismatches,
     verified_at: new Date().toISOString(),
   };

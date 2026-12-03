@@ -61,7 +61,13 @@ const NOTE_MAX = 200;
 
 export function ResolvePanel(props: ResolvePanelProps) {
   if (!props.open || !props.session) return null;
-  return <ResolveForm key={`${props.session.session_id}:${props.initial ?? ''}`} {...props} session={props.session} />;
+  return (
+    <ResolveForm
+      key={`${props.session.session_id}:${props.initial ?? ''}`}
+      {...props}
+      session={props.session}
+    />
+  );
 }
 
 function ResolveForm({
@@ -103,14 +109,18 @@ function ResolveForm({
     if (!choice) e['resolution'] = t('cday.err.choice_required');
     if (!reason) e['reason_code'] = t('cor.err.reason_required');
     const trimmed = note.trim();
-    if ((reason === 'other' || trimmed) && (trimmed.length < NOTE_MIN || trimmed.length > NOTE_MAX)) {
+    if (
+      (reason === 'other' || trimmed) &&
+      (trimmed.length < NOTE_MIN || trimmed.length > NOTE_MAX)
+    ) {
       e['note'] = t('cor.err.note_length', { min: NOTE_MIN, max: NOTE_MAX });
     }
     let departure: string | null = null;
     if (choice === 'departure_known') {
       departure = toInstant(date, time, timeZone);
       if (!departure) e['departure_time'] = t('cor.err.time_required');
-      else if (Date.parse(departure) > Date.now()) e['departure_time'] = t('cor.code.time_in_future');
+      else if (Date.parse(departure) > Date.now())
+        e['departure_time'] = t('cor.code.time_in_future');
       else if (Date.parse(departure) <= Date.parse(session.arrival.time)) {
         e['departure_time'] = t('cor.code.departure_not_after_arrival');
       }

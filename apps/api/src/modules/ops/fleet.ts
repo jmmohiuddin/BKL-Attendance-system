@@ -1,4 +1,4 @@
-import type { FleetResponse, FleetStation } from '@bkl/contracts';
+import { stationVersionStatus, type FleetResponse, type FleetStation } from '@bkl/contracts';
 import type { Tx } from '../../core/db/tx.ts';
 
 /**
@@ -30,6 +30,7 @@ export async function fleetView(
   staleAfterS: number,
   includeRevoked: boolean,
   now: Date = new Date(),
+  minSupportedVersion: string | null = null,
 ): Promise<FleetResponse> {
   const { rows } = await tx.query<FleetRow>(
     `SELECT d.device_id, d.center_id, c.center_code, d.label, d.status, d.last_seen_at, d.app_version,
@@ -65,6 +66,9 @@ export async function fleetView(
       scanner_readiness: r.scanner_readiness,
       last_scan_at: r.last_scan_at ? r.last_scan_at.toISOString() : null,
       clock_offset_s: r.last_clock_offset_s,
+      ...(minSupportedVersion === null
+        ? {}
+        : { version_status: stationVersionStatus(r.app_version, minSupportedVersion) }),
     };
   });
   const live = items.filter((i) => i.status === 'active');
@@ -73,12 +77,16 @@ export async function fleetView(
   return {
     generated_at: now.toISOString(),
     stale_after_s: staleAfterS,
+    ...(minSupportedVersion === null ? {} : { min_supported_version: minSupportedVersion }),
     summary: {
       stations: live.length,
       online: live.filter((i) => i.connection === 'online').length,
       not_connected: live.filter((i) => i.connection === 'not_connected').length,
       never_seen: live.filter((i) => i.connection === 'never_seen').length,
       queued_scans: live.reduce((n, i) => n + (i.queue_depth ?? 0), 0),
+      ...(minSupportedVersion === null
+        ? {}
+        : { outdated: live.filter((i) => i.version_status === 'outdated').length }),
       versions: [...versions.entries()]
         .map(([app_version, stations]) => ({ app_version, stations }))
         .sort((a, b) => (a.app_version ?? '').localeCompare(b.app_version ?? '')),

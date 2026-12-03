@@ -72,29 +72,42 @@ export default function CorrectionsFeature() {
       <Routes>
         <Route
           index
-          element={
-            allowed[0] ? <Navigate to={allowed[0].path} replace /> : <NotFoundPage />
-          }
+          element={allowed[0] ? <Navigate to={allowed[0].path} replace /> : <NotFoundPage />}
         />
         <Route
           path="approvals"
-          element={gate('approvals', <ApprovalsPage key={centerId} centerId={centerId} timeZone={timeZone} />)}
+          element={gate(
+            'approvals',
+            <ApprovalsPage key={centerId} centerId={centerId} timeZone={timeZone} />,
+          )}
         />
         <Route
           path="close-day"
-          element={gate('close-day', <CloseDayPage key={centerId} centerId={centerId} timeZone={timeZone} />)}
+          element={gate(
+            'close-day',
+            <CloseDayPage key={centerId} centerId={centerId} timeZone={timeZone} />,
+          )}
         />
         <Route
           path="review"
-          element={gate('review', <ReviewQueuePage key={centerId} centerId={centerId} timeZone={timeZone} />)}
+          element={gate(
+            'review',
+            <ReviewQueuePage key={centerId} centerId={centerId} timeZone={timeZone} />,
+          )}
         />
         <Route
           path="periods"
-          element={gate('periods', <PeriodsPage key={centerId} centerId={centerId} timeZone={timeZone} />)}
+          element={gate(
+            'periods',
+            <PeriodsPage key={centerId} centerId={centerId} timeZone={timeZone} />,
+          )}
         />
         <Route
           path="paper"
-          element={gate('paper', <PaperPage key={centerId} centerId={centerId} timeZone={timeZone} />)}
+          element={gate(
+            'paper',
+            <PaperPage key={centerId} centerId={centerId} timeZone={timeZone} />,
+          )}
         />
         <Route
           path="paper/:id"

@@ -9,9 +9,11 @@ import { useId, useState, type ReactNode } from 'react';
 import type { StationController, StationSnapshot } from '../core/controller.ts';
 import { STATION_APP_VERSION } from '../core/diagnostics.ts';
 import { isValidPinFormat } from '../core/staffPin.ts';
+import type { StationUpdater } from '../core/update.ts';
 import { usagePercent } from '../storage/persistence.ts';
 import { ENROL_ERROR_KEYS } from './EnrolmentScreen.tsx';
 import { formatMegabytes, formatTime } from './format.ts';
+import { UpdateSection } from './UpdateSection.tsx';
 
 /**
  * Station staff panel - staff mode S11 (FR-012, FR-079..FR-083, NFR-027, NFR-036, NFR-091,
@@ -28,6 +30,8 @@ export interface StaffPanelProps {
   readonly snapshot: StationSnapshot;
   readonly controller: StationController;
   readonly locale: Locale;
+  /** Station update manager (OPS-015, NFR-094); absent in tests that do not exercise updates. */
+  readonly updater?: StationUpdater | undefined;
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -40,7 +44,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function StaffPanel({ snapshot: s, controller, locale }: StaffPanelProps) {
+export function StaffPanel({ snapshot: s, controller, locale, updater }: StaffPanelProps) {
   const t = (key: MessageKey, params?: Record<string, string | number>) =>
     translate(locale, key, params);
   const tz = s.config.timeZone;
@@ -413,6 +417,8 @@ export function StaffPanel({ snapshot: s, controller, locale }: StaffPanelProps)
             </div>
           )}
         </Section>
+
+        {updater ? <UpdateSection snapshot={s} updater={updater} locale={locale} /> : null}
 
         <p className="stn-hint">{t('stn.staff.version', { v: STATION_APP_VERSION })}</p>
       </div>

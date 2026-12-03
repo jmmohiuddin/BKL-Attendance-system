@@ -139,7 +139,9 @@ export function ApprovalsPage({ centerId, timeZone }: { centerId: string; timeZo
                     name: mine ? t('apr.you') : (c.actor_name ?? t('hist.unknown_person')),
                     time: f.dateTime(c.created_at),
                   })}
-                  {c.business_date ? ` - ${t('apr.record_day', { date: f.date(middayOf(c.business_date)) })}` : ''}
+                  {c.business_date
+                    ? ` - ${t('apr.record_day', { date: f.date(middayOf(c.business_date)) })}`
+                    : ''}
                 </p>
                 {c.approval_reason ? (
                   <p>
@@ -176,7 +178,9 @@ export function ApprovalsPage({ centerId, timeZone }: { centerId: string; timeZo
                 ) : null}
                 <div className="cor-item__actions">
                   {c.session_id ? (
-                    <Link to={`/staff/history/sessions/${c.session_id}`}>{t('apr.open_visit')}</Link>
+                    <Link to={`/staff/history/sessions/${c.session_id}`}>
+                      {t('apr.open_visit')}
+                    </Link>
                   ) : null}
                   {canDecide && online && !blocked ? (
                     <>
@@ -189,7 +193,9 @@ export function ApprovalsPage({ centerId, timeZone }: { centerId: string; timeZo
                       {!mine ? (
                         <Button
                           variant="secondary"
-                          onClick={() => setDecision({ kind: 'reject', correction: c, self: false })}
+                          onClick={() =>
+                            setDecision({ kind: 'reject', correction: c, self: false })
+                          }
                         >
                           {t('apr.reject')}
                         </Button>
@@ -275,7 +281,6 @@ export function ApprovalsPage({ centerId, timeZone }: { centerId: string; timeZo
       </ConfirmDialog>
     </div>
   );
-
 }
 
 /** BR-ATT-026: self-approvals of single-staff centers, listed for HQ review. */

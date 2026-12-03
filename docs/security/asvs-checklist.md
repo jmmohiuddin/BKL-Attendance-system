@@ -148,6 +148,9 @@ tokens, stored as SHA-256 hashes (CA "only a hash of the station credential is s
 | Structured logs with request id                             | L2    | Verified | LR (every line JSON; request lines carry an id)                                       |
 | No credentials, tokens or personal data in logs             | L2    | Verified | LR (passwords, names, codes, cookies, CSRF, bearer, pairing code, TOTP, search terms) |
 | Security events logged (auth, authorization, admin changes) | L2    | Verified | CA "security events are written to the audit log without secrets"                     |
+| Security events copied to a log stream with alert marking   | L2    | Verified | SE (`security-events.test.ts`), LR security-event assertions (finding F-04)           |
+| Access denied for another center logged                     | L2    | Partial  | SE "a request naming another center ..."; RLS-hidden lookups are not logged (O-05)    |
+| Database error messages masked before logging               | L2    | Verified | SE "values echoed by PostgreSQL are redacted" (finding F-05)                          |
 | Logs protected against tampering                            | L2    | Verified | CA "API database role cannot change or delete audit...", "tampering ... is detected"  |
 | Generic error responses; no stack traces                    | L1    | Verified | IO "500 problem has only ...", "router-level errors ..." (finding F-03)               |
 

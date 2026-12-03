@@ -28,7 +28,8 @@ import { collectStatus, publicReady } from './status.ts';
  *  - GET /ops/status        detailed status (ops.read)
  *  - GET /ops/metrics       Prometheus text; staff with ops.read, or a scraper presenting
  *                           `Authorization: Bearer <OPS_METRICS_TOKEN>` (environment, never logged)
- *  - GET /ops/fleet         station fleet view (stations.status, center scoped)
+ *  - GET /ops/fleet         station fleet view (stations.status, center scoped), with each
+ *                           station's version status against station_min_version (NFR-094)
  *  - GET /ops/latency       per-center scan latency histogram (ops.read, NFR-108)
  *  - GET /ops/availability  per-center capture availability (ops.read, NFR-020)
  */
@@ -128,10 +129,19 @@ export function opsRoutes(app: FastifyInstance, http: HttpMetrics): void {
       const user = requirePermission(request, 'stations.status');
       const scope = scopedCenters(user, 'stations.status', request.query.center_id);
       const stale = await settings.globalValue('station_stale_after_s');
+      const minVersion = await settings.globalValue('station_min_version');
       return withTransaction(
         db,
         txScope(request),
-        (tx) => fleetView(tx, scope, stale, request.query.include_revoked === 'true'),
+        (tx) =>
+          fleetView(
+            tx,
+            scope,
+            stale,
+            request.query.include_revoked === 'true',
+            new Date(),
+            minVersion,
+          ),
         { readOnly: true },
       );
     },

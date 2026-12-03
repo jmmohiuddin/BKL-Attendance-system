@@ -1,6 +1,7 @@
 import { bnStaffAdmin } from './bn-staff-admin.ts';
 import { bnStaffHistory } from './bn-staff-history.ts';
 import { bnStaffLive } from './bn-staff-live.ts';
+import { bnStaffPrivacyOps } from './bn-staff-privacy-ops.ts';
 import { bnStaffReports } from './bn-staff-reports.ts';
 import type { MessageKey } from './en.ts';
 
@@ -419,4 +420,7 @@ export const bn: Record<MessageKey, string> = {
   // History, corrections, approvals, close the day, periods, paper, audit (WP-D5, WP-D8 audit):
   // drafts, see ./bn-staff-history.ts
   ...bnStaffHistory,
+  // Privacy, operations and the station update / version gate (WP-D8, OPS-015, NFR-094):
+  // drafts, see ./bn-staff-privacy-ops.ts
+  ...bnStaffPrivacyOps,
 };

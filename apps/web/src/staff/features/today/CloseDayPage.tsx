@@ -36,18 +36,39 @@ interface CloseDayData {
   unknownCodes: AttentionItem[];
 }
 
+/** Upper bound on pages followed for one list (200 rows a page). */
+const MAX_PAGES = 25;
+
+/** Every page of a cursor-paged list, so the remaining count is never a silent first-page count. */
+async function allPages<T>(
+  fetchPage: (cursor: string | null) => Promise<{ items: T[]; next_cursor: string | null }>,
+): Promise<T[]> {
+  const all: T[] = [];
+  let cursor: string | null = null;
+  let pages = 0;
+  do {
+    const page = await fetchPage(cursor);
+    all.push(...page.items);
+    cursor = page.next_cursor;
+    pages += 1;
+  } while (cursor && pages < MAX_PAGES);
+  return all;
+}
+
 async function loadCloseDay(centerId: string, signal?: AbortSignal): Promise<CloseDayData> {
   const [present, unresolved, unknown] = await Promise.all([
     todayApi.present(centerId, signal),
-    todayApi.unresolved(centerId, {}, signal),
-    todayApi.attention(centerId, { kind: 'unknown_code', limit: 200 }, signal),
+    allPages((cursor) => todayApi.unresolved(centerId, { cursor }, signal)),
+    allPages((cursor) =>
+      todayApi.attention(centerId, { kind: 'unknown_code', limit: 200, cursor }, signal),
+    ),
   ]);
   const presentIds = new Set(present.items.map((p) => p.session_id));
   return {
     present: present.items,
     // An open visit already listed as "still in the center" is not counted twice.
-    review: unresolved.items.filter((s) => !presentIds.has(s.session_id)),
-    unknownCodes: unknown.items,
+    review: unresolved.filter((s) => !presentIds.has(s.session_id)),
+    unknownCodes: unknown,
   };
 }
 
@@ -64,16 +85,20 @@ export function CloseDayPage() {
   // Only a role that may close the day loads the lists (no requests that would be refused).
   const centerId = hasPermission('attendance.day_close') ? (center?.center_id ?? null) : null;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Only the newest load writes the lists (a live-event reload for a previous center must not).
+  const seq = useRef(0);
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
       if (!centerId) return;
+      const mine = ++seq.current;
       try {
         const next = await loadCloseDay(centerId, signal);
+        if (mine !== seq.current) return;
         setData(next);
         setFailed(false);
       } catch (e: unknown) {
-        if (e instanceof AbortedError) return;
+        if (e instanceof AbortedError || mine !== seq.current) return;
         setFailed(true);
         throw e;
       }
@@ -83,6 +108,7 @@ export function CloseDayPage() {
 
   useEffect(() => {
     setData(null);
+    setPanel(null);
     const c = new AbortController();
     load(c.signal).catch(() => undefined);
     return () => {

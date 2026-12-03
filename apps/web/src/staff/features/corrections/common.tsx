@@ -6,7 +6,6 @@ import {
   type CorrectionReasonCode,
   type CorrectionType,
   type MessageKey,
-  type SessionFlag,
   type SessionState,
 } from '@bkl/contracts';
 import { businessDate, zonedDateTimeToInstant, zonedParts } from '@bkl/domain';
@@ -122,7 +121,7 @@ export function flagLabel(t: TFunction, flag: string): string {
 }
 
 /** Flags as chips (text + icon; attention tone for review reasons). */
-export function FlagList({ flags }: { flags: readonly (SessionFlag | string)[] }) {
+export function FlagList({ flags }: { flags: readonly string[] }) {
   const t = useT();
   if (flags.length === 0) return null;
   return (
@@ -130,7 +129,13 @@ export function FlagList({ flags }: { flags: readonly (SessionFlag | string)[] }
       {flags.map((f) => (
         <li key={f}>
           <Badge
-            tone={REVIEW_FLAGS.has(f) ? 'attention' : f === 'changed_after_reporting' ? 'info' : 'neutral'}
+            tone={
+              REVIEW_FLAGS.has(f)
+                ? 'attention'
+                : f === 'changed_after_reporting'
+                  ? 'info'
+                  : 'neutral'
+            }
           >
             {flagLabel(t, f)}
           </Badge>

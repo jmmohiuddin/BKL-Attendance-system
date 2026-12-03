@@ -389,7 +389,12 @@ describe('Station rules', () => {
         />
       </Providers>,
     );
-    expect(screen.getByText('Valid for 0:02 more')).toBeInTheDocument();
+    // The countdown is readable by assistive technology (it is not a live region, so it is not
+    // announced every second); fixed: it used to be aria-hidden while valid.
+    expect(screen.getByText('Valid for 0:02 more').closest('[aria-hidden="true"]')).toBeNull();
+    expect(screen.getAllByRole('status').map((el) => el.textContent ?? '')).not.toContain(
+      'This code has expired. Create a new one.',
+    );
     now += 3000;
     return act(async () => {
       await new Promise((r) => setTimeout(r, 1100));
@@ -398,6 +403,16 @@ describe('Station rules', () => {
         screen.getAllByText('This code has expired. Create a new one.').length,
       ).toBeGreaterThan(0);
       expect(screen.queryByRole('button', { name: 'Copy code' })).toBeNull();
+      // Announced once, through the status region; the visible copy is hidden from AT.
+      const visible = screen
+        .getAllByText('This code has expired. Create a new one.')
+        .filter((el) => el.getAttribute('role') !== 'status');
+      expect(visible.every((el) => el.closest('[aria-hidden="true"]') !== null)).toBe(true);
+      expect(
+        screen
+          .getAllByRole('status')
+          .some((el) => el.textContent === 'This code has expired. Create a new one.'),
+      ).toBe(true);
     });
   });
 });

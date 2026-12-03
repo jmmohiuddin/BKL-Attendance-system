@@ -78,7 +78,7 @@ export function PaperPage({ centerId, timeZone }: { centerId: string; timeZone: 
         business_date: date,
         ...(trimmed ? { note: trimmed } : {}),
       });
-      navigate(incident.incident_id);
+      void navigate(incident.incident_id);
     } catch (err) {
       setErrors(correctionFieldErrors(t, err));
       setFailure(err);
@@ -107,7 +107,12 @@ export function PaperPage({ centerId, timeZone }: { centerId: string; timeZone: 
           </Badge>
         ),
     },
-    { key: 'entered', header: t('ppr.col.entered'), align: 'end', cell: (r) => f.number(r.entered_rows) },
+    {
+      key: 'entered',
+      header: t('ppr.col.entered'),
+      align: 'end',
+      cell: (r) => f.number(r.entered_rows),
+    },
     { key: 'kept', header: t('ppr.col.kept'), align: 'end', cell: (r) => f.number(r.kept_rows) },
     { key: 'opened', header: t('ppr.col.opened'), cell: (r) => f.dateTime(r.opened_at) },
   ];
@@ -118,7 +123,7 @@ export function PaperPage({ centerId, timeZone }: { centerId: string; timeZone: 
       {!online ? <OfflineCorrectionsNotice /> : null}
       {canEnter && online ? (
         <Card title={t('ppr.new_title')}>
-          <form className="cor-stack" noValidate onSubmit={create}>
+          <form className="cor-stack" noValidate onSubmit={(e) => void create(e)}>
             <div className="cor-filters">
               <TextField
                 label={t('ppr.field.ref')}

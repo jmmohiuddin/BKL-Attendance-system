@@ -7,6 +7,7 @@ import {
 } from '@bkl/contracts';
 import { forbidden, mfaRequired, notFound, unauthenticated } from '../errors/problem.ts';
 import type { TxScope } from '../db/tx.ts';
+import { emitSecurityEvent } from '../audit/security-events.ts';
 import type {
   AccessScope,
   ActiveBreakGlass,
@@ -97,6 +98,30 @@ export interface PermissionOptions {
 }
 
 /**
+ * Security event for a request that named a center outside the caller's scope (SEC-028: "access
+ * denied for another center" alerts on any occurrence; possible ID probing, T-01). The client still
+ * gets a plain 404.
+ */
+function crossCenterDenied(
+  request: FastifyRequest | null,
+  user: UserPrincipal,
+  perm: Permission,
+  centerId: string,
+): void {
+  emitSecurityEvent(
+    {
+      action: 'access.cross_center_denied',
+      actorType: 'user',
+      actorId: user.userId,
+      centerId,
+      permission: perm,
+      requestId: request ? String(request.id) : null,
+    },
+    request ? request.log : undefined,
+  );
+}
+
+/**
  * Check a permission for the current request. Throws:
  *  - 401 unauthenticated when there is no principal
  *  - 403 forbidden for station credentials or when the permission is not held at all
@@ -117,6 +142,7 @@ export function requirePermission(
     scope !== 'all' &&
     !scope.has(opts.centerId)
   ) {
+    crossCenterDenied(request, user, perm, opts.centerId);
     throw notFound();
   }
   if (opts.centerId === null && scope !== 'all') {
@@ -141,7 +167,10 @@ export function scopedCenters(
   const scope = user.access.permissions.get(perm);
   if (!scope) throw forbidden(undefined, 'missing_permission');
   if (requestedCenterId) {
-    if (scope !== 'all' && !scope.has(requestedCenterId)) throw notFound();
+    if (scope !== 'all' && !scope.has(requestedCenterId)) {
+      crossCenterDenied(null, user, perm, requestedCenterId);
+      throw notFound();
+    }
     return { all: false, centerIds: [requestedCenterId] };
   }
   return scope === 'all' ? { all: true, centerIds: [] } : { all: false, centerIds: [...scope] };

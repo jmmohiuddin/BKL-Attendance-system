@@ -73,6 +73,9 @@ const GROUPS: readonly { title: MessageKey; keys: readonly string[] }[] = [
       'offline_queue_warn_pct',
       'idempotency_ttl_h',
       'unsent_alert_min',
+      'station_min_version',
+      'station_update_from',
+      'station_update_to',
     ],
   },
   {

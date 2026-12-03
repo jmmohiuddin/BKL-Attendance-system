@@ -1,9 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { exportsListResponseSchema, type ExportResource } from '@bkl/contracts';
+import {
+  exportsListResponseSchema,
+  REJECTED_SCAN_OUTCOMES,
+  type ExportResource,
+  type RejectedScanOutcome,
+} from '@bkl/contracts';
 import { useAuth } from '../../../app/providers/AuthProvider.tsx';
-import { useCenterTimeZone } from '../../../app/providers/CenterProvider.tsx';
-import { useFormat, useT } from '../../../shared/i18n/index.ts';
+import { useCenter, useCenterTimeZone } from '../../../app/providers/CenterProvider.tsx';
+import { useFormat, useT, type TFunction } from '../../../shared/i18n/index.ts';
 import {
   Badge,
   Checkbox,
@@ -13,7 +18,9 @@ import {
   Table,
   type TableColumn,
 } from '../../../shared/ui/index.ts';
-import { REPORTS } from './catalog.ts';
+import { isDate, isMonth, REPORTS } from './catalog.ts';
+import { OUTCOME_KEY } from './labels.ts';
+import type { Formatters } from './parts.tsx';
 import { useReport } from './useReport.ts';
 
 /**
@@ -26,6 +33,7 @@ export function ExportLog() {
   const t = useT();
   const f = useFormat(useCenterTimeZone());
   const { hasPermission } = useAuth();
+  const { centers } = useCenter();
   const [includeExpired, setIncludeExpired] = useState(false);
   const query = useMemo(
     () => ({ include_expired: includeExpired ? 'true' : undefined }),
@@ -34,6 +42,7 @@ export function ExportLog() {
   const allowed = hasPermission('exports.create');
   const list = useReport(allowed ? '/exports' : null, exportsListResponseSchema, query, 50);
   const now = Date.now();
+  const centerCode = (id: string) => centers.find((c) => c.center_id === id)?.center_code ?? null;
 
   const header = (
     <PageHeader
@@ -74,6 +83,17 @@ export function ExportLog() {
       key: 'report',
       header: t('rpt.exports.col.report'),
       cell: (x) => t(REPORTS[x.report].labelKey),
+    },
+    {
+      key: 'filters',
+      header: t('rpt.exports.col.filters'),
+      cell: (x) => (
+        <span className="rpt-stack">
+          {exportScope(x, centerCode, f, t).map((line) => (
+            <span key={line}>{line}</span>
+          ))}
+        </span>
+      ),
     },
     { key: 'made', header: t('rpt.exports.col.made'), cell: (x) => f.dateTime(x.created_at) },
     {
@@ -144,4 +164,44 @@ export function ExportLog() {
       </div>
     </>
   );
+}
+
+const text = (v: unknown): string | null => (typeof v === 'string' ? v : null);
+
+/**
+ * The center and filters an export was made with (DATA-021: the log keeps who, when, report,
+ * filters, rows and file name), from the `filters` the server stored with it.
+ */
+export function exportScope(
+  x: ExportResource,
+  centerCode: (id: string) => string | null,
+  f: Formatters,
+  t: TFunction,
+): string[] {
+  const lines: string[] = [];
+  const code = centerCode(x.center_id);
+  if (code) lines.push(code);
+  const fl = x.filters;
+  const date = text(fl['date']);
+  const asOf = text(fl['as_of']);
+  const from = text(fl['from']);
+  const to = text(fl['to']);
+  const month = text(fl['month']);
+  const outcome = text(fl['outcome']);
+  const revision = fl['revision'];
+  if (isDate(date)) lines.push(f.date(date));
+  if (isDate(asOf)) lines.push(t('rpt.exports.as_of', { date: f.date(asOf) }));
+  if (isDate(from) && isDate(to)) {
+    lines.push(t('rpt.print.range', { from: f.date(from), to: f.date(to) }));
+  }
+  if (isMonth(month)) lines.push(f.month(month));
+  if (typeof revision === 'number' && Number.isInteger(revision)) {
+    lines.push(t('rpt.filter.revision_n', { n: f.number(revision) }));
+  }
+  if (outcome && (REJECTED_SCAN_OUTCOMES as readonly string[]).includes(outcome)) {
+    lines.push(
+      t('rpt.exports.outcome', { reason: t(OUTCOME_KEY[outcome as RejectedScanOutcome]) }),
+    );
+  }
+  return lines;
 }

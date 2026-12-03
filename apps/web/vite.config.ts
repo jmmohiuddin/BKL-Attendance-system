@@ -15,7 +15,10 @@ export default defineConfig({
     react(),
     VitePWA({
       strategies: 'generateSW',
-      registerType: 'autoUpdate',
+      // OPS-015 / NFR-094: a new build waits until the station applies it at a safe moment
+      // (src/station/core/update.ts): never mid-scan, never with unsent scans unless the server
+      // refuses this build, optional updates only inside the update window.
+      registerType: 'prompt',
       // Registration is done explicitly for /station/ routes only (src/app/pwa.ts).
       injectRegister: false,
       scope: '/station/',
@@ -47,8 +50,8 @@ export default defineConfig({
         navigateFallbackAllowlist: [/^\/station(\/|$)/],
         navigateFallbackDenylist: [/^\/api\//, /^\/staff(\/|$)/],
         cleanupOutdatedCaches: true,
-        clientsClaim: true,
-        skipWaiting: true,
+        clientsClaim: false,
+        skipWaiting: false,
         // API traffic is never cached by the service worker: the station outbox (IndexedDB) is the
         // only durable store for scans, and staff data must never be served stale.
         runtimeCaching: [],

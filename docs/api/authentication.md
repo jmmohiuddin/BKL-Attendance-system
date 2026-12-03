@@ -6,10 +6,10 @@ Requirements: API-005, API-006, API-007, FR-071 to FR-078, SEC-007 to SEC-014. C
 
 The API knows two kinds of caller:
 
-| Caller          | Credential                                                  | Used by                       | Routes it may call                                                                                    |
-| --------------- | ----------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Staff user      | Session cookie `bkl_sid` + `X-CSRF-Token` on state changes  | Staff app (`/staff/`)         | Every `/api/v1` route except the three station-only routes                                            |
-| Station (device) | `Authorization: Bearer <device credential>`, no cookie      | Station kiosk (`/station/`)   | `POST /scans`, `POST /devices/{id}/heartbeat`, `GET /devices/{id}/roster` only; everything else is 403 |
+| Caller           | Credential                                                 | Used by                     | Routes it may call                                                                                     |
+| ---------------- | ---------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Staff user       | Session cookie `bkl_sid` + `X-CSRF-Token` on state changes | Staff app (`/staff/`)       | Every `/api/v1` route except the three station-only routes                                             |
+| Station (device) | `Authorization: Bearer <device credential>`, no cookie     | Station kiosk (`/station/`) | `POST /scans`, `POST /devices/{id}/heartbeat`, `GET /devices/{id}/roster` only; everything else is 403 |
 
 A few routes are public (no credential): `GET /health`, `GET /ready`, `GET /api/v1/ops/version`,
 `GET /api/v1/ops/ready`, `POST /api/v1/auth/sign-in`, `POST /api/v1/devices/enrolment/redeem` (the

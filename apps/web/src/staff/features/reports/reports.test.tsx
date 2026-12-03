@@ -16,7 +16,7 @@ import {
   signIn,
   teardownHarness,
 } from '../admin/testing.tsx';
-import { exportFileName, readFilters } from './catalog.ts';
+import { exportFileName, rangeDays, readFilters } from './catalog.ts';
 
 beforeEach(setupHarness);
 afterEach(teardownHarness);
@@ -194,6 +194,52 @@ function exportResource(over: Record<string, unknown> = {}) {
     download_count: 0,
     download_url: `/api/v1/exports/${ID(5001)}/file`,
     ...over,
+  };
+}
+
+function changeItem() {
+  return {
+    correction_id: ID(7100),
+    center_id: C1,
+    type: 'replace_time',
+    student_id: S1,
+    session_id: ID(9001),
+    business_date: '2026-10-15',
+    target_ids: [],
+    before: { state: 'closed', arrival_time: '2026-10-15T10:00:00.000Z' },
+    after: { state: 'closed', arrival_time: '2026-10-15T09:30:00.000Z' },
+    reason_code: 'staff_error',
+    note: null,
+    source: 'staff',
+    source_ref: null,
+    actor_id: ID(601),
+    actor_name: 'Karim Uddin',
+    created_at: NOW,
+    approval_status: 'approved',
+    approval_reason: 'period_locked',
+    approver_roles: ['hq_admin'],
+    self_approval_allowed: false,
+    approval: {
+      decision: 'approved',
+      approver_id: ID(603),
+      approver_name: 'HQ Admin',
+      decided_at: NOW,
+      self_approval: false,
+      note: null,
+    },
+    period_state: 'locked',
+    period_month: '2026-10',
+    changed_after_reporting: true,
+    application: {
+      session_id: ID(9001),
+      session_version: 2,
+      period_state: 'locked',
+      applied_at: NOW,
+      applied_by: ID(603),
+    },
+    reverses: null,
+    reversed_by: null,
+    undo_until: null,
   };
 }
 
@@ -573,51 +619,7 @@ describe('center reports for the Center Lead (FR-085..FR-090)', () => {
         }),
       'GET /api/v1/reporting-periods/changes': () =>
         jsonResponse({
-          items: [
-            {
-              correction_id: ID(7100),
-              center_id: C1,
-              type: 'replace_time',
-              student_id: S1,
-              session_id: ID(9001),
-              business_date: '2026-10-15',
-              target_ids: [],
-              before: { state: 'closed', arrival_time: '2026-10-15T10:00:00.000Z' },
-              after: { state: 'closed', arrival_time: '2026-10-15T09:30:00.000Z' },
-              reason_code: 'staff_error',
-              note: null,
-              source: 'staff',
-              source_ref: null,
-              actor_id: ID(601),
-              actor_name: 'Karim Uddin',
-              created_at: NOW,
-              approval_status: 'approved',
-              approval_reason: 'period_locked',
-              approver_roles: ['hq_admin'],
-              self_approval_allowed: false,
-              approval: {
-                decision: 'approved',
-                approver_id: ID(603),
-                approver_name: 'HQ Admin',
-                decided_at: NOW,
-                self_approval: false,
-                note: null,
-              },
-              period_state: 'locked',
-              period_month: '2026-10',
-              changed_after_reporting: true,
-              application: {
-                session_id: ID(9001),
-                session_version: 2,
-                period_state: 'locked',
-                applied_at: NOW,
-                applied_by: ID(603),
-              },
-              reverses: null,
-              reversed_by: null,
-              undo_until: null,
-            },
-          ],
+          items: [changeItem()],
           next_cursor: null,
         }),
     });
@@ -627,6 +629,11 @@ describe('center reports for the Center Lead (FR-085..FR-090)', () => {
     expect(within(table).getByText('Staff error')).toBeInTheDocument();
     expect(within(table).getByText(/HQ Admin/)).toBeInTheDocument();
     expect(await screen.findByText(/This month is not locked/)).toBeInTheDocument();
+    // The changes resource has no student name: the row links to the student record instead.
+    expect(within(table).getByRole('link', { name: 'Open student record' })).toHaveAttribute(
+      'href',
+      `/staff/students/${S1}`,
+    );
     // No export for this report (the API has none).
     expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();
   });
@@ -765,6 +772,185 @@ describe('exports (FR-089, TC-RPT-004)', () => {
     expect(within(expiredRow).queryByRole('link')).not.toBeInTheDocument();
     const calls = callsTo(m.calls, 'GET', '/exports');
     expect(queryOf(calls[calls.length - 1]!).get('include_expired')).toBe('true');
+  });
+});
+
+describe('review fixes (WP-D7 reviewer)', () => {
+  const emptyRejected = () =>
+    jsonResponse({
+      center_id: C1,
+      from: '2026-11-01',
+      to: '2026-11-30',
+      counts: { unknown: 0, revoked: 0, inactive: 0, other_center: 0 },
+      items: [],
+      next_cursor: null,
+    });
+
+  it('DOC-010 §21 a typed filter survives a page re-render (session refresh after an MFA prompt)', async () => {
+    const user = userEvent.setup();
+    const m = signIn(lead(), {
+      'GET /api/v1/reports/rejected-scans': emptyRejected,
+      'POST /api/v1/exports': () => problemResponse('mfa-required', 401),
+    });
+    renderAt('/staff/reports?report=rejected_scans&from=2026-11-01&to=2026-11-30');
+    expect(await screen.findByText('No rejected scans in this period.')).toBeInTheDocument();
+    const from = screen.getByLabelText(/^From/);
+    await user.clear(from);
+    await user.type(from, '2026-11-15');
+
+    // The refused export makes the shell re-read the session; the page re-renders with a new
+    // `filters` object for the same URL. The unapplied draft must stay.
+    const mesBefore = callsTo(m.calls, 'GET', '/auth/me').length;
+    await user.click(screen.getByRole('button', { name: 'Export' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Make the file' }));
+    expect(await within(dialog).findByText(/Exports need two-step sign-in/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(callsTo(m.calls, 'GET', '/auth/me').length).toBeGreaterThan(mesBefore),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByLabelText(/^From/)).toHaveValue('2026-11-15');
+  });
+
+  it('NFR-008 API-008 a period longer than the server limit is refused before any request', async () => {
+    const user = userEvent.setup();
+    const m = signIn(lead(), { 'GET /api/v1/reports/rejected-scans': emptyRejected });
+    renderAt('/staff/reports?report=rejected_scans&from=2026-11-01&to=2026-11-30');
+    expect(await screen.findByText('No rejected scans in this period.')).toBeInTheDocument();
+    const before = callsTo(m.calls, 'GET', '/reports/rejected-scans').length;
+    const from = screen.getByLabelText(/^From/);
+    // 2025-10-27 .. 2026-11-30 is 400 days (allowed); one day more is 401 (refused).
+    await user.clear(from);
+    await user.type(from, '2025-10-26');
+    await user.click(screen.getByRole('button', { name: 'Show report' }));
+    expect(await screen.findByText('Choose a period of at most 400 days.')).toBeInTheDocument();
+    expect(callsTo(m.calls, 'GET', '/reports/rejected-scans')).toHaveLength(before);
+    await user.clear(from);
+    await user.type(from, '2025-10-27');
+    await user.click(screen.getByRole('button', { name: 'Show report' }));
+    await waitFor(() => {
+      const calls = callsTo(m.calls, 'GET', '/reports/rejected-scans');
+      expect(queryOf(calls[calls.length - 1]!).get('from')).toBe('2025-10-27');
+    });
+    expect(screen.queryByText('Choose a period of at most 400 days.')).not.toBeInTheDocument();
+  });
+
+  it('FR-089 FR-086 the export dialog says the file ignores the approval filter', async () => {
+    const user = userEvent.setup();
+    const m = signIn(lead(), {
+      'GET /api/v1/reports/corrections-log': () =>
+        jsonResponse({
+          center_id: C1,
+          from: '2026-11-01',
+          to: '2026-11-30',
+          items: [correctionLogItem()],
+          next_cursor: null,
+        }),
+      'POST /api/v1/exports': () =>
+        jsonResponse(
+          exportResource({
+            report: 'corrections_log',
+            file_name: 'DHK-01_corrections-log_2026-11-01_2026-11-30.csv',
+          }),
+          201,
+        ),
+    });
+    renderAt(
+      '/staff/reports?report=corrections_log&from=2026-11-01&to=2026-11-30&approval=approved',
+    );
+    await screen.findByRole('table', { name: /Corrections log/ });
+    await user.click(screen.getByRole('button', { name: 'Export' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText(/The approval filter only changes the screen/),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Make the file' }));
+    await within(dialog).findByRole('link', { name: /^Download/ });
+    expect(callsTo(m.calls, 'POST', '/exports')[0]!.body).toEqual({
+      report: 'corrections_log',
+      center_id: C1,
+      from: '2026-11-01',
+      to: '2026-11-30',
+      format: 'csv',
+    });
+  });
+
+  it('FR-088 FR-115 exporting while an older revision is shown says the file holds the latest', async () => {
+    const user = userEvent.setup();
+    signIn(lead(), {
+      'GET /api/v1/attendance-summaries': () => jsonResponse(summary({ revision: 2 })),
+    });
+    renderAt('/staff/reports?report=monthly_summary&month=2026-11&revision=2');
+    await screen.findByRole('table', { name: /Monthly student summary/ });
+    await user.click(screen.getByRole('button', { name: 'Export' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText(/The file holds the latest revision of the month/),
+    ).toBeInTheDocument();
+  });
+
+  it('FR-089 the latest revision gives no revision note', async () => {
+    const user = userEvent.setup();
+    signIn(lead(), { 'GET /api/v1/attendance-summaries': () => jsonResponse(summary()) });
+    renderAt('/staff/reports?report=monthly_summary&month=2026-11');
+    await screen.findByRole('table', { name: /Monthly student summary/ });
+    await user.click(screen.getByRole('button', { name: 'Export' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByText(/latest revision of the month/)).not.toBeInTheDocument();
+  });
+
+  it('DATA-021 FR-089 the export log shows the center and filters of each file', async () => {
+    signIn(lead(), {
+      'GET /api/v1/exports': () =>
+        jsonResponse({
+          items: [
+            exportResource({ filters: { month: '2026-11', revision: 3 } }),
+            exportResource({
+              export_id: ID(5003),
+              report: 'rejected_scans',
+              filters: { from: '2026-11-01', to: '2026-11-30', outcome: 'unknown' },
+              file_name: 'DHK-01_rejected-scans_2026-11-01_2026-11-30.csv',
+              provisional: false,
+            }),
+          ],
+          next_cursor: null,
+        }),
+    });
+    renderAt('/staff/reports/exports');
+    const table = await screen.findByRole('table', { name: 'Files you exported' });
+    const monthly = (
+      await within(table).findByText('DHK-01_monthly-summary_2026-11_provisional.csv')
+    ).closest('tr')!;
+    expect(within(monthly).getByText('DHK-01')).toBeInTheDocument();
+    expect(within(monthly).getByText('November 2026')).toBeInTheDocument();
+    expect(within(monthly).getByText('Revision 3')).toBeInTheDocument();
+    const rejected = within(table)
+      .getByText('DHK-01_rejected-scans_2026-11-01_2026-11-30.csv')
+      .closest('tr')!;
+    expect(within(rejected).getByText(/^Reason: /)).toBeInTheDocument();
+    expect(within(rejected).getByText(/ to /)).toBeInTheDocument();
+  });
+
+  it('FR-090 the print view of changes leaves out the on-screen student link', async () => {
+    signIn(lead(), {
+      'GET /api/v1/reporting-periods/changes': () =>
+        jsonResponse({ items: [changeItem()], next_cursor: null }),
+    });
+    renderAt('/staff/reports/print?report=changed_after_reporting&month=2026-10');
+    const table = await screen.findByRole('table', { name: /Changed after reporting/ });
+    expect(await within(table).findByText('Time changed')).toBeInTheDocument();
+    const headers = within(table)
+      .getAllByRole('columnheader')
+      .map((h) => h.textContent);
+    expect(headers).not.toContain('Student');
+    expect(within(table).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('rangeDays counts inclusive attendance days', () => {
+    expect(rangeDays('2026-11-01', '2026-11-01')).toBe(1);
+    expect(rangeDays('2025-10-27', '2026-11-30')).toBe(400);
+    expect(rangeDays('2026-03-01', '2026-03-31')).toBe(31);
   });
 });
 

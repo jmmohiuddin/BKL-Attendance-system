@@ -18,14 +18,23 @@ import { LIVE_CHANNEL, type LiveEvent } from './feed.ts';
  *    session ends (sign-out, idle/absolute timeout, deactivation) or the user loses the permission
  *    at the center (SEC-008, DOC-040 AC-S5/AC-S8), so live presence is never streamed to a session
  *    that the REST API would already refuse.
- * Note: ids are assigned at insert, so two concurrent transactions can commit out of id order. The hub
- * delivers by notification (not by id order) and de-duplicates; clients should refetch REST state on
- * reconnect (INTEGRATION_CONTRACTS §6).
+ * Ordering:
+ *  - Live delivery follows NOTIFY order, which PostgreSQL guarantees to be commit order.
+ *  - The initial replay after Last-Event-ID is delivered in id order, and notifications that arrive
+ *    while it runs are merged into it by id (de-duplicated), so a resuming client never sees a newer
+ *    event before an older one that was already committed when it connected.
+ *  - ids are assigned at insert, so two concurrent transactions of one center can still commit out of
+ *    id order (an id is visible only after a later one). Serialising live_feed inserts per center
+ *    would hold a lock from the first publish to commit in every scan transaction, so the design keeps
+ *    this window: the Today snapshot's last_event_id trails by 10 s (INTEGRATION_CONTRACTS §13) and
+ *    clients refetch REST state on reconnect (§6).
  */
 
 export const HEARTBEAT_MS = 15_000;
 const REPLAY_LIMIT = 1000;
 const RECENT_IDS = 512;
+/** Streams re-authorised in parallel per heartbeat (each check uses one pool connection). */
+export const RECHECK_CONCURRENCY = 4;
 
 interface Subscriber {
   centerId: string;
@@ -216,12 +225,26 @@ export class LiveHub {
     );
   }
 
+  /** Catch a ready subscriber up from the database (after a LISTEN reconnect), in id order. */
   private async replay(s: Subscriber): Promise<void> {
     for (;;) {
       const rows = await this.fetch(s.scope, s.centerId, s.lastId, REPLAY_LIMIT);
       for (const e of rows) this.deliver(s, e);
       if (rows.length < REPLAY_LIMIT) break;
     }
+  }
+
+  /** Events after `afterId` for a subscriber that is not ready yet (initial Last-Event-ID replay). */
+  private async collectReplay(s: Subscriber, afterId: number): Promise<LiveEvent[]> {
+    const out: LiveEvent[] = [];
+    let cursor = afterId;
+    for (;;) {
+      const rows = await this.fetch(s.scope, s.centerId, cursor, REPLAY_LIMIT);
+      out.push(...rows);
+      if (rows.length < REPLAY_LIMIT) break;
+      cursor = rows[rows.length - 1]!.id;
+    }
+    return out;
   }
 
   private sendHeartbeats(): void {
@@ -242,27 +265,32 @@ export class LiveHub {
   async recheckSubscribers(): Promise<number> {
     let closed = 0;
     const all = [...this.subscribers.values()].flatMap((set) => [...set]);
-    await Promise.all(
-      all.map(async (s) => {
-        if (!s.recheck || s.rechecking) return;
-        s.rechecking = true;
-        try {
-          if (!(await s.recheck())) {
-            s.close();
-            closed++;
-          }
-        } catch (err) {
-          // Fail closed: a stream that cannot be re-authorised is ended.
-          this.log.warn(
-            { err: { message: (err as Error).message } },
-            'live re-authorisation failed',
-          );
+    // Bounded concurrency: each re-check takes a pool connection, and hundreds of open streams must
+    // not exhaust the pool every heartbeat (REST requests would queue behind them, and pool acquire
+    // timeouts would fail-close healthy streams).
+    let next = 0;
+    const worker = async (): Promise<void> => {
+      while (next < all.length) await check(all[next++]!);
+    };
+    const check = async (s: Subscriber): Promise<void> => {
+      if (!s.recheck || s.rechecking) return;
+      s.rechecking = true;
+      try {
+        if (!(await s.recheck())) {
           s.close();
           closed++;
-        } finally {
-          s.rechecking = false;
         }
-      }),
+      } catch (err) {
+        // Fail closed: a stream that cannot be re-authorised is ended.
+        this.log.warn({ err: { message: (err as Error).message } }, 'live re-authorisation failed');
+        s.close();
+        closed++;
+      } finally {
+        s.rechecking = false;
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(RECHECK_CONCURRENCY, all.length) }, () => worker()),
     );
     return closed;
   }
@@ -351,6 +379,7 @@ export class LiveHub {
       res.on('close', cleanup);
     });
 
+    let backlog: LiveEvent[] = [];
     try {
       if (lastId === null) {
         // New client: start from the current end of the feed (no history replay).
@@ -368,13 +397,17 @@ export class LiveHub {
         );
         sub.lastId = cur;
       } else {
-        await this.replay(sub);
+        backlog = await this.collectReplay(sub, lastId);
       }
     } catch (err) {
       this.log.warn({ err: { message: (err as Error).message } }, 'live replay failed');
     }
     sub.ready = true;
-    for (const e of sub.pending.splice(0)) this.deliver(sub, e);
+    // Replayed rows and the notifications that arrived meanwhile, merged in id order: a notification
+    // can overtake the replay query, and must not be written before the older replayed events.
+    backlog.push(...sub.pending.splice(0));
+    backlog.sort((a, b) => a.id - b.id);
+    for (const e of backlog) this.deliver(sub, e);
     sub.write(
       formatSse({
         event: 'heartbeat',

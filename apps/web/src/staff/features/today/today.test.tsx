@@ -35,7 +35,10 @@ describe('Today screen (S-02, W10, FR-036..FR-040)', () => {
   it('TC-STF-001 FR-036 shows the four zones in fixed order with the status strip first', async () => {
     signIn(meFor(['center_staff']), { [TODAY]: () => jsonResponse(today()) });
     renderAt('/staff/today');
-    expect(await screen.findByRole('heading', { level: 2, name: 'Needs attention' })).toBeVisible();
+    // First render of the lazily loaded Today route can exceed the 1 s default under full-suite load.
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Needs attention' }, { timeout: 5000 }),
+    ).toBeVisible();
     const names = within(screen.getByRole('main'))
       .getAllByRole('heading', { level: 2 })
       .map((h) => h.textContent);

@@ -1,6 +1,7 @@
 import { enStaffAdmin } from './en-staff-admin.ts';
 import { enStaffHistory } from './en-staff-history.ts';
 import { enStaffLive } from './en-staff-live.ts';
+import { enStaffPrivacyOps } from './en-staff-privacy-ops.ts';
 import { enStaffReports } from './en-staff-reports.ts';
 
 /**
@@ -442,6 +443,9 @@ export const en = {
   // History, corrections, approvals, close the day, periods, paper, audit (WP-D5, WP-D8 audit),
   // see ./en-staff-history.ts
   ...enStaffHistory,
+  // Privacy, operations and the station update / version gate (WP-D8, OPS-015, NFR-094),
+  // see ./en-staff-privacy-ops.ts
+  ...enStaffPrivacyOps,
 } as const;
 
 export type MessageKey = keyof typeof en;

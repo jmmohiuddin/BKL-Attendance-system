@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { ActorType } from '@bkl/contracts';
 import type { Tx } from '../db/tx.ts';
 import { canonicalJson, toJsonValue } from './canonical.ts';
+import { emitSecurityEvent, isSecurityEvent, roleFromSummary } from './security-events.ts';
 
 /**
  * Append-only, hash-chained audit log (FR-102, FR-103, DATA-009, SEC-029).
@@ -138,6 +139,21 @@ export async function writeAudit(
       hash,
     ],
   );
+  if (isSecurityEvent(fields.action)) {
+    // Copy to the security event log once the change is durable (SEC-028): ids only.
+    tx.onCommit(() =>
+      emitSecurityEvent({
+        action: fields.action,
+        actorType: fields.actor_type,
+        actorId: fields.actor_id,
+        objectType: fields.object_type,
+        objectId: fields.object_id,
+        centerId: fields.center_id,
+        requestId: fields.request_id,
+        role: roleFromSummary(fields.after_summary) ?? roleFromSummary(fields.before_summary),
+      }),
+    );
+  }
   return { auditId: fields.audit_id, seq: fields.seq };
 }
 

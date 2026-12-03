@@ -84,7 +84,7 @@ export const bnStaffHistory: Record<keyof typeof enStaffHistory, string> = {
   'hist.detail.reinterpreted': '{time}-এর স্ক্যান আগে {from} ধরা হয়েছিল, এখন {to}',
   'hist.detail.corrections': 'সংশোধন',
   'hist.detail.no_corrections': 'এই ভিজিটে কোনো সংশোধন হয়নি।',
-  'hist.detail.correction_by': '{name}, {time}',
+  'hist.detail.correction_by': '{name} করেছেন, {time}',
   'hist.detail.reason': 'কারণ: {reason}',
   'hist.detail.incident': 'কাগজের শিট {ref}',
   'hist.detail.self_approved_by': '{name} নিজে অনুমোদন করেছেন, {time}',
@@ -94,7 +94,7 @@ export const bnStaffHistory: Record<keyof typeof enStaffHistory, string> = {
   'hist.detail.event_line': '{source}, লেখা হয়েছে {time}',
   'hist.detail.scans': 'মূল স্ক্যান',
   'hist.detail.no_scans': 'এই ভিজিটের কোনো স্ক্যান নেই।',
-  'hist.detail.scan_line': '{station}, {time}',
+  'hist.detail.scan_line': '{station}, সময় {time}',
   'hist.detail.now_counted_as': 'এখন {outcome} হিসেবে ধরা হচ্ছে',
   'hist.event.effective': 'কার্যকর',
   'hist.event.voided': 'বাতিল',
@@ -208,8 +208,7 @@ export const bnStaffHistory: Record<keyof typeof enStaffHistory, string> = {
   'cor.code.outside_attendance_day': 'সময়টি ওই তারিখের উপস্থিতির দিনের বাইরে।',
   'cor.code.departure_not_after_arrival': 'চেক-আউট চেক-ইনের পরে হতে হবে।',
   'cor.code.after_day_close': 'সময়টি দিন শেষ করার পরের।',
-  'cor.code.open_session_exists':
-    'শিক্ষার্থীর একটি খোলা ভিজিট আছে। আগে সেটির চেক-আউট যোগ করুন।',
+  'cor.code.open_session_exists': 'শিক্ষার্থীর একটি খোলা ভিজিট আছে। আগে সেটির চেক-আউট যোগ করুন।',
   'cor.code.overlaps_existing_session': 'সময়টি এই শিক্ষার্থীর অন্য একটি ভিজিটের সঙ্গে মিলে যায়।',
   'cor.code.existing_record': 'এই সময়ে আগেই একটি ভিজিট আছে।',
   'cor.code.no_change': 'কিছুই বদলাবে না।',
@@ -285,7 +284,7 @@ export const bnStaffHistory: Record<keyof typeof enStaffHistory, string> = {
   'apr.self_report_intro': 'যিনি পরিবর্তন করেছেন তিনিই অনুমোদন করেছেন (একজন কর্মীর সেন্টার)।',
   'apr.self_report_show': 'নিজে অনুমোদিত পরিবর্তন দেখান',
   'apr.self_report_empty': 'নিজে অনুমোদিত কোনো পরিবর্তন নেই।',
-  'apr.self_line': '{name}, {time}',
+  'apr.self_line': '{name}, সময় {time}',
 
   // --- Close the day and review queue -------------------------------------------------------------
   'cday.intro':
@@ -326,8 +325,7 @@ export const bnStaffHistory: Record<keyof typeof enStaffHistory, string> = {
   'cday.unknown_codes': 'আজ স্ক্যান হওয়া অজানা কোড',
   'cday.unknown_none': 'আজ কোনো অজানা কোড স্ক্যান হয়নি।',
   'cday.investigate': 'খতিয়ে দেখুন',
-  'review.intro':
-    'আগের দিনের যে ভিজিটের এখনো চেক-আউট নেই বা যাচাই দরকার, পুরোনোটি আগে।',
+  'review.intro': 'আগের দিনের যে ভিজিটের এখনো চেক-আউট নেই বা যাচাই দরকার, পুরোনোটি আগে।',
   'review.caption': 'অমীমাংসিত ভিজিট',
 
   // --- Reporting months ---------------------------------------------------------------------------
@@ -370,8 +368,7 @@ export const bnStaffHistory: Record<keyof typeof enStaffHistory, string> = {
   'ppr.field.date': 'শিটের তারিখ',
   'ppr.field.row_ref': 'সারি নম্বর',
   'ppr.create': 'শিট নিবন্ধন করুন',
-  'ppr.err.ref':
-    'শুধু অক্ষর, সংখ্যা এবং . _ / - ব্যবহার করুন (৪০টি পর্যন্ত), শুরুতে অক্ষর বা সংখ্যা থাকবে।',
+  'ppr.err.ref': 'শুধু অক্ষর, সংখ্যা এবং . _ / - ব্যবহার করুন (৪০টি পর্যন্ত), শুরুতে অক্ষর বা সংখ্যা থাকবে।',
   'ppr.err.date': 'ভবিষ্যতের নয় এমন একটি তারিখ বেছে নিন।',
   'ppr.err.row_ref': 'শিট থেকে সারি নম্বর দিন।',
   'ppr.err.row_ref_duplicate': 'এই সারি নম্বর দুবার ব্যবহার হয়েছে।',

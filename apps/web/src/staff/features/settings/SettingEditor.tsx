@@ -173,8 +173,23 @@ export function SettingEditor(props: EditorProps) {
       />
     );
   }
+  if (s.type === 'string' && key === 'station_min_version') {
+    // Semantic version (NFR-094), e.g. 1.4.0.
+    return (
+      <TextField
+        label={label}
+        hint={hint}
+        error={error}
+        disabled={disabled}
+        spellCheck={false}
+        autoComplete="off"
+        value={typeof value === 'string' ? value : ''}
+        onChange={(e) => onChange(e.currentTarget.value)}
+      />
+    );
+  }
   if (s.type === 'string') {
-    // The only plain string keys are local times (HH:MM).
+    // The other plain string keys are local times (HH:MM).
     return (
       <TextField
         label={label}

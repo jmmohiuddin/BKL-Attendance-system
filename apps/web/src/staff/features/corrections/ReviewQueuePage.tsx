@@ -26,7 +26,10 @@ export function ReviewQueuePage({ centerId, timeZone }: { centerId: string; time
   const f = useFormat(timeZone);
   const { show } = useToast();
   const online = useOnline();
-  const page = useCursorPagination(`/centers/${encodeURIComponent(centerId)}/unresolved-visits`, sessionSchema);
+  const page = useCursorPagination(
+    `/centers/${encodeURIComponent(centerId)}/unresolved-visits`,
+    sessionSchema,
+  );
   const [resolving, setResolving] = useState<SessionTarget | null>(null);
   const [proposeVoid, setProposeVoid] = useState<SessionTarget | null>(null);
   const onSaved = useCorrectionResult(page.reload);

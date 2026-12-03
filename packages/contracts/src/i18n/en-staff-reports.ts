@@ -55,6 +55,7 @@ export const enStaffReports = {
   'rpt.filter.range_invalid': 'The first day must be on or before the last day.',
   'rpt.filter.date_required': 'Enter a date.',
   'rpt.filter.month_required': 'Enter a month.',
+  'rpt.filter.range_too_long': 'Choose a period of at most {n} days.',
 
   // --- Status of the figures --------------------------------------------------------------------
   'rpt.provisional': 'Provisional',
@@ -164,6 +165,7 @@ export const enStaffReports = {
   'rpt.regenerated': 'Recalculated. Revision {n} is now current.',
   'rpt.regenerate_unchanged': 'Nothing changed. Revision {n} is still current.',
   'rpt.open_student': 'Open {name}',
+  'rpt.view_student': 'Open student record',
 
   // --- Export dialog ----------------------------------------------------------------------------
   'rpt.export.title': 'Export: {report}',
@@ -188,6 +190,10 @@ export const enStaffReports = {
     'Exports need two-step sign-in. Sign out and sign in again with your verification code to export.',
   'rpt.export.no_permission': 'Your role cannot export reports. You can still view and print them.',
   'rpt.export.too_large': 'The file would be too large. Choose a shorter period.',
+  'rpt.export.note_all_approvals':
+    'The file lists corrections with every approval status. The approval filter only changes the screen.',
+  'rpt.export.note_latest_revision':
+    'The file holds the latest revision of the month, not the older revision shown on screen.',
 
   // --- Export log -------------------------------------------------------------------------------
   'rpt.exports.title': 'My exports',
@@ -202,6 +208,9 @@ export const enStaffReports = {
   'rpt.exports.col.expires': 'Expires',
   'rpt.exports.col.downloads': 'Downloads',
   'rpt.exports.col.download': 'Download',
+  'rpt.exports.col.filters': 'Center and period',
+  'rpt.exports.as_of': 'As of {date}',
+  'rpt.exports.outcome': 'Reason: {reason}',
   'rpt.exports.expired': 'Expired',
   'rpt.exports.empty': 'You have not exported any files yet.',
   'rpt.exports.back': 'Back to reports',

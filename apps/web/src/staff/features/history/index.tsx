@@ -34,7 +34,11 @@ function SessionPage() {
       <PageHeader
         title={t('hist.detail.title')}
         actions={
-          <Button variant="secondary" icon="chevron-left" onClick={() => navigate('/staff/history')}>
+          <Button
+            variant="secondary"
+            icon="chevron-left"
+            onClick={() => void navigate('/staff/history')}
+          >
             {t('hist.back')}
           </Button>
         }

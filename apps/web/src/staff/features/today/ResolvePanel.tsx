@@ -21,7 +21,7 @@ import {
   useToast,
 } from '../../../shared/ui/index.ts';
 import { todayApi } from './api.ts';
-import { dayOf, localHhMm, localTimeToInstant, REASON_KEY } from './model.ts';
+import { dayInstant, dayOf, localHhMm, localTimeToInstant, REASON_KEY } from './model.ts';
 
 /**
  * Visit resolution side panel (FR-055 close-the-day, FR-056 unresolved visits, W15/W23): add a
@@ -281,7 +281,7 @@ export function ResolvePanel({ sessionId, preset, timeZone, onClose, onSaved }: 
                     type="time"
                     label={t('res.time')}
                     hint={t('res.time_hint', {
-                      date: f.date(`${session.business_date}T12:00:00Z`),
+                      date: f.date(dayInstant(session.business_date, timeZone)),
                     })}
                     required
                     value={time}

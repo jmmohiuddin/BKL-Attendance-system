@@ -179,11 +179,14 @@ function CorrectionForm({
     const now = Date.now();
     if (!reason) e['reason_code'] = t('cor.err.reason_required');
     const trimmed = note.trim();
-    if ((reason === 'other' || trimmed.length > 0) && (trimmed.length < NOTE_MIN || trimmed.length > NOTE_MAX)) {
+    if (
+      (reason === 'other' || trimmed.length > 0) &&
+      (trimmed.length < NOTE_MIN || trimmed.length > NOTE_MAX)
+    ) {
       e['note'] = t('cor.err.note_length', { min: NOTE_MIN, max: NOTE_MAX });
     }
     const reasonPart = {
-      reason_code: (reason || 'other') as CorrectionReasonCode,
+      reason_code: reason || 'other',
       ...(trimmed ? { note: trimmed } : {}),
     };
     const checkTime = (iso: string | null, field: string, required: boolean) => {
@@ -240,9 +243,10 @@ function CorrectionForm({
       case 'replace_time': {
         if (!session) break;
         const arr = arrTime ? toInstant(session.business_date, arrTime, timeZone) : null;
-        const dep = depTime ? toInstant(depDate, depTime, timeZone) : null;
+        const dep =
+          depTime && session.state === 'closed' ? toInstant(depDate, depTime, timeZone) : null;
         if (arrTime) checkTime(arr, 'arrival_time', true);
-        if (depTime) checkTime(dep, 'departure_time', true);
+        if (depTime && session.state === 'closed') checkTime(dep, 'departure_time', true);
         const newArr = arr ?? session.arrival.time;
         const arrChanged = arr !== null && Date.parse(arr) !== Date.parse(session.arrival.time);
         const depChanged =
@@ -256,7 +260,10 @@ function CorrectionForm({
           e['departure_time'] = t('cor.code.departure_not_after_arrival');
         }
         if (arrChanged) {
-          shift = Math.max(shift, Math.abs(Date.parse(newArr) - Date.parse(session.arrival.time)) / 1000);
+          shift = Math.max(
+            shift,
+            Math.abs(Date.parse(newArr) - Date.parse(session.arrival.time)) / 1000,
+          );
         }
         if (depChanged && dep && session.departure) {
           shift = Math.max(
@@ -396,7 +403,11 @@ function CorrectionForm({
           to: toStudent?.display_name ?? '',
         })
       : confirming?.type === 'void'
-        ? t(confirming.target === 'departure' ? 'cor.confirm.void_departure_body' : 'cor.confirm.void_body')
+        ? t(
+            confirming.target === 'departure'
+              ? 'cor.confirm.void_departure_body'
+              : 'cor.confirm.void_body',
+          )
         : t('cor.confirm.shift_body');
 
   return (
@@ -508,22 +519,26 @@ function CorrectionForm({
                 error={errors['arrival_time']}
                 onChange={(e) => setArrTime(e.currentTarget.value)}
               />
-              <div className="cor-time-pair">
-                <DateInput
-                  label={t('cor.field.departure_date')}
-                  value={depDate}
-                  min={sessionDate}
-                  max={today}
-                  onChange={setDepDate}
-                />
-                <TextField
-                  type="time"
-                  label={t('cor.field.new_departure_time')}
-                  value={depTime}
-                  error={errors['departure_time']}
-                  onChange={(e) => setDepTime(e.currentTarget.value)}
-                />
-              </div>
+              {/* The server replaces a check-out time only on a closed visit (invalid_transition
+                  otherwise); a missing check-out is added with "Add check-out" instead. */}
+              {session.state === 'closed' ? (
+                <div className="cor-time-pair">
+                  <DateInput
+                    label={t('cor.field.departure_date')}
+                    value={depDate}
+                    min={sessionDate}
+                    max={today}
+                    onChange={setDepDate}
+                  />
+                  <TextField
+                    type="time"
+                    label={t('cor.field.new_departure_time')}
+                    value={depTime}
+                    error={errors['departure_time']}
+                    onChange={(e) => setDepTime(e.currentTarget.value)}
+                  />
+                </div>
+              ) : null}
             </>
           ) : null}
 

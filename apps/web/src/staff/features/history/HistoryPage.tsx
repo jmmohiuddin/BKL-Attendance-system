@@ -205,9 +205,18 @@ function RangeFilter({
 }) {
   const t = useT();
   const [draft, setDraft] = useState<Record<string, string>>({ from, to });
+  const [rangeError, setRangeError] = useState<string | undefined>(undefined);
   const set = (k: string, v: string) => setDraft((d) => ({ ...d, [k]: v }));
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    // An inverted range would only come back as a server 400; say it next to the field instead.
+    const f = draft['from'] ?? '';
+    const to = draft['to'] ?? '';
+    if (f && to && f > to) {
+      setRangeError(t('aud.err.range'));
+      return;
+    }
+    setRangeError(undefined);
     onApply(draft);
   };
   return (
@@ -222,6 +231,7 @@ function RangeFilter({
         label={t('hist.filter.to')}
         value={draft['to'] ?? ''}
         max={today}
+        error={rangeError}
         onChange={(v) => set('to', v)}
       />
       {extra?.(draft, set)}
@@ -329,13 +339,14 @@ function SessionsTab({ centerId, timeZone, from, to, params, update }: TabProps)
         to={to}
         today={today}
         onApply={(d) =>
+          // Untouched filters keep their current value (the draft holds only edited fields).
           update({
             from: d['from'] ?? null,
             to: d['to'] ?? null,
-            q: d['q']?.trim() ?? null,
-            state: d['state'] ?? null,
-            source: d['source'] ?? null,
-            flag: d['flag'] ?? null,
+            q: (d['q'] ?? q).trim() || null,
+            state: d['state'] ?? (state || null),
+            source: d['source'] ?? (source || null),
+            flag: d['flag'] ?? (flag || null),
           })
         }
         onReset={() =>
@@ -424,7 +435,11 @@ function CorrectionsTab({ centerId, timeZone, from, to, params, update }: TabPro
   const today = todayIn(timeZone);
   const approval = params.get('approval') ?? '';
   const query = useMemo<Query>(
-    () => ({ center_id: centerId, ...rangeQuery(from, to), approval_status: approval || undefined }),
+    () => ({
+      center_id: centerId,
+      ...rangeQuery(from, to),
+      approval_status: approval || undefined,
+    }),
     [centerId, from, to, approval],
   );
   const page = useCursorPagination('/history/corrections', correctionLogItemSchema, { query });
@@ -486,7 +501,11 @@ function CorrectionsTab({ centerId, timeZone, from, to, params, update }: TabPro
         to={to}
         today={today}
         onApply={(d) =>
-          update({ from: d['from'] ?? null, to: d['to'] ?? null, approval: d['approval'] ?? null })
+          update({
+            from: d['from'] ?? null,
+            to: d['to'] ?? null,
+            approval: d['approval'] ?? (approval || null),
+          })
         }
         onReset={() => update({ from: null, to: null, approval: null })}
         extra={(draft, set) => (
@@ -568,7 +587,13 @@ function ActivityTab({ centerId, timeZone, from, to, params, update }: TabProps)
         from={from}
         to={to}
         today={today}
-        onApply={(d) => update({ from: d['from'] ?? null, to: d['to'] ?? null, kind: d['kind'] ?? null })}
+        onApply={(d) =>
+          update({
+            from: d['from'] ?? null,
+            to: d['to'] ?? null,
+            kind: d['kind'] ?? (kind || null),
+          })
+        }
         onReset={() => update({ from: null, to: null, kind: null })}
         extra={(draft, set) => (
           <Select

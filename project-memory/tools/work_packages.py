@@ -302,13 +302,13 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["Keyboard mode shows 'Scan input ready / Last scan received hh:mm', never 'connected'",
          "Web Serial mode (Chrome/Edge) shows true connect/disconnect; 'Copy diagnostics' contains no names"]),
     WorkPackage(
-        "WP-D4", "D", "Staff Today screen (status strip, Needs attention, In the center now, activity)", "Frontend Engineer (staff)", "2", "Planned",
+        "WP-D4", "D", "Staff Today screen (status strip, Needs attention, In the center now, activity)", "Frontend Engineer (staff)", "2", "Partial (wave 6): Today, Close the day and resolve panel done (UX-010/015/021, FR-036..040, FR-055); NFR-073 10 s median needs the DOC-038 usability task; FR-100 unsent count missing from the shell offline banner (app shell owner); 5 s p95 freshness not measured",
         ids("UX-010", "UX-015", "UX-021", "FR-100", "NFR-073"), ids(R("FR", 36, 40), "UX-012", "NFR-021", "FR-055"), [], ["today"],
         ["apps/web/src/staff/features/today/"], ["WP-F3", "WP-C9"], ["DOC-009", "DOC-008", "DOC-019", "DOC-010", "DOC-027"],
         ["Four zones in fixed order; no modal pop-ups for live events; offline banner with unsent count",
          "'Is this student here?' answered in <= 10 s median"]),
     WorkPackage(
-        "WP-D5", "D", "Staff history and corrections UI (side panel, undo, approvals, close the day)", "Frontend Engineer (staff)", "2", "Planned",
+        "WP-D5", "D", "Staff history and corrections UI (side panel, undo, approvals, close the day)", "Frontend Engineer (staff)", "2", "Partial (wave 7): history, corrections panel, undo, approvals, close the day, review queue, periods and paper back-entry done; UX-024/TC-UX-007 blocked (no API sets the assisted flag); NFR-074 30 s and UX-023 timings need usability task T3; TC-E2E-002/TC-BK-007 need staging; hist/cor/apr/cday/per/ppr/aud Bangla drafts need native review (LOC-04)",
         ids("FR-052", "UX-014", "UX-022", "UX-023", "UX-024", "NFR-074"), ids(R("FR", 42, 51), "FR-053", R("FR", 54, 56), "FR-105"), [], ["history", "corrections"],
         ["apps/web/src/staff/features/history/", "apps/web/src/staff/features/corrections/"], ["WP-F3", "WP-C10", "WP-C13"],
         ["DOC-009", "DOC-006", "DOC-005", "DOC-010", "DOC-027"],
@@ -322,12 +322,12 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["Add student in < 2 min with duplicate warning; link code by scanning in staff mode",
          "Import dry-run preview of >= 500 rows with downloadable error report"]),
     WorkPackage(
-        "WP-D7", "D", "Staff reports and exports UI", "Frontend Engineer (staff)", "3", "Planned",
+        "WP-D7", "D", "Staff reports and exports UI", "Frontend Engineer (staff)", "3", "Partial (wave 7): all six reports, print view, exports and export log done; FR-090 has no student name and no export (API returns neither); program filter not offered (no API parameter); TC-E2E-008 needs staging; rpt.* Bangla drafts need native review (LOC-04)",
         [], ids(R("FR", 84, 90), "NFR-009"), [], ["reports"], ["apps/web/src/staff/features/reports/"], ["WP-F3", "WP-C13", "WP-C14"],
         ["DOC-019", "DOC-009", "DOC-052"],
         ["Each report shows numerator/denominator, 'Provisional' flag and filters within scope; export MFA step-up"]),
     WorkPackage(
-        "WP-D8", "D", "Staff administration UI: center settings, users and roles, devices, audit, privacy", "Frontend Engineer (staff admin)", "2", "Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device, audit and privacy screens (FR-078, FR-079, FR-081..083, FR-104, FR-113) not built; FR-074 left to the app shell",
+        "WP-D8", "D", "Staff administration UI: center settings, users and roles, devices, audit, privacy", "Frontend Engineer (staff admin)", "2", "Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device screens FR-078..083 done (wave 6, hardware-bench TC-HW-013/TC-STF-006 not run); audit viewer FR-104 (filters, MFA export, chain verification, digests) done (wave 7); privacy screen FR-113 owned by the privacy UI work; FR-074 left to the app shell",
         [], ids(R("FR", 69, 79), R("FR", 81, 83), "FR-104", "FR-113"), [], ["settings", "users", "devices", "audit", "privacy"],
         ["apps/web/src/staff/features/settings/", "apps/web/src/staff/features/users/", "apps/web/src/staff/features/devices/",
          "apps/web/src/staff/features/audit/", "apps/web/src/staff/features/privacy/"],
@@ -416,7 +416,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["Smoke suite runs after every deployment; compatibility matrix after device survey (OQ-023)"]),
     # ------------------------------------------------------------------ H Security and Reliability
     WorkPackage(
-        "WP-H1", "H", "Application security hardening and security test suite", "Application Security Engineer", "3", "Planned",
+        "WP-H1", "H", "Application security hardening and security test suite", "Application Security Engineer", "3", "Partial (wave 6): suite done (222 tests); SEC-028 alert rules missing (ops, O-06); NFR-052 dependency findings D-01 zod / D-02 uuid need package updates; SEC-032/NFR-054 external pen test; TEST-013 no SAST/DAST tool; SEC-023 edge rate limiting is infrastructure",
         ids("SEC-008", "SEC-017", "SEC-018", "SEC-023", "SEC-028", "SEC-030", R("SEC", 32, 34), "SEC-038",
             "NFR-052", "NFR-053", "NFR-054", "NFR-058", "NFR-059", "NFR-100", "TEST-013"),
         ids("API-011", "API-017", "API-018", "SEC-004"), ["core (http, logging)"], [], ["e2e/security/", "apps/api/src/core/http/ (headers/CSP, with WP-F1)"],
@@ -425,7 +425,7 @@ WORK_PACKAGES: List[WorkPackage] = [
          "No names or full codes in logs or error pages (log sampling test)",
          "SEC-033/SEC-034 are P3 (deferred); penetration test before national rollout (P1P) is external"]),
     WorkPackage(
-        "WP-H2", "H", "Authorization matrix test (role x endpoint x own/other center)", "Security Test Engineer", "2", "Planned",
+        "WP-H2", "H", "Authorization matrix test (role x endpoint x own/other center)", "Security Test Engineer", "2", "Done (wave 6)",
         ids("TEST-007"), ids("NFR-049", "NFR-055", "SEC-006", "API-005", "API-006", "FR-072", "NFR-048"), [], [], ["apps/api/src/core/testing/authz-matrix/ (with WP-F1)", "e2e/security/authz/"],
         ["WP-F1", "WP-C8"], ["DOC-017", "DOC-040", "DOC-008", "DOC-015"],
         ["Matrix runs on every build with zero unexpected allows; new endpoints fail CI until listed"]),

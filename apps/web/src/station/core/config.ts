@@ -49,6 +49,10 @@ export interface StationConfig {
   readonly timeZone: string;
   /** Rule parameters for provisional offline interpretation only (FR-098, IMP-011). */
   readonly rules: RuleConfig;
+  /** NFR-094: minimum station version the server accepts scans from (station_min_version). */
+  readonly minStationVersion: string;
+  /** OPS-015: local window for optional updates (station_update_from / _to; may span midnight). */
+  readonly updateWindow: { readonly from: string; readonly to: string };
 }
 
 /** UX-001 / DOC-008 §6 provisional result timings that are not center settings. */
@@ -165,6 +169,11 @@ export function stationConfigFromSettings(settings: Record<string, unknown> = {}
     testCardValidMin: valueOf(settings, 'test_card_valid_min'),
     timeZone,
     rules,
+    minStationVersion: valueOf(settings, 'station_min_version'),
+    updateWindow: Object.freeze({
+      from: valueOf(settings, 'station_update_from'),
+      to: valueOf(settings, 'station_update_to'),
+    }),
   });
 }
 

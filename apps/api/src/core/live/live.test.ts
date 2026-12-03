@@ -132,6 +132,59 @@ describe('live hub', () => {
     }
   });
 
+  it('API-010 FR-038 a notification that overtakes the Last-Event-ID replay is delivered in id order', async () => {
+    // Deterministic form of a race seen under load: the LISTEN connection hands the hub a committed
+    // event's notification while the replay query of a resuming client is still running. The hub used
+    // to queue replayed rows behind that notification, so the client got the newer event first.
+    const scope = scopeFor([centerId], 'test');
+    const older = await withTransaction(ctx.appDb, scope, (tx) =>
+      publishLive(tx, centerId, 'scan', { scan_id: 'race-1', outcome: 'arrival' }),
+    );
+    const newer = await withTransaction(ctx.appDb, scope, (tx) =>
+      publishLive(tx, centerId, 'session.opened', { session_id: 'race-2' }),
+    );
+    const racing = new LiveHub(ctx.appDb, ctx.database.url, pino({ level: 'silent' }));
+    await racing.start();
+    const internals = racing as unknown as {
+      fetch: (s: unknown, c: string, after: number, limit: number) => Promise<unknown[]>;
+      onNotification: (payload: string) => Promise<void>;
+    };
+    const fetchRows = internals.fetch.bind(racing);
+    internals.fetch = async (s, c, after, limit) => {
+      const rows = await fetchRows(s, c, after, limit);
+      // The notification of the newer event arrives before the replay rows are handed back.
+      await internals.onNotification(
+        JSON.stringify({
+          id: newer.id,
+          center_id: centerId,
+          type: newer.type,
+          at: newer.at,
+          data: newer.data,
+        }),
+      );
+      return rows;
+    };
+    const raceApp = Fastify();
+    raceApp.get('/live/:center', async (request, reply) => {
+      const c = (request.params as { center: string }).center;
+      await racing.stream(request, reply, c, scopeFor([c], 'test'));
+    });
+    await raceApp.listen({ port: 0, host: '127.0.0.1' });
+    const racePort = (raceApp.server.address() as AddressInfo).port;
+    const client = await connect(racePort, `/live/${centerId}`, {
+      'last-event-id': String(older.id - 1),
+    });
+    try {
+      await client.waitFor((e) => e.event === 'heartbeat');
+      const ids = client.events.filter((e) => e.event !== 'heartbeat').map((e) => Number(e.id));
+      expect(ids).toEqual([older.id, newer.id]);
+    } finally {
+      client.close();
+      await racing.stop();
+      await raceApp.close();
+    }
+  });
+
   it('does not deliver uncommitted events', async () => {
     const client = await connect(port, `/live/${centerId}`);
     try {

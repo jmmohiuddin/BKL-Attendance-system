@@ -110,10 +110,7 @@ export function CloseDayPage({ centerId, timeZone }: { centerId: string; timeZon
             >
               {t('cday.mark_unknown')}
             </Button>
-            <Button
-              variant="row"
-              onClick={() => setLeft((s) => new Set([...s, r.session_id]))}
-            >
+            <Button variant="row" onClick={() => setLeft((s) => new Set([...s, r.session_id]))}>
               {t('cday.leave')}
             </Button>
           </div>
@@ -126,9 +123,7 @@ export function CloseDayPage({ centerId, timeZone }: { centerId: string; timeZon
       key: 'name',
       header: t('hist.col.student'),
       isRowHeader: true,
-      cell: (r) => (
-        <Link to={`/staff/history/sessions/${r.session_id}`}>{r.display_name}</Link>
-      ),
+      cell: (r) => <Link to={`/staff/history/sessions/${r.session_id}`}>{r.display_name}</Link>,
     },
     { key: 'date', header: t('hist.col.date'), cell: (r) => f.date(middayOf(r.business_date)) },
     { key: 'arrival', header: t('hist.col.arrival'), cell: (r) => f.time(r.arrival.time) },
@@ -148,8 +143,17 @@ export function CloseDayPage({ centerId, timeZone }: { centerId: string; timeZon
   ];
 
   const unknownColumns: TableColumn<ScanLogItem>[] = [
-    { key: 'time', header: t('hist.col.time'), isRowHeader: true, cell: (r) => f.time(r.occurred_at, true) },
-    { key: 'code', header: t('hist.col.code'), cell: (r) => <span className="cor-mono">{r.value_masked}</span> },
+    {
+      key: 'time',
+      header: t('hist.col.time'),
+      isRowHeader: true,
+      cell: (r) => f.time(r.occurred_at, true),
+    },
+    {
+      key: 'code',
+      header: t('hist.col.code'),
+      cell: (r) => <span className="cor-mono">{r.value_masked}</span>,
+    },
     {
       key: 'investigate',
       header: t('common.actions'),
