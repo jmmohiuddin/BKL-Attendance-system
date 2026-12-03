@@ -1,0 +1,11 @@
+<!-- SOURCE: BKL-DOC-000_Document-Register-and-Delivery-Index.xlsx | Drive ID: 1MD4ofwWZbcFHuLUoD6izaL828g1cCgvx | Link: https://drive.google.com/file/d/1MD4ofwWZbcFHuLUoD6izaL828g1cCgvx/view | Converted: mechanical (openpyxl) -->
+
+ID,Name,Folder,Filenames,Format,Purpose
+BKL-QA-001,Cross-Document Consistency Audit Report,00_Register-and-QA,BKL-QA-001_Cross-Document-Consistency-Audit-Report.docx; .pdf,DOCX + PDF,"Part 12 checks (25), add-on checks, conflict resolutions, fixes made, open issues"
+BKL-QA-002,Project Readiness and Professional Review Report,00_Register-and-QA,BKL-QA-002_Project-Readiness-and-Professional-Review-Report.docx; .pdf,DOCX + PDF,Part 13 review from five perspectives; readiness verdict; decisions and assumptions
+BKL-REG-001,Research Coverage Matrix (25 tracks x 54 documents),00_Register-and-QA,BKL-REG-001_Research-Coverage-Matrix-25-Tracks-x-54-Documents.xlsx,XLSX,"Cell = track, substantive or intro-only use, pages and sections cited"
+BKL-REG-002,Master Requirements Traceability Matrix,00_Register-and-QA,BKL-REG-002_Master-Requirements-Traceability-Matrix.xlsx,XLSX,"Every requirement ID to source, links, tests and referencing documents"
+BKL-DOC-000 (XLSX),Document Register and Delivery Index - workbook,00_Register-and-QA,BKL-DOC-000_Document-Register-and-Delivery-Index.xlsx,XLSX,"Register, requested-document finder, folder map"
+BKL-DOC-021 (XLSX),Test Case Catalogue and Requirements Traceability Matrix - workbook,04_Group-D_Security-Quality-Reliability,BKL-DOC-021_Test-Case-Catalogue-and-RTM.xlsx,XLSX,Test cases and RTM
+BKL-DOC-029 (XLSX),Internal Cost Model and Bill of Quantities (BOQ) - workbook,06_Group-F_Commercial-Governance-Decisions,BKL-DOC-029_Internal-Cost-Model-and-BOQ.xlsx,XLSX,Cost model with formulas and input cells
+BKL-DOC-030 (XLSX),"Master Risk, Assumption, Dependency, Decision and Open-Question Register - workbook",06_Group-F_Commercial-Governance-Decisions,BKL-DOC-030_Master-Risk-Assumption-Dependency-Decision-OQ-Register.xlsx,XLSX,"Risk, assumption, dependency, decision, ADR, open-question and conflict registers"

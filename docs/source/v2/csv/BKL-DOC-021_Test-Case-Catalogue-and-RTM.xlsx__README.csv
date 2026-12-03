@@ -1,0 +1,9 @@
+Document,BKL-DOC-021 Test Case Catalogue and Requirements Traceability Matrix
+Project,BKL Student Attendance System
+Prepared for,BRAC Kumon Limited (BKL)
+Prepared by,Nimikh
+Version,1.0
+Date,1 December 2026
+Status,Issued for BKL review; Not yet approved by BKL
+Note,Companion workbook to BKL-DOC-021. Every test case is 'Not run' with no defect reference: no execution has taken place.
+Note,"Use the Result, Evidence and Defect columns during execution; see DOC-049 for logs and sign-off templates."

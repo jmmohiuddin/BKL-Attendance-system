@@ -1,0 +1,13 @@
+<!-- SOURCE: BKL-DOC-000_Document-Register-and-Delivery-Index.xlsx | Drive ID: 1MD4ofwWZbcFHuLUoD6izaL828g1cCgvx | Link: https://drive.google.com/file/d/1MD4ofwWZbcFHuLUoD6izaL828g1cCgvx/view | Converted: mechanical (openpyxl) -->
+
+Folder,Group,Documents
+00_Register-and-QA,Register and QA,"DOC-000 + BKL-QA-001, BKL-QA-002, BKL-REG-001, BKL-REG-002"
+01_Group-A_Client-and-Product-Strategy,Client and Product Strategy,"DOC-001, DOC-002, DOC-003, DOC-004, DOC-005, DOC-006"
+02_Group-B_Product-Design,Product Design,"DOC-007, DOC-008, DOC-009, DOC-010"
+03_Group-C_Architecture-and-Technical,Architecture and Technical,"DOC-011, DOC-012, DOC-013, DOC-014, DOC-015, DOC-016"
+04_Group-D_Security-Quality-Reliability,"Security, Quality and Reliability","DOC-017, DOC-018, DOC-019, DOC-020, DOC-021"
+05_Group-E_Deployment-and-Operations,Deployment and Operations,"DOC-022, DOC-023, DOC-024, DOC-025, DOC-026, DOC-027, DOC-028"
+06_Group-F_Commercial-Governance-Decisions,"Commercial, Governance and Decisions","DOC-029, DOC-030, DOC-031, DOC-032, DOC-033"
+07_Group-G_QA-and-Test-Extension,QA and Test Extension,"DOC-034, DOC-035, DOC-036, DOC-037, DOC-038, DOC-039, DOC-040, DOC-041, DOC-042, DOC-043, DOC-044, DOC-045, DOC-046, DOC-047, DOC-048, DOC-049"
+08_Group-H_Privacy-Integration-UX-Extension,"Privacy, Integration and UX Extension","DOC-050, DOC-051, DOC-052, DOC-053, DOC-054"
+_source,Generator scripts and research extracts (for maintainers),Not a deliverable

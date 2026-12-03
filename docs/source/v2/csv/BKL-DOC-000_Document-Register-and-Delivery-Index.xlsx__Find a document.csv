@@ -1,0 +1,43 @@
+<!-- SOURCE: BKL-DOC-000_Document-Register-and-Delivery-Index.xlsx | Drive ID: 1MD4ofwWZbcFHuLUoD6izaL828g1cCgvx | Link: https://drive.google.com/file/d/1MD4ofwWZbcFHuLUoD6izaL828g1cCgvx/view | Converted: mechanical (openpyxl) -->
+
+You asked for,Document,Title,Folder
+PRD (Product Requirements Document),BKL-DOC-003,Product Requirements Document (PRD),01_Group-A_Client-and-Product-Strategy
+SRS (Software Requirements Specification),BKL-DOC-004,Software Requirements Specification (SRS),01_Group-A_Client-and-Product-Strategy
+TRD (Technical Requirements Document),BKL-DOC-012,Technical Requirements Document (TRD),03_Group-C_Architecture-and-Technical
+SDD (System Design Document),BKL-DOC-011,System Design Document (SDD),03_Group-C_Architecture-and-Technical
+"App workflow, user flows and service blueprint",BKL-DOC-006,"App Workflow, User Flows and Service Blueprint",01_Group-A_Client-and-Product-Strategy
+Wireframes,BKL-DOC-009,Wireframing Document (Wireframes),02_Group-B_Product-Design
+UI design (design system and interaction spec),BKL-DOC-010,UI Design System and Interaction Specification,02_Group-B_Product-Design
+UX design (PDD),BKL-DOC-007,Product and UX Design Document (PDD),02_Group-B_Product-Design
+UX research synthesis and usability findings,BKL-DOC-053,UX Research Synthesis and Usability Findings Report,08_Group-H_Privacy-Integration-UX-Extension
+Information architecture,BKL-DOC-008,Information Architecture and Navigation,02_Group-B_Product-Design
+Business rules and attendance states,BKL-DOC-005,Business Rules and Attendance State Specification,01_Group-A_Client-and-Product-Strategy
+Data: database design and ERD,BKL-DOC-013,Database Design and Entity Relationship Document,03_Group-C_Architecture-and-Technical
+Data: dictionary and governance,BKL-DOC-014,Data Dictionary and Data Governance,03_Group-C_Architecture-and-Technical
+API specification,BKL-DOC-015,API Specification,03_Group-C_Architecture-and-Technical
+API consumer and future IMS guide,BKL-DOC-051,API Consumer and Future IMS Integration Guide,08_Group-H_Privacy-Integration-UX-Extension
+Scanner and hardware,BKL-DOC-016,Scanner and Hardware Integration Specification,03_Group-C_Architecture-and-Technical
+"Security, privacy and child protection",BKL-DOC-017,"Security, Privacy and Child Protection Specification",04_Group-D_Security-Quality-Reliability
+Privacy impact assessment (child DPIA),BKL-DOC-050,Privacy Impact Assessment and Child Data Protection Impact Assessment,08_Group-H_Privacy-Integration-UX-Extension
+Incident response playbook,BKL-DOC-054,Incident Response and Security Incident Playbook,08_Group-H_Privacy-Integration-UX-Extension
+NFRs,BKL-DOC-018,Non-Functional Requirements Specification,04_Group-D_Security-Quality-Reliability
+Reporting and dashboards,BKL-DOC-019,Reporting and Dashboard Requirements,04_Group-D_Security-Quality-Reliability
+QA strategy and test plan,BKL-DOC-020,QA Strategy and Test Plan,04_Group-D_Security-Quality-Reliability
+Test cases and RTM,BKL-DOC-021,Test Case Catalogue and Requirements Traceability Matrix,04_Group-D_Security-Quality-Reliability
+SQA plan,BKL-DOC-034,Software Quality Assurance (SQA) Plan,07_Group-G_QA-and-Test-Extension
+UAT plan and scripts,BKL-DOC-038,User Acceptance Testing (UAT) Plan and Scripts,07_Group-G_QA-and-Test-Extension
+Deployment and infrastructure,BKL-DOC-022,Deployment and Infrastructure Plan,05_Group-E_Deployment-and-Operations
+Backup and disaster recovery,BKL-DOC-023,Backup and Disaster Recovery Plan,05_Group-E_Deployment-and-Operations
+Operations runbook,BKL-DOC-024,"DevOps, Monitoring, Maintenance and Operations Runbook",05_Group-E_Deployment-and-Operations
+Support model and SLA,BKL-DOC-025,"Support Model, SLA and Responsibility Matrix",05_Group-E_Deployment-and-Operations
+"Pilot, rollout and change management",BKL-DOC-026,"Pilot, Rollout and Change-Management Plan",05_Group-E_Deployment-and-Operations
+Training and operating manuals,BKL-DOC-027,User Training and Operating Manuals,05_Group-E_Deployment-and-Operations
+Implementation plan,BKL-DOC-028,Project Implementation Plan,05_Group-E_Deployment-and-Operations
+Cost model and BOQ (internal),BKL-DOC-029,Internal Cost Model and Bill of Quantities (BOQ),06_Group-F_Commercial-Governance-Decisions
+"Risks, assumptions, dependencies, decisions, open questions",BKL-DOC-030,"Master Risk, Assumption, Dependency, Decision and Open-Question Register",06_Group-F_Commercial-Governance-Decisions
+Scope and change control,BKL-DOC-031,Scope and Change-Control Plan,06_Group-F_Commercial-Governance-Decisions
+Client decision pack,BKL-DOC-032,BKL Requirement Clarification and Client Decision Pack,06_Group-F_Commercial-Governance-Decisions
+Client proposal,BKL-DOC-001,Client-Facing Technical and Commercial Proposal,01_Group-A_Client-and-Product-Strategy
+Executive presentation,BKL-DOC-033,Client Executive Presentation,06_Group-F_Commercial-Governance-Decisions
+Bangla localization and UX content,BKL-DOC-052,Bangla Localization and UX Content Specification,08_Group-H_Privacy-Integration-UX-Extension
+Go-live readiness,BKL-DOC-048,Release and Go-Live Readiness Checklist,07_Group-G_QA-and-Test-Extension
