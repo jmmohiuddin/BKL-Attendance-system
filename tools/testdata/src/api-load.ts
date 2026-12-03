@@ -141,11 +141,13 @@ export interface ScriptedDayOptions {
   apiUrl: string;
   secrets: RunSecrets;
   seed?: string;
-  /** Visits per center synced as an offline batch (earlier today). */
+  /** Visits per center synced as an offline batch (earlier the same business day). */
   visitsPerCenter?: number;
   /** Children who arrive now and stay (present list). */
   presentPerCenter?: number;
   now?: Date;
+  /** Time zone of the centers' business day (day close at local midnight, BR-ATT-015). */
+  timeZone?: string;
   fetchImpl?: FetchLike;
   env?: NodeJS.ProcessEnv;
 }
@@ -159,10 +161,53 @@ export interface ScriptedDayReport {
   latency: LatencySummary;
 }
 
+/** Earliest offline arrival of the scripted day, in minutes before the visits' clock. */
+const VISIT_LOOKBACK_MIN = 240;
+
+/** Start (UTC instant) of the local calendar day containing `at` in `timeZone`. */
+export function localDayStart(at: Date, timeZone: string): Date {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(at);
+  const n = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+  const localMs = Date.UTC(
+    n('year'),
+    n('month') - 1,
+    n('day'),
+    n('hour'),
+    n('minute'),
+    n('second'),
+  );
+  const offsetMs = localMs - Math.floor(at.getTime() / 1000) * 1000;
+  return new Date(Date.UTC(n('year'), n('month') - 1, n('day')) - offsetMs);
+}
+
+/**
+ * Clock the scripted day's offline visits are placed against (TC-TEST-006). Visits lie up to
+ * VISIT_LOOKBACK_MIN minutes before it and must all fall on ONE business day: a departure after the
+ * local day close is the next day's arrival. Normally that is `now`; early in the local day (about
+ * 00:00-04:01 Asia/Dhaka) there is not enough of today behind `now`, so the visits are placed on the
+ * previous business day, ending one minute before its close (synced late, as a station that was
+ * offline overnight would).
+ */
+export function scriptedVisitClock(now: Date, timeZone = 'Asia/Dhaka'): Date {
+  const dayStart = localDayStart(now, timeZone).getTime();
+  const earliest = now.getTime() - (VISIT_LOOKBACK_MIN + 1) * 60_000;
+  return earliest >= dayStart ? now : new Date(dayStart - 60_000);
+}
+
 export async function scriptedDay(opts: ScriptedDayOptions): Promise<ScriptedDayReport> {
   assertSafeTarget({ apiUrl: opts.apiUrl }, opts.env);
   const fetchImpl = opts.fetchImpl ?? fetch;
   const now = opts.now ?? new Date();
+  const visitClock = scriptedVisitClock(now, opts.timeZone);
   const rng = new Rng(opts.seed ?? 'scripted-day', now.toISOString().slice(0, 10));
   const seq = new SequenceSource();
   const expected: Record<string, number> = {};
@@ -196,13 +241,13 @@ export async function scriptedDay(opts: ScriptedDayOptions): Promise<ScriptedDay
       ...(offline ? { offline: true } : {}),
     });
 
-    // Earlier visits, synced late in capture order (offline queue, FR-098).
+    // Earlier visits of one business day, synced late in capture order (offline queue, FR-098).
     const batch: ScanEnvelope[] = [];
     const want: string[] = [];
     const scans: Array<{ at: Date; value: string; want: string }> = [];
     for (let i = 0; i < visits; i++) {
       const code = codes[i]!;
-      const arrival = new Date(now.getTime() - rng.int(130, 240) * 60_000);
+      const arrival = new Date(visitClock.getTime() - rng.int(130, VISIT_LOOKBACK_MIN) * 60_000);
       const departure = new Date(arrival.getTime() + rng.int(30, 60) * 60_000);
       scans.push({ at: arrival, value: code.value, want: 'arrival' });
       if (i % 3 === 0) {

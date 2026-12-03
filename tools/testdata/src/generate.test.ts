@@ -19,7 +19,7 @@ import {
   createStudent,
   createUser,
 } from '../../../apps/api/src/core/testing/factories.ts';
-import { burst, scriptedDay } from './api-load.ts';
+import { burst, localDayStart, scriptedDay, scriptedVisitClock } from './api-load.ts';
 import { capacityMarkdown, capacityReport, HOT_QUERIES } from './capacity.ts';
 import { findNonSynthetic, generateRun, type GenerateResult } from './generate.ts';
 import { scenario } from './scenarios.ts';
@@ -64,6 +64,38 @@ async function digest(url: string): Promise<string> {
     await db.close();
   }
 }
+
+describe('TC-TEST-006 scripted day placement is independent of the time of day', () => {
+  const dhakaDate = (d: Date) =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(d);
+
+  it('localDayStart is local midnight in Asia/Dhaka (UTC+6)', () => {
+    expect(localDayStart(new Date('2026-12-03T19:30:00Z'), 'Asia/Dhaka').toISOString()).toBe(
+      '2026-12-03T18:00:00.000Z',
+    );
+    expect(localDayStart(new Date('2026-12-03T03:00:00Z'), 'Asia/Dhaka').toISOString()).toBe(
+      '2026-12-02T18:00:00.000Z',
+    );
+  });
+
+  it('every offline visit and the clock share one business day at any hour', () => {
+    for (let minute = 0; minute < 24 * 60; minute += 5) {
+      const now = new Date(Date.UTC(2026, 11, 3, 0, minute));
+      const clock = scriptedVisitClock(now);
+      expect(clock.getTime()).toBeLessThanOrEqual(now.getTime());
+      // Earliest arrival (240 min back) and the latest departure (before the clock): one day.
+      expect(dhakaDate(new Date(clock.getTime() - 240 * 60_000))).toBe(dhakaDate(clock));
+    }
+    // 19:30 UTC = 01:30 Dhaka: previous business day, one minute before its close.
+    expect(scriptedVisitClock(new Date('2026-12-03T19:30:00Z')).toISOString()).toBe(
+      '2026-12-03T17:59:00.000Z',
+    );
+    // 03:00 UTC = 09:00 Dhaka: enough of today behind now.
+    expect(scriptedVisitClock(new Date('2026-12-03T03:00:00Z')).toISOString()).toBe(
+      '2026-12-03T03:00:00.000Z',
+    );
+  });
+});
 
 describe('WP-E2 synthetic data generator against PostgreSQL', () => {
   let main: TestDatabase;

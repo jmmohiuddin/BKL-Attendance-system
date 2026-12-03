@@ -35,6 +35,9 @@ export default async function setup(project: TestProject): Promise<() => Promise
       const namespaced = /^bkl_test_(tpl|w)_ns[a-z0-9]+_/;
       for (const { datname } of rows) {
         if (datname === template) continue;
+        // LIKE treats `_` as a wildcard: namespace "lft" would also match "lftrtm" databases of
+        // another concurrent run (and fail on its templates). Only this namespace's own names.
+        if (!datname.startsWith(TEMPLATE_PREFIX) && !datname.startsWith(WORKER_PREFIX)) continue;
         if (!process.env.BKL_TEST_NS && namespaced.test(datname)) continue;
         // Worker databases of a crashed earlier run, and templates of older migrations.
         if (datname.startsWith(TEMPLATE_PREFIX)) {
