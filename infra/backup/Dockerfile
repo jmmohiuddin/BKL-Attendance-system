@@ -2,7 +2,7 @@
 # Used by the `backup` service in docker-compose.staging.yml; production may run the same scripts
 # from systemd timers on a backup host (infra/backup/systemd).
 # hadolint global ignore=DL3008
-FROM postgres:16-bookworm
+FROM postgres:19-bookworm
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends age awscli ca-certificates curl tzdata \
