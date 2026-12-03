@@ -1,11 +1,19 @@
 import type { FastifyPluginAsync } from 'fastify';
 import type { ModuleDefinition } from '../registry.ts';
+import { registerAttendanceJobs } from './jobs.ts';
+import { attendanceRoutes } from './routes.ts';
 
 /**
- * Module 'attendance': Scan capture, interpretation, sessions and day close (owned by the attendance work package).
- * Registered (empty) by the API core so that the work package only fills in routes and jobs.
+ * Module 'attendance' (WP-C1..C4): scan ingestion, sessions, day close, offline sync and the daily
+ * integrity checks.
  */
-// Routes are added by the owning work package.
-const plugin: FastifyPluginAsync = () => Promise.resolve();
+const plugin: FastifyPluginAsync = (app) => {
+  attendanceRoutes(app);
+  return Promise.resolve();
+};
 
-export const attendanceModule: ModuleDefinition = { name: 'attendance', plugin };
+export const attendanceModule: ModuleDefinition = {
+  name: 'attendance',
+  plugin,
+  registerJobs: registerAttendanceJobs,
+};

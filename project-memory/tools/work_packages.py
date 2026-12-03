@@ -154,7 +154,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         "API-014 is phase P2 (deferred): design note only."),
     # ------------------------------------------------------------------ C Backend
     WorkPackage(
-        "WP-C1", "C", "Scan ingestion: POST /scans, idempotency, raw scan ledger, rejections", "Backend Engineer (attendance)", "1", "Planned",
+        "WP-C1", "C", "Scan ingestion: POST /scans, idempotency, raw scan ledger, rejections", "Backend Engineer (attendance)", "1", "Partial (wave 1): NFR-003/004/005 load and latency targets need k6 on staging (only a local per-scan timing check exists)",
         ids("FR-010", R("FR", 13, 17), "FR-024", "API-003", "API-004", "BR-ATT-017", "BR-ATT-034", "DATA-005", "DATA-018",
             "NFR-003", "NFR-004", "NFR-005", "NFR-011", "NFR-012", "NFR-014", "SEC-016"),
         ids(R("BR-ATT", 1, 4), "FR-099", "NFR-001"), ["attendance"], ["station"],
@@ -163,7 +163,7 @@ WORK_PACKAGES: List[WorkPackage] = [
          "Same Idempotency-Key + payload returns original; different payload 422; in-flight 409; missing 400 (API-004)",
          "Unknown/revoked/inactive/other-center scans create no attendance and are logged with masked value"]),
     WorkPackage(
-        "WP-C2", "C", "Attendance events and sessions (arrival, departure, pairing, multi-visit, present list)", "Backend Engineer (attendance)", "1", "Planned",
+        "WP-C2", "C", "Attendance events and sessions (arrival, departure, pairing, multi-visit, present list)", "Backend Engineer (attendance)", "1", "Partial (wave 1): NFR-015 is measured in the pilot from the scan log",
         ids(R("FR", 18, 22), "FR-025", "DATA-006", "DATA-007", "NFR-015"), ids("BR-ATT-005", "BR-ATT-006", "BR-ATT-008", "BR-ATT-009", "BR-ATT-011", "DATA-011"),
         ["attendance"], ["today", "history"], ["apps/api/src/modules/attendance/ (sessions.*, present.*)"], ["WP-C1", "WP-F2"],
         ["DOC-005", "DOC-013", "DOC-015", "DOC-011"],
@@ -171,35 +171,35 @@ WORK_PACKAGES: List[WorkPackage] = [
          "Sessions are rebuildable from events and the rebuild equals the live table",
          "Session resource returns duration_minutes for Closed sessions only (floor of seconds/60)"]),
     WorkPackage(
-        "WP-C3", "C", "Day close, long stays and unresolved-visits queue", "Backend Engineer (attendance jobs)", "2", "Planned",
+        "WP-C3", "C", "Day close, long stays and unresolved-visits queue", "Backend Engineer (attendance jobs)", "2", "Done (wave 1)",
         ids("FR-026", "FR-054", "FR-055", "FR-056"), ids("BR-ATT-014", "BR-ATT-015", "BR-ATT-013"), ["attendance"], ["today", "history"],
         ["apps/api/src/modules/attendance/ (day-close.*, jobs.ts)"], ["WP-C2", "WP-F1"], ["DOC-005", "DOC-006", "DOC-019"],
         ["At the center's day-close time every Open session becomes Incomplete + Needs review with no invented departure",
          "Review queue oldest first; resolutions: known departure with source, departure unknown, void with reason",
          "Long-stay threshold shows 'Presence uncertain' without closing the session"]),
     WorkPackage(
-        "WP-C4", "C", "Offline sync (server): batch ingestion, re-interpretation in occurred-at order, reconciliation", "Backend Engineer (sync)", "2", "Planned",
+        "WP-C4", "C", "Offline sync (server): batch ingestion, re-interpretation in occurred-at order, reconciliation", "Backend Engineer (sync)", "2", "Partial (wave 1): NFR-029 heartbeat has no station-sent scan counter; reconciliation uses sequence gaps and queue depth",
         ids("FR-099", "BR-ATT-032", "NFR-029", "OPS-021"), ids("FR-098", "NFR-013", "NFR-036"), ["attendance"], ["station", "devices"],
         ["apps/api/src/modules/attendance/ (sync.*, reconciliation.*)"], ["WP-C1", "WP-C2"], ["DOC-005", "DOC-011", "DOC-044", "DOC-016"],
         ["Late batches re-applied in occurred_at + sequence order; changed sessions flagged 'synced late'",
          "Duplicates dropped by event ID for all time (UNIQUE event_id), not only within the idempotency-key retention",
          "Daily station-sent vs server-received reconciliation and session rebuild-and-compare job"]),
     WorkPackage(
-        "WP-C5", "C", "Student register: minimum data, duplicates, status, assignments, enrollments, merge, consent reference", "Backend Engineer (students)", "1", "Planned",
+        "WP-C5", "C", "Student register: minimum data, duplicates, status, assignments, enrollments, merge, consent reference", "Backend Engineer (students)", "1", "Done (wave 1); BKL number location (OQ-028) and consent-gate adoption (PRV-002) await BKL",
         ids(R("FR", 57, 63), "FR-114", "DATA-003", "DATA-022"), ids("BR-ATT-003", "BR-ATT-004"), ["students"], ["students"],
         ["apps/api/src/modules/students/"], ["WP-F1"], ["DOC-013", "DOC-014", "DOC-008", "DOC-046", "DOC-003"],
         ["Only minimum fields stored (DEC-016); optional BKL number goes to external_identifier, not the student table",
          "No status change deletes history; Merged is system-only and preserves both histories",
          "Consent gate configurable (FR-114); default OFF until BKL approves PRV-002"]),
     WorkPackage(
-        "WP-C6", "C", "Scan credentials: link, states, revoke/replace, several per student, opaque cards", "Backend Engineer (credentials)", "1", "Planned",
+        "WP-C6", "C", "Scan credentials: link, states, revoke/replace, several per student, opaque cards", "Backend Engineer (credentials)", "1", "Done (wave 1)",
         ids(R("FR", 64, 68), "DATA-004", "SEC-005"), ids("BR-ATT-001", "BR-ATT-002", "FR-003"), ["credentials"], ["students"],
         ["apps/api/src/modules/credentials/"], ["WP-C5"], ["DOC-013", "DOC-016", "DOC-014", "DOC-005"],
         ["Value unique for all time (hash) and never reassigned; states Registered/Active/Suspended/Revoked/Retired",
          "Opaque generated codes >= 64 bits with no embedded personal data (FR-068)",
          "Conflicting value names its student only to authorized staff"]),
     WorkPackage(
-        "WP-C7", "C", "Student import with dry run, row-level errors and reversible batches", "Backend Engineer (import)", "2", "Planned",
+        "WP-C7", "C", "Student import with dry run, row-level errors and reversible batches", "Backend Engineer (import)", "2", "Done (wave 1)",
         ids(R("FR", 92, 95), "DATA-015"), ids("FR-058", "UX-023"), ["students"], ["imports"],
         ["apps/api/src/modules/students/ (import.*)"], ["WP-C5", "WP-C6"], ["DOC-046", "DOC-014", "DOC-052"],
         ["Rejects files with replacement characters; accepts .xlsx and CSV UTF-8",

@@ -13,7 +13,10 @@ export const DEFAULT_TEST_SERVER_URL = 'postgres://postgres@localhost:5432/bkl_t
  * Optional namespace (`BKL_TEST_NS`, lowercase letters/digits) so that independent test runs on the
  * same PostgreSQL server (e.g. parallel developers or agents) never clean up each other's databases.
  */
-const TEST_NS = (process.env.BKL_TEST_NS ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12);
+const TEST_NS = (process.env.BKL_TEST_NS ?? '')
+  .toLowerCase()
+  .replace(/[^a-z0-9]/g, '')
+  .slice(0, 12);
 const NS_PART = TEST_NS ? `ns${TEST_NS}_` : '';
 export const TEMPLATE_PREFIX = `bkl_test_tpl_${NS_PART}`;
 export const WORKER_PREFIX = `bkl_test_w_${NS_PART}`;

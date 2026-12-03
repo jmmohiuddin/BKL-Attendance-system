@@ -1,11 +1,14 @@
 import type { FastifyPluginAsync } from 'fastify';
 import type { ModuleDefinition } from '../registry.ts';
+import { studentRoutes } from './routes.ts';
 
 /**
- * Module 'students': Students, enrolments, center assignments and search (owned by the students work package).
- * Registered (empty) by the API core so that the work package only fills in routes and jobs.
+ * Module 'students': student register, enrollments, center assignments, transfer, merge, search and
+ * template import (WP-C5: FR-057..FR-063, FR-114, DATA-003, DATA-022; WP-C7: FR-092..FR-095, DATA-015).
  */
-// Routes are added by the owning work package.
-const plugin: FastifyPluginAsync = () => Promise.resolve();
+const plugin: FastifyPluginAsync = (app) => {
+  studentRoutes(app);
+  return Promise.resolve();
+};
 
 export const studentsModule: ModuleDefinition = { name: 'students', plugin };

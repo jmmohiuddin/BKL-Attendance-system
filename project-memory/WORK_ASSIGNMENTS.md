@@ -23,13 +23,13 @@ Rules for every WP (from INTEGRATION_CONTRACTS.md and ARCHITECTURE_DECISIONS.md)
 | WP-F2 | B | Domain rules engine (packages/domain) | Domain Engineer | 0 (foundation) | Done (foundation wave) | 24 | 25 | - |
 | WP-B1 | B | API contract governance (OpenAPI, versioning, resource inventory) | API Architect | 1 | Planned | 5 | 6 | WP-F1 |
 | WP-B2 | B | Integration readiness (dormant): external identifiers, outbox, event contract | Integration Architect | 1 | Planned | 9 | 5 | WP-F1, WP-C2 |
-| WP-C1 | C | Scan ingestion: POST /scans, idempotency, raw scan ledger, rejections | Backend Engineer (attendance) | 1 | Planned | 20 | 21 | WP-F1, WP-F2 |
-| WP-C2 | C | Attendance events and sessions (arrival, departure, pairing, multi-visit, present list) | Backend Engineer (attendance) | 1 | Planned | 9 | 13 | WP-C1, WP-F2 |
-| WP-C3 | C | Day close, long stays and unresolved-visits queue | Backend Engineer (attendance jobs) | 2 | Planned | 4 | 4 | WP-C2, WP-F1 |
-| WP-C4 | C | Offline sync (server): batch ingestion, re-interpretation in occurred-at order, reconciliation | Backend Engineer (sync) | 2 | Planned | 4 | 6 | WP-C1, WP-C2 |
-| WP-C5 | C | Student register: minimum data, duplicates, status, assignments, enrollments, merge, consent reference | Backend Engineer (students) | 1 | Planned | 10 | 9 | WP-F1 |
-| WP-C6 | C | Scan credentials: link, states, revoke/replace, several per student, opaque cards | Backend Engineer (credentials) | 1 | Planned | 7 | 6 | WP-C5 |
-| WP-C7 | C | Student import with dry run, row-level errors and reversible batches | Backend Engineer (import) | 2 | Planned | 5 | 3 | WP-C5, WP-C6 |
+| WP-C1 | C | Scan ingestion: POST /scans, idempotency, raw scan ledger, rejections | Backend Engineer (attendance) | 1 | Partial (wave 1): NFR-003/004/005 load and latency targets need k6 on staging (only a local per-scan timing check exists) | 20 | 21 | WP-F1, WP-F2 |
+| WP-C2 | C | Attendance events and sessions (arrival, departure, pairing, multi-visit, present list) | Backend Engineer (attendance) | 1 | Partial (wave 1): NFR-015 is measured in the pilot from the scan log | 9 | 13 | WP-C1, WP-F2 |
+| WP-C3 | C | Day close, long stays and unresolved-visits queue | Backend Engineer (attendance jobs) | 2 | Done (wave 1) | 4 | 4 | WP-C2, WP-F1 |
+| WP-C4 | C | Offline sync (server): batch ingestion, re-interpretation in occurred-at order, reconciliation | Backend Engineer (sync) | 2 | Partial (wave 1): NFR-029 heartbeat has no station-sent scan counter; reconciliation uses sequence gaps and queue depth | 4 | 6 | WP-C1, WP-C2 |
+| WP-C5 | C | Student register: minimum data, duplicates, status, assignments, enrollments, merge, consent reference | Backend Engineer (students) | 1 | Done (wave 1); BKL number location (OQ-028) and consent-gate adoption (PRV-002) await BKL | 10 | 9 | WP-F1 |
+| WP-C6 | C | Scan credentials: link, states, revoke/replace, several per student, opaque cards | Backend Engineer (credentials) | 1 | Done (wave 1) | 7 | 6 | WP-C5 |
+| WP-C7 | C | Student import with dry run, row-level errors and reversible batches | Backend Engineer (import) | 2 | Done (wave 1) | 5 | 3 | WP-C5, WP-C6 |
 | WP-C8 | C | Devices: enrolment, heartbeat, roster, readiness, silence and unsent alerts | Backend Engineer (devices) | 1 | Planned | 14 | 12 | WP-F1, WP-C6 |
 | WP-C9 | C | Live presence: Today API, present list, activity feed, attention queue, SSE stream | Backend Engineer (live) | 2 | Planned | 9 | 7 | WP-C2, WP-C8 |
 | WP-C10 | C | Corrections: manual entries, convert repeat, void/replace/move, authority and approvals | Backend Engineer (corrections) | 2 | Planned | 18 | 12 | WP-C2, WP-F1 |
@@ -305,7 +305,7 @@ Lead: **LEAD-C** (Head of Backend Engineering). Owns every API feature module (a
 |---|---|
 | Owner role | Backend Engineer (attendance) |
 | Group lead | LEAD-C (Head of Backend Engineering) |
-| Wave / status | 1 / Planned |
+| Wave / status | 1 / Partial (wave 1): NFR-003/004/005 load and latency targets need k6 on staging (only a local per-scan timing check exists) |
 | Primary requirements | FR-010, FR-013, FR-014, FR-015, FR-016, FR-017, FR-024, API-003, API-004, BR-ATT-017, BR-ATT-034, DATA-005, DATA-018, NFR-003, NFR-004, NFR-005, NFR-011, NFR-012, NFR-014, SEC-016 |
 | Deferred among them | - |
 | Supporting requirements | BR-ATT-001, BR-ATT-002, BR-ATT-003, BR-ATT-004, FR-099, NFR-001 |
@@ -332,7 +332,7 @@ Reading list:
 |---|---|
 | Owner role | Backend Engineer (attendance) |
 | Group lead | LEAD-C (Head of Backend Engineering) |
-| Wave / status | 1 / Planned |
+| Wave / status | 1 / Partial (wave 1): NFR-015 is measured in the pilot from the scan log |
 | Primary requirements | FR-018, FR-019, FR-020, FR-021, FR-022, FR-025, DATA-006, DATA-007, NFR-015 |
 | Deferred among them | - |
 | Supporting requirements | BR-ATT-005, BR-ATT-006, BR-ATT-008, BR-ATT-009, BR-ATT-011, DATA-011 |
@@ -358,7 +358,7 @@ Reading list:
 |---|---|
 | Owner role | Backend Engineer (attendance jobs) |
 | Group lead | LEAD-C (Head of Backend Engineering) |
-| Wave / status | 2 / Planned |
+| Wave / status | 2 / Done (wave 1) |
 | Primary requirements | FR-026, FR-054, FR-055, FR-056 |
 | Deferred among them | - |
 | Supporting requirements | BR-ATT-014, BR-ATT-015, BR-ATT-013 |
@@ -383,7 +383,7 @@ Reading list:
 |---|---|
 | Owner role | Backend Engineer (sync) |
 | Group lead | LEAD-C (Head of Backend Engineering) |
-| Wave / status | 2 / Planned |
+| Wave / status | 2 / Partial (wave 1): NFR-029 heartbeat has no station-sent scan counter; reconciliation uses sequence gaps and queue depth |
 | Primary requirements | FR-099, BR-ATT-032, NFR-029, OPS-021 |
 | Deferred among them | - |
 | Supporting requirements | FR-098, NFR-013, NFR-036 |
@@ -409,7 +409,7 @@ Reading list:
 |---|---|
 | Owner role | Backend Engineer (students) |
 | Group lead | LEAD-C (Head of Backend Engineering) |
-| Wave / status | 1 / Planned |
+| Wave / status | 1 / Done (wave 1); BKL number location (OQ-028) and consent-gate adoption (PRV-002) await BKL |
 | Primary requirements | FR-057, FR-058, FR-059, FR-060, FR-061, FR-062, FR-063, FR-114, DATA-003, DATA-022 |
 | Deferred among them | - |
 | Supporting requirements | BR-ATT-003, BR-ATT-004 |
@@ -437,7 +437,7 @@ Reading list:
 |---|---|
 | Owner role | Backend Engineer (credentials) |
 | Group lead | LEAD-C (Head of Backend Engineering) |
-| Wave / status | 1 / Planned |
+| Wave / status | 1 / Done (wave 1) |
 | Primary requirements | FR-064, FR-065, FR-066, FR-067, FR-068, DATA-004, SEC-005 |
 | Deferred among them | - |
 | Supporting requirements | BR-ATT-001, BR-ATT-002, FR-003 |
@@ -463,7 +463,7 @@ Reading list:
 |---|---|
 | Owner role | Backend Engineer (import) |
 | Group lead | LEAD-C (Head of Backend Engineering) |
-| Wave / status | 2 / Planned |
+| Wave / status | 2 / Done (wave 1) |
 | Primary requirements | FR-092, FR-093, FR-094, FR-095, DATA-015 |
 | Deferred among them | - |
 | Supporting requirements | FR-058, UX-023 |

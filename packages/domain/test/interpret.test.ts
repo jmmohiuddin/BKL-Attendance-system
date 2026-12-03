@@ -138,6 +138,39 @@ describe('interpretScan — identifier, credential and student checks in Track 9
     expect(r).toMatchObject({ outcome: 'inactive', reason: 'no_active_enrollment' });
   });
 
+  it('TC-FR-015 FR-114 a gated student without a consent reference is rejected, never opened', () => {
+    const r = interpretScan(
+      baseCtx(ARRIVAL, {
+        student: {
+          status: 'Active',
+          assignedToCenter: true,
+          activeEnrollmentAtCenter: true,
+          consentMissing: true,
+        },
+      }),
+    );
+    expect(r).toMatchObject({
+      outcome: 'inactive',
+      action: 'none',
+      reason: 'consent_missing',
+      rule: 'FR-114',
+    });
+    expect(r.display.family).toBe('ask_teacher');
+    expect(r.display.showName).toBe(false);
+    // Gate OFF (or a reference on file): the same student is admitted.
+    const ok = interpretScan(
+      baseCtx(ARRIVAL, {
+        student: {
+          status: 'Active',
+          assignedToCenter: true,
+          activeEnrollmentAtCenter: true,
+          consentMissing: false,
+        },
+      }),
+    );
+    expect(ok).toMatchObject({ outcome: 'arrival', action: 'open' });
+  });
+
   it('TC-UNK-005 FR-017 BR-ATT-004 a scan at another center is rejected as other_center (before the enrollment check)', () => {
     const r = interpretScan(
       baseCtx(ARRIVAL, {

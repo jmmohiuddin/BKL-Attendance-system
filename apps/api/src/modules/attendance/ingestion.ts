@@ -1,0 +1,888 @@
+import {
+  businessDate as toBusinessDate,
+  gapSecondsOf,
+  interpretScan,
+  openSession,
+  startOfBusinessDate,
+  addDays,
+  toDomainCredentialStatus,
+  toDomainStudentStatus,
+  transitionSession,
+  type CredentialFacts,
+  type InterpretResult,
+  type StudentFacts,
+} from '@bkl/domain';
+import {
+  OUTCOME_FAMILY,
+  type ScanEnvelope,
+  type ScanOutcome,
+  type ScanResult,
+} from '@bkl/contracts';
+import type { FastifyBaseLogger } from 'fastify';
+import type { AppConfig } from '../../config.ts';
+import type { DevicePrincipal } from '../../core/auth/types.ts';
+import { writeAudit } from '../../core/audit/writer.ts';
+import { credentialValueHash, maskValue } from '../../core/crypto/index.ts';
+import type { Db } from '../../core/db/pool.ts';
+import { scopeFor, withTransaction, type Tx } from '../../core/db/tx.ts';
+import { AppError, forbidden, isAppError } from '../../core/errors/problem.ts';
+import { claimIdempotencyKey, completeIdempotencyKey } from '../../core/idempotency/store.ts';
+import { publishLive } from '../../core/live/feed.ts';
+import type { SettingsService } from '../../core/settings/service.ts';
+import { closeOverdueSessions, dayCloseSession } from './day-close.ts';
+import {
+  insertEvent,
+  insertRawScan,
+  insertSession,
+  loadCenterConfig,
+  lockedSessions,
+  lockStudent,
+  newId,
+  sessionLiveData,
+  setEventStatus,
+  toSnapshot,
+  writeOutbox,
+  writeSnapshot,
+  type CenterAttendanceConfig,
+  type ChangeActor,
+  type SessionRow,
+} from './repo.ts';
+import { replayStudentDay } from './sync.ts';
+
+/**
+ * Scan ingestion (WP-C1; FR-013..FR-017, FR-024, API-003/004, BR-ATT-017/034, NFR-003..005).
+ *
+ * One scan = one transaction (IMP-010) with synchronous_commit on:
+ *   idempotency claim -> duplicate check -> credential resolve (peppered HMAC) -> student lock ->
+ *   sessions -> rules engine -> raw scan + attendance event + session -> outbox, live feed, audit ->
+ *   idempotency completion -> commit.
+ * The immutable raw scan row carries the final outcome, so it is written once the interpretation is
+ * known (inside the same transaction, before the event that references it).
+ */
+
+export interface ScanDeps {
+  db: Db;
+  settings: SettingsService;
+  config: AppConfig;
+}
+
+export interface ScanCaller {
+  device: DevicePrincipal;
+  requestId: string;
+  /** Central receipt time of the request (DATA-005 received time); defaults to the transaction time. */
+  receivedAt?: Date;
+  /** Request logger, for the event-ID conflict alert (FR-024). */
+  log?: FastifyBaseLogger;
+}
+
+/** The fields that identify a scan; transport flags (offline, provisional outcome) are excluded. */
+function fingerprintOf(e: ScanEnvelope): Record<string, unknown> {
+  return {
+    event_id: e.event_id,
+    station_id: e.station_id,
+    occurred_at: new Date(e.occurred_at).toISOString(),
+    sequence: e.sequence,
+    value: e.value,
+  };
+}
+
+interface Resolved {
+  valueValid: boolean;
+  normalised: string | null;
+  valueHash: Buffer | null;
+  valueMasked: string;
+}
+
+function resolveValue(cfg: CenterAttendanceConfig, pepper: Buffer, raw: string): Resolved {
+  const r = cfg.validateValue(raw);
+  if (!r.ok) {
+    // An unreadable value is still logged, masked (FR-013); no hash is kept for invalid input.
+    return { valueValid: false, normalised: null, valueHash: null, valueMasked: maskValue(raw) };
+  }
+  return {
+    valueValid: true,
+    normalised: r.value,
+    valueHash: credentialValueHash(pepper, r.value),
+    valueMasked: maskValue(r.value),
+  };
+}
+
+interface CredentialRow {
+  credential_id: string;
+  credential_status: string;
+  student_id: string | null;
+}
+
+interface StudentRow {
+  student_status: string;
+  assigned_to_center: boolean;
+  enrollment_ids: string[];
+  consent_referenced: boolean;
+}
+
+async function shortNameOf(tx: Tx, studentId: string): Promise<string | null> {
+  const { rows } = await tx.query<{ short_display_name: string }>(
+    'SELECT short_display_name FROM student WHERE student_id = $1',
+    [studentId],
+  );
+  return rows[0]?.short_display_name ?? null;
+}
+
+async function displayFor(
+  tx: Tx,
+  cfg: CenterAttendanceConfig,
+  outcome: ScanOutcome,
+  studentId: string | null,
+): Promise<ScanResult['display']> {
+  const family = OUTCOME_FAMILY[outcome];
+  // BR-ATT-035 / FR-032: only arrival and departure may show the approved short name.
+  if (
+    cfg.confirmationMode === 'short_name' &&
+    studentId !== null &&
+    (outcome === 'arrival' || outcome === 'departure')
+  ) {
+    const name = await shortNameOf(tx, studentId);
+    if (name) return { family, short_name: name };
+  }
+  return { family };
+}
+
+/** Process one scan envelope from an authenticated station. */
+export async function submitScan(
+  deps: ScanDeps,
+  caller: ScanCaller,
+  envelope: ScanEnvelope,
+): Promise<ScanResult> {
+  const device = caller.device;
+  if (envelope.station_id !== device.deviceId) {
+    throw forbidden('station_id does not match the authenticated station', 'station_mismatch');
+  }
+  const ttlHours = await deps.settings.globalValue('idempotency_ttl_h');
+  const scope = scopeFor([device.centerId], `device:${device.deviceId}`, caller.requestId);
+  try {
+    return await withTransaction(deps.db, scope, async (tx) => {
+      await tx.query('SET LOCAL synchronous_commit = on');
+      const claim = await claimIdempotencyKey(tx, {
+        principalType: 'device',
+        principal: device.deviceId,
+        key: envelope.event_id,
+        payload: fingerprintOf(envelope),
+        ttlHours,
+      });
+      if (claim.kind === 'replay') return claim.result as ScanResult;
+      const result = await processScan(tx, deps, caller, envelope);
+      await completeIdempotencyKey(tx, claim, 200, result);
+      return result;
+    });
+  } catch (err) {
+    // The event ID exists in another center's ledger (never visible here): never reuse an event ID.
+    const error =
+      (err as { constraint?: string }).constraint === 'raw_scan_event_pkey'
+        ? new AppError('idempotency-key-mismatch', { cause: err })
+        : err;
+    if (isAppError(error) && error.slug === 'idempotency-key-mismatch') {
+      await raiseEventIdConflict(deps, caller, envelope);
+    }
+    throw error;
+  }
+}
+
+/**
+ * FR-024 / BR-ATT-017: the same event ID with different content is rejected AND raises an alert. The
+ * scan transaction has rolled back, so the alert (audit entry + staff attention event) is written in
+ * its own transaction. Only the masked value is recorded. A failure here never hides the 422.
+ */
+async function raiseEventIdConflict(
+  deps: ScanDeps,
+  caller: ScanCaller,
+  envelope: ScanEnvelope,
+): Promise<void> {
+  const device = caller.device;
+  try {
+    await withTransaction(
+      deps.db,
+      scopeFor([device.centerId], `device:${device.deviceId}`, caller.requestId),
+      async (tx) => {
+        await publishLive(tx, device.centerId, 'attention.changed', {
+          scan_id: envelope.event_id,
+          device_id: device.deviceId,
+          reason: 'event_id_conflict',
+        });
+        await writeAudit(tx, {
+          actorType: 'device',
+          actorId: device.deviceId,
+          ipOrDevice: `device:${device.deviceId}`,
+          requestId: caller.requestId,
+          action: 'scan.event_id_conflict',
+          objectType: 'raw_scan_event',
+          objectId: envelope.event_id,
+          centerId: device.centerId,
+          after: {
+            sequence: envelope.sequence,
+            occurred_at: new Date(envelope.occurred_at).toISOString(),
+            value_masked: maskValue(envelope.value),
+            offline: envelope.offline === true,
+          },
+          reason: 'BR-ATT-017',
+        });
+      },
+    );
+    caller.log?.warn(
+      { eventId: envelope.event_id, deviceId: device.deviceId, alert: 'event_id_conflict' },
+      'scan event ID reused with different content',
+    );
+  } catch (alertErr) {
+    caller.log?.error(
+      { eventId: envelope.event_id, err: { message: (alertErr as Error).message } },
+      'could not record the event ID conflict alert',
+    );
+  }
+}
+
+async function processScan(
+  tx: Tx,
+  deps: ScanDeps,
+  caller: ScanCaller,
+  envelope: ScanEnvelope,
+): Promise<ScanResult> {
+  const device = caller.device;
+  const centerId = device.centerId;
+  const occurredAt = new Date(envelope.occurred_at);
+  const offline = envelope.offline === true;
+  const cfg = await loadCenterConfig(tx, deps.settings, centerId);
+  const value = resolveValue(cfg, deps.config.secrets.credentialPepper, envelope.value);
+  const actor: ChangeActor = {
+    actorType: 'device',
+    actorId: device.deviceId,
+    ipOrDevice: `device:${device.deviceId}`,
+    requestId: caller.requestId,
+  };
+
+  // BR-ATT-017: duplicate event IDs are dropped for all time (also after the idempotency key expired).
+  const duplicate = await existingResult(tx, cfg, envelope, value);
+  if (duplicate) return duplicate;
+
+  // BR-ATT-016 / FR-013: a read the station suppressed by its capture-side debounce is logged as such
+  // and is never interpreted (it can never create attendance).
+  if (envelope.provisional_outcome === 'suppressed') {
+    return recordSuppressed(tx, cfg, caller, envelope, value, actor);
+  }
+
+  // FR-010: the reserved test card checks readiness and never creates attendance.
+  if (value.valueHash) {
+    const test = await tx.query<{ test_card_id: string }>(
+      `SELECT test_card_id FROM center_test_card
+        WHERE value_hash = $1 AND center_id = $2 AND retired_at IS NULL`,
+      [value.valueHash, centerId],
+    );
+    if (test.rows[0]) {
+      return recordSelfTest(tx, envelope, value, actor, test.rows[0].test_card_id, device);
+    }
+  }
+
+  // Credential resolve by peppered HMAC (FR-013..FR-016).
+  let credentialRows: CredentialRow[] = [];
+  if (value.valueHash) {
+    credentialRows = (
+      await tx.query<CredentialRow>(
+        'SELECT credential_id, credential_status, student_id FROM bkl_scan_credential_facts($1, $2)',
+        [value.valueHash, occurredAt],
+      )
+    ).rows;
+  }
+  const credentialRow = credentialRows.length === 1 ? credentialRows[0]! : null;
+  const credential: CredentialFacts | null = credentialRows[0]
+    ? { status: toDomainCredentialStatus(credentialRows[0].credential_status) }
+    : null;
+  const studentId = credentialRow?.student_id ?? null;
+  const now = new Date();
+  const bd = toBusinessDate(occurredAt, cfg.timeZone);
+
+  let student: StudentFacts | null = null;
+  let enrollmentIds: string[] = [];
+  if (studentId !== null) {
+    // Serialise every attendance change of this student (IMP-010).
+    await lockStudent(tx, studentId);
+    const s = (
+      await tx.query<StudentRow>(
+        `SELECT student_status, assigned_to_center, enrollment_ids, consent_referenced
+           FROM bkl_scan_student_facts($1, $2, $3)`,
+        [studentId, centerId, bd],
+      )
+    ).rows[0];
+    if (s) {
+      enrollmentIds = s.enrollment_ids;
+      student = {
+        status: toDomainStudentStatus(s.student_status),
+        assignedToCenter: s.assigned_to_center,
+        activeEnrollmentAtCenter: s.enrollment_ids.length > 0,
+        // FR-114 / TC-FR-015: also blocks students made Active before the gate was switched on.
+        consentMissing: cfg.consentGate && !s.consent_referenced,
+      };
+    }
+    // Sessions never cross their attendance day: close what is overdue before applying the scan.
+    await closeOverdueSessions(tx, cfg, studentId, now, actor);
+  }
+
+  const eligible =
+    credential?.status === 'Active' &&
+    credentialRows.length === 1 &&
+    student !== null &&
+    student.status === 'Active' &&
+    student.assignedToCenter &&
+    student.activeEnrollmentAtCenter &&
+    student.consentMissing !== true;
+
+  // WP-C4: late (offline or earlier day) and out-of-order scans are re-applied in capture order.
+  if (eligible && studentId !== null) {
+    const today = toBusinessDate(now, cfg.timeZone);
+    const late = offline || bd < today || (await hasLaterScan(tx, cfg, studentId, bd, occurredAt));
+    if (late) {
+      const replayed = await replayStudentDay(tx, {
+        cfg,
+        device,
+        actor,
+        now,
+        businessDate: bd,
+        studentId,
+        enrollmentIds,
+        scan: {
+          scanId: envelope.event_id,
+          sequence: envelope.sequence,
+          occurredAt,
+          offline,
+          provisionalOutcome: envelope.provisional_outcome ?? null,
+          valueMasked: value.valueMasked,
+          valueHash: value.valueHash,
+          credentialId: credentialRow?.credential_id ?? null,
+          deviceClockOffsetS: offline ? await deviceClockOffset(tx, device.deviceId) : null,
+          receivedAt: caller.receivedAt ?? null,
+        },
+      });
+      return {
+        event_id: envelope.event_id,
+        outcome: replayed.outcome,
+        display: await displayFor(tx, cfg, replayed.outcome, studentId),
+        recorded_at: replayed.recordedAt.toISOString(),
+      };
+    }
+  }
+
+  // Live path: the student's current sessions at this center.
+  let open: SessionRow | null = null;
+  let lastClosed: SessionRow | null = null;
+  let todayCount = 0;
+  if (studentId !== null && eligible) {
+    open =
+      (
+        await lockedSessions(
+          tx,
+          studentId,
+          centerId,
+          `s.state = 'open'`,
+          [],
+          'ORDER BY s.arrival_time DESC LIMIT 1',
+        )
+      )[0] ?? null;
+    lastClosed =
+      (
+        await lockedSessions(
+          tx,
+          studentId,
+          centerId,
+          `s.state = 'closed'`,
+          [],
+          'ORDER BY s.departure_time DESC, s.session_id DESC LIMIT 1',
+        )
+      )[0] ?? null;
+    todayCount = Number(
+      (
+        await tx.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM attendance_session
+            WHERE student_id = $1 AND center_id = $2 AND business_date = $3 AND state <> 'voided'`,
+          [studentId, centerId, bd],
+        )
+      ).rows[0]?.n ?? 0,
+    );
+  }
+
+  const interp = interpretScan({
+    now,
+    occurredAt,
+    timeZone: cfg.timeZone,
+    config: cfg.rule,
+    valueValid: value.valueValid,
+    credential,
+    credentialMatchCount: credentialRows.length,
+    student: studentId === null ? null : student,
+    openSession: open
+      ? {
+          id: open.session_id,
+          arrivalAt: open.arrival_time,
+          businessDate: open.business_date,
+          lastReentryAt: open.last_reentry_at,
+          gapSeconds: gapSecondsOf(toSnapshot(open).gaps),
+        }
+      : null,
+    lastClosedSession:
+      lastClosed && lastClosed.departure_time
+        ? {
+            id: lastClosed.session_id,
+            arrivalAt: lastClosed.arrival_time,
+            departureAt: lastClosed.departure_time,
+            businessDate: lastClosed.business_date,
+          }
+        : null,
+    nonVoidedSessionsToday: todayCount,
+    offline,
+    deviceClockOffsetS: offline ? await deviceClockOffset(tx, device.deviceId) : null,
+  });
+
+  if (interp.staleOpenSessionId !== null && open && open.session_id === interp.staleOpenSessionId) {
+    await dayCloseSession(tx, open, actor);
+    open = null;
+  }
+
+  const outcome = interp.outcome;
+  const applied = await applyLive(tx, {
+    cfg,
+    interp,
+    envelope,
+    occurredAt,
+    offline,
+    value,
+    credentialId: credentialRows.length === 1 ? credentialRow!.credential_id : null,
+    studentId: studentId !== null && interp.reason !== 'student_not_found' ? studentId : null,
+    enrollmentIds,
+    open,
+    lastClosed,
+    device,
+    receivedAt: caller.receivedAt ?? null,
+  });
+
+  await publishLive(tx, centerId, 'scan', {
+    scan_id: envelope.event_id,
+    device_id: device.deviceId,
+    outcome,
+    reason: interp.reason,
+    value_masked: value.valueMasked,
+    student_id: applied.studentId,
+    session_id: applied.session?.session_id ?? applied.rawSessionId,
+    occurred_at: occurredAt.toISOString(),
+    flags: interp.flags,
+  });
+  if (applied.session) {
+    const type =
+      interp.action === 'open'
+        ? 'session.opened'
+        : interp.action === 'close'
+          ? 'session.closed'
+          : 'session.updated';
+    await publishLive(tx, centerId, type, sessionLiveData(applied.session));
+    if (applied.session.flags.includes('needs_review')) {
+      await publishLive(tx, centerId, 'attention.changed', {
+        session_id: applied.session.session_id,
+        reason: 'needs_review',
+      });
+    }
+  }
+  if (interp.alerts.length > 0 || interp.flags.includes('needs_review')) {
+    await publishLive(tx, centerId, 'attention.changed', {
+      scan_id: envelope.event_id,
+      reason: interp.alerts[0] ?? interp.reason,
+    });
+  }
+  // Display first: the audit append takes the (global) audit-chain lock until commit (NFR-004).
+  const display = await displayFor(tx, cfg, outcome, applied.studentId);
+  await writeAudit(tx, {
+    ...actor,
+    action: 'scan.recorded',
+    objectType: 'raw_scan_event',
+    objectId: envelope.event_id,
+    centerId,
+    after: {
+      outcome,
+      reason: interp.reason,
+      rule: interp.rule,
+      value_masked: value.valueMasked,
+      student_id: applied.studentId,
+      session_id: applied.session?.session_id ?? applied.rawSessionId,
+      attendance_event_id: applied.eventId,
+      sequence: envelope.sequence,
+      offline,
+      alerts: interp.alerts,
+    },
+  });
+  return {
+    event_id: envelope.event_id,
+    outcome,
+    display,
+    recorded_at: applied.recordedAt.toISOString(),
+  };
+}
+
+interface LiveInput {
+  cfg: CenterAttendanceConfig;
+  interp: InterpretResult;
+  envelope: ScanEnvelope;
+  occurredAt: Date;
+  offline: boolean;
+  value: Resolved;
+  credentialId: string | null;
+  studentId: string | null;
+  enrollmentIds: string[];
+  open: SessionRow | null;
+  lastClosed: SessionRow | null;
+  device: DevicePrincipal;
+  receivedAt: Date | null;
+}
+
+interface LiveApplied {
+  recordedAt: Date;
+  studentId: string | null;
+  eventId: string | null;
+  session: SessionRow | null;
+  rawSessionId: string | null;
+}
+
+/** Write the raw scan, the attendance event and the session change for a live interpretation. */
+async function applyLive(tx: Tx, x: LiveInput): Promise<LiveApplied> {
+  const { cfg, interp, envelope } = x;
+  const centerId = cfg.centerId;
+  const raw = (eventId: string | null, sessionId: string | null) =>
+    insertRawScan(tx, {
+      scanId: envelope.event_id,
+      deviceId: x.device.deviceId,
+      centerId,
+      credentialId: x.credentialId,
+      studentId: x.studentId,
+      valueMasked: x.value.valueMasked,
+      valueHash: x.value.valueHash,
+      occurredAt: x.occurredAt,
+      sequence: envelope.sequence,
+      outcome: interp.outcome,
+      ruleConfigVersion: cfg.configVersion,
+      attendanceEventId: eventId,
+      offline: x.offline,
+      provisionalOutcome: envelope.provisional_outcome ?? null,
+      clockOffsetS: interp.clockOffsetS,
+      flags: interp.flags,
+      reason: interp.reason,
+      rule: interp.rule,
+      sessionId,
+      receivedAt: x.receivedAt,
+    });
+  const event = (id: string, type: 'arrival' | 'departure', supersedes: string | null = null) =>
+    insertEvent(tx, {
+      id,
+      studentId: x.studentId!,
+      centerId,
+      type,
+      effectiveTime: x.occurredAt,
+      businessDate: interp.businessDate,
+      source: 'scan',
+      scanId: envelope.event_id,
+      supersedes,
+      flags: interp.eventFlags,
+      ruleConfigVersion: cfg.configVersion,
+    });
+  const outbox = (eventType: Parameters<typeof writeOutbox>[1]['eventType'], s: SessionRow) =>
+    writeOutbox(tx, {
+      eventType,
+      centerId,
+      session: s,
+      source: 'scan',
+      deviceId: x.device.deviceId,
+      occurredAt: x.occurredAt,
+    });
+
+  if (interp.action === 'open' && x.studentId !== null) {
+    const eventId = newId();
+    const snapshot = openSession({
+      id: newId(),
+      arrivalAt: x.occurredAt,
+      timeZone: cfg.timeZone,
+      flags: interp.sessionFlags,
+    });
+    const { recordedAt } = await raw(eventId, snapshot.id);
+    await event(eventId, 'arrival');
+    const session = await insertSession(tx, snapshot, {
+      studentId: x.studentId,
+      centerId,
+      arrivalEventId: eventId,
+      departureEventId: null,
+      enrollmentIds: x.enrollmentIds,
+    });
+    await outbox('attendance.session.opened', session);
+    return {
+      recordedAt,
+      studentId: x.studentId,
+      eventId,
+      session,
+      rawSessionId: session.session_id,
+    };
+  }
+
+  if (interp.action === 'close' && x.open && x.open.session_id === interp.targetSessionId) {
+    const t = transitionSession(toSnapshot(x.open), {
+      type: 'scan_departure',
+      departureAt: x.occurredAt,
+      maxStayS: cfg.rule.maxStayS,
+      flags: interp.sessionFlags,
+    });
+    if (!t.ok) throw new Error(`scan departure refused by the session rules: ${t.error}`);
+    const eventId = newId();
+    const { recordedAt } = await raw(eventId, x.open.session_id);
+    await event(eventId, 'departure');
+    const session = await writeSnapshot(tx, t.session, { departureEventId: eventId });
+    await outbox('attendance.session.closed', session);
+    return {
+      recordedAt,
+      studentId: x.studentId,
+      eventId,
+      session,
+      rawSessionId: session.session_id,
+    };
+  }
+
+  if (
+    interp.action === 'reopen' &&
+    x.lastClosed &&
+    x.lastClosed.session_id === interp.targetSessionId &&
+    x.lastClosed.departure_event_id
+  ) {
+    // BR-ATT-011 P3: the departure is superseded by the re-entry; the gap is removed from the stay.
+    const t = transitionSession(toSnapshot(x.lastClosed), {
+      type: 'reentry_merge',
+      reentryAt: x.occurredAt,
+      flags: interp.sessionFlags,
+    });
+    if (!t.ok) throw new Error(`re-entry refused by the session rules: ${t.error}`);
+    const eventId = newId();
+    const mergedDeparture = x.lastClosed.departure_event_id;
+    const { recordedAt } = await raw(eventId, x.lastClosed.session_id);
+    await setEventStatus(tx, mergedDeparture, 'superseded');
+    await event(eventId, 'arrival', mergedDeparture);
+    const session = await writeSnapshot(tx, t.session, { departureEventId: null });
+    await outbox('attendance.session.corrected', session);
+    return {
+      recordedAt,
+      studentId: x.studentId,
+      eventId,
+      session,
+      rawSessionId: session.session_id,
+    };
+  }
+
+  if (interp.action !== 'none') {
+    throw new Error(`scan action ${interp.action} has no matching session`);
+  }
+  // Ignored repeats point at the session they repeat (for convert-repeat, BR-ATT-023).
+  const rawSessionId =
+    interp.outcome === 'ignored_repeat' || interp.outcome === 'checked_out_today'
+      ? (x.open?.session_id ?? x.lastClosed?.session_id ?? null)
+      : null;
+  const { recordedAt } = await raw(null, rawSessionId);
+  return { recordedAt, studentId: x.studentId, eventId: null, session: null, rawSessionId };
+}
+
+async function deviceClockOffset(tx: Tx, deviceId: string): Promise<number | null> {
+  const { rows } = await tx.query<{ last_clock_offset_s: number | null }>(
+    'SELECT last_clock_offset_s FROM device WHERE device_id = $1',
+    [deviceId],
+  );
+  return rows[0]?.last_clock_offset_s ?? null;
+}
+
+/** A scan of the same student and attendance day captured later is already recorded. */
+async function hasLaterScan(
+  tx: Tx,
+  cfg: CenterAttendanceConfig,
+  studentId: string,
+  bd: string,
+  occurredAt: Date,
+): Promise<boolean> {
+  const end = startOfBusinessDate(addDays(bd, 1), cfg.timeZone);
+  const { rows } = await tx.query(
+    `SELECT 1 FROM raw_scan_event
+      WHERE student_id = $1 AND center_id = $2 AND occurred_at > $3 AND occurred_at < $4
+        AND outcome IN ('arrival', 'departure', 'ignored_repeat', 'checked_out_today')
+      LIMIT 1`,
+    [studentId, cfg.centerId, occurredAt, end],
+  );
+  return rows.length > 0;
+}
+
+/**
+ * BR-ATT-017: an event ID already in the ledger is never processed again. The same content returns
+ * the original result; different content under the same event ID is a client error (422).
+ */
+async function existingResult(
+  tx: Tx,
+  cfg: CenterAttendanceConfig,
+  envelope: ScanEnvelope,
+  value: Resolved,
+): Promise<ScanResult | null> {
+  const { rows } = await tx.query<{
+    device_id: string;
+    occurred_at: Date;
+    sequence: number;
+    value_masked: string;
+    value_hash: Buffer | null;
+    outcome: ScanOutcome;
+    student_id: string | null;
+    recorded_at: Date;
+  }>(
+    `SELECT device_id, occurred_at, sequence, value_masked, value_hash, outcome, student_id, recorded_at
+       FROM raw_scan_event WHERE scan_id = $1`,
+    [envelope.event_id],
+  );
+  const r = rows[0];
+  if (r) {
+    const same =
+      r.device_id === envelope.station_id &&
+      r.occurred_at.getTime() === new Date(envelope.occurred_at).getTime() &&
+      Number(r.sequence) === envelope.sequence &&
+      r.value_masked === value.valueMasked &&
+      (r.value_hash === null
+        ? value.valueHash === null
+        : value.valueHash !== null && r.value_hash.equals(value.valueHash));
+    if (!same) throw new AppError('idempotency-key-mismatch');
+    return {
+      event_id: envelope.event_id,
+      outcome: r.outcome,
+      display: await displayFor(tx, cfg, r.outcome, r.student_id),
+      recorded_at: r.recorded_at.toISOString(),
+    };
+  }
+  const test = await tx.query<{ at: Date; detail: { sequence?: number } }>(
+    `SELECT at, detail FROM station_status_log
+      WHERE device_id = $1 AND event = 'self_test' AND detail ->> 'scan_id' = $2`,
+    [envelope.station_id, envelope.event_id],
+  );
+  const t = test.rows[0];
+  if (t) {
+    if (t.detail.sequence !== envelope.sequence) throw new AppError('idempotency-key-mismatch');
+    return {
+      event_id: envelope.event_id,
+      outcome: 'ignored_repeat',
+      display: { family: OUTCOME_FAMILY.ignored_repeat },
+      recorded_at: t.at.toISOString(),
+      readiness_check: true,
+    };
+  }
+  return null;
+}
+
+/** FR-010 / FR-081: test card scan -> station readiness check, no attendance, no raw attendance scan. */
+async function recordSelfTest(
+  tx: Tx,
+  envelope: ScanEnvelope,
+  value: Resolved,
+  actor: ChangeActor,
+  testCardId: string,
+  device: DevicePrincipal,
+): Promise<ScanResult> {
+  const { rows } = await tx.query<{ at: Date }>(
+    `INSERT INTO station_status_log (device_id, center_id, event, detail)
+     VALUES ($1, $2, 'self_test', $3) RETURNING at`,
+    [
+      device.deviceId,
+      device.centerId,
+      JSON.stringify({
+        scan_id: envelope.event_id,
+        sequence: envelope.sequence,
+        occurred_at: new Date(envelope.occurred_at).toISOString(),
+        value_masked: value.valueMasked,
+        offline: envelope.offline === true,
+        result: 'readiness_verified',
+      }),
+    ],
+  );
+  const at = rows[0]!.at;
+  await publishLive(tx, device.centerId, 'station.status', {
+    device_id: device.deviceId,
+    event: 'self_test',
+    result: 'readiness_verified',
+    scan_id: envelope.event_id,
+  });
+  await writeAudit(tx, {
+    ...actor,
+    action: 'station.self_test',
+    objectType: 'device',
+    objectId: device.deviceId,
+    centerId: device.centerId,
+    after: {
+      scan_id: envelope.event_id,
+      test_card_id: testCardId,
+      value_masked: value.valueMasked,
+      sequence: envelope.sequence,
+    },
+  });
+  return {
+    event_id: envelope.event_id,
+    outcome: 'ignored_repeat',
+    display: { family: OUTCOME_FAMILY.ignored_repeat },
+    recorded_at: at.toISOString(),
+    readiness_check: true,
+  };
+}
+
+/**
+ * BR-ATT-016: the station suppressed this read with its capture-side debounce (same value, same
+ * station, inside about 2 s) and sends it only so that every scan attempt is in the ledger (FR-013).
+ * It is logged with outcome 'suppressed', no student lookup and no attendance (minimal log, DATA-018).
+ */
+async function recordSuppressed(
+  tx: Tx,
+  cfg: CenterAttendanceConfig,
+  caller: ScanCaller,
+  envelope: ScanEnvelope,
+  value: Resolved,
+  actor: ChangeActor,
+): Promise<ScanResult> {
+  const device = caller.device;
+  const { recordedAt } = await insertRawScan(tx, {
+    scanId: envelope.event_id,
+    deviceId: device.deviceId,
+    centerId: device.centerId,
+    credentialId: null,
+    studentId: null,
+    valueMasked: value.valueMasked,
+    valueHash: value.valueHash,
+    occurredAt: new Date(envelope.occurred_at),
+    sequence: envelope.sequence,
+    outcome: 'suppressed',
+    ruleConfigVersion: cfg.configVersion,
+    attendanceEventId: null,
+    offline: envelope.offline === true,
+    provisionalOutcome: 'suppressed',
+    clockOffsetS: null,
+    flags: [],
+    reason: 'debounce_suppressed',
+    rule: 'BR-ATT-016',
+    sessionId: null,
+    receivedAt: caller.receivedAt ?? null,
+  });
+  await writeAudit(tx, {
+    ...actor,
+    action: 'scan.recorded',
+    objectType: 'raw_scan_event',
+    objectId: envelope.event_id,
+    centerId: device.centerId,
+    after: {
+      outcome: 'suppressed',
+      reason: 'debounce_suppressed',
+      rule: 'BR-ATT-016',
+      value_masked: value.valueMasked,
+      sequence: envelope.sequence,
+      offline: envelope.offline === true,
+    },
+  });
+  return {
+    event_id: envelope.event_id,
+    outcome: 'suppressed',
+    display: { family: OUTCOME_FAMILY.suppressed },
+    recorded_at: recordedAt.toISOString(),
+  };
+}

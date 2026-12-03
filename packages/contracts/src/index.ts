@@ -6,4 +6,7 @@ export * from './settings.ts';
 export * from './auth.ts';
 export * from './centers.ts';
 export * from './station.ts';
+export * from './attendance.ts';
+export * from './students.ts';
+export * from './credentials.ts';
 export * from './i18n/index.ts';

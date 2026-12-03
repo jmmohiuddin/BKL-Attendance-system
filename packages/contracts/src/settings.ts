@@ -448,6 +448,18 @@ export const SETTINGS = {
     source: 'IMP-012: live_feed replay retention 24 h',
     provisional: false,
   }),
+
+  // --- Student register (seeded by migration 0020) -----------------------------------------------
+  consent_gate: def({
+    schema: z.boolean(),
+    default: false,
+    scope: 'global',
+    editableBy: 'hq_admin',
+    station: false,
+    source:
+      'FR-114 / PRV-002: a student without a consent reference cannot be activated or scanned when ON',
+    provisional: true,
+  }),
 } as const;
 
 export type SettingKey = keyof typeof SETTINGS;

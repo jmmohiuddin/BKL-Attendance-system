@@ -28,7 +28,11 @@ export const scanEnvelopeSchema = z.strictObject({
     .refine((v) => !/[\u0000-\u001f\u007f]/.test(v), 'Control characters are not allowed'),
   /** True when the scan was captured while the station was offline and is being synced late. */
   offline: z.boolean().optional(),
-  /** Outcome the station showed provisionally while offline (FR-098); informational only. */
+  /**
+   * Outcome the station showed provisionally while offline (FR-098); informational only, except
+   * `suppressed`: a read the station's capture-side debounce suppressed (BR-ATT-016), sent only so
+   * that it is in the scan ledger (FR-013). The server logs it as `suppressed` and never interprets it.
+   */
   provisional_outcome: z.enum(SCAN_OUTCOMES).optional(),
 });
 export type ScanEnvelope = z.infer<typeof scanEnvelopeSchema>;
@@ -52,6 +56,11 @@ export const scanResultSchema = z.object({
   outcome: z.enum(SCAN_OUTCOMES),
   display: scanDisplaySchema,
   recorded_at: instantSchema,
+  /**
+   * FR-010 / FR-081: the value was the center's reserved test card. A readiness check was logged for
+   * the station and no attendance was created; the station shows its readiness as verified.
+   */
+  readiness_check: z.literal(true).optional(),
 });
 export type ScanResult = z.infer<typeof scanResultSchema>;
 

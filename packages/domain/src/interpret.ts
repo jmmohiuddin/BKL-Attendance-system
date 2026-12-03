@@ -62,6 +62,11 @@ export interface StudentFacts {
   readonly assignedToCenter: boolean;
   /** The student has at least one active enrollment at the scanning center (BR-ATT-003). */
   readonly activeEnrollmentAtCenter: boolean;
+  /**
+   * FR-114 / PRV-002: the consent gate is ON and the record holds no consent reference. Such a
+   * student cannot be scanned (staff reason `consent_missing`). Absent means not gated.
+   */
+  readonly consentMissing?: boolean;
 }
 
 /** The student's Open session at the scanning center, if any. */
@@ -301,6 +306,7 @@ export function interpretScan(ctx: InterpretContext): InterpretResult {
   if (!ctx.student.activeEnrollmentAtCenter) {
     return reject('inactive', 'no_active_enrollment', 'BR-ATT-003');
   }
+  if (ctx.student.consentMissing === true) return reject('inactive', 'consent_missing', 'FR-114');
 
   // ---- 7. Stale open session from an earlier day (BR-ATT-015, DOC-005 §18) ------------------
   let open = ctx.openSession;

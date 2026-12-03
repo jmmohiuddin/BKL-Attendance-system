@@ -81,6 +81,7 @@ export const SCAN_REASONS = [
   'student_not_found',
   'other_center',
   'no_active_enrollment',
+  'consent_missing',
   'checked_out_today',
 ] as const;
 export type ScanReason = (typeof SCAN_REASONS)[number];
