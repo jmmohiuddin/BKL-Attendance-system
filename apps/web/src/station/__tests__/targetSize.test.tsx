@@ -25,7 +25,8 @@ import {
  * imports) are added to the document, jsdom's cascade picks the winning min-height / min-width /
  * height / width for each rendered control, and the test resolves the design tokens (var(--...))
  * and rem to CSS px at the browser default root size (base.css keeps html font-size at 100%).
- * A control that fills its row (display block/flex with width 100%) counts as full width.
+ * A control that fills its row counts as full width: a button or field only with an explicit
+ * width of 100%, a label row (non-replaced block) also with width auto.
  */
 
 const MIN_TARGET_PX = 44;
@@ -66,7 +67,12 @@ function measure(el: Element): Measured {
   const height = largest(lengthPx(cs.minHeight, tokens), lengthPx(cs.height, tokens));
   const width = largest(lengthPx(cs.minWidth, tokens), lengthPx(cs.width, tokens));
   const blockLevel = cs.display === 'block' || cs.display === 'flex' || cs.display === 'grid';
-  const fullWidth = blockLevel && (cs.width === '' || cs.width === 'auto' || cs.width === '100%');
+  // Buttons and form fields keep their intrinsic width even when display is block: only an
+  // explicit 100% width stretches them. A non-replaced box (the label row of a radio) stretches
+  // with width auto.
+  const intrinsic = target.matches('button, input, select, textarea');
+  const autoWidth = cs.width === '' || cs.width === 'auto';
+  const fullWidth = blockLevel && (cs.width === '100%' || (!intrinsic && autoWidth));
   const name =
     target.getAttribute('aria-label') ??
     (target.textContent ?? '').trim().slice(0, 40) ??
@@ -125,6 +131,17 @@ describe('NFR-082 station target size: the design tokens', () => {
       expect(80).toBeGreaterThanOrEqual(MIN_TARGET_PX);
     } finally {
       corner.remove();
+    }
+  });
+
+  it('TC-NFR-035 NFR-082 the checker does not treat a block-level button of auto width as full width', () => {
+    const box = document.createElement('div');
+    box.innerHTML = '<button style="display: block; min-height: 44px">x</button>';
+    document.body.appendChild(box);
+    try {
+      expect(() => expectTargets(box)).toThrow();
+    } finally {
+      box.remove();
     }
   });
 

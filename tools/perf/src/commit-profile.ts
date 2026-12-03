@@ -48,15 +48,32 @@ export interface CommitReport {
     maxMs: number;
     stddevMs: number;
   }> | null;
+  /**
+   * Threshold mode (`thresholdMs` > 0): only statements at or over the threshold are logged, so the
+   * load runs almost unperturbed. Every logged COMMIT is counted against the number of scan
+   * transactions (raw_scan_event inserts from pg_stat_statements). Read-only transactions commit
+   * without a WAL flush, so slow COMMITs are attributed to writing transactions: the shares are an
+   * upper bound for scan transactions.
+   */
+  threshold: {
+    thresholdMs: number;
+    commitsAtOrOver: number;
+    commitsOver150Ms: number;
+    slowestCommitsMs: number[];
+    scanTransactions: number | null;
+    commitsTotal: number | null;
+    shareAtOrOverPct: number | null;
+    shareOver150Pct: number | null;
+  } | null;
   note: string;
 }
 
 type Offsets = Map<string, number>;
 
-const SETTINGS = [
-  ['log_min_duration_statement', '0'],
-  ['log_parameter_max_length', '0'],
-  ['log_parameter_max_length_on_error', '0'],
+const SETTING_NAMES = [
+  'log_min_duration_statement',
+  'log_parameter_max_length',
+  'log_parameter_max_length_on_error',
 ] as const;
 
 /** Minimal RFC 4180 reader for PostgreSQL csvlog, fed in chunks (records may span chunks). */
@@ -121,6 +138,8 @@ export class TxAssembler {
   readonly other = { commit: [] as number[], tx: [] as number[], busy: [] as number[], stmts: 0 };
   rolledBack = 0;
   records = 0;
+  /** Every COMMIT duration logged, inside a rebuilt transaction or not (threshold mode). */
+  readonly commits: number[] = [];
   private readonly open = new Map<string, OpenTx>();
 
   add(r: string[]): void {
@@ -133,6 +152,7 @@ export class TxAssembler {
     const text = m[3]!.trim();
     const endMs = Date.parse(r[COL_TIME]!.replace(' UTC', 'Z').replace(' ', 'T'));
     const session = r[COL_SESSION]!;
+    if (kind === 'statement' && /^COMMIT\b/i.test(text)) this.commits.push(duration);
     if (kind === 'statement' && /^BEGIN\b/i.test(text)) {
       this.open.set(session, {
         startMs: endMs - duration,
@@ -180,15 +200,26 @@ export class CommitProfiler {
   private readonly dbName: string;
   private readonly logDir: string;
   private readonly statementsAvailable: boolean;
-  private constructor(db: Db, dbName: string, logDir: string, statementsAvailable: boolean) {
+  private readonly thresholdMs: number;
+  private constructor(
+    db: Db,
+    dbName: string,
+    logDir: string,
+    statementsAvailable: boolean,
+    thresholdMs: number,
+  ) {
     this.db = db;
     this.dbName = dbName;
     this.logDir = logDir;
     this.statementsAvailable = statementsAvailable;
+    this.thresholdMs = thresholdMs;
   }
 
   /** Turn statement logging on for the scratch database. Call BEFORE the API opens connections. */
-  static async start(databaseUrl: string): Promise<CommitProfiler> {
+  static async start(databaseUrl: string, thresholdMs = 0): Promise<CommitProfiler> {
+    if (!Number.isInteger(thresholdMs) || thresholdMs < 0) {
+      throw new Error('--commit-threshold must be a whole number of milliseconds');
+    }
     const dbName = scratchName(databaseUrl);
     const db = new Db({ connectionString: databaseUrl, appRole: null, max: 1 });
     try {
@@ -210,10 +241,20 @@ export class CommitProfiler {
         await db.query('CREATE EXTENSION IF NOT EXISTS pg_stat_statements');
         statementsAvailable = true;
       }
-      for (const [k, v] of SETTINGS) {
-        await db.query(`ALTER DATABASE "${dbName}" SET ${k} = ${v}`);
+      if (thresholdMs > 0 && !statementsAvailable) {
+        throw new Error('--commit-threshold needs pg_stat_statements in shared_preload_libraries');
       }
-      return new CommitProfiler(db, dbName, s.get('log_directory') ?? 'log', statementsAvailable);
+      const values = [String(thresholdMs), '0', '0'];
+      for (const [i, k] of SETTING_NAMES.entries()) {
+        await db.query(`ALTER DATABASE "${dbName}" SET ${k} = ${values[i]!}`);
+      }
+      return new CommitProfiler(
+        db,
+        dbName,
+        s.get('log_directory') ?? 'log',
+        statementsAvailable,
+        thresholdMs,
+      );
     } catch (err) {
       await db.close();
       throw err;
@@ -284,21 +325,54 @@ export class CommitProfiler {
         stddevMs: r2(r.stddev),
       }));
     }
+    let threshold: CommitReport['threshold'] = null;
+    if (this.thresholdMs > 0) {
+      const { rows } = await this.db.query<{ scans: string | null; commits: string | null }>(
+        `SELECT sum(calls) FILTER (WHERE query ILIKE 'INSERT INTO raw_scan_event%') AS scans,
+                sum(calls) FILTER (WHERE upper(btrim(query)) = 'COMMIT') AS commits
+           FROM pg_stat_statements s JOIN pg_database d ON d.oid = s.dbid
+          WHERE d.datname = $1`,
+        [this.dbName],
+      );
+      const count = (v: string | null | undefined) =>
+        v === null || v === undefined ? null : Number(v);
+      const scans = count(rows[0]?.scans);
+      const commits = count(rows[0]?.commits);
+      const over = asm.commits.length;
+      const over150 = asm.commits.filter((d) => d > 150).length;
+      const pct = (n: number) => (scans ? Math.round((n / scans) * 10000) / 100 : null);
+      threshold = {
+        thresholdMs: this.thresholdMs,
+        commitsAtOrOver: over,
+        commitsOver150Ms: over150,
+        slowestCommitsMs: [...asm.commits].sort((a, b) => b - a).slice(0, 10),
+        scanTransactions: scans,
+        commitsTotal: commits,
+        shareAtOrOverPct: pct(over),
+        shareOver150Pct: pct(over150),
+      };
+    }
     return {
+      threshold,
       scanTransactions: asm.summary('scan'),
       otherTransactions: asm.summary('other'),
       rolledBack: asm.rolledBack,
       logBytes: bytes,
       logRecords: asm.records,
       statements,
-      note: 'Server-side timings from log_min_duration_statement = 0 (statement logging on, so pessimistic). commitMs = COMMIT statement; txMs = BEGIN start to COMMIT end; busyMs = sum of statement durations.',
+      note:
+        this.thresholdMs > 0
+          ? `Threshold mode: only statements >= ${this.thresholdMs} ms were logged; see threshold. Transaction summaries are empty by design.`
+          : 'Server-side timings from log_min_duration_statement = 0 (statement logging on, so pessimistic). commitMs = COMMIT statement; txMs = BEGIN start to COMMIT end; busyMs = sum of statement durations.',
     };
   }
 
   /** Remove the logging settings from the scratch database. */
   async stop(): Promise<void> {
     try {
-      for (const [k] of SETTINGS) await this.db.query(`ALTER DATABASE "${this.dbName}" RESET ${k}`);
+      for (const k of SETTING_NAMES) {
+        await this.db.query(`ALTER DATABASE "${this.dbName}" RESET ${k}`);
+      }
     } finally {
       await this.db.close();
     }

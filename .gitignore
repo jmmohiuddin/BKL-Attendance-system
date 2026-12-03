@@ -13,3 +13,7 @@ test-results/
 *.tsbuildinfo
 /tmp/
 backups/local/
+
+# Private build copies made by parallel test/perf runs
+apps/api/.*-dist/
+apps/api/.*-perf/

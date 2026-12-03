@@ -30,14 +30,42 @@ vi.mock('../../app/pwa.ts', () => ({
 const realSetTimeout = globalThis.setTimeout;
 const START = Date.parse('2026-12-03T04:00:00.000Z'); // 10:00 Asia/Dhaka
 
+interface Step {
+  readonly value: string;
+  readonly answer: ScanOutcome | 'refused';
+  readonly screen: string;
+}
+
 /** Scan value -> what the server answers (a 422 is a definitive refusal: "Not saved"). */
-const SEQUENCE: readonly { value: string; answer: ScanOutcome | 'refused'; screen: string }[] = [
+const SEQUENCE: readonly Step[] = [
   { value: 'BKL-0001', answer: 'arrival', screen: 'S3' },
   { value: 'BKL-0002', answer: 'ignored_repeat', screen: 'S5' },
   { value: 'ZZZ-0001', answer: 'unknown', screen: 'S6' },
   { value: 'BKL-0003', answer: 'departure', screen: 'S4' },
   { value: 'BKL-0004', answer: 'refused', screen: 'S9' },
 ];
+
+/**
+ * The remaining child result screens: S7 (invalid identifier, FR-003) and S10 (assistance
+ * required, FR-011: the same unknown code twice within 60 s), whose attention tone repeats once
+ * after 5 s while it is still shown (Track 13 INT-11). An arrival in between keeps the
+ * consecutive-failure rule out of it.
+ */
+const ASSIST_SEQUENCE: readonly Step[] = [
+  { value: 'a!', answer: 'unknown', screen: 'S7' },
+  { value: 'BKL-0001', answer: 'arrival', screen: 'S3' },
+  { value: 'ZZZ-0009', answer: 'unknown', screen: 'S6' },
+  { value: 'ZZZ-0009', answer: 'unknown', screen: 'S10' },
+];
+
+/** Child-facing screen family each tone belongs to (sound.ts SoundFamily -> screens). */
+const TONE_SCREENS: Readonly<Record<string, readonly string[]>> = {
+  youre_in: ['S3'],
+  goodbye: ['S4'],
+  already_done: ['S5'],
+  ask_teacher: ['S6', 'S7', 'S10'],
+  not_saved: ['S9', 'S10'],
+};
 
 const idlePort: UpdatePort = {
   state: () => ({ supported: false, updateReady: false }),
@@ -93,15 +121,30 @@ async function advance(ms: number, step = 50) {
   }
 }
 
-async function runAtVolume(volume: number) {
+async function runAtVolume(volume: number, sequence: readonly Step[] = SEQUENCE) {
   const audio = audioRecorder();
   vi.stubGlobal('AudioContext', audio.ctor);
   const player = new WebAudioPlayer();
   const played: unknown[][] = [];
+  /**
+   * The controller's screen right after each tone was asked for (the result is set in the same
+   * turn), and the rendered markup at that moment (React renders it a moment later, so the markup
+   * is only meaningful for a tone that repeats while its screen is already on show).
+   */
+  const shownWithTone: { family: string; screen: string; html: string }[] = [];
+  let ctl: StationController | null = null;
+  let host: HTMLElement | null = null;
   const sound = {
     play: (family: Parameters<WebAudioPlayer['play']>[0], v: number) => {
       played.push([family, v]);
       player.play(family, v);
+      queueMicrotask(() => {
+        shownWithTone.push({
+          family,
+          screen: ctl?.getSnapshot().screen.id ?? '',
+          html: host?.innerHTML ?? '',
+        });
+      });
     },
     unlock: () => player.unlock(),
   };
@@ -121,7 +164,7 @@ async function runAtVolume(volume: number) {
     if (url.endsWith('/auth/me')) return new Response(null, { status: 401 });
     if (url.endsWith('/api/v1/scans')) {
       const e = JSON.parse(init?.body as string) as ScanEnvelope;
-      const step = SEQUENCE.find((s) => s.value === e.value);
+      const step = sequence.find((s) => s.value === e.value);
       if (!step || step.answer === 'refused') return problem(422, 'validation-failed');
       return json(scanResult(e.event_id, step.answer));
     }
@@ -153,12 +196,14 @@ async function runAtVolume(volume: number) {
       mono: () => Date.now(),
       userAgent: 'test-agent',
     });
+    ctl = controller;
     return controller;
   };
 
   const view = render(
     <StationApp factory={factory} updatePort={idlePort} bootStore={noBootStore} />,
   );
+  host = view.container;
   await advance(400);
   const c = controller as unknown as StationController;
   expect(c.getSnapshot().config.volume).toBe(volume);
@@ -166,15 +211,28 @@ async function runAtVolume(volume: number) {
   const ready = view.container.innerHTML;
 
   const results: { screen: string; html: string }[] = [];
-  for (const step of SEQUENCE) {
+  for (const step of sequence) {
     act(() => c.handleFrame(step.value));
     await advance(300);
     results.push({ screen: c.getSnapshot().screen.id, html: view.container.innerHTML });
     await advance(9000, 250);
   }
+  // Let every held screen (S10 holds 30 s) time out: no tone may come after the result is gone.
+  const playedWhileShown = played.length;
+  await advance(35_000, 500);
+  const endScreen = c.getSnapshot().screen.id;
+  const playedAfter = played.length - playedWhileShown;
   view.unmount();
   vi.unstubAllGlobals();
-  return { ready, results, played, audio: audio.log };
+  return {
+    ready,
+    results,
+    played,
+    shownWithTone,
+    endScreen,
+    playedAfter,
+    audio: audio.log,
+  };
 }
 
 beforeEach(() => {
@@ -229,6 +287,45 @@ describe('NFR-084 sound off: identical visual feedback on the rendered station',
     expect(silent.played.every((p) => p[1] === 0)).toBe(true);
     // The real player produced tones at volume 70 and touched no audio API at volume 0.
     expect(loud.audio.oscillators).toBeGreaterThanOrEqual(SEQUENCE.length);
+    expect(silent.audio).toEqual({ contexts: 0, oscillators: 0 });
+    // Every tone was heard with its own result on screen, and none after the screens timed out.
+    for (const run of [loud, silent]) {
+      expect(run.shownWithTone).toHaveLength(run.played.length);
+      for (const t of run.shownWithTone) {
+        expect(TONE_SCREENS[t.family], `${t.family} on ${t.screen}`).toContain(t.screen);
+      }
+      expect(run.playedAfter).toBe(0);
+    }
+  });
+
+  it('TC-CHD-007 NFR-084 FR-011 FR-003 invalid code (S7) and assistance required (S10): same screens at volume 0, the repeat tone only while S10 shows', async () => {
+    const loud = await runAtVolume(70, ASSIST_SEQUENCE);
+    vi.setSystemTime(START);
+    resetStationBootForTests();
+    const silent = await runAtVolume(0, ASSIST_SEQUENCE);
+
+    expect(loud.results.map((r) => r.screen)).toEqual(ASSIST_SEQUENCE.map((s) => s.screen));
+    expect(silent.results.map((r) => r.screen)).toEqual(ASSIST_SEQUENCE.map((s) => s.screen));
+    for (let i = 0; i < ASSIST_SEQUENCE.length; i++) {
+      expect(silent.results[i]!.html, ASSIST_SEQUENCE[i]!.screen).toBe(loud.results[i]!.html);
+    }
+
+    // One tone per result, plus the single S10 repeat after 5 s; identical requests at volume 0.
+    const expected = ['ask_teacher', 'youre_in', 'ask_teacher', 'ask_teacher', 'ask_teacher'];
+    expect(loud.played.map((p) => p[0])).toEqual(expected);
+    expect(silent.played.map((p) => p[0])).toEqual(expected);
+    const repeat = loud.shownWithTone.at(-1)!;
+    expect(repeat.screen).toBe('S10');
+    expect(repeat.html).toContain('data-screen="S10"');
+    for (const run of [loud, silent]) {
+      for (const t of run.shownWithTone) {
+        expect(TONE_SCREENS[t.family], `${t.family} on ${t.screen}`).toContain(t.screen);
+      }
+      // S10 timed out back to Ready with no further sound.
+      expect(run.playedAfter).toBe(0);
+      expect(run.endScreen).toBe('S1');
+    }
+    expect(loud.audio.oscillators).toBeGreaterThanOrEqual(expected.length);
     expect(silent.audio).toEqual({ contexts: 0, oscillators: 0 });
   });
 });

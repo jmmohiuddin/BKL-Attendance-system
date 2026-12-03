@@ -24,6 +24,25 @@ export async function a11yRun(): Promise<RunSecrets> {
   return cached;
 }
 
+/**
+ * Which seeded center each spec writes attendance to, so specs never share children (the D-1
+ * scenario has two centers, each with its own center lead and center staff). The record-keeping
+ * specs (staff*.a11y.ts, fixtures/arrange.ts) sign in as the first center lead and use that lead's
+ * center; the station kiosk spec (station.a11y.ts) enrols, scans and signs in on the OTHER center.
+ * The split holds whatever the order of the specs and however many workers run them.
+ */
+export async function a11yCenter(
+  use: 'records' | 'station',
+): Promise<RunSecrets['centers'][number]> {
+  const run = await a11yRun();
+  const records = (await staffAccount('center_lead')).centerCode;
+  const center = run.centers.find((c) =>
+    use === 'records' ? c.code === records : c.code !== records,
+  );
+  if (!center) throw new Error(`no synthetic center for the ${use} specs`);
+  return center;
+}
+
 export async function staffAccount(role: StaffRole, centerCode?: string) {
   const run = await a11yRun();
   const s = run.staff.find(
@@ -101,8 +120,12 @@ export interface ApiSession {
 }
 
 /** Signed-in API session (cookie + CSRF header) on `request`, for arranging data. */
-export async function signInApi(request: APIRequestContext, role: StaffRole): Promise<ApiSession> {
-  const a = await staffAccount(role);
+export async function signInApi(
+  request: APIRequestContext,
+  role: StaffRole,
+  centerCode?: string,
+): Promise<ApiSession> {
+  const a = await staffAccount(role, centerCode);
   const base = a11yApiUrl();
   const res = await request.post(`${base}/api/v1/auth/sign-in`, {
     data: { login: a.login, password: a.password },

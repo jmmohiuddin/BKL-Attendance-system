@@ -321,7 +321,7 @@ export const HOT_QUERIES: readonly HotQuery[] = [
            UNION SELECT m.student_id FROM student m WHERE m.student_number = $4
            UNION SELECT ca.student_id FROM scan_credential c
                    JOIN credential_assignment ca ON ca.credential_id = c.credential_id
-                  WHERE c.value_hash = ANY ($5::bytea[]))
+                  WHERE c.value_hash = ANY ($5::bytea[]) AND ca.center_id = ANY ($6::uuid[]))
          AND s.center_id = ANY ($6::uuid[])) h
       ORDER BY h.arrival_time DESC, h.session_id DESC LIMIT 51`,
     // The code itself is not stored; a term that matches no name stands in for it.

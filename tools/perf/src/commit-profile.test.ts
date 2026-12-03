@@ -77,6 +77,18 @@ describe('NFR-004 commit profile (TC-NFR-002)', () => {
     expect(other.commitMs.p50).toBe(0);
     expect(asm.rolledBack).toBe(1);
     expect(asm.records).toBe(13);
+    expect(asm.commits).toEqual([0.02, 4]);
+  });
+
+  it('TC-NFR-002 NFR-004 threshold mode counts slow COMMITs even without their BEGIN', () => {
+    // With log_min_duration_statement = 50 only the slow statements reach the log.
+    const log =
+      record('02.000', 'x', 'duration: 61.000 ms  statement: COMMIT') +
+      record('02.100', 'y', 'duration: 151.500 ms  statement: COMMIT') +
+      record('02.200', 'y', 'duration: 75.000 ms  execute <unnamed>: SELECT pg_sleep(0.075)');
+    const asm = parse(log);
+    expect(asm.commits).toEqual([61, 151.5]);
+    expect(asm.summary('scan').transactions).toBe(0);
   });
 
   it('NFR-004 quoted fields with commas, doubled quotes and newlines survive chunk boundaries', () => {

@@ -412,6 +412,19 @@ Tests are in `apps/api/src/core/audit/audit.test.ts`, `chain-migration.test.ts`,
 - the retention prefix purge, including a fully purged center chain, accepted only with retention
   evidence.
 
+### Independent review of this section (2026-12-03)
+
+- The history statements, migration 0180, the lookup scenario and the commit profiler were re-read
+  against NFR-003/004/005/008 and TC-PERF-005. The measured numbers above were not re-run.
+- One defect was fixed in the search (not a performance change): without `center_id` the code
+  alternative matched credential assignments of every visible center, so a user who is lead at one
+  center and staff at another could search visits by a code of the staff center. The code
+  alternative is now limited to the centers where the caller holds `credentials.read`. Q21 and
+  `history-explain.ts` carry the same predicate (one more condition on the credential assignment
+  row already read by the probe; the plan shape is unchanged).
+- Tests added in `history-query.test.ts`: the mixed-role code search and the Center Staff window
+  clamp (`staff_history_days`) on the per-center and the search paths.
+
 ### How to repeat
 
 ```sh
@@ -458,3 +471,210 @@ and pool, not the audit chain.
 
 F-3 status after review: **Fixed for the audit chain** (once `audit-chains enable` has run).
 NFR-003 (500-scan burst p95 2.5 s against 200 ms) and NFR-004 remain **not met / not measured**.
+
+## 10. History query fix, NFR-005 lookup benchmark and NFR-004 commit time (2026-12-03, 20:56-21:36 UTC)
+
+Requirements: NFR-003, NFR-004, NFR-005, NFR-008; TC-PERF-005, TC-STF-003, TC-STF-004, TC-NFR-002.
+
+### Run facts
+
+| Item     | Value                                                                                                                                                                                                                                                                                                                                                                     |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Data     | `large` scenario, seed `perf-2026`, generated fresh: 25 centers, 7,500 students, 50,000 credentials (7,410 active), 2,979,350 raw scans, 2,284,286 events, 1,153,677 sessions, 313 business days. `VACUUM ANALYZE` after generation                                                                                                                                       |
+| Clusters | (a) the shared local cluster (port 5432, default settings) for the history and lookup runs; (b) a second disposable cluster made for this run (port 5433, same defaults plus `shared_preload_libraries = pg_stat_statements`, `logging_collector = on`, `log_destination = csvlog`) with its own copy of the data, for NFR-004 only. The shared cluster was not restarted |
+| Builds   | **before** = the working tree at the start of this run; **after** = the same tree plus `reporting/history.ts` and migration 0180 (below). Both were compiled privately (`apps/api/.p17-perf/{before,after}`) and run with `PERF_API_ENTRY`                                                                                                                                |
+| Machine  | the same 4 vCPUs, shared with other agents' test suites during every run (load average 1.9-7.2). Absolute numbers are noisy; the history change is far larger than the noise                                                                                                                                                                                              |
+
+### History (NFR-003; TC-PERF-005): cause and fix
+
+`EXPLAIN (ANALYZE, BUFFERS)` as `bkl_app` inside a transaction scoped to center SYNPRF01, which has
+45,758 sessions in the 12-month range (`node tools/perf/src/history-explain.ts`):
+
+| Statement                                | Plan                                                                                                                                 | Buffers | Execution time |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------: | -------------: |
+| 12-month page, before                    | bitmap scan of all 45,758 sessions, three PK probes each (student, arrival and departure events), then a top-N sort for 51 rows      | 501,128 |       172.1 ms |
+| 12-month page, before, with 0180 present | unchanged: the planner cannot use the order of the index through `center_id = ANY (...)` and the joined rows                         | 501,128 |       155.1 ms |
+| 12-month page, after                     | Index Scan on `attendance_session_center_arrival_idx` for the 51 newest ids, then the joins for those 51 rows only                   |     804 |    **0.69 ms** |
+| search by code, before                   | the same 45,758 joined rows, each tested against `name ILIKE ... OR number = ... OR EXISTS (code)`                                   | 364,048 |       163.6 ms |
+| search by code, after                    | students resolved first (code hash, number, trigram indexes), then 164 sessions through `attendance_session_student_center_date_idx` |   1,582 |     **1.7 ms** |
+
+An intermediate version, per-center `LATERAL` with the joins inside the `LIMIT`, was **slower**
+(341 ms). The RLS filters on the three joined tables made the planner estimate 94 joined rows
+instead of 45,758, so it sorted rather than reading the index in order. The shipped version takes
+the 51 session ids from the session table alone, where only that table's filter applies.
+
+The change (no API contract change: same parameters, order, cursor and response):
+
+- `apps/api/src/modules/reporting/history.ts` `listHistory`:
+  - **Without a student filter or source filter:** one `LATERAL` per center in scope (or every
+    visible center for HQ). Each takes the newest `limit + 1` session ids of the center in
+    `(arrival_time, session_id)` order, with the keyset cursor applied on the session itself. Only
+    those rows are joined, and the per-center pages are merged.
+  - **Search (`q`):** the matching students are a `UNION` of index lookups. The alternatives are
+    the same as before: names in both scripts, student number, and current or former worksheet code
+    for lead roles only.
+  - **Student or source filter:** unchanged shape.
+- `apps/api/migrations/0180_session_center_arrival_idx.sql`: `CREATE INDEX CONCURRENTLY IF NOT EXISTS
+attendance_session_center_arrival_idx ON attendance_session (center_id, arrival_time DESC, session_id DESC)`,
+  expand-only. It built in 0.9 s on 1.15 million sessions and is 65 MB.
+- Tests: `apps/api/src/modules/reporting/history-query.test.ts` (10 tests) covers:
+  - the global newest-first order across centers for HQ;
+  - cursor walks with page sizes 1, 2 and 3 across centers and equal arrival instants;
+  - state, source and flag filters with paging;
+  - center isolation (lead without `center_id`, another center 404);
+  - search by name fragment, student number, current and replaced code, LIKE wildcards taken
+    literally, another center's code or name, Center Staff code search, search plus student filter;
+  - plan checks: the center page can be read in index order (one Sort node, the merge, with sorting
+    disabled), and the code search resolves students by index probes.
+
+  The existing `history.test.ts`, `performance.test.ts` and `program-filter.test.ts` pass unchanged.
+
+### History and search over HTTP (TC-PERF-005, NFR-003, NFR-008)
+
+New scenario `history`: 10 rounds x 25 centers, sequential, one center lead per center. Each round
+requests the 12-month first page, the next page by cursor, a search by worksheet code and a search
+by a name word taken from the first page. Two interleaved rounds per build (before, after, before,
+after), client-side ms, all 200, 0 code searches without a result:
+
+| Request (n = 250 per run)     | Before run 1 p50 / p95 / p99 | Before run 2          | After run 1            | After run 2            | NFR-003 (200 / 500) after |
+| ----------------------------- | ---------------------------- | --------------------- | ---------------------- | ---------------------- | ------------------------- |
+| history 12 months, first page | 162.9 / 219.8 / 266.2        | 183.9 / 276.2 / 341.2 | **8.2 / 15.5 / 19.2**  | **7.8 / 15.0 / 19.4**  | **yes** (was no)          |
+| history 12 months, next page  | 161.0 / 213.3 / 240.8        | 183.4 / 277.4 / 297.4 | **8.0 / 14.8 / 19.3**  | **7.8 / 14.0 / 19.0**  | **yes** (was no)          |
+| search by worksheet code      | 155.6 / 208.1 / 236.6        | 178.6 / 267.2 / 319.0 | **11.5 / 20.2 / 32.0** | **11.0 / 18.9 / 27.8** | **yes** (was no)          |
+| search by name word           | 61.2 / 195.0 / 212.3         | 75.4 / 239.1 / 302.2  | **34.6 / 53.6 / 70.8** | **32.8 / 46.6 / 57.3** | **yes**                   |
+
+The unchanged `reads` scenario (75 requests each, same run as before run 1 and after run 1):
+history 12 months 178.3 / 250.4 / 287.3 -> **8.2 / 17.1 / 39.5**; search by code
+168.4 / 235.0 / 259.9 -> **13.3 / 23.1 / 34.1**. The other reads did not change (Today
+30.3 / 48.1 / 66.9 and 26.9 / 44.2 / 70.0). The concurrent Today + present burst (150 at once) is
+still above the NFR-003 p99 (537-601 ms p50 in both builds). That path is not part of this change.
+
+A name word is common in the synthetic names (several hundred students share it), so the name
+search reads several hundred sessions. It is still the slowest of the four, at p95 47-54 ms.
+
+3-year check without the new index (`bkl_scratch_qa_capacity`, 3.47 million sessions, migrations up
+to 0060, not modified): the old 12-month page took 945 ms. The new statement took 60 ms there, using
+an index-only scan of the keys plus a sort, because 0180 is absent. The new code search took 23 ms
+(cold). See `docs/qa/db-capacity-review.md` section 8a. NFR-008 at 3 years with 0180 is still to be
+recorded on that data set.
+
+### NFR-005: credential lookup at 50,000 credentials (TC-PERF-005, TC-STF-003)
+
+New scenario `lookup`: `POST /credentials/lookup` by every center lead against the 50,000-credential
+data set (`credentials` and `activeCredentials` are read from the database and recorded in
+`lookup.json`). The mix is 80 % codes of the center (found), 10 % well-formed codes that do not
+exist (unknown) and 10 % malformed values (invalid). Every answer matched its class: 400 found,
+50 unknown, 50 invalid per run. The lookup code did not change.
+
+| Measure (ms)                                                  | Run 1 p50 / p95 / p99 | Run 2 p50 / p95 / p99 | NFR-005 (p95 <= 50)                                |
+| ------------------------------------------------------------- | --------------------- | --------------------- | -------------------------------------------------- |
+| sequential, all 500 (20 per center)                           | 4.5 / 8.0 / 10.7      | 3.9 / 7.5 / 13.6      | **yes**                                            |
+| sequential, found only (400)                                  | 4.7 / 8.5 / 11.1      | 4.2 / 7.8 / 15.0      | **yes**                                            |
+| 25 leads at once, 20 each (500; 647-710 lookups/s)            | 37.2 / 59.7 / 72.4    | 32.2 / 52.3 / 109.5   | client side no (52-60)                             |
+| server-side histogram, same 1,000-1,075 requests (mean 16-17) | 98 % <= 50 ms         | 97.8 % <= 50 ms       | yes at the server (p95 inside the 25-50 ms bucket) |
+
+The database part is one unique-index probe (Q01 in the capacity review: p95 0.7 ms). With 25
+simultaneous lookups, the client-side p95 over 50 ms is time spent waiting for the single Node
+process on 4 vCPUs shared with the load generator. NFR-005 is met in the lab sequentially and at the
+server. Under the 25-way concurrent load it is borderline on the client side. That load is far above
+how often staff look up codes. The specified validation is a load test on staging, which still has
+to be run there.
+
+### NFR-004: database commit time of one scan transaction (TC-NFR-002)
+
+Method. `pg_stat_statements` gives only means and maxima, so `tools/perf` now has
+`--commit-profile`. For the run it sets `log_min_duration_statement` on the scratch database only
+(with `log_parameter_max_length = 0`, so no bind values such as scan codes reach the log). It then
+reads the server's CSV log back through `pg_read_binary_file` and rebuilds every transaction of every
+backend. A scan transaction is one that inserts into `raw_scan_event`. The profile ran on the
+separate disposable cluster (b), against the after build with 0180 applied, under the existing
+`burst` (PERF-02, H-2 spread over 120 s) and `stress` (500 scans at one instant, then a ramp of
+30/60/120/200 scans/s) scenarios. Two modes:
+
+1. **Full statement log** (`--commit-profile`): every statement is timed, which slows every
+   statement. The instant-burst client p95 was 3,820 ms with it and 2,558 ms without it.
+
+   | Scenario (scan transactions) | COMMIT statement p50 / p95 / p99 / max | BEGIN..COMMIT on the server p50 / p95 / p99 | Server work inside the transaction p50 / p95 / p99 | Statements per transaction |
+   | ---------------------------- | -------------------------------------- | ------------------------------------------- | -------------------------------------------------- | -------------------------: |
+   | burst (500)                  | 0.7 / 3.1 / 6.6 / 16.2                 | 16 / 33 / 55                                | 8.0 / 15.2 / 24.6                                  |                         30 |
+   | stress (12,800)              | 1.8 / 15.4 / 54.1 / 344.7              | 70 / 147 / 200                              | 10.1 / 31.5 / 79.1                                 |                       25.2 |
+
+2. **Threshold mode** (`--commit-profile --commit-threshold 50`): only statements at or over 50 ms
+   are logged (29 KB of log for the whole stress run), so the load is close to unperturbed.
+   `pg_stat_statements` counts the scan transactions.
+
+   | Scenario | Scan transactions | COMMITs >= 50 ms | COMMITs > 150 ms | Share >= 50 ms | Share > 150 ms | Slowest COMMIT |
+   | -------- | ----------------: | ---------------: | ---------------: | -------------: | -------------: | -------------: |
+   | burst    |               500 |                0 |                0 |            0 % |            0 % |        < 50 ms |
+   | stress   |            12,800 |               68 |               50 |         0.53 % |         0.39 % |       328.7 ms |
+
+   All slow COMMITs are attributed to scan transactions: a read-only transaction commits without a
+   WAL flush. The shares are therefore upper bounds. Fewer than 5 % at or over 50 ms means p95 < 50
+   ms, and fewer than 1 % over 150 ms means p99 < 150 ms.
+
+Reading:
+
+- **Read as the COMMIT statement**, NFR-004 is **met in the lab** in both modes and both
+  scenarios: p95 3.1-15.4 ms, p99 6.6-54.1 ms with full logging, and under 0.6 % of scan COMMITs at
+  or over 50 ms in threshold mode.
+- **Read as the whole scan transaction on the server** (BEGIN to COMMIT end, including waits for
+  the API between its 25-30 statements):
+  - at the H-2 burst it is met (p95 33, p99 55 ms);
+  - under the stress run it is not (p95 147, p99 200 ms, with logging overhead).
+
+  The server's own work inside those transactions is p95 31.5 ms. The rest is waiting for the
+  single Node process: `Client:ClientRead` averaged 12.35 of 20 backends during the instant burst.
+
+- The 68 slow COMMITs (250-330 ms at the top) fall in the instant burst and the 200/s step. There
+  the commit-time `pg_notify` lock (section 9) and WAL flushes queue behind each other.
+
+NFR-004 status: **measured**. Met for the COMMIT statement under the lab load (H-2 burst and stress).
+Met for the full transaction at the H-2 burst, not under the 500-instant / 200 per second stress.
+The DOC-039 entry criteria (staging sized like production) are still not met, so this is not a
+production pass.
+
+### What remains (not in our control on this machine)
+
+- **NFR-003, the 500-scan instant burst (PERF-08):** client p95 2,558 ms without statement logging
+  in this run (2.5 s in section 9). The limit is the single API process and its pool of 20:
+  `Client:ClientRead` is 12-15 of 20 backends, and the database work per scan is about 10 ms. It
+  needs horizontal scaling: several API processes or instances behind the load balancer, then a
+  larger pool once CPU allows. This has to be measured on production-sized hardware, not on these
+  4 shared vCPUs.
+- **NFR-004, full-transaction reading under stress:** this follows the same limit (time between
+  statements waiting for the API), plus the commit-time NOTIFY lock owned by the live module.
+- **NFR-005 under 25-way concurrency:** client-side p95 52-60 ms, for the same reason (one Node
+  process). It is met sequentially and at the server.
+- **PERF-05 at 3 years (D-6):** the history statements are bounded by the page size, not the table
+  size (51 index entries per center), but the HTTP run used 12 months. The 3-year check was EXPLAIN
+  only, and without 0180.
+
+### Independent review of this section (2026-12-03)
+
+- The history statements, migration 0180, the lookup scenario and the commit profiler were re-read
+  against NFR-003/004/005/008 and TC-PERF-005. The measured numbers above were not re-run.
+- One defect was fixed in the search (not a performance change): without `center_id` the code
+  alternative matched credential assignments of every visible center, so a user who is lead at one
+  center and staff at another could search visits by a code of the staff center. The code
+  alternative is now limited to the centers where the caller holds `credentials.read`. Q21 and
+  `history-explain.ts` carry the same predicate (one more condition on the credential assignment
+  row already read by the probe; the plan shape is unchanged).
+- Tests added in `history-query.test.ts`: the mixed-role code search and the Center Staff window
+  clamp (`staff_history_days`) on the per-center and the search paths.
+
+### How to repeat
+
+```sh
+export PERF_RUN_DIR=/some/private/dir PERF_DATABASE_URL=postgres://postgres@localhost:5432/bkl_prf_perf_scratch
+node tools/perf/src/cli.ts setup && node tools/perf/src/cli.ts enrol
+node tools/perf/src/history-explain.ts                     # before/after plans, RLS on
+node tools/perf/src/cli.ts run --only reads,history,lookup --rounds 10
+# NFR-004, on a DISPOSABLE cluster with pg_stat_statements preloaded and csvlog on:
+PERF_DATABASE_URL=postgres://postgres@localhost:5433/bkl_prf_perf_scratch \
+  node tools/perf/src/cli.ts run --only burst,stress --commit-profile                       # full log
+PERF_DATABASE_URL=... node tools/perf/src/cli.ts run --only burst,stress --commit-profile --commit-threshold 50
+```
+
+Results: `history.json`, `lookup.json`, `commit-burst.json` and `commit-stress.json` in
+`<run dir>/results/`. The run directories hold generated secrets, and both scratch databases were
+dropped after the run.

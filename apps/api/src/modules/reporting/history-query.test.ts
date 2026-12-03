@@ -278,6 +278,66 @@ describe('history list query (TC-PERF-005)', () => {
     expect(plan).not.toMatch(/SubPlan[\s\S]*value_hash/);
   });
 
+  it('TC-STF-003 FR-041 SEC-006 lead at one center and staff at another: code search covers only the lead center', async () => {
+    // Review fix: without center_id the code alternative used to match credential assignments of
+    // every visible center, so the staff role at B gained code search there.
+    const mixedUser = await createUser(ctx.ownerDb, ctx.config, {
+      roles: [
+        { role: 'center_lead', centerId: a.centerId },
+        { role: 'center_staff', centerId: b.centerId },
+      ],
+      mfa: true,
+    });
+    const mixed = await signIn(ctx.app, ctx.ownerDb, mixedUser);
+    const range = `from=${day}&to=${day2}`;
+    const byOtherCode = await list(mixed, `${range}&q=${otherCode}`);
+    expect(byOtherCode.items).toHaveLength(0);
+    const byOwnCode = await list(mixed, `${range}&q=${anaCode}`);
+    expect(byOwnCode.items.map((i) => i.session_id)).toEqual(
+      await expectedOrder([a.centerId], `student_id = '${ana}'`),
+    );
+    // Names stay searchable at both centers (staff may search by name).
+    const byName = await list(mixed, `${range}&q=Rahman`);
+    expect(new Set(byName.items.map((i) => i.student_id))).toEqual(new Set([other]));
+    // With center_id = B the code search is refused for the staff role there.
+    const atB = await list(mixed, `center_id=${b.centerId}&${range}&q=${otherCode}`);
+    expect(atB.items).toHaveLength(0);
+    // HQ (credentials.read everywhere) still finds the B code.
+    const hqCode = await list(hq, `${range}&q=${otherCode}`);
+    expect(new Set(hqCode.items.map((i) => i.student_id))).toEqual(new Set([other]));
+  });
+
+  it('DOC-017 SEC-006 Center Staff default range is clamped to staff_history_days in the per-center and search paths', async () => {
+    const setDays = (days: number) =>
+      ctx.ownerDb.query(
+        `INSERT INTO configuration (center_id, key, value, changed_by)
+         VALUES (NULL, 'staff_history_days', $1, (SELECT user_id FROM staff_user LIMIT 1))`,
+        [JSON.stringify(days)],
+      );
+    await setDays(1);
+    try {
+      // Window = yesterday and today: the visits of `day` (two days ago) are outside it.
+      const listed = await list(a.staff, `limit=50`);
+      expect(listed.items.map((i) => i.session_id)).toEqual(
+        await expectedOrder([a.centerId], `business_date >= '${day2}'`),
+      );
+      expect(listed.items.length).toBeGreaterThan(0);
+      const searched = await list(a.staff, `q=ana&limit=50`);
+      expect(searched.items.map((i) => i.session_id)).toEqual(
+        await expectedOrder([a.centerId], `business_date >= '${day2}' AND student_id = '${ana}'`),
+      );
+      // An explicit start before the window is refused, as before.
+      const res = await a.staff.request({
+        method: 'GET',
+        url: `/api/v1/history/sessions?center_id=${a.centerId}&from=${day}`,
+      });
+      expect(res.statusCode).toBe(403);
+      expect(res.json<{ code: string }>().code).toBe('history_limit');
+    } finally {
+      await setDays(30);
+    }
+  });
+
   /** Parameterised statements the API sent while `run` ran (pg client spy, calls pass through). */
   async function captureSql(
     match: (text: string) => boolean,

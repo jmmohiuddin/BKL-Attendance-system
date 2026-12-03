@@ -1,6 +1,6 @@
 import type { APIRequestContext } from '@playwright/test';
 import { postScans, uuidV7, type ScanEnvelope } from '../../../tools/testdata/src/api-load.ts';
-import { a11yRun, signInApi, type ApiSession } from './session.ts';
+import { a11yCenter, signInApi, type ApiSession } from './session.ts';
 import { a11yApiUrl } from './stack.ts';
 
 /**
@@ -67,10 +67,10 @@ export async function arrangePanels(contexts: {
 async function arrange(
   session: (role: 'center_lead' | 'center_staff' | 'hq_admin') => Promise<ApiSession>,
 ): Promise<Arranged> {
-  const run = await a11yRun();
-  const c = run.centers[0]!;
+  // The record-keeping center: the station audit (station.a11y.ts) scans at the other center, so
+  // the two specs never share a child, a device or a day's sessions (any order, any worker count).
+  const c = await a11yCenter('records');
   const device = c.devices[0]!;
-  // The last three children: the station audit (station.a11y.ts) scans from the start of the list.
   const [closedChild, openChild, yesterdayChild] = c.codes.slice(-3);
   if (!closedChild || !openChild || !yesterdayChild) throw new Error('not enough synthetic codes');
   const lead = await session('center_lead');

@@ -212,6 +212,30 @@ describe('UX-007 motion safety on the rendered station screens', () => {
     expect(css).not.toMatch(/confetti|blink|bounce|shake|pulse|flash|sparkle/i);
   });
 
+  it('TC-CHD-007 UX-007 calm, non-celebratory child screens: no points, counts, streaks, emoji or mascot images', () => {
+    for (const id of ALL_SCREENS) {
+      const { container, unmount } = render(
+        <ChildScreen
+          screen={id}
+          seq={1}
+          shortName="Rafi"
+          symbol="kite"
+          languageOrder="bn,en"
+          savedOnStation
+          staffNote={null}
+        />,
+      );
+      const text = container.textContent ?? '';
+      // No numbers in either script (points, counts, streaks, ranks): UX-007, UX-005.
+      expect(text, id).not.toMatch(/[0-9\u09E6-\u09EF]/);
+      // No emoji or pictographs (party poppers, stars, trophies) and no raster mascots.
+      expect(text, id).not.toMatch(/\p{Extended_Pictographic}/u);
+      expect(container.querySelectorAll('img, video, canvas, audio'), id).toHaveLength(0);
+      expect(text, id).not.toMatch(/streak|points|well done|great job|congrat|!{2,}/i);
+      unmount();
+    }
+  });
+
   it('TC-CHD-007 UX-007 the stylesheets carry reduced-motion rules for the station', () => {
     const rules = reducedMotionRules();
     expect(rules.some((r) => r.includes('.stn-card') && r.includes('.stn-spinner'))).toBe(true);

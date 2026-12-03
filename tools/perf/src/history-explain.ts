@@ -66,7 +66,7 @@ function statements(centerId: string, from: string, to: string, hashes: Buffer[]
                 UNION SELECT m.student_id FROM student m WHERE m.student_number = $4
                 UNION SELECT ca.student_id FROM scan_credential c
                         JOIN credential_assignment ca ON ca.credential_id = c.credential_id
-                       WHERE c.value_hash = ANY ($5::bytea[]))
+                       WHERE c.value_hash = ANY ($5::bytea[]) AND ca.center_id = ANY ($6::uuid[]))
               AND s.center_id = ANY ($6::uuid[])) h
              ORDER BY h.arrival_time DESC, h.session_id DESC LIMIT $7`,
       params: [from, to, like, term, hashes, [centerId], LIMIT],

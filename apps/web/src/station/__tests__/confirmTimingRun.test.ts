@@ -1,9 +1,12 @@
+import 'fake-indexeddb/auto';
 import type { HeartbeatBody } from '@bkl/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StationController } from '../core/controller.ts';
 import { hashPin } from '../core/staffPin.ts';
 import { CONFIRM_MEASURE, percentile } from '../core/timing.ts';
 import { createRosterHasher } from '../roster/rosterHash.ts';
+import { IndexedDbStationStore } from '../storage/idb.ts';
+import type { StationStore } from '../storage/types.ts';
 import { MemoryStationStore } from '../testing/memoryStore.ts';
 import { CENTER_ID, json, problem, scanResult, STATION_ID } from '../testing/fixtures.ts';
 
@@ -22,6 +25,10 @@ import { CENTER_ID, json, problem, scanResult, STATION_ID } from '../testing/fix
  * measured interval is real time. This is station-side processing in jsdom on the CI machine,
  * not the 30 fps video measurement on BKL's station hardware that TC-NFR-001 also asks for
  * (that remains a bench/site run, BLK-03).
+ *
+ * The run is made twice: once on the in-memory store, and once on the production
+ * IndexedDbStationStore (strict-durability transactions, over fake-indexeddb), so the measured
+ * path includes the real outbox write code the station uses, not only a Map.
  */
 
 const BUDGET_P95_MS = 300;
@@ -42,16 +49,29 @@ interface Measure {
   readonly saved: string;
 }
 
-async function enrolledStore(): Promise<MemoryStationStore> {
+const IDENTITY = {
+  deviceId: STATION_ID,
+  centerId: CENTER_ID,
+  label: 'Front door',
+  credential: 'device-credential-secret-0001',
+  enrolledAt: '2026-12-01T04:00:00.000Z',
+};
+
+async function enrolledMemoryStore(): Promise<StationStore> {
   const store = new MemoryStationStore();
-  store.meta.identity = {
-    deviceId: STATION_ID,
-    centerId: CENTER_ID,
-    label: 'Front door',
-    credential: 'device-credential-secret-0001',
-    enrolledAt: '2026-12-01T04:00:00.000Z',
-  };
+  store.meta.identity = IDENTITY;
   store.meta.staffPin = await hashPin('482913', 1000);
+  return store;
+}
+
+let idbCount = 0;
+const openIdb: IndexedDbStationStore[] = [];
+
+/** The production IndexedDB store (strict durability), enrolled the same way. */
+async function enrolledIndexedDbStore(): Promise<StationStore> {
+  const store = await IndexedDbStationStore.open(`bkl-station-timing-${++idbCount}`);
+  openIdb.push(store);
+  await store.putMeta({ identity: IDENTITY, staffPin: await hashPin('482913', 1000) });
   return store;
 }
 
@@ -130,86 +150,115 @@ beforeEach(() => {
 afterEach(() => {
   controller?.dispose();
   controller = null;
+  for (const s of openIdb.splice(0)) s.close();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
+
+async function offlineRun(
+  label: string,
+  openStore: () => Promise<StationStore>,
+  annotate: (message: string) => Promise<unknown>,
+) {
+  const measures: Measure[] = [];
+  vi.spyOn(performance, 'getEntriesByName').mockReturnValue([]);
+  vi.spyOn(performance, 'measure').mockImplementation(((
+    name: string,
+    opts: { start: number; end: number; detail: { saved: string } },
+  ) => {
+    if (name === CONFIRM_MEASURE) {
+      measures.push({ start: opts.start, end: opts.end, saved: opts.detail.saved });
+    }
+    return undefined;
+  }) as unknown as typeof performance.measure);
+
+  const store = await openStore();
+  const server = makeServer();
+  controller = new StationController({
+    openStore: async () => store,
+    fetchImpl: server.fetchImpl,
+    sound: { play: vi.fn(), unlock: vi.fn() },
+    win: window,
+    serial: null,
+    storageManager: {
+      persisted: async () => true,
+      estimate: async () => ({ usage: 1_000_000, quota: 2_000_000_000 }),
+    },
+    isOnline: () => server.state.online,
+    userAgent: 'test-agent',
+    // No `mono`: the real monotonic clock, so the controller records its timings.
+  });
+  await controller.boot();
+  await advance(500, 50);
+  await until(() => (controller!.getSnapshot().roster?.size ?? 0) === ROSTER_SIZE);
+  expect(controller.getSnapshot().roster?.size).toBe(ROSTER_SIZE);
+  expect(controller.getSnapshot().screen.id).toBe('S1');
+
+  // The network goes away: every answer now comes from the station (local queue).
+  server.state.online = false;
+  window.dispatchEvent(new Event('offline'));
+
+  const screens: string[] = [];
+  /** Real (monotonic) time each value was last scanned. */
+  const scannedAtReal = new Map<string, number>();
+  const scan = async (value: string) => {
+    const before = measures.length;
+    scannedAtReal.set(value, performance.now());
+    controller!.handleFrame(value);
+    await until(() => measures.length > before && controller!.idle);
+    expect(measures.length).toBe(before + 1);
+    screens.push(controller!.getSnapshot().screen.id);
+    // The child walks away; the result screen times out before the next child scans.
+    await advance(8000, 500);
+  };
+
+  for (let i = 0; i < ARRIVALS; i++) await scan(code(i));
+  // After the departure guard, the first students leave (offline departures).
+  await advance(16 * 60_000, 60_000);
+  // BR-ATT-016 debounce runs on the station's real monotonic clock, which fake timers do not move.
+  // Wait (real time) until the departing students' arrival scans are outside the debounce window,
+  // so a fast machine does not see the departures suppressed as repeats.
+  const debounceMs = controller.getSnapshot().config.debounceMs;
+  const lastArrivalReal = Math.max(
+    ...Array.from({ length: DEPARTURES }, (_, i) => scannedAtReal.get(code(i))!),
+  );
+  const waitReal = debounceMs + 50 - (performance.now() - lastArrivalReal);
+  if (waitReal > 0) await new Promise<void>((r) => realSetTimeout(r, waitReal));
+  for (let i = 0; i < DEPARTURES; i++) await scan(code(i));
+
+  const total = ARRIVALS + DEPARTURES;
+  expect(measures).toHaveLength(total);
+  expect(measures.every((m) => m.saved === 'station')).toBe(true);
+  expect(screens.slice(0, ARRIVALS).every((id) => id === 'S3')).toBe(true);
+  expect(screens.slice(ARRIVALS).every((id) => id === 'S4')).toBe(true);
+  expect(controller.getSnapshot().queue.pending).toBe(total);
+  // Every confirmed scan is really in the store's outbox (FR-004: saved before it was shown).
+  expect((await store.queueStats()).pending).toBe(total);
+
+  const durations = measures.map((m) => m.end - m.start);
+  expect(durations.every((d) => d >= 0)).toBe(true);
+  const p50 = percentile(durations, 50)!;
+  const p95 = percentile(durations, 95)!;
+  const p99 = percentile(durations, 99)!;
+  const max = Math.max(...durations);
+  // Evidence line for the QA record (TC-NFR-001 station timing log, this environment).
+  await annotate(
+    `TC-NFR-001 NFR-002 store=${label} n=${total} saved=station p50=${p50.toFixed(2)}ms p95=${p95.toFixed(2)}ms p99=${p99.toFixed(2)}ms max=${max.toFixed(2)}ms budget p95<=${BUDGET_P95_MS}ms p99<=${BUDGET_P99_MS}ms`,
+  );
+  expect(p95).toBeLessThanOrEqual(BUDGET_P95_MS);
+  expect(p99).toBeLessThanOrEqual(BUDGET_P99_MS);
+}
 
 describe('NFR-002 station confirmation time over a 120-scan offline run (TC-NFR-001)', () => {
   it('TC-NFR-001 NFR-002 p95 <= 300 ms and p99 <= 500 ms from the local queue, every scan timed once', async ({
     annotate,
   }) => {
-    const measures: Measure[] = [];
-    vi.spyOn(performance, 'getEntriesByName').mockReturnValue([]);
-    vi.spyOn(performance, 'measure').mockImplementation(((
-      name: string,
-      opts: { start: number; end: number; detail: { saved: string } },
-    ) => {
-      if (name === CONFIRM_MEASURE) {
-        measures.push({ start: opts.start, end: opts.end, saved: opts.detail.saved });
-      }
-      return undefined;
-    }) as unknown as typeof performance.measure);
-
-    const store = await enrolledStore();
-    const server = makeServer();
-    controller = new StationController({
-      openStore: async () => store,
-      fetchImpl: server.fetchImpl,
-      sound: { play: vi.fn(), unlock: vi.fn() },
-      win: window,
-      serial: null,
-      storageManager: {
-        persisted: async () => true,
-        estimate: async () => ({ usage: 1_000_000, quota: 2_000_000_000 }),
-      },
-      isOnline: () => server.state.online,
-      userAgent: 'test-agent',
-      // No `mono`: the real monotonic clock, so the controller records its timings.
-    });
-    await controller.boot();
-    await advance(500, 50);
-    await until(() => (controller!.getSnapshot().roster?.size ?? 0) === ROSTER_SIZE);
-    expect(controller.getSnapshot().roster?.size).toBe(ROSTER_SIZE);
-    expect(controller.getSnapshot().screen.id).toBe('S1');
-
-    // The network goes away: every answer now comes from the station (local queue).
-    server.state.online = false;
-    window.dispatchEvent(new Event('offline'));
-
-    const screens: string[] = [];
-    const scan = async (value: string) => {
-      const before = measures.length;
-      controller!.handleFrame(value);
-      await until(() => measures.length > before && controller!.idle);
-      expect(measures.length).toBe(before + 1);
-      screens.push(controller!.getSnapshot().screen.id);
-      // The child walks away; the result screen times out before the next child scans.
-      await advance(8000, 500);
-    };
-
-    for (let i = 0; i < ARRIVALS; i++) await scan(code(i));
-    // After the departure guard, the first students leave (offline departures).
-    await advance(16 * 60_000, 60_000);
-    for (let i = 0; i < DEPARTURES; i++) await scan(code(i));
-
-    const total = ARRIVALS + DEPARTURES;
-    expect(measures).toHaveLength(total);
-    expect(measures.every((m) => m.saved === 'station')).toBe(true);
-    expect(screens.slice(0, ARRIVALS).every((id) => id === 'S3')).toBe(true);
-    expect(screens.slice(ARRIVALS).every((id) => id === 'S4')).toBe(true);
-    expect(controller.getSnapshot().queue.pending).toBe(total);
-
-    const durations = measures.map((m) => m.end - m.start);
-    expect(durations.every((d) => d >= 0)).toBe(true);
-    const p50 = percentile(durations, 50)!;
-    const p95 = percentile(durations, 95)!;
-    const p99 = percentile(durations, 99)!;
-    const max = Math.max(...durations);
-    // Evidence line for the QA record (TC-NFR-001 station timing log, this environment).
-    await annotate(
-      `TC-NFR-001 NFR-002 n=${total} saved=station p50=${p50.toFixed(2)}ms p95=${p95.toFixed(2)}ms p99=${p99.toFixed(2)}ms max=${max.toFixed(2)}ms budget p95<=${BUDGET_P95_MS}ms p99<=${BUDGET_P99_MS}ms`,
-    );
-    expect(p95).toBeLessThanOrEqual(BUDGET_P95_MS);
-    expect(p99).toBeLessThanOrEqual(BUDGET_P99_MS);
+    await offlineRun('memory', enrolledMemoryStore, annotate);
   }, 120_000);
+
+  it('TC-NFR-001 NFR-002 the same budget holds on the production IndexedDB outbox store', async ({
+    annotate,
+  }) => {
+    await offlineRun('indexeddb', enrolledIndexedDbStore, annotate);
+  }, 180_000);
 });

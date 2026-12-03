@@ -83,7 +83,10 @@ async function assertStudentVisible(
 
 /**
  * Code search (FR-041: "(lead roles) by worksheet code"): only for callers who may read credentials
- * at the center; the term is normalised and hashed like a scan (scanned and typed forms).
+ * at the center; the term is normalised and hashed like a scan (scanned and typed forms). Without a
+ * center filter the code matches only credential assignments of the centers where the caller holds
+ * `credentials.read` (`centers` null = every center): a user who is lead at one center and staff at
+ * another must not find visits by a code of the center where they are staff.
  */
 async function codeHashes(
   tx: Tx,
@@ -91,18 +94,29 @@ async function codeHashes(
   user: UserPrincipal,
   centerId: string | null,
   term: string,
-): Promise<Buffer[]> {
-  if (!hasPermission(user, 'credentials.read', centerId ?? undefined)) return [];
+): Promise<{ hashes: Buffer[]; centers: string[] | null }> {
+  const none = { hashes: [], centers: [] };
+  const scope = user.access.permissions.get('credentials.read');
+  if (!scope) return none;
+  let centers: string[] | null;
+  if (centerId) {
+    if (!hasPermission(user, 'credentials.read', centerId)) return none;
+    centers = [centerId];
+  } else {
+    centers = scope === 'all' ? null : [...scope];
+    if (centers && centers.length === 0) return none;
+  }
   try {
     const pattern = patternFromSettings(
       (await deps.settings.resolve(tx, centerId)).values.scan_pattern,
     );
-    return (['scanned', 'typed'] as const)
+    const hashes = (['scanned', 'typed'] as const)
       .map((mode) => normaliseValue(pattern, term, mode))
       .filter((r): r is { ok: true; value: string } => r.ok)
       .flatMap((r) => hashCandidates(deps.config, r.value));
+    return { hashes, centers };
   } catch (err) {
-    if (err instanceof AppError) return [];
+    if (err instanceof AppError) return none;
     throw err;
   }
 }
@@ -171,11 +185,12 @@ export async function listHistory(
       `SELECT m.student_id FROM student m WHERE m.short_display_name ILIKE ${like}`,
       `SELECT m.student_id FROM student m WHERE m.student_number = ${p(term)}`,
     ];
-    const hashes = await codeHashes(tx, deps, user, q.center_id ?? null, term);
-    if (hashes.length > 0) {
+    const code = await codeHashes(tx, deps, user, q.center_id ?? null, term);
+    if (code.hashes.length > 0) {
+      const centers = code.centers ? ` AND ca.center_id = ANY (${p(code.centers)}::uuid[])` : '';
       matches.push(`SELECT ca.student_id FROM scan_credential c
                       JOIN credential_assignment ca ON ca.credential_id = c.credential_id
-                     WHERE c.value_hash = ANY (${p(hashes)}::bytea[])`);
+                     WHERE c.value_hash = ANY (${p(code.hashes)}::bytea[])${centers}`);
     }
     where.push(`s.student_id IN (${matches.join(' UNION ')})`);
   }

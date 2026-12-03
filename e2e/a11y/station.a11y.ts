@@ -1,8 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { translate, type MessageKey } from '../../packages/contracts/src/index.ts';
 import { postScans, SequenceSource, uuidV7 } from '../../tools/testdata/src/api-load.ts';
-import { freshTotp } from './fixtures/session.ts';
-import { a11yRun, signInApi, staffAccount } from './fixtures/session.ts';
+import { a11yCenter, freshTotp, signInApi, staffAccount } from './fixtures/session.ts';
 import { a11yApiUrl } from './fixtures/stack.ts';
 import { auditScreen, auditTransient } from './lib/checks.ts';
 
@@ -68,10 +67,10 @@ test.describe('station kiosk', () => {
       earlierArrivalToday() === null,
       'less than 7 minutes after midnight in Dhaka: no same-day arrival can be placed before S4',
     );
-    const run = await a11yRun();
-    const lead = await staffAccount('center_lead');
-    const center = run.centers.find((c) => c.code === lead.centerCode) ?? run.centers[0]!;
-    const staff = await signInApi(request, 'center_lead');
+    // The station center: the record-keeping specs (fixtures/arrange.ts) use the other center.
+    const center = await a11yCenter('station');
+    const lead = await staffAccount('center_lead', center.code);
+    const staff = await signInApi(request, 'center_lead', center.code);
     const enrol = await staff.post('/api/v1/devices/enrolment', {
       center_id: center.centerId,
       label: 'A11y station',
@@ -96,7 +95,17 @@ test.describe('station kiosk', () => {
     await ready(page);
     await page.waitForTimeout(1500); // roster cached for the offline check
 
-    const codes = center.codes.map((c) => c.value);
+    // Children without a visit today only: a re-run on the same database (a retry, reused
+    // servers) never scans a child whose earlier arrival would turn S3 into S5 or S4.
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date());
+    const visited = await staff.get(
+      `/api/v1/centers/${center.centerId}/sessions?date=${today}&limit=200`,
+    );
+    expect(visited.status).toBe(200);
+    const seen = new Set(
+      (visited.body as { items: Array<{ student_id: string }> }).items.map((s) => s.student_id),
+    );
+    const codes = center.codes.filter((c) => !seen.has(c.studentId)).map((c) => c.value);
     let next = 0;
     const freshCode = () => {
       const v = codes[next++];

@@ -268,23 +268,59 @@ Monthly review procedure:
 
 Expand-then-contract rules applied to this work package:
 
-- **Expand only in 0080-0089:**
+- **Expand only in 0080-0089 and 0180-0189:**
   - new indexes are built `CONCURRENTLY IF NOT EXISTS`, one statement per file with `-- migrate:no-transaction`;
   - new constraints are added `NOT VALID` and validated in a later file;
   - no DROP, RENAME, column type change or data rewrite.
 
-  `integrity.test.ts` enforces this for every `008x` file.
+  `integrity.test.ts` enforces this for every `008x` and `018x` file.
 
 - **Every migration after the foundation is checked for backward compatibility** (`tools/testdata/src/migrations.test.ts`, TC-OPS-003): the files are applied one at a time to a blank database and, after each, no table or column may disappear or change type, no nullable column may become NOT NULL, and no NOT NULL column without a default may be added to an existing table. A deliberate contract step must carry a `-- migrate:contract <reason>` line and ship at least one release after its expand step.
 - **The previous artifact starts against the new schema** (rollback RB-04). Review finding F-6: the runner and `/ready` used to refuse a database that held any migration unknown to the build, so redeploying the previous image after a migrating release failed at start-up (`server.ts` exits when the schema is not current). `schemaStatus` now treats versions newer than the build's last file as a later release (`ahead`) and serves; an unknown version inside the build's range, or an edited file, is still refused. Tested in `migrations.test.ts`.
 - The previous release keeps working on the new schema, because an index changes no query result. Rolling back the app needs no schema rollback.
-- If a `CREATE INDEX CONCURRENTLY` fails midway, it leaves an INVALID index, which `IF NOT EXISTS` would then skip. The runbook step is `DROP INDEX CONCURRENTLY attendance_session_last_closed_idx` and re-run the migration. Check with `SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid`.
+- If a `CREATE INDEX CONCURRENTLY` fails midway, it leaves an INVALID index, which `IF NOT EXISTS` would then skip. The runbook step is `DROP INDEX CONCURRENTLY <index>` (`attendance_session_last_closed_idx` for 0080, `attendance_session_center_arrival_idx` for 0180) and re-run the migration. Check with `SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid`.
 - Contract steps (dropping a superseded index or column) belong in a release **after** the one that stopped using it.
 
 Process note:
 
 - During this review, uncommitted migration `0040_corrections_audit.sql` changed after it had been applied to a scratch database, so the runner refused that database (checksum mismatch). This is expected before first commit.
 - Once a migration has reached any shared environment (staging, pilot), it must never be edited (the runner enforces this).
+
+## 8a. Addendum 2026-12-03: history list and search (Q20, Q21, migration 0180)
+
+Requirements: NFR-003, NFR-008, TC-PERF-005, TC-STF-003. Details and API timings:
+`docs/qa/performance-report.md` section 10.
+
+The history list (`GET /history/sessions` without a student filter) and the history search were not
+in the hot-query list above. They are now Q20 and Q21 in `tools/testdata/src/capacity.ts`.
+
+- **Q20, newest page of a center over 12 months.** The old statement joined the student and both
+  events for every session of the range (46,458 sessions of the busiest center at 3 years) and then
+  sorted them for 51 rows: 945 ms on the 3-year data set (`bkl_scratch_qa_capacity`, as `bkl_app`
+  with RLS). The new statement reads the 51 newest session ids of the center first and joins only
+  those. Migration `0180_session_center_arrival_idx.sql` adds
+  `attendance_session (center_id, arrival_time DESC, session_id DESC)`, which returns them in index
+  order (0.7 ms, 804 buffers on the 12-month data set). Without 0180 the same statement takes an
+  index-only scan of `attendance_session_center_date_arrival_idx` plus a sort of the keys: 60 ms at
+  3 years. For a range that ends months in the past, the planner keeps that index-only plan
+  (22 ms at 12 months, 6 months back).
+- **Q21, search by worksheet code (and name or number).** The old statement tested every session of
+  the range against an OR of the name, number and code conditions. The new one resolves the
+  matching students first: trigram indexes for names, `student_number_lookup_idx`, and
+  `scan_credential_value_hash_key` for the code. It then reads their sessions through
+  `attendance_session_student_center_date_idx`. Measured: 23 ms at 3 years (cold cache), 1.7 ms at
+  12 months (164 sessions).
+- **Write cost of 0180.** One more btree entry per new session. The scan commit times in the
+  performance report's section 10 were measured with 0180 applied. The index is 65 MB at 1.15
+  million sessions; the existing `center_date_arrival` index is 111 MB.
+- **Review fix (2026-12-03): code search scope.** Without a center filter, the code alternative of
+  the search matched credential assignments of every visible center, so a user who is lead at one
+  center and staff at another could find visits by a code of the center where they are staff
+  (FR-041: code search is for lead roles). It is now limited to the centers where the caller holds
+  `credentials.read` (`AND ca.center_id = ANY (...)`); Q21 and `history-explain.ts` carry the same
+  predicate. Test: `history-query.test.ts` "lead at one center and staff at another".
+- 0180 was not applied to `bkl_scratch_qa_capacity`, so Q20 there was measured without it. Re-run
+  `capacity` after `migrate` to record Q20 with the index at 3 years.
 
 ## 9. Re-running
 

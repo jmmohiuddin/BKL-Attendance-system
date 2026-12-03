@@ -24,6 +24,8 @@ Commands
              --commit-profile  NFR-004: log every statement of the API's sessions on the scratch
              database for the run and write commit-<scenario>.json (scan transaction COMMIT and
              BEGIN..COMMIT times, plus pg_stat_statements when the server preloads it)
+             --commit-threshold <ms>  with --commit-profile: log only statements >= ms (almost no
+             overhead) and report the share of scan transactions whose COMMIT took that long
   teardown   drop the scratch database and forget the run
 
 Environment: PERF_RUN_DIR (default <tmp>/bkl-perf), PERF_DATABASE_URL (scratch DB), PERF_API_PORT (3410).
@@ -42,6 +44,7 @@ async function main(argv: string[]): Promise<number> {
       dashboards: { type: 'string', default: '630' },
       rounds: { type: 'string' },
       'commit-profile': { type: 'boolean', default: false },
+      'commit-threshold': { type: 'string' },
       help: { type: 'boolean', default: false },
     },
   });
@@ -84,7 +87,7 @@ async function main(argv: string[]): Promise<number> {
       await mkdir(outDir, { recursive: true, mode: 0o700 });
       // Statement logging must be on before the API opens its pooled connections.
       const profiler = values['commit-profile']
-        ? await CommitProfiler.start(run.databaseUrl)
+        ? await CommitProfiler.start(run.databaseUrl, Number(values['commit-threshold'] ?? '0'))
         : null;
       try {
         const api: ApiProcess = await startApi(run, { jobs: true });
