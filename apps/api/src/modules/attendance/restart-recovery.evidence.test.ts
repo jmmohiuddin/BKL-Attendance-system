@@ -207,7 +207,7 @@ describe('TEST-003 restart and recovery (software-only DOC-044 cases at the API 
     await database?.drop();
   });
 
-  it('TC-RES-003 TC-RES-005 NFR-013 FR-008 TEST-003 a scan transaction killed mid-write stores nothing; the resend of the same event ID is recorded exactly once', async () => {
+  it('TC-RES-003 TC-RES-005 TC-RES-009 NFR-013 FR-008 TEST-003 a scan transaction killed mid-write stores nothing; the resend of the same event ID is recorded exactly once', async () => {
     const { centerId, station, students } = await seedCenter(api.ownerDb, config, admin, 1);
     const s = students[0]!;
     const e = envelope(station, s.value, minutesAgo(15));
@@ -291,7 +291,11 @@ describe('TEST-003 restart and recovery (software-only DOC-044 cases at the API 
 
   it('TC-RES-003 FR-008 FR-099 TEST-003 after an API restart every saved record is still there and the station replay is dropped as duplicates', async () => {
     const { centerId, station, students } = await seedCenter(api.ownerDb, config, admin, 3);
-    const [a, b, c] = students as [(typeof students)[0], (typeof students)[0], (typeof students)[0]];
+    const [a, b, c] = students as [
+      (typeof students)[0],
+      (typeof students)[0],
+      (typeof students)[0],
+    ];
     const sent = [
       envelope(station, a.value, minutesAgo(90)),
       envelope(station, b.value, minutesAgo(80)),
@@ -357,7 +361,8 @@ describe('TEST-003 restart and recovery (software-only DOC-044 cases at the API 
         envelope(station, s2.value, minutesAgo(110)),
         envelope(station, s3.value, minutesAgo(100)),
       ];
-      for (const e of beforeBackup) expect((await sendScan(live.app, station, e)).statusCode).toBe(200);
+      for (const e of beforeBackup)
+        expect((await sendScan(live.app, station, e)).statusCode).toBe(200);
 
       // Backup: a consistent copy of the database (the API is stopped so the copy is quiescent).
       await live.stop();
@@ -410,7 +415,11 @@ describe('TEST-003 restart and recovery (software-only DOC-044 cases at the API 
       ]);
       expect(await sessionShape(restored.ownerDb, centerId)).toEqual(expectedShape);
       const afterResend = await ledgerCounts(restored.ownerDb, centerId);
-      expect({ raw: afterResend.raw, events: afterResend.events, sessions: afterResend.sessions }).toEqual({
+      expect({
+        raw: afterResend.raw,
+        events: afterResend.events,
+        sessions: afterResend.sessions,
+      }).toEqual({
         raw: expectedCounts.raw,
         events: expectedCounts.events,
         sessions: expectedCounts.sessions,
@@ -492,7 +501,8 @@ describe('TEST-003 restart and recovery (software-only DOC-044 cases at the API 
             `SELECT flags FROM attendance_session WHERE center_id = $1`,
             [centerId],
           );
-          for (const x of sess.rows) expect(x.flags).toEqual(expect.arrayContaining(['clock_offset', 'needs_review']));
+          for (const x of sess.rows)
+            expect(x.flags).toEqual(expect.arrayContaining(['clock_offset', 'needs_review']));
         }
         // No ledger row anywhere carries a rewritten capture time for this scan.
         const rewritten = await api.ownerDb.query(

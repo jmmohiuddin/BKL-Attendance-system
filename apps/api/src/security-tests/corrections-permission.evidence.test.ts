@@ -109,7 +109,11 @@ describe('TC-SEC-005 SEC-011 corrections without permission are refused', () => 
   }
 
   async function openSessionOf(studentId: string) {
-    const { rows } = await ctx.ownerDb.query<{ session_id: string; version: number; state: string }>(
+    const { rows } = await ctx.ownerDb.query<{
+      session_id: string;
+      version: number;
+      state: string;
+    }>(
       `SELECT session_id, version, state FROM attendance_session WHERE student_id = $1 ORDER BY arrival_time`,
       [studentId],
     );
@@ -406,9 +410,7 @@ describe('TC-SEC-005 SEC-011 corrections without permission are refused', () => 
       payload: {},
     });
     expect(approve.statusCode, approve.body).toBe(401);
-    expect(approve.json<{ code?: string }>().code).toMatch(
-      /^mfa_(step_up|enrolment|verification)_required$/,
-    );
+    expect(approve.json<{ code?: string }>().code).toBe('mfa_step_up_required');
     const pending = await ctx.ownerDb.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM correction_approval WHERE correction_id = $1`,
       [p.correction_id],

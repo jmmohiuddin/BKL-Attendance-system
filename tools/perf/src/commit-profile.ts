@@ -65,7 +65,10 @@ export class CsvLogReader {
   private record: string[] = [];
   private quoted = false;
   private pendingQuote = false;
-  constructor(private readonly onRecord: (r: string[]) => void) {}
+  private readonly onRecord: (r: string[]) => void;
+  constructor(onRecord: (r: string[]) => void) {
+    this.onRecord = onRecord;
+  }
 
   push(text: string): void {
     for (let i = 0; i < text.length; i++) {
@@ -167,12 +170,16 @@ export class TxAssembler {
 }
 
 export class CommitProfiler {
-  private constructor(
-    private readonly db: Db,
-    private readonly dbName: string,
-    private readonly logDir: string,
-    private readonly statementsAvailable: boolean,
-  ) {}
+  private readonly db: Db;
+  private readonly dbName: string;
+  private readonly logDir: string;
+  private readonly statementsAvailable: boolean;
+  private constructor(db: Db, dbName: string, logDir: string, statementsAvailable: boolean) {
+    this.db = db;
+    this.dbName = dbName;
+    this.logDir = logDir;
+    this.statementsAvailable = statementsAvailable;
+  }
 
   /** Turn statement logging on for the scratch database. Call BEFORE the API opens connections. */
   static async start(databaseUrl: string): Promise<CommitProfiler> {
