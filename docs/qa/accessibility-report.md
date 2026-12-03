@@ -9,17 +9,17 @@ Date of run: 2026-12-03. Build: working tree on top of commit `f48e2c8`.
 
 ## 1. Result
 
-|                                                                     |                                                                                           |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Automated suite                                                     | `npx playwright test -c e2e/a11y/playwright.config.ts`: **12 passed, 0 failed** (3.6 min) |
-| Screens and states audited                                          | 63 (42 staff screen states across Bangla and English, 21 station states and widths)       |
-| axe-core WCAG 2.0/2.1/2.2 A and AA violations                       | **0** on every audited screen                                                             |
-| Keyboard stops walked (Tab and Shift+Tab)                           | 1,149; no trap; focus indicator on every stop                                             |
-| Horizontal scrolling at 320 CSS px (400% of 1280) and 640 px (200%) | none on any screen                                                                        |
-| Token contrast pairs (text 4.5:1, non-text 3:1)                     | all pass after one fix (below)                                                            |
-| Bangla conjunct shaping (canvas measurement of 'ক্ষ')                | shaped on every Bangla screen                                                             |
-| Defects fixed in this package                                       | 2 (border token contrast; side panel Escape and focus)                                    |
-| Open items needing people                                           | NVDA pass (TC-ACC-007), manual checklist, native font check on centre PCs                 |
+|                                                                     |                                                                                                          |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Automated suite                                                     | `npx playwright test -c e2e/a11y/playwright.config.ts`: **16 passed, 0 failed** (4.4 min, review re-run) |
+| Screens and states audited                                          | 75 (54 staff screen states across Bangla and English, 21 station states and widths)                      |
+| axe-core WCAG 2.0/2.1/2.2 A and AA violations                       | **0** on every audited screen                                                                            |
+| Keyboard stops walked (Tab and Shift+Tab)                           | 1,443; no trap; focus indicator on every stop                                                            |
+| Horizontal scrolling at 320 CSS px (400% of 1280) and 640 px (200%) | none on any screen                                                                                       |
+| Token contrast pairs (text 4.5:1, non-text 3:1)                     | all pass after one fix (below)                                                                           |
+| Bangla conjunct shaping (canvas measurement of 'ক্ষ')                | shaped on every Bangla screen                                                                            |
+| Defects fixed in this package                                       | 3 (border token contrast; side panel Escape and focus; Escape scope, review fix)                         |
+| Open items needing people                                           | NVDA pass (TC-ACC-007), manual checklist, native font check on centre PCs                                |
 
 Automated checks cannot prove conformance on their own (DOC-042): the manual keyboard and NVDA
 passes in section 6 are still required before the pilot.
