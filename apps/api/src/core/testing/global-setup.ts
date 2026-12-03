@@ -31,8 +31,11 @@ export default async function setup(project: TestProject): Promise<() => Promise
         `SELECT datname FROM pg_database WHERE datname LIKE $1 OR datname LIKE $2`,
         [`${TEMPLATE_PREFIX}%`, `${WORKER_PREFIX}%`],
       );
+      // Without a namespace, leave namespaced databases (other concurrent runs) alone.
+      const namespaced = /^bkl_test_(tpl|w)_ns[a-z0-9]+_/;
       for (const { datname } of rows) {
         if (datname === template) continue;
+        if (!process.env.BKL_TEST_NS && namespaced.test(datname)) continue;
         // Worker databases of a crashed earlier run, and templates of older migrations.
         if (datname.startsWith(TEMPLATE_PREFIX)) {
           await client.query(`ALTER DATABASE ${quoteIdent(datname)} WITH IS_TEMPLATE false`);
