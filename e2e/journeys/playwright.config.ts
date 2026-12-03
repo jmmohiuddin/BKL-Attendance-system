@@ -21,6 +21,7 @@ import { journeyEnv, JRN_DIR, jrnApiUrl, jrnWebUrl } from './support/env.ts';
 
 const env = journeyEnv();
 const reuse = process.env.JRN_REUSE === '1';
+const listOnly = process.argv.includes('--list');
 const systemChrome = '/usr/bin/google-chrome';
 const useSystemChrome = !process.env.PLAYWRIGHT_BROWSERS_PATH && existsSync(systemChrome);
 const apiEnv = {
@@ -44,7 +45,11 @@ export default defineConfig({
   retries: 0,
   timeout: 180_000,
   expect: { timeout: 15_000 },
-  reporter: [['list'], ['json', { outputFile: join(JRN_DIR, 'results.json') }]],
+  // `--list` runs no test but the JSON reporter would still overwrite results.json with every test
+  // "skipped", erasing the evidence tools/rtm reads; listing therefore writes no JSON report.
+  reporter: listOnly
+    ? [['list']]
+    : [['list'], ['json', { outputFile: join(JRN_DIR, 'results.json') }]],
   use: {
     baseURL: jrnWebUrl(),
     trace: 'off',

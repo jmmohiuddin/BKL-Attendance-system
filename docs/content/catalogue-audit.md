@@ -9,15 +9,15 @@ script exits 1 when a blocking finding exists, so it can run in CI.
 
 | Check                                                                    | Result       |
 | ------------------------------------------------------------------------ | ------------ |
-| Keys in English / Bangla                                                 | 2175 / 2175  |
+| Keys in English / Bangla                                                 | 2251 / 2251  |
 | Missing in Bangla / missing in English / empty values (LOC-01, blocking) | 0 / 0 / 0    |
 | Placeholder mismatches en vs bn (blocking)                               | 0            |
 | Research-quoted keys whose Bangla drifted from DOC-052 (blocking)        | 0            |
 | Bangla research-quoted (BN_RESEARCH_QUOTED_KEYS)                         | 7 (0.3%)     |
 | Bangla partly quoted (contains the DOC-052 phrase, rest drafted)         | 1            |
 | Bangla reusing a quoted phrase of another key                            | 6            |
-| Bangla draft, needs the native reviewer (LOC-04)                         | 2161 (99.4%) |
-| Keys without any reference in code (review candidates)                   | 27           |
+| Bangla draft, needs the native reviewer (LOC-04)                         | 2237 (99.4%) |
+| Keys without any reference in code (review candidates)                   | 36           |
 | Blocking findings                                                        | **0**        |
 
 Every Bangla string, including the research-quoted ones, still needs the native Bangla reviewer and,
@@ -81,25 +81,25 @@ DOC-052 rows without a catalogue key:
 
 ## 4. Draft Bangla awaiting the native reviewer (LOC-04)
 
-2161 keys. By namespace:
+2237 keys. By namespace:
 
 | Namespace      | Draft keys |
 | -------------- | ---------- |
 | `rpt.*`        | 176        |
-| `set.*`        | 163        |
+| `set.*`        | 167        |
 | `prv.*`        | 148        |
 | `dev.*`        | 142        |
+| `stu.*`        | 139        |
 | `cor.*`        | 136        |
-| `stu.*`        | 133        |
-| `tdy.*`        | 105        |
-| `stn.*`        | 104        |
+| `stn.*`        | 118        |
+| `usr.*`        | 112        |
+| `tdy.*`        | 107        |
 | `imp.*`        | 100        |
 | `ops.*`        | 89         |
 | `hist.*`       | 85         |
-| `usr.*`        | 84         |
-| `aud.*`        | 81         |
+| `aud.*`        | 82         |
+| `adm.*`        | 81         |
 | `stf.*`        | 81         |
-| `adm.*`        | 80         |
 | `cred.*`       | 73         |
 | `ppr.*`        | 52         |
 | `auth.*`       | 42         |
@@ -110,6 +110,7 @@ DOC-052 rows without a catalogue key:
 | `per.*`        | 26         |
 | `err.*`        | 22         |
 | `common.*`     | 21         |
+| `sym.*`        | 20         |
 | `shell.*`      | 18         |
 | `page.*`       | 15         |
 | `help.*`       | 9          |
@@ -164,11 +165,20 @@ from a file outside these folders or from data.
 - `stn.family.goodbye`
 - `stn.family.not_saved`
 - `stn.family.youre_in`
+- `stn.pin.label`
+- `stn.pin.locked`
+- `stn.pin.not_set`
+- `stn.pin.submit`
+- `stn.pin.title`
+- `stn.pin.wrong`
+- `stn.staff.pin.change`
+- `stn.staff.pin.changed`
+- `stn.staff.pin.new`
 - `tdy.action.open_student`
 - `tdy.col.time`
 - `tdy.col.what`
 
-Dynamic prefixes found: `adm.code.*`, `apr.reason.*`, `aud.actor.*`, `aud.mismatch.*`, `bkl.center.*`, `cor.approval.*`, `cor.code.*`, `credential.*`, `dev.log.event.*`, `dev.mode.*`, `dev.reason.*`, `err.*`, `headers.*`, `hist.device.*`, `hist.event.*`, `hist.mark.*`, `imp.issue.*`, `ops.component.*`, `ops.fleet.conn.*`, `ops.fleet.ver.*`, `ops.overall.*`, `ppr.outcome.*`, `prv.ret.status.*`, `prv.ret.unit.*`, `res.err.*`, `role.*`, `roles.*`, `set.key.*`, `set.opt.*`, `set.unit.*`, `settings.scan_pattern.*`, `stf.flag.*`, `stf.fresh.*`, `stf.outcome.*`, `stf.session.*`, `stf.source.*`, `stn.staff.mode.*`, `tdy.attn.fix.*`, `tdy.attn.kind.*`, `tdy.kind.*`, `tdy.mark.*`, `values.*`, `values.scan_pattern.*`
+Dynamic prefixes found: `adm.code.*`, `apr.reason.*`, `aud.actor.*`, `aud.mismatch.*`, `bkl.center.*`, `cor.approval.*`, `cor.code.*`, `credential.*`, `dev.log.event.*`, `dev.mode.*`, `dev.reason.*`, `err.*`, `headers.*`, `hist.device.*`, `hist.event.*`, `hist.mark.*`, `imp.issue.*`, `ops.component.*`, `ops.fleet.conn.*`, `ops.fleet.ver.*`, `ops.overall.*`, `ppr.outcome.*`, `prv.ret.status.*`, `prv.ret.unit.*`, `res.err.*`, `role.*`, `roles.*`, `set.key.*`, `set.opt.*`, `set.unit.*`, `settings.scan_pattern.*`, `stf.flag.*`, `stf.fresh.*`, `stf.outcome.*`, `stf.session.*`, `stf.source.*`, `stn.staff.mode.*`, `sym.*`, `tdy.attn.fix.*`, `tdy.attn.kind.*`, `tdy.kind.*`, `tdy.mark.*`, `values.*`, `values.scan_pattern.*`
 
 ## 6. Style checks
 

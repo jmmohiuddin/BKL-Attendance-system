@@ -4,7 +4,7 @@
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Version      | 1.0.0-rc1 (first release candidate; pre-release)                                                                                                   |
 | Release type | Release candidate for staging and the pilot go-live decision (DOC-048 s.2: pilot release needs G5 + BKL sponsor)                                   |
-| Built from   | `main` at commit `78c29b2` (`78c29b21eba84e21027234ac40ef86318254f858`, 2026-12-03 21:58 UTC), verified by the final verification pass (section 3) |
+| Built from   | `main` at commit `d7df087` (`d7df087cc5918136dd0e5986bd040b10db6629b2`, 2026-12-03 22:44 UTC), verified by the final verification pass (section 3) |
 | Status       | **Not tagged.** Not approved for pilot or production; see "Blockers" and `go-live-readiness.md`                                                    |
 | Prepared by  | WP-J4 (Release Manager / Technical Writer), 2026-12-03; updated after waves 13-17 and the final verification pass the same day                     |
 | Requirements | OPS-004 (release notes before deployment), TEST-014 (UAT before go-live)                                                                           |
@@ -68,40 +68,45 @@ Operations
 
 ## 3. Test and evidence summary (real run)
 
-Final verification pass on 2026-12-03, 22:00-22:20 UTC, on HEAD `78c29b2`, test namespace `fin`, PostgreSQL 16 local. The pass changed only test names (the a11y
-titles spell out `TC-ACC-001` ... `TC-ACC-008`) and the journeys `JRN_DIR` path handling, then
-regenerated `project-memory/RTM_EVIDENCE.md`:
+Final verification pass on 2026-12-03: first 22:00-22:20 UTC on `78c29b2` (test namespace `fin`),
+then every suite re-run 22:45-23:10 UTC on HEAD `d7df087` (test namespace `fin2`), PostgreSQL 16
+local. The first pass changed only test names (the a11y titles spell out `TC-ACC-001` ...
+`TC-ACC-008`) and the journeys `JRN_DIR` path handling, both committed in `d7df087`; the re-run
+changed only the journeys harness (`--list` no longer writes the JSON report), then regenerated
+`project-memory/RTM_EVIDENCE.md` and refreshed the evidence baseline:
 
 ```
-BKL_TEST_NS=fin node tools/rtm/src/cli.ts --baseline tools/rtm/evidence-baseline.json --gate
+BKL_TEST_NS=fin2 node tools/rtm/src/cli.ts --baseline tools/rtm/evidence-baseline.json --gate
+node tools/rtm/src/cli.ts --skip-run --baseline tools/rtm/evidence-baseline.json --update-baseline
+node tools/rtm/src/cli.ts --skip-run --baseline tools/rtm/evidence-baseline.json --gate
 ```
 
-| Measure                                                                             | Value                                                                                                                                                                         |
-| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Automated tests (vitest + Playwright reports)                                       | 1863: 1863 passed, 0 failed, 0 skipped                                                                                                                                        |
-| Tests carrying a traceable requirement or test-case ID                              | 1631                                                                                                                                                                          |
-| In-scope requirements (P1 + P1P)                                                    | 437                                                                                                                                                                           |
-| With at least one passing automated test                                            | 342 (78.3%; 331 in the 20:10 UTC run of the earlier version of these notes)                                                                                                   |
-| With a failing automated test                                                       | 0                                                                                                                                                                             |
-| Blocked - BKL decision pending                                                      | 1                                                                                                                                                                             |
-| Manual / bench only (HIL, usability, UAT, pilot)                                    | 15                                                                                                                                                                            |
-| Not yet automated                                                                   | 79                                                                                                                                                                            |
-| With at least one REG-002 test case (TEST-001)                                      | 437 (100%)                                                                                                                                                                    |
-| Core regression suites (TEST-003)                                                   | all eight have passing tests and none fails; restart 16/19 and permission 4/4 catalogue cases                                                                                 |
-| NFR-097 baseline (338 requirements, generated at `e9e4f6e`, committed in `78c29b2`) | gate rc=0, none lost; 4 newly passing, not yet in the baseline (NFR-030, NFR-083, NFR-085, UX-026)                                                                            |
-| Per project (vitest)                                                                | contracts 9/9, domain 227/227, api 945/945 (of which security 230/230), web 520/520, tools 107/107                                                                            |
-| Playwright                                                                          | resilience 10/10 (6.1 min, 22:03 UTC); accessibility 24/24 (7.2 min, 22:10 UTC); journeys see below                                                                           |
-| Final requirement recount (`COMPLETENESS_AUDIT.md` s.10)                            | 308 implemented and tested, 26 untested, 10 partial, 0 missing, 38 blocked, 55 manual (`docs/reports/requirements-status-appendix.md`, after the independent evidence review) |
+| Measure                                                              | Value                                                                                                                                                                         |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Automated tests (vitest + Playwright reports)                        | 1865: 1865 passed, 0 failed, 0 skipped                                                                                                                                        |
+| Tests carrying a traceable requirement or test-case ID               | 1633                                                                                                                                                                          |
+| In-scope requirements (P1 + P1P)                                     | 437                                                                                                                                                                           |
+| With at least one passing automated test                             | 342 (78.3%; 331 in the 20:10 UTC run of the earlier version of these notes)                                                                                                   |
+| With a failing automated test                                        | 0                                                                                                                                                                             |
+| Blocked - BKL decision pending                                       | 1                                                                                                                                                                             |
+| Manual / bench only (HIL, usability, UAT, pilot)                     | 15                                                                                                                                                                            |
+| Not yet automated                                                    | 79                                                                                                                                                                            |
+| With at least one REG-002 test case (TEST-001)                       | 437 (100%)                                                                                                                                                                    |
+| Core regression suites (TEST-003)                                    | all eight have passing tests and none fails; restart 16/19 and permission 4/4 catalogue cases                                                                                 |
+| NFR-097 baseline (342 requirements, refreshed at `d7df087`; was 338) | gate rc=0, none lost; NFR-030, NFR-083, NFR-085 and UX-026 pinned with `--update-baseline`, gate re-run rc=0                                                                  |
+| Per project (vitest)                                                 | contracts 9/9, domain 227/227, api 945/945 (of which security 230/230), web 520/520, tools 107/107                                                                            |
+| Playwright                                                           | journeys 21/21 (9.3 min, 22:45 UTC); resilience 10/10 (6.0 min, 22:55 UTC); accessibility 24/24 (7.0 min, 23:01 UTC); all on HEAD                                             |
+| Final requirement recount (`COMPLETENESS_AUDIT.md` s.10)             | 310 implemented and tested, 24 untested, 10 partial, 0 missing, 38 blocked, 55 manual (`docs/reports/requirements-status-appendix.md`, after the independent evidence review) |
 
 Accessibility (`e2e/a11y`, TEST-010, NFR-080): 138 screen states (118 staff, 20 station),
 **0 axe WCAG A/AA violations**; the CI gate script over the 138 findings files passes; 3,014
 keyboard stops with no trap.
 
-Journeys (`e2e/journeys`, 21 tests): the last full run passed 21/21 (9.5 min, 21:35-21:45 UTC) on
-the tree just before `78c29b2`; it was **not re-run on HEAD**. The report the RTM reads is the
-19:46 UTC run (19/19, before the two-codes and staff-departure journeys). The 21/21 report is not
-in the repository's report folder: `e2e/test-results/journeys/results.json` now holds a 22:29 UTC
-run in which all 21 tests were skipped.
+Journeys (`e2e/journeys`, 21 tests): **21/21 passed on HEAD `d7df087`** (9.3 min, 22:45 UTC, 0
+skipped, own scratch database dropped afterwards); this is the report the RTM and the final recount
+read, and it moves NFR-079 and OPS-007 to Implemented and tested (KI-28 resolved). The 22:29 UTC
+report with all 21 tests "skipped" came from a `--list` invocation that overwrote `results.json`
+without running anything; the journeys config now writes no JSON report when listing.
 
 The time-of-day failure of the earlier version of these notes (`TC-TEST-006 D-2 scripted day`,
 TEST-011) is fixed in `78c29b2`: the scripted day is placed by business day, and the tools suite
@@ -111,7 +116,8 @@ passed 107/107 at 22:19 UTC, inside the old failure window.
 not been executed on a GitHub runner from this environment. The candidate may be tagged only after a
 CI run in which `a11y`, `journeys`, `resilience` and `rtm-evidence` are green.
 
-Other checks run in the same pass, all passing: `pnpm -r typecheck`, `tsc` for `e2e/` and `tools/`,
+Other checks run in the same pass (on `78c29b2`; on HEAD re-run `pnpm -r typecheck`, `tsc` for
+`e2e/`, `npx prettier --check .`, `check-release-notes.mjs` and the docs gate tests), all passing: `pnpm -r typecheck`, `tsc` for `e2e/` and `tools/`,
 `pnpm -r build`, `npx eslint .`, `npx prettier --check .`, `openapi:check`, API documentation
 coverage (132/132 operations documented), the generated API, settings and environment-variable
 references current, `docs/release/check-release-notes.mjs`, the CI script tests

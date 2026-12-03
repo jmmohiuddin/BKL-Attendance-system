@@ -1,7 +1,7 @@
 {
   "//": "NFR-097 evidence baseline (tools/rtm). In-scope requirements with passing automated evidence; CI fails when one loses it. Refresh with: BKL_TEST_NS=<ns> node tools/rtm/src/cli.ts --baseline tools/rtm/evidence-baseline.json --update-baseline (after a full run including the Playwright report). Removing an ID needs a reason in the pull request.",
-  "generatedAt": "2026-12-03T21:57:12.298Z",
-  "commit": "e9e4f6e",
+  "generatedAt": "2026-12-03T23:10:31.787Z",
+  "commit": "d7df087",
   "requirements": [
     "API-001",
     "API-002",
@@ -222,6 +222,7 @@
     "NFR-027",
     "NFR-028",
     "NFR-029",
+    "NFR-030",
     "NFR-031",
     "NFR-032",
     "NFR-033",
@@ -254,7 +255,9 @@
     "NFR-080",
     "NFR-081",
     "NFR-082",
+    "NFR-083",
     "NFR-084",
+    "NFR-085",
     "NFR-086",
     "NFR-087",
     "NFR-091",
@@ -338,6 +341,7 @@
     "UX-023",
     "UX-024",
     "UX-025",
+    "UX-026",
     "UX-027",
     "UX-028",
     "UX-030"

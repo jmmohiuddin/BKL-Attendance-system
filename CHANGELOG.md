@@ -18,7 +18,20 @@ named is the one that contains the change.
 
 ## [Unreleased]
 
-### Final verification pass (2026-12-03, on `78c29b2`, not yet committed)
+### Final verification re-run on HEAD (2026-12-03, on `d7df087`, not yet committed)
+
+- Every suite re-run on HEAD `d7df087` (`BKL_TEST_NS=fin2`): contracts 9/9, domain 227/227, api
+  945/945, web 520/520, tools 107/107, journeys 21/21 (0 skipped), resilience 10/10, accessibility
+  24/24 (138 screen states, 0 axe WCAG A/AA violations). RTM: 1,865 tests passed, 342/437
+  requirements with passing automated evidence, 0 failing, gate rc=0; evidence baseline 338 -> 342
+  requirement IDs (NFR-030, NFR-083, NFR-085, UX-026 pinned), gate re-run rc=0.
+- Journeys: `--list` no longer writes the JSON report (`e2e/journeys/playwright.config.ts`); a
+  listing at 22:29 UTC had overwritten `results.json` with all 21 tests "skipped".
+- Final requirement recount: 310 of 437 implemented and tested (NFR-079 and OPS-007 closed by the
+  journeys run on HEAD), 24 untested, 10 partial, 0 missing, 38 blocked, 55 manual; KI-28 resolved.
+- `docs/content/catalogue-audit.md` regenerated (2,251 keys in English and Bangla).
+
+### Final verification pass (2026-12-03, on `78c29b2`, committed in `d7df087`)
 
 - Every local suite passed on HEAD `78c29b2` (`BKL_TEST_NS=fin`): contracts 9/9, domain 227/227,
   api 945/945 (security 230/230), web 520/520, tools 107/107, resilience 10/10, accessibility 24/24
