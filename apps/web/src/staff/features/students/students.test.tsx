@@ -358,4 +358,47 @@ describe('student detail (W13, FR-059, FR-053)', () => {
     expect(await screen.findByRole('dialog', { name: 'Link a code' })).toBeInTheDocument();
     await waitFor(() => expect(router.state.location.state).toBeNull());
   });
+
+  it('TC-STU-002 FR-058 a new possible duplicate clears an earlier "different child" confirmation', async () => {
+    const user = userEvent.setup();
+    const cand = (id: string, name: string, on: string) => ({
+      student_id: id,
+      display_name: name,
+      display_name_alt: null,
+      short_display_name: name.split(' ')[0],
+      status: 'active',
+      home_center_id: C1,
+      same_center: true,
+      matched_on: [on],
+      score: 0.9,
+    });
+    signIn(meFor(['center_lead']), {
+      'GET /api/v1/programs': () => jsonResponse(programs),
+      'GET /api/v1/students': () => jsonResponse({ items: [], next_cursor: null }),
+      'GET /api/v1/students/duplicates': (req) =>
+        jsonResponse({
+          items: queryOf(req).get('student_number')
+            ? [cand(S1, 'Ayesha Rahman', 'name'), cand(S2, 'Ayesha Begum', 'student_number')]
+            : [cand(S1, 'Ayesha Rahman', 'name')],
+        }),
+    });
+    renderAt('/staff/students');
+    await user.click(await screen.findByRole('button', { name: 'Add student' }));
+    const panel = await screen.findByRole('dialog', { name: 'Add a student' });
+    await user.type(within(panel).getByRole('textbox', { name: /^Full name/ }), 'Ayesha Rahman');
+    const confirm = await within(panel).findByRole(
+      'checkbox',
+      { name: 'I checked: this is a different child' },
+      { timeout: 3000 },
+    );
+    await user.click(confirm);
+    expect(confirm).toBeChecked();
+    await user.type(within(panel).getByRole('textbox', { name: /^Student number/ }), 'BKL-42');
+    expect(
+      await within(panel).findByRole('link', { name: /Ayesha Begum/ }, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(
+      within(panel).getByRole('checkbox', { name: 'I checked: this is a different child' }),
+    ).not.toBeChecked();
+  });
 });
