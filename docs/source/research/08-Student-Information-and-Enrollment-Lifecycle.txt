@@ -1,0 +1,2787 @@
+<!-- SOURCE: 08-Student-Information-and-Enrollment-Lifecycle.pdf | Drive ID: 1xGxj5NMW7m0IovrWluX_ftCtH6EWIn0j | Link: https://drive.google.com/file/d/1xGxj5NMW7m0IovrWluX_ftCtH6EWIn0j/view | Converted: mechanical (pdftotext -layout) -->
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+Track 8: Student Information and Enrollment
+Lifecycle Research
+BKL Student Attendance System · Nimikh product discovery research · ​Dec 1, 2026 ·
+  ​Nimikh
+
+
+
+1. Executive Summary
+Recommendation: run the attendance system on its own small, effective-dated student
+register, built around five separate ideas: the student's identity, the scannable credential,
+the centre assignment, the programme enrolment, and the attendance visit. Keeping
+these apart is what lets codes be replaced, students move centres and records be
+merged without rewriting or losing past attendance.
+
+What the research found:
+
+       Scale is material, but unconfirmed. Press reports put BKL at 35 centres and "nearly
+       10,000 students" in April 2026 (Dhaka Tribune), while BRAC's own page says more
+       than 7,000 learners across 29 centres (BRAC). Initial data entry by hand is therefore
+       not realistic; a validated spreadsheet import is.
+       Centres are franchises. Franchisees own and operate centres and may hire assistants
+       (BKL franchise page). Who may create, change and export student data — head office
+       or the franchise — is a governance and legal question, not just a permissions setting.
+       Children's data is now regulated by statute. The Personal Data Protection Act, 2026
+       (Act 63 of 2026) defines a child as under 18 and requires consent from a parent or
+       legal guardian (bdlaws). Data minimisation, a processing register, security measures
+       and breach handling follow from it.
+       The worksheet code is the single biggest unknown. Kumon worksheets are standard
+       printed materials assigned by level; nothing found shows that they carry a student
+       identifier. Until BKL shows real worksheet samples (Track 5), the system must treat
+       the code as an opaque token that maps to one student at a time, and must support
+       several valid codes per student.
+       Students can study both subjects. BKL advertises savings for enrolling in both Math
+       and English (BKL), so programme enrolment must be modelled separately from the
+       student and allow two concurrent enrolments.
+
+Recommended defaults, all subject to BKL confirmation:
+
+   1. Hybrid ownership (Model C): authorised centre staff create and update students in
+       their own centre; head office owns centres, programmes, code issuance rules, cross-
+       centre transfers, duplicate merges, deletions and bulk exports.
+
+
+
+
+                                                                                                 Page 1 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+   2. Minimum data: internal ID, name (Bangla and/or English), centre, programme
+      enrolment(s) with start dates, status, and the active scan credential(s). Guardian
+      contact, date of birth and photo stay optional or out of phase one.
+   3. Initial onboarding: a template-based Excel/CSV import with a dry-run preview, row-
+      level error report and duplicate check, run as an admin-assisted migration with BKL
+      head office.
+   4. Status model: Active, Inactive (temporary), Withdrawn, plus a system-only Merged
+       state. Transfers are centre-assignment events, not statuses. No status change ever
+       deletes attendance history.
+   5. IMS-ready, not IMS-dependent: a stable internal ID, a separate external-identifier
+       table, change timestamps and an audit trail now; synchronisation later.
+
+The largest open items are listed in Section 26; the most urgent are the worksheet-code
+format, the authority split between head office and franchisees, the source of initial
+student data, and BKL's retention rules.
+
+
+2. Project Context and Constraints
+The attendance system must create and keep its own student records, because BKL has
+said phase one will not connect to IMS.
+
+Client and operator. BRAC Kumon Limited is described on its website as an initiative of
+the Kumon Institute of Education (KIE) in partnership with BRAC, running Math and
+English after-school programmes (BKL). Centres are owned and run by franchisees who
+must be directly involved day to day; head office provides training (including a 10-day
+New Instructor Training), support, marketing and business planning (franchise page).
+Reported centres are in Dhaka and Chattogram (Daily Star).
+
+Current process (from the BKL brief as relayed in the Track 8 prompt). Attendance is
+written in a centre record book. The following month, instructors update the previous
+month's attendance in IMS through the AB Report. There is no live attendance visibility.
+
+Proposed flow. A student scans a code on the worksheet they carry; the system records
+arrival, shows the student as present, records departure on a second scan of the same
+worksheet, calculates stay duration and stores history. Staff view arrivals, departures,
+who is present, durations and history, and correct missed or wrong records.
+
+Constraints that shape student-information design
+
+
+
+
+                                                                                                 Page 2 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Constraint                                                Source                               Consequence for this track
+
+  No IMS integration in phase one                           BKL brief                            The system needs its own student
+                                                                                                 creation, import, update and
+                                                                                                 deactivation paths.
+
+  Unknown codes must not                                    BKL brief                            Every scan must resolve to exactly
+  create attendance                                                                              one active credential linked to one
+                                                                                                 eligible student, or be rejected and
+                                                                                                 logged.
+
+  Corrections keep the original                             BKL brief                            Attendance and student changes
+  record                                                                                         are append-only with history; no
+                                                                                                 silent overwrite.
+
+  Records survive restarts                                  BKL brief                            Student register and credentials
+                                                                                                 must be persisted, not held in
+                                                                                                 memory on a centre PC.
+
+  API-ready for later integration                           BKL brief                            Stable internal IDs, external-ID
+                                                                                                 mapping and change tracking from
+                                                                                                 day one.
+
+  Children scan; staff manage                               BKL brief                            The scan point shows the minimum
+  data                                                                                           (e.g., first name, "welcome");
+                                                                                                 management screens are role-
+                                                                                                 restricted.
+
+  Child = under 18; guardian                                PDPA 2026,                           Consent basis, minimisation and
+  consent                                                   s.2(19), s.9                         retention must be designed in, not
+                                                                                                 added later.
+
+  Franchise-operated centres                                BKL franchise                        Data access and ownership between
+                                                            page                                 BKL and franchisees must be
+                                                                                                 defined.
+
+
+Scope boundary. This track covers only the student information the attendance product
+needs. Fees, progress levels, worksheet assignment, test scores and parent
+communication remain in IMS or out of scope.
+
+
+3. Research Methodology and Evidence Sources
+This track was researched from public sources only; the BKL brief PDF, the Gemini reports
+for Tracks 1–6 and real worksheet samples were not available, so no BKL-internal fact
+beyond the brief summary in the prompt is treated as verified.
+
+
+
+
+                                                                                                                                 Page 3 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+Method. Desk research on official BKL and Kumon pages, Bangladesh press coverage of
+BKL, the official Bangla text of the Personal Data Protection Act, 2026 on the Laws of
+Bangladesh portal, education data-interchange standards (1EdTech OneRoster),
+children's-privacy guidance (UK ICO Children's Code, used as best-practice reference
+only), Bangla name-matching research and national ICT-skills statistics. Each claim in this
+report is tagged by evidence type in Sections 22–26.
+
+Evidence used
+
+
+  Source                                                    Type                                 Used for
+
+  brac-kumon.com.bd                                         Official BKL                         Programmes, enrolment entry
+                                                                                                 point, bundle offer
+
+  BKL franchise page                                        Official BKL                         Franchise operating model,
+                                                                                                 head-office role
+
+  BRAC – BRAC Kumon Ltd                                     Official BRAC                        Learner and centre counts
+                                                                                                 (undated)
+
+  Dhaka Tribune, Apr 2026; Daily                            Press                                Current scale (35 centres,
+  Star                                                                                           ~10,000 students)
+
+  Personal Data Protection Act,                             Official law (Bangla)                Child definition, consent,
+  2026 (Act 63 of 2026)                                                                          rights, retention, security,
+                                                                                                 breach, transfer
+
+  Securiti overview of PDPA                                 Secondary legal                      Legislative timeline, cross-
+  2026; Daily Star analysis                                 commentary                           checking
+
+  Kumon Parent's Guide; Kumon                               Official Kumon (other                Placement test, individual
+  Connect                                                   countries)                           worksheet plans, digital
+                                                                                                 worksheets
+
+  1EdTech OneRoster 1.2                                     Interoperability                     Stable IDs, record status,
+                                                            standard                             enrolment modelling
+
+  ICO Children's Code                                       Foreign regulator                    Best practice on minimisation
+                                                            guidance                             (not Bangladesh law)
+
+  BRAC University: Bangla name                              Academic /                           Name spelling variation and
+  matching; UK HMPO                                         government                           prefixes
+  Bangladesh names profile
+
+  BBS ICT survey coverage                                   National statistics (via             Staff digital-skill context
+                                                            press)
+
+
+
+
+                                                                                                                               Page 4 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+Limits. The Act's text was read in Bangla with machine-assisted translation; section
+references should be confirmed by BKL's legal counsel before they appear in a contract or
+SRS. No BKL staff were interviewed, no IMS export was seen, and Track 5 (scanner and
+code research) findings were not available to this track.
+
+
+4. Student Information Lifecycle Overview
+A student record in this system passes through eight stages, and only the first four are
+needed before the first scan works.
+
+   1. Source. Student details arrive from BKL's existing records (IMS export or centre
+       spreadsheets) during initial onboarding, or from a new admission after the system
+       goes live. Kumon enrolment starts with an assessment (BKL; Kumon Parent's Guide),
+       so a student normally becomes attendance-relevant only once placed and enrolled.
+   2. Registration. An authorised user creates the student (single entry or import). The
+       system assigns an internal ID, runs validation and duplicate checks, and logs who
+       created the record from which source.
+   3. Placement. The student is assigned to a home centre (effective-dated) and enrolled
+       in Math, English or both (each with its own start date).
+   4. Credential issue. One or more scan credentials (the code that appears on the
+       worksheet, or a code linked to it) are bound to the student. From this point the
+       student can scan in.
+   5. Active use. Scans create attendance visits. Staff correct missed or wrong visits
+       through an append-only correction record.
+   6. Change events. Name corrections, programme added or ended, credential replaced
+       or revoked, temporary inactivity, centre transfer, duplicate merge. Each is an event
+       with a date, an actor and a reason, never an overwrite without history.
+   7. Exit. Withdrawal ends programme enrolments and revokes credentials. Attendance
+       history stays fully readable.
+   8. Retention end. After BKL's retention period (to be set; see Section 15), the record is
+       archived or anonymised under a documented rule. PDPA 2026 bars keeping personal
+       data beyond the period set for its purpose (s.18).
+
+Two rules run through every stage:
+
+       History is never destroyed by a state change. Inactivity, withdrawal, transfer,
+       credential replacement and merges change what happens on the next scan, not what
+       happened on past ones. Every attendance visit keeps the centre and credential it was
+       recorded with.
+       Identity is separate from the things that change. Name, centre, programme and code
+       all change over a student's Kumon years; the internal ID does not.
+
+
+
+                                                                                                 Page 5 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+5. Minimum Student Information Requirements
+The system can identify a student and record attendance with eight data items;
+everything else is optional.
+
+Essential for attendance (recommended mandatory)
+
+
+  Item                                            Why it is needed                                Notes
+
+  Internal student ID                             Permanent key for attendance,                   System-generated, random
+                                                  history and future sync                         (e.g., UUID), never shown on
+                                                                                                  worksheets, never reused
+
+  Display name                                    Staff must recognise the                        Store as entered; allow
+                                                  student on screen and in                        Bangla and English script
+                                                  corrections                                     (see Section 12)
+
+  Home centre (effective-                         Scoping of staff access; where                  Assignment record, not a
+  dated)                                          attendance is expected                          field on the student
+
+  Programme enrolment(s)                          Math / English / both; eligibility              One record per programme
+  with start date                                 to attend
+
+  Student status                                  Decides whether a scan is                       Active, Inactive, Withdrawn
+                                                  accepted                                        (+ system Merged)
+
+  Active scan credential(s)                       The link between a scanned                      Separate record; one student
+                                                  code and the student                            may hold several
+
+  Record provenance                               Accountability for creation                     Created by, created at,
+                                                                                                  source (manual, import batch,
+                                                                                                  API)
+
+  Consent basis reference                         PDPA 2026 requires valid                        A flag or reference to where
+                                                  guardian consent for children                   BKL holds the signed
+                                                  and puts the burden of proof                    consent (likely the enrolment
+                                                  on the data fiduciary (s.5(4),                  form), not a scanned copy in
+                                                  s.9)                                            this system
+
+
+Strongly recommended but optional (switch on if BKL confirms a use)
+
+
+  Item                                          Use                                              Condition
+
+  BKL / IMS student                             Matching to IMS now (manual                      Only if BKL has a stable
+  number                                        AB Report) and later (sync)                      number; stored as an external
+                                                                                                 identifier, not as the primary
+                                                                                                 key
+
+
+
+
+                                                                                                                           Page 6 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Item                                          Use                                              Condition
+
+  Name in second script                         Search in Bangla and English                     Helps staff search; not used
+                                                                                                 for matching alone
+
+  Short display name /                          Friendly greeting at scan point                  Avoid full name on the public
+  nickname                                                                                       scan screen
+
+  Enrolment end date,                           Lifecycle reporting                              Free-text reasons should be
+  inactivity reason                                                                              avoided; use a short pick-list
+
+
+Fields with a stated attendance purpose but needing BKL confirmation: expected
+attendance days per week (if BKL wants absence alerts), and class/session slot (if
+centres run fixed time slots). Neither is listed in the brief, so neither should enter the
+schema until BKL confirms the business rule.
+
+
+6. Optional and Restricted Student Information
+Most data a school SIS holds should stay out of an attendance system; several items are
+sensitive under Bangladesh law and add risk with no attendance benefit.
+
+Optional, phase-two candidates (collect only with a confirmed purpose)
+
+
+  Item                                      Possible purpose                                     Risk / condition
+
+  Guardian name and                         Arrival/departure SMS,                               Adds third-party adult data;
+  mobile number                             contacting a guardian about a                        only if BKL confirms
+                                            missed check-out                                     notifications are in scope.
+                                                                                                 Kumon families are likely
+                                                                                                 already in IMS.
+
+  Date of birth or age                      Disambiguating two students                          Use only as a matching aid; an
+  band                                      with the same name                                   age band or year is often
+                                                                                                 enough
+
+  School grade                              Not needed for attendance                            Belongs in IMS (progress
+                                                                                                 context)
+
+  Kumon level /                             Only if the scan code encodes                        Belongs in IMS; see Section 7
+  worksheet set                             level
+
+
+Restricted: do not collect in phase one
+
+
+
+
+                                                                                                                            Page 7 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Item                                                                           Reason
+
+  Photograph                                                                     Not needed to record attendance. Useful for
+                                                                                 staff recognition but a child's image raises
+                                                                                 safeguarding risk; if face matching were
+                                                                                 ever used it becomes biometric data, which
+                                                                                 PDPA 2026 lists as sensitive (s.2(21)). Decide
+                                                                                 in a later phase with a privacy assessment.
+
+  Fingerprint, face template or any biometric                                    Sensitive personal data requiring specific
+                                                                                 consent (s.2(21), s.7); scanning a worksheet
+                                                                                 makes it unnecessary
+
+  Birth registration number, NID of a guardian,                                  Government identifiers; high misuse value,
+  passport                                                                       no attendance use
+
+  Religion, ethnicity or community                                               Sensitive under s.2(21); no attendance use
+
+  Health, disability, allergy or medical notes                                   Sensitive (health data); if BKL needs
+                                                                                 safeguarding notes they belong in a
+                                                                                 controlled record outside this system
+
+  Home address and real-time location                                            Precise geo-location is sensitive under
+                                                                                 s.2(21); address has no attendance use
+
+  Fee, payment or discount status                                                Financial context; not needed to accept a
+                                                                                 scan. Blocking attendance for unpaid fees
+                                                                                 would be a business rule BKL must state
+                                                                                 explicitly.
+
+  Free-text behaviour or performance notes                                       Hard to control, easy to misuse, and open to
+                                                                                 a data-subject access request (s.11)
+
+
+At the scan point specifically: the kiosk screen should show only a greeting and
+confirmation (for example the student's first or short name and "Checked in 4:02 pm"),
+never a list of present students, other children's names, or programme and status details.
+The staff dashboard is where full names and lists appear, behind login.
+
+
+7. Student Identification and Worksheet-Code Strategy
+The system should treat every scanned value as an opaque scan credential that points to
+exactly one student while it is active; whether that value lives on the worksheet itself, a
+label or a folder is a Track 5 question that BKL must answer with real samples.
+
+
+
+
+                                                                                                                           Page 8 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+Why the code is the critical unknown. In the Kumon method, instructors set an individual
+worksheet plan and give each student worksheets suited to their level (Kumon; Parent's
+Guide). Worksheets are standard printed sets by level, so two students on the same level
+may hold identical sheets. No public source shows a student-specific code printed on
+Kumon worksheets in Bangladesh. If the printed code identifies the worksheet (level, set,
+page) rather than the student, it cannot by itself identify who is checking in.
+
+What a code could represent
+
+
+  Option                               Identifies                                 Works for          Consequence
+                                                                                  attendance?
+
+  A. Student                           The student                                Yes                Simplest. Needs a way
+  credential                                                                                         to put the student's
+                                                                                                     code on whatever they
+                                                                                                     carry (label, stamp, card,
+                                                                                                     folder).
+
+  B. Enrolment                         Student + programme                        Yes                A Math code and an
+  credential                                                                                         English code per
+                                                                                                     student; scan also tells
+                                                                                                     which subject. More
+                                                                                                     codes to manage.
+
+  C. Worksheet /                       A sheet or set, not a                      No, on its own     Would need a second
+  material code                        person                                                        step (staff selects
+                                                                                                     student) — defeats the
+                                                                                                     purpose.
+
+  D. Worksheet                         A sheet batch                              Yes, if issuance   Requires recording each
+  batch issued to a                    assigned to one                            is recorded        issuance; high staff
+  student                              student for a period                                          workload.
+
+
+Recommended credential rules (independent of format)
+
+   1. A credential has a value, a type (e.g., student label, enrolment label), a status (Active,
+       Revoked, Lost, Replaced, Expired), an effective-from and an effective-to date, and an
+       optional programme scope.
+   2. A student may hold several active credentials (one per programme, a spare, or
+       worksheets plus a card). Multiple valid codes must be supported by design.
+   3. A credential value maps to at most one student, ever. Values are never reassigned,
+      even after revocation; a revoked value scanned later is rejected with a clear reason.
+
+
+
+
+                                                                                                                         Page 9 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+   4. Values carry no personal data (no name, phone or date of birth) and should be non-
+       sequential with a check digit or similar so a mistyped or partial scan is rejected rather
+       than matched to another child.
+   5. Issuance and replacement are logged events: who issued, when, why (lost, damaged,
+       programme change, printing error), and which credential it replaces.
+   6. Conflicts are blocked at write time: the database enforces uniqueness of the
+       credential value, so the same code cannot be saved on two students. An import
+       containing a code already in use is rejected for that row.
+   7. Attendance visits store the credential used, so a later replacement does not change
+       what history says.
+
+Scenarios the prompt raises
+
+
+  Scenario                                                        Handling
+
+  Student has multiple worksheets                                 Under option A or B, every item carries the same
+                                                                  student or enrolment code; no extra work. Under C,
+                                                                  unworkable without D.
+
+  Student changes worksheets / level                              No credential change if the code identifies the
+                                                                  student; credential change needed only if the code
+                                                                  is tied to a set (D).
+
+  One student, multiple valid codes                               Supported (rule 2). Arrival with code X and
+                                                                  departure with code Y for the same student closes
+                                                                  the same visit.
+
+  Code assigned to two records                                    Prevented (rule 6). Legacy conflicts found at
+                                                                  import go to a review queue.
+
+  Code reuse                                                      Prevented (rule 3). Retired values stay in the table
+                                                                  as Revoked.
+
+  Revoked code scanned                                            Rejected, logged as a scan event with reason
+                                                                  "revoked"; no attendance created; staff alert if
+                                                                  repeated.
+
+
+Who may issue and revoke credentials is a governance decision (Section 14); the
+recommended default is centre staff for their own students, with head office able to
+revoke anywhere.
+
+
+
+
+                                                                                                                     Page 10 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+8. Student, Center and Program Relationship Analysis
+Student identity, centre assignment and programme enrolment should be three separate
+concepts, because each changes on its own timetable and attendance must remember all
+three as they stood on the day.
+
+Why separate
+
+       A student can be in Math, English or both; BKL advertises a saving of up to 10% for
+       enrolling in both (BKL). One student row with a "programme" column cannot express
+       two concurrent enrolments with different start dates.
+       Centres are franchise businesses that open and change over time (franchise page); a
+       student moving house may move centre. A centre field overwritten on transfer would
+       re-label all past attendance under the new centre.
+       Interoperability standards keep these apart for the same reason: OneRoster models
+       users, organisations and enrolments as separate objects, each with its own stable ID
+       and status (1EdTech).
+
+Recommended relationships
+
+
+  Relationship                                  Cardinality                                Effective-    Phase-one default
+                                                                                           dated?
+
+  Student → home-centre                         One active at a time;                      Yes           Exactly one home
+  assignment                                    many over time                                           centre at a time
+                                                                                                         (confirm)
+
+  Student → programme                           0–2 active (Math,                          Yes           Each enrolment
+  enrolment                                     English); many over                        (start/end)   belongs to a centre
+                                                time
+
+  Student → scan                                0–many active; many                        Yes           At least one active to
+  credential                                    over time                                                scan
+
+  Attendance visit →                            Exactly one each,                          Snapshot      Visit stores centre and
+  student, centre,                              fixed at record time                                     credential used
+  credential
+
+
+Does programme membership affect attendance processing? The brief describes a
+single arrival and departure per visit, not per subject. Kumon describes about 30 minutes
+per day per subject (BKL), so a two-subject student may simply stay longer. Two designs:
+
+
+
+
+                                                                                                                          Page 11 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Design                                        How it works                                     When to choose
+
+  Visit-level                                   One visit per student per                        BKL needs presence, duration
+  (recommended default)                         check-in/check-out; the visit                    and history only; the AB
+                                                records which enrolments                         Report does not split
+                                                were active that day                             attendance by subject
+
+  Subject-level                                 Scan (or staff) records which                    BKL's AB Report or fee rules
+                                                subject(s) were studied in the                   count attendance per subject,
+                                                visit                                            or code type B (enrolment
+                                                                                                 credential) is chosen
+
+
+The choice depends on how the AB Report is structured, which this research could not
+see. Until confirmed, programme should be contextual: an enrolment must be active for
+the scan to be accepted, but attendance is counted per visit.
+
+Eligibility check on scan (default): accept if the credential is active, the student's status
+is Active, and the student has at least one active enrolment at the scanning centre or an
+allowed visiting arrangement (Section 13).
+
+
+9. Student Status Lifecycle
+Three business statuses — Active, Inactive and Withdrawn — plus a system-only Merged
+state cover every case in the brief; the other candidate statuses are better modelled as
+events or reasons.
+
+
+
+
+student status lifecycle · 4 business states + system Merged
+
+
+
+
+                                                                                                                        Page 12 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+Only Active accepts a scan; every other state refuses it and logs the attempt, while the
+student's past visits stay readable.
+
+Evaluation of the candidate statuses
+
+
+  Candidate                        Business need                                                 Recommendation
+
+  Pending                          Only needed if head office must                               Optional. Enable only under a head-
+                                   approve centre-created students                               office-approval model (Section 18).
+                                   before they can scan
+
+  Active                           Student is enrolled and may scan                              Keep
+
+  Temporarily                      Break, travel, exam season,                                   Keep as Inactive with a reason pick-
+  inactive                         illness; student expected back                                list and optional expected-return
+                                                                                                 date
+
+  Suspended                        A disciplinary or fee block BKL                               Do not create unless BKL names the
+                                   may or may not use                                            rule; if needed, it is Inactive with
+                                                                                                 reason "Suspended"
+
+  Transferred                      Student moved centre                                          Not a status: a centre-assignment
+                                                                                                 change. The student stays Active at
+                                                                                                 the new centre.
+
+  Withdrawn                        Student has left Kumon                                        Keep
+
+  Archived                         Retention period passed                                       Not a working status: a data-
+                                                                                                 handling state applied after
+                                                                                                 retention (anonymise or archive)
+
+  Merged                           Record was a duplicate folded                                 Keep as system-only; read-only,
+  (system)                         into another                                                  points to the surviving record
+
+
+Effect on scanning and history
+
+
+  Status                     Scan at home centre                        Attendance history                 Who may set it (default)
+
+  Pending                    Rejected: "not yet                         None yet                           Created by centre;
+  (optional)                 active", logged                                                               activated by head office
+
+  Active                     Accepted (if                               Grows                              Centre or head office
+                             credential and
+                             enrolment active)
+
+
+
+
+                                                                                                                               Page 13 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Status                     Scan at home centre                        Attendance history       Who may set it (default)
+
+  Inactive                   Rejected with prompt                       Fully visible; frozen    Centre or head office
+                             for staff: "student
+                             marked inactive —
+                             reactivate?" Staff can
+                             reactivate on the spot
+                             if permitted
+
+  Withdrawn                  Rejected, logged;                          Fully visible, read-     Centre proposes; head
+                             credentials already                        only                     office confirms
+                             revoked                                                             (recommended)
+
+  Merged                     Rejected; any                              Moved to the             Head office only
+                             credential moved to                        surviving record
+                             survivor first                             with a link back
+
+
+Transitions
+
+       Activation: Pending → Active (if approval is used) or direct creation as Active.
+       Deactivation: Active → Inactive, with reason and date.
+       Reactivation: Inactive → Active; also Withdrawn → Active for a returning student
+       (same internal ID, new enrolment start dates, new or re-issued credential), so their old
+       history is reconnected rather than duplicated.
+       Withdrawal: Active or Inactive → Withdrawn; ends enrolments, revokes credentials,
+       closes any open visit with a flagged system checkout.
+       Centre transfer: no status change; new assignment row (Section 13).
+       Duplicate resolution: duplicate → Merged (Section 12).
+
+Every transition writes a status-history row: old value, new value, effective date, reason,
+actor, timestamp. An inactive or withdrawn student's attendance never disappears from
+reports for the dates when they were active.
+
+
+
+10. Student Enrollment and Data-Entry Workflows
+Data entry should be short, guided and hard to get wrong: one screen to add a student,
+with duplicate warnings shown before save, and every later change done through named
+actions rather than free editing.
+
+Design principles for entry screens
+
+       Action-based changes. Staff do not edit a "centre" or "status" field directly; they
+       choose Transfer student, Mark inactive, Withdraw, Replace code. Each action asks for
+       the date and reason it needs and writes history. This keeps the audit trail meaningful
+
+
+
+                                                                                                                    Page 14 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+       and stops accidental overwrites.
+       Duplicate check before save. As a name is typed, the system shows likely matches in
+       the same centre and across centres (names only, for users allowed to see them). The
+       user must confirm "this is a different student" to proceed.
+       Credential capture by scanning. When binding a code, staff scan it with the same
+       scanner rather than typing, which removes typing errors. Manual entry is allowed
+       with a check-digit test.
+       Required versus optional fields visibly different, with the minimum set from Section
+       5 only.
+       Bangla and English input both accepted; no forced transliteration.
+       Draft state for incomplete records. A student saved without an active enrolment or
+       credential is valid but cannot scan; the dashboard shows an "incomplete records"
+       count so nothing is forgotten. This replaces a separate Pending status unless head-
+       office approval is required.
+       Plain-language errors in the user's language (Bangla/English), naming the field and
+       the fix.
+
+Documenting and auditing enrolment. Every creation records: actor, centre, timestamp,
+source (manual, import batch ID, API), and the consent reference (Section 5). Every
+enrolment start or end records the programme, centre, date and actor. These rows are
+append-only; corrections create a new row that supersedes the earlier one and points to
+it.
+
+Incomplete or uncertain data. A missing enrolment date can default to "date first seen in
+system" but must be flagged as estimated; a missing second-script name is fine. A
+missing or conflicting code leaves the student unable to scan until resolved — the safe
+failure, consistent with "unknown codes must not create attendance".
+
+The 15 workflows the prompt requests are specified in full in Section 19.
+
+
+11. Bulk Import and Initial Data Onboarding
+At BKL's reported scale, the first load should be an admin-assisted spreadsheet import
+run with head office, using a fixed template, a dry-run preview and a row-level error
+report; manual entry then handles new admissions.
+
+Scale context. Reported figures range from "more than 7,000 learners across 29 centres"
+(BRAC, undated) to "35 centres … nearly 10,000 students" (Dhaka Tribune, April 2026).
+That averages roughly 240–290 students per centre (derived from press figures, not BKL-
+confirmed). Entering 10,000 students by hand at one to two minutes each would take
+about 170–330 staff-hours across the network (a Nimikh estimate).
+
+
+
+
+                                                                                                 Page 15 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+Comparison of methods
+
+
+ Method             Setup effort       Data quality       Validation       Error             Staff       Security       Update       Large
+                                                          and              reporting         workload                   process      datasets
+                                                          duplicates
+
+ 1. Manual          None               Good per           Live             Immediate,        Highest     Good (no       Same         Poor
+ single entry                          record;            checks per       on screen                     files)         screen
+                                       typing             record
+                                       errors
+
+ 2. CSV             Template +         Depends on         Batch            Row report        Low after   File           Re-import    Good
+ import             parser             source             rules, in-       needed            prep        handling       or delta
+                                                          file and                                       risk; Bangla
+                                                          against DB                                     encoding
+                                                                                                         risk
+
+ 3. Excel           Template +         Same as            Same as          Row report;       Low after   File           Re-import    Good
+ (.xlsx)            parser             CSV; fewer         CSV              can               prep        handling       or delta
+ import                                encoding                            annotate                      risk
+                                       issues                              the sheet
+
+ 4. Admin-          Template +         Highest;           Full checks      Detailed,         Shifts      Controlled     Admin runs   Best for
+ assisted           Nimikh/BKL         issues             plus             discussed         work to     by few         deltas       first load
+ bulk import        session            resolved           human            with BKL          admins      users
+                                       jointly            review
+                                                          queue
+
+ 5.                 Mapping            Good if IMS        Mapping          Migration         Low for     Needs          Repeatable   Best if
+ Structured         work per           is clean;          and              log               centres     secure         scripted     available
+ migration          export             unknown            matching                                       transfer       run
+ from BKL           format                                rules                                          and a data-
+ (e.g., IMS                                                                                              sharing
+ export)                                                                                                 basis
+
+ 6. Future          High;              Ongoing            Matching         Sync log          Lowest      Strong if      Continuous   Best long
+ API                depends on         consistency        service                                        designed                    term, but
+ integration        IMS                                                                                  well                        excluded
+                                                                                                                                     from
+                                                                                                                                     phase one
+
+
+
+Encoding risk for Bangla names. Excel's plain "CSV" save can replace characters outside
+the system code page with question marks; reported workarounds are saving as "CSV
+UTF-8" or using UTF-16 text (Stack Overflow archive on Bengali CSV; Atlassian).
+Accepting .xlsx directly avoids most of this; any CSV path should detect encoding and
+reject files with replacement characters.
+
+Recommended onboarding approach
+
+   1. Request samples first (Section 21): an anonymised IMS export and a centre
+       attendance register page.
+   2. Publish one template (.xlsx, with a CSV UTF-8 option) holding only the Section 5
+       fields plus optional BKL ID.
+   3. Pilot with one or two centres: import, issue credentials, run scanning for two to four
+       weeks.
+
+
+
+                                                                                                                                      Page 16 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+   4. Dry-run every batch: show counts of new, matched, conflicting and invalid rows
+       before anything is written.
+   5. Commit as a named batch with its own ID, so every created record traces to it and a
+       batch can be reversed within a set window if it was wrong.
+   6. Row-level error file returned in the same template, with an error column, so staff fix
+       and re-upload only failed rows.
+   7. Credential binding happens after import, at the centre, by scanning each student's
+       code (or importing code values if BKL pre-assigns them).
+   8. Roll out centre by centre; manual entry for new admissions afterwards.
+
+Only head-office administrators (and Nimikh support during migration) should be able to
+run imports. Uploaded files should be deleted from the server after processing, keeping
+only the batch log.
+
+
+12. Data Validation and Duplicate Resolution
+Duplicates are prevented by hard rules on codes and IDs and flagged by soft rules on
+names; names alone never decide that two records are the same child or different
+children.
+
+Why names cannot identify a student in Bangladesh. Bangla names are spelt in many
+interchangeable ways, with a large gap between script and pronunciation (BRAC
+University CRBLP). Prefixes such as "Md."/"Mohammed" and "Mst."/"Mussamat" vary,
+surnames can differ between siblings, and names can be changed or extended (UK HMPO
+Bangladesh profile). The same child may appear as "Md. Rahim Uddin", "Mohammad
+Rahim" and "মোঃ রহিম উদ্দিন".
+
+Hard rules (blocking)
+
+
+  Rule                                                                                 Enforced where
+
+  Internal ID unique and immutable                                                     Database
+
+  Credential value unique across all students, all                                     Database constraint; import and single
+  time                                                                                 entry
+
+  BKL/IMS ID unique per external system (if                                            Database constraint on (system, value)
+  provided)
+
+  At most one active home-centre assignment                                            Database / service rule
+  per student
+
+  At most one active enrolment per programme                                           Service rule
+  per student
+
+
+
+
+                                                                                                                          Page 17 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Rule                                                                                 Enforced where
+
+  Enrolment start not after end; no attendance                                         Service rule
+  before enrolment start without an override
+
+  Centre and programme codes must exist in                                             Import and entry
+  master lists
+
+
+Soft rules (warning, human decision)
+
+       Normalised-name match within the same centre (strip prefixes like
+       Md./Mohammad/Mst., punctuation, case, extra spaces).
+       Phonetic or fuzzy match across scripts and centres; Bangla-aware phonetic
+       encodings exist in the literature (BRAC University; nameGist), but a simple
+       normalised-plus-fuzzy match is enough for a warning list in phase one.
+       Same name plus same enrolment start date or same guardian phone (if collected)
+       raises the warning's priority.
+       Imported rows matching an existing record go to a review queue, not auto-merge.
+
+Issue-by-issue handling
+
+
+  Issue                                                   Prevention                              Resolution
+
+  Similar names, different                                Warning only; staff                     Keep both; optional
+  children                                                confirm                                 disambiguator (e.g., birth
+                                                                                                  year)
+
+  Duplicate records of one child                          Pre-save warning; import                Merge workflow (head
+                                                          review queue                            office): choose survivor, move
+                                                                                                  credentials, enrolments and
+                                                                                                  visits, mark other Merged
+
+  Missing identifiers                                     Internal ID always                      Report of students without
+                                                          generated; BKL ID                       BKL ID for later matching
+                                                          optional
+
+  Incorrect data                                          Validation at entry                     Correction action with
+                                                                                                  history
+
+  Duplicate worksheet codes                               Uniqueness constraint                   Conflicting row rejected;
+                                                                                                  investigate which child owns
+                                                                                                  the code
+
+  Inconsistent centre                                     One active assignment                   Transfer action fixes it with
+  assignment                                              rule                                    an effective date
+
+
+
+
+                                                                                                                           Page 18 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Issue                                                   Prevention                             Resolution
+
+  Programme inconsistencies                               Service rule                           End the wrong one; history
+  (e.g., two active Math                                                                         kept
+  enrolments)
+
+  Name changes                                            Name history kept                      Search finds former names
+
+  Missing enrolment dates                                 Import requires a date or              Data-quality report lists
+                                                          marks it "estimated"                   estimated dates
+
+
+Merging rules. Merges are head-office actions, reversible for a set period, and recorded
+with both IDs. If two visits overlap after a merge (the same child checked in under two
+records), both are kept and flagged for staff review rather than silently combined.
+
+
+13. Student Transfer and Multi-Center Scenarios
+The data model should allow a student to attend more than one centre over time and, if
+BKL permits it, at the same time; the business rules that decide what is allowed must
+come from BKL, because nothing public describes them.
+
+
+  Scenario                                 Model support                          Default rule (until     BKL must confirm
+                                                                                  BKL confirms)
+
+  One student, one                         One active home-                       Default for all         Whether this is
+  centre                                   centre assignment                      imported students       always true
+
+  One student                              Each programme                         Allowed only if each    Whether franchises
+  attending multiple                       enrolment carries                      enrolment names its     allow split
+  centres regularly                        its own centre                         centre                  enrolment and how
+  (e.g., Math at A,                                                                                       fees and records
+  English at B)                                                                                           are shared
+
+  Temporary                                A dated "visiting"                     Scan at B is rejected   Whether this
+  attendance at                            permission at                          unless a visiting       happens, who
+  another centre                           centre B                               permission exists;      approves, and
+  (holiday, make-up                                                               B's staff can request   whether the visiting
+  session)                                                                        it, A's staff or head   centre may see the
+                                                                                  office approve          student's name
+
+  Permanent transfer                       New home-centre                        Head-office action      Whether the
+                                           assignment with                        (crosses franchise      receiving franchise
+                                           effective date; old                    boundaries)             may see prior
+                                           one ended                                                      attendance
+
+
+
+
+                                                                                                                             Page 19 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Scenario                                 Model support                          Default rule (until   BKL must confirm
+                                                                                  BKL confirms)
+
+  Historical                               All assignment rows                    Reports use the       Retention period
+  assignments                              retained                               centre stored on
+                                                                                  each visit
+
+
+Transfer mechanics (recommended)
+
+   1. Transfer is requested by the sending or receiving centre and executed by head office
+       (default), or by the receiving centre if BKL allows.
+   2. The old assignment and enrolments get an end date; new ones start the next day (or
+       same day if specified).
+   3. Credentials stay valid if they identify the student (option A in Section 7); revoke and
+       re-issue if they are centre-specific.
+   4. Open visits at the old centre are closed or flagged before the effective date.
+   5. Past visits stay labelled with the old centre; the old centre keeps read access to visits
+       it recorded, and loses access to new data.
+
+Franchise-boundary privacy. Because centres are separately owned businesses
+(franchise page), sharing a child's history between franchisees is a disclosure of personal
+data. PDPA 2026 bars using data for purposes other than those it was collected for
+without consent (s.16); BKL should state in its enrolment consent that records follow the
+student within the BKL network, or the receiving centre should see only data recorded
+after the transfer.
+
+
+14. Student Information Governance and Ownership
+BKL should decide who is the legal data fiduciary for student records — BKL head office,
+each franchisee, or both jointly — before roles are configured; the matrix below is a
+proposed default, not a statement of BKL's actual authority structure, which this research
+could not see.
+
+Roles assumed for this analysis (to be replaced by BKL's real role names):
+
+       HO Admin – BKL head-office staff responsible for the attendance system.
+       Centre Manager – the franchisee-instructor or a person they nominate.
+       Centre Assistant – assistant staff the franchisee hires (franchise page).
+       Nimikh Support – the vendor, acting as data processor under contract.
+
+Proposed responsibility matrix (Hybrid model)
+
+
+
+
+                                                                                                                     Page 20 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Activity                           Centre                         Centre                       HO Admin           Nimikh Support
+                                     Assistant                      Manager
+
+  Create student                     Optional, if                   Yes                          Yes                No
+  (own centre)                       BKL allows
+
+  Verify new                         —                              Yes                          Spot checks /      No
+  student details                                                                                approval if
+                                                                                                 required
+
+  Update name or                     No                             Yes                          Yes                No
+  details
+
+  Issue / replace                    Yes (scan to                   Yes                          Yes                No
+  credential                         bind)
+
+  Revoke credential                  No                             Yes                          Yes (any centre)   No
+
+  Mark inactive /                    No                             Yes                          Yes                No
+  reactivate
+
+  Withdraw                           No                             Request                      Confirm            No
+
+  Transfer between                   No                             Request                      Execute            No
+  centres
+
+  Merge duplicates                   No                             Report                       Execute            Assist on
+                                                                                                                    request
+
+  Correct                            Yes (own                       Yes                          Yes                No
+  attendance                         centre, recent
+                                     days)
+
+  Bulk import                        No                             No                           Yes                Yes during
+                                                                                                                    migration,
+                                                                                                                    logged
+
+  Export student or                  No                             Own centre,                  Network-wide       No (except
+  attendance data                                                   limited fields                                  support under
+                                                                                                                    ticket)
+
+  Handle deletion /                  No                             Forward                      Decide and         Execute
+  access requests                                                                                execute            technical steps
+
+  View audit log                     No                             Own centre                   All                System-level
+                                                                                                                    only
+
+
+Governance artefacts BKL should own
+
+
+
+
+                                                                                                                                 Page 21 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+       A written data ownership statement (fiduciary, processor, franchisee obligations),
+       reflected in franchise agreements.
+       A data-processing agreement with Nimikh. PDPA 2026 makes processors responsible
+       for complying with the Authority's security standards (s.17(5)).
+       A processing register; the Act requires records of processing to be kept for at least
+       five years (s.19).
+       A data-protection plan, which s.22 requires of every data fiduciary.
+       A named contact for access, correction and deletion requests (written requests
+       under s.10).
+
+Auditability. Every create, update, status change, credential event, transfer, merge,
+import, export and attendance correction is logged with actor, role, centre, timestamp,
+before and after values, and reason. Audit records are append-only and cannot be edited
+by any application role.
+
+
+15. Child Data Privacy and Security Implications
+The Personal Data Protection Act, 2026 applies directly to BKL's student data: every
+Kumon student under 18 is a "child" under the Act, so guardian consent, purpose
+limitation, retention limits and security measures are legal duties, not options.
+
+Legal status (verified on the official portal). The Personal Data Protection Ordinance,
+2025 (No. 61 of 2025) was gazetted on 6 November 2025 and has been repealed and
+replaced by the Personal Data Protection Act, 2026 (Act No. 63 of 2026) (bdlaws;
+Ordinance page noting repeal). Press and commentary date the Act to April 2026 (Daily
+Star; Securiti). On our machine-assisted reading, s.1(3) treats the Act as in force from 6
+November 2025 except the Chief Data Officer section (s.23) and penalty sections (ss.31–
+35), which start on a later gazetted date after 18 months. A National Data Management
+Act, 2026 (Act 80 of 2026) also exists (bdlaws); its effect on BKL was not analysed here.
+
+Legal requirements vs best practice
+
+
+  Topic                        Legal requirement (PDPA 2026, per                                 Best practice / recommendation
+                               official text)
+
+  Who is a child               Under 18, or an age the government                                Treat every student record as a
+                               prescribes (s.2(19))                                              child's record
+
+
+
+
+                                                                                                                              Page 22 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Topic                        Legal requirement (PDPA 2026, per                                 Best practice / recommendation
+                               official text)
+
+  Consent                      Voluntary, specific, clear,                                       BKL's enrolment form should name
+                               withdrawable; data subject told                                   attendance tracking, the system,
+                               purpose, retention period, transfers                              retention and the contact for
+                               and withdrawal process (s.5(2));                                  withdrawal
+                               fiduciary must prove consent
+                               (s.5(4))
+
+  Children                     Consent from parent, legal guardian                               Record consent reference per
+                               or authorised person by procedure                                 student; re-confirm at 18 if a
+                               set in regulation; processing must                                student is still enrolled
+                               protect the child's interests; valid
+                               until 18 (s.9)
+
+  Sensitive data               Genetic, biometric,                                               Collect none of these in phase one
+                               ethnic/community, beliefs, health,                                (Section 6)
+                               sexual orientation, criminal, real-
+                               time precise location, etc. (s.2(21));
+                               specific consent needed (s.7)
+
+  Purpose                      No disclosure for purposes other                                  No reuse of attendance data for
+  limitation                   than those collected for (s.16)                                   marketing; no sharing across
+                                                                                                 franchises without stated basis
+
+  Security                     Appropriate technical and                                         Encryption in transit and at rest,
+                               organisational measures;                                          role-based access, MFA for head
+                               pseudonymisation, encryption,                                     office, backups tested
+                               resilience, restoration, testing (s.17)
+
+  Retention                    Not beyond the period set for the                                 BKL to set a period, e.g., active
+                               purpose (s.18)                                                    period + N years for attendance;
+                                                                                                 anonymise after
+
+  Records                      Processing register kept at least 5                               Import batches, exports and audit
+                               years (s.19)                                                      log form part of this record
+
+  Breach                       Notify the Authority where                                        Incident runbook with Nimikh;
+                               significant harm is likely, in the                                contact list; log of who accessed
+                               manner and time set by regulation                                 what
+                               (s.20)
+
+  Rights                       Written requests (s.10); access and                               Admin tools to export one
+                               portability (s.11); correction (s.12);                            student's data and to correct or
+                               withdrawal and erasure (s.13)                                     erase it, with legal-hold exceptions
+
+
+
+
+                                                                                                                               Page 23 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Topic                        Legal requirement (PDPA 2026, per                                 Best practice / recommendation
+                               official text)
+
+  Cross-border                 Transfer allowed on stated grounds                                Hosting choice (other track) must
+                               and only to places with adequate                                  document where data sits; prefer
+                               storage, per regulation (s.29)                                    in-country or documented basis
+
+  Penalties                    Fines up to BDT 25 lakh for rights or                             —
+                               security failures; up to 50 lakh for
+                               significant fiduciaries (ss.32–33)
+
+
+Best-practice references (not Bangladesh law). The UK ICO Children's Code asks
+services to collect and retain only the minimum personal data needed for the elements a
+child actively uses (gov.uk summary) and not to repurpose it (ICO). These principles fit an
+attendance system well.
+
+Specific controls for this product
+
+       Identifier protection: credential values hold no personal data; the internal ID never
+       appears on paper; scan-point screens show a short name only.
+       Access limitation: centre users see only their centre's students; HO sees all; no
+       shared logins at centres (individual accounts make the audit trail meaningful).
+       Secure imports: uploads over HTTPS, HO-only, file deleted after processing, batch
+       logged.
+       Exports: role-limited, field-limited, watermarked with user and time, logged; no full-
+       network export from a centre account.
+       Guardian data: only if notifications are approved; mobile number only, no guardian ID
+       numbers.
+       Deletion: erasure removes or anonymises personal fields but keeps aggregate
+       attendance counts if BKL needs them, subject to legal advice.
+
+This section is research, not legal advice; BKL's counsel should confirm the readings
+above.
+
+
+16. Future IMS Integration Readiness
+Phase one needs no IMS access, but it should store data the way a future sync will need it:
+stable internal IDs, a separate external-ID mapping, change timestamps and history, and
+agreed field ownership.
+
+Design rules now (cheap to do in phase one, costly to retrofit)
+
+
+
+
+                                                                                                                             Page 24 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Concern                                      Phase-one design
+
+  Internal primary IDs                         Random, immutable, never derived from names or
+                                               BKL numbers. OneRoster requires every object to
+                                               carry a source identifier and uses it across files
+                                               (1EdTech).
+
+  External BKL/IMS IDs                         Separate table: system name, external value,
+                                               status, verified flag, first and last seen. Allows
+                                               several IDs per student and IMS renumbering
+                                               without touching attendance.
+
+  Field mapping                                Keep student, assignment, enrolment and
+                                               credential as separate resources so each maps to
+                                               its IMS counterpart independently.
+
+  Student matching                             Match on external ID first; fall back to a scored
+                                               match (name, centre, enrolment date) that goes to
+                                               a review queue — never auto-merge on name.
+
+  Duplicate reconciliation                     Same merge workflow as Section 12; external IDs
+                                               move to the survivor.
+
+  Field ownership                              Phase one: the attendance system owns
+                                               everything. Future target: IMS owns identity and
+                                               enrolment; attendance system owns credentials
+                                               and attendance. Store a "source of truth" marker
+                                               per field group so ownership can switch without
+                                               schema change.
+
+  Update conflicts                             Every record has a version number and last-
+                                               modified timestamp; a sync update that is older
+                                               than a local change goes to a conflict queue.
+
+  Deactivated students                         Soft status, never hard delete, so a later IMS
+                                               message about the student still finds the record.
+                                               OneRoster uses a similar "active / tobedeleted"
+                                               record status (1EdTech).
+
+  Centre mapping                               Centre master with internal ID plus BKL/IMS centre
+                                               code as an external ID.
+
+  Versioning                                   Versioned API (e.g., /v1/) from the start; change
+                                               events emitted for every student and attendance
+                                               change.
+
+
+
+
+                                                                                                    Page 25 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Concern                                      Phase-one design
+
+  Audit history                                Sync actions write audit rows with source "IMS
+                                               sync" so manual and automatic changes are
+                                               distinguishable.
+
+
+Near-term value without integration. The brief says instructors re-enter last month's
+attendance in IMS through the AB Report. A monthly per-student attendance summary
+export, keyed by BKL student number where available and laid out to match the AB
+Report, could cut that re-typing immediately. Its exact layout needs a blank AB Report
+sample from BKL.
+
+Likely integration sequence (later phases)
+
+   1. One-way export: attendance summaries to IMS (file, then API).
+   2. One-way import: student roster from IMS to attendance system, replacing manual
+       creation.
+   3. Two-way: credentials and attendance from the attendance system; identity and
+       enrolment from IMS.
+
+
+17. Conceptual Data Entity and Relationship Analysis
+Fourteen conceptual entities are needed; student identity, centre assignment and
+programme enrolment should be separate, and "worksheet code" should be generalised
+to a scan credential. This is a conceptual model, not a schema.
+
+
+
+
+                                                                                                 Page 26 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+conceptual entity map · student at the centre
+
+Everything that changes over a student's Kumon years hangs off the Student as its own
+dated record; each attendance visit also stores the centre and credential it used, so later
+changes never rewrite history.
+
+
+ Entity             Purpose           Required             Relationships         Owner           Lifecycle                           Privacy
+                                      information                                (default)                                           notes
+
+ Student            Stable            Internal ID,         Has                   Centre          Created → Active/Inactive →         Core
+                    identity          display name,        assignments,          creates;        Withdrawn →                         personal
+                                      second-script        enrolments,           HO              archived/anonymised                 data of a
+                                      name (opt.),         credentials,          governs                                             child;
+                                      status,              visits, external                                                          minimal
+                                      consent              IDs                                                                       fields
+                                      reference,
+                                      created
+                                      by/at/source
+
+ External           Map to            System, value,       Many per              HO              Added on import or sync; retired,   Treat as
+ identifier         BKL/IMS           verified,            student                               not deleted                         personal
+                    numbers           first/last seen                                                                                data
+
+
+
+
+                                                                                                                                         Page 27 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+ Entity             Purpose           Required             Relationships         Owner           Lifecycle                          Privacy
+                                      information                                (default)                                          notes
+
+ Scan               The               Value                Belongs to one        Centre          Issued → Active →                  No personal
+ credential         scanned           (unique),            student for life      issues; HO      Revoked/Lost/Replaced/Expired      data in the
+                    value and its     type, status,                              can revoke                                         value
+                    validity          valid from/to,
+                                      programme
+                                      scope (opt.),
+                                      issued by,
+                                      replaces
+
+ Centre             Franchise         Internal ID,         Has                   HO              Opened → Active → Closed           Business
+                    location          BKL code,            assignments,                                                             data
+                                      name, status,        enrolments,
+                                      time zone            users, visits
+
+ Centre             Home              Student,             Many per              HO for          Effective-dated                    Reveals
+ assignment         centre over       centre, start,       student               transfers;                                         movement
+                    time              end, reason                                centre for                                         history
+                                                                                 initial
+
+ Programme          Math /            Code, name,          Has                   HO              Rarely changes                     None
+                    English           status               enrolments
+                    master list
+
+ Programme          Student in a      Student,             Many per              Centre          Start → End                        Personal
+ enrolment          programme         programme,           student; 0–2                                                             data
+                    at a centre       centre, start,       active
+                                      end, end
+                                      reason
+
+ Status             Record of         Old, new,            Many per              System          Append-only                        Reasons
+ history            status            effective            student                                                                  from pick-
+                    changes           date, reason,                                                                                 list only
+                                      actor
+
+ Attendance         One check-        Student,             Belongs to            System;         Open → Closed; corrections         Movement
+ visit              in/check-         centre,              student,              corrected       appended                           data of a
+                    out               credential, in       centre,               by centre                                          child;
+                                      time, out time,      credential                                                               restricted
+                                      duration,                                                                                     access
+                                      source, flags
+
+ Attendance         Change to a       Visit, field,        Many per visit        Centre /        Append-only                        —
+ correction         visit,            old, new,                                  HO
+                    keeping           reason, actor
+                    original
+
+ Scan event         Every scan,       Value                Optional link         System          Kept for a short, defined period   Rejected
+ (raw log)          accepted or       scanned,             to credential                                                            scans may
+                    rejected          device, time,                                                                                 hold
+                                      result, reason                                                                                mistyped
+                                                                                                                                    values; short
+                                                                                                                                    retention
+
+ User               Staff             Name, role,          Acts on all           HO              Invited → Active → Disabled        Staff
+                    account           centre scope,        entities                                                                 personal
+                                      status, MFA                                                                                   data
+
+ Data import        Traceability      File name,           Creates               HO              Uploaded → Validated →             File deleted
+ batch              of bulk           uploader,            students,                             Committed / Reverted               after
+                    loads             counts, result,      credentials                                                              processing
+                                      row errors
+
+
+
+
+                                                                                                                                        Page 28 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+ Entity             Purpose           Required             Relationships         Owner           Lifecycle                          Privacy
+                                      information                                (default)                                          notes
+
+ Data               Who               Entity, ID,          Any entity            System          Append-only, retained per policy   Access
+ change             changed           action,                                                                                       limited to
+ audit record       what              before, after,                                                                                HO
+                                      actor, time,
+                                      reason
+
+
+
+Why identity, centre enrolment and programme enrolment are separate: each changes
+independently (a student may add English without changing centre, or change centre
+without changing programmes); each needs its own dates for accurate history; and each
+maps to a different object in standard rostering models such as OneRoster (1EdTech).
+
+Deliberately absent: guardian, fee, level, worksheet set, test result and photo entities.
+Guardian can be added later as an optional contact entity if notifications are approved.
+
+
+
+18. Center-Managed, Head-Office-Managed and Hybrid Model
+Comparison
+The Hybrid model fits BKL's franchise structure best on the evidence available, but the
+choice depends on four facts only BKL can confirm: who legally controls student data,
+whether head office already maintains a central roster in IMS, how many staff each centre
+has, and how fast new admissions must be able to scan.
+
+
+  Dimension                       A. Centre-managed                              B. Head-office-                     C. Hybrid
+                                                                                 managed
+
+  Workflow                        Centre creates, edits,                         HO creates all                      Centres create and
+                                  deactivates its own                            students (often from                maintain their
+                                  students                                       IMS) and pushes to                  students; HO
+                                                                                 centres; centres only               controls masters,
+                                                                                 scan and correct                    transfers, merges,
+                                                                                 attendance                          deletions, exports,
+                                                                                                                     imports
+
+  Responsibilities                Franchisee owns data                           HO owns data quality                Shared, with clear
+                                  quality                                                                            matrix (Section 14)
+
+  Benefits                        Fast onboarding of new                         One consistent                      Fast at centre level
+                                  students; matches                              register; easiest to                plus central
+                                  "owner is the face of the                      match to IMS                        oversight and
+                                  centre" (franchise page)                                                           network-wide
+                                                                                                                     consistency
+
+
+
+
+                                                                                                                                        Page 29 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Dimension                       A. Centre-managed                              B. Head-office-           C. Hybrid
+                                                                                 managed
+
+  Limitations                     Inconsistent data across                       HO bottleneck; new        More roles and
+                                  30+ centres; no network                        student cannot scan       rules to configure
+                                  view of duplicates                             until HO acts             and train
+
+  Data-quality                    High: spelling variants,                       Low inside the            Medium; reduced
+  risks                           duplicates across                              register; risk of stale   by duplicate
+                                  centres, missing IDs                           data if HO lags           warnings and HO
+                                                                                                           review reports
+
+  Security risks                  More people with                               Concentrated access       Exports and
+                                  create/edit/export rights                      at HO; fewer centre       deletions
+                                                                                 exports                   centralised; centre
+                                                                                                           access scoped
+
+  Scalability                     Scales with centres but                        Scales poorly with        Scales; HO load
+                                  quality degrades                               growth in centres         limited to
+                                                                                 and admissions            exceptions
+
+  Staff workload                  On centres                                     On HO                     Mostly centres,
+                                                                                                           exceptions at HO
+
+  Support needs                   Training at every centre;                      Few trained HO users      Training at centres
+                                  many support calls                                                       plus HO admin
+                                                                                                           training
+
+  Dependencies                    None                                           HO capacity; ideally      Clear authority split
+                                                                                 an IMS export routine     agreed by BKL and
+                                                                                                           franchisees
+
+  Suitable when                   Franchisees are                                HO already holds the      Franchisees enrol
+                                  independent controllers                        authoritative roster      locally but BKL
+                                  of their data and HO only                      in IMS and can export     needs network
+                                  needs reports                                  it often                  control and
+                                                                                                           auditability
+
+
+Recommended default: Model C, with an optional "HO approval required" switch
+(enabling the Pending status) so BKL can move towards Model B without redesign.
+Confirm with BKL before selection:
+
+   1. Is BKL, the franchisee, or both the data fiduciary for student records?
+   2. Who enrols a new student in IMS today, and how quickly?
+   3. Can head office produce a regular roster export from IMS?
+   4. How many staff work at a typical centre, and do assistants handle admissions?
+
+
+
+
+                                                                                                                         Page 30 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+19. Workflow Tables
+Each workflow below uses the Hybrid model defaults and the role names from Section 14;
+permissions change if BKL selects another model.
+
+
+W1. Creating one student
+
+  Item                                 Detail
+
+  Actor                                Centre Manager (or HO Admin)
+
+  Preconditions                        User logged in with create right for the centre;
+                                       guardian consent obtained on BKL's enrolment
+                                       form
+
+  Steps                                1) Open Add student. 2) Enter name (Bangla and/or
+                                       English). 3) Select programme(s) and start date(s).
+                                       4) Optionally enter BKL/IMS number. 5) Review
+                                       duplicate warnings and confirm. 6) Tick consent
+                                       reference. 7) Save. 8) Optionally bind a credential
+                                       now (W4).
+
+  Validation                           Name present; programme and date valid; BKL
+                                       number unique if given; duplicate soft-check
+                                       shown
+
+  Permission                           Create student in own centre
+
+  Data changes                         New Student, Centre assignment, Programme
+                                       enrolment(s); status Active (or Pending if HO
+                                       approval is on)
+
+  Audit                                Creator, centre, time, source = manual, consent
+                                       reference, duplicate warnings shown and
+                                       overridden
+
+  Failure cases                        Likely duplicate (user stops, or overrides with
+                                       reason); BKL number already used (blocked); no
+                                       consent (blocked or saved as incomplete per BKL
+                                       rule)
+
+  Expected outcome                     Student exists, cannot scan until a credential is
+                                       bound
+
+
+
+
+                                                                                                 Page 31 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+W2. Importing many students
+
+  Item                                 Detail
+
+  Actor                                HO Admin (Nimikh Support during migration)
+
+  Preconditions                        Centre and programme masters loaded; file in BKL
+                                       template (.xlsx or CSV UTF-8)
+
+  Steps                                1) Upload file and choose target centre(s). 2)
+                                       System validates and runs dry run. 3) Review
+                                       counts: new, matched, conflicts, invalid. 4) Resolve
+                                       or exclude conflicts. 5) Commit batch. 6) Download
+                                       row-level error file. 7) Fix and re-upload failed rows.
+
+  Validation                           Required columns, encoding (reject replacement
+                                       characters), dates, master codes, uniqueness of
+                                       BKL IDs and codes within the file and against the
+                                       database, soft duplicate check
+
+  Permission                           Import (HO only)
+
+  Data changes                         Students, assignments, enrolments, external IDs,
+                                       optional credentials; all tagged with batch ID
+
+  Audit                                Batch record: uploader, file name, counts, commit
+                                       time, reversal (if any); file deleted after processing
+
+  Failure cases                        Wrong template, garbled Bangla, duplicate rows,
+                                       codes in use, unknown centre; partial commit not
+                                       allowed unless user chooses "commit valid rows
+                                       only"
+
+  Expected outcome                     Valid rows created as one traceable batch; errors
+                                       returned for correction
+
+
+
+W3. Editing student details
+
+  Item                                 Detail
+
+  Actor                                Centre Manager or HO Admin
+
+  Preconditions                        Student belongs to the user's centre (or user is
+                                       HO)
+
+
+
+
+                                                                                                 Page 32 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Item                                 Detail
+
+  Steps                                1) Open student. 2) Choose Edit details. 3) Change
+                                       name or optional fields. 4) Enter reason (e.g.,
+                                       spelling correction, legal name change). 5) Save.
+
+  Validation                           Same field rules as creation; duplicate check re-run
+                                       on name change
+
+  Permission                           Edit student (own centre)
+
+  Data changes                         Updated fields; prior name kept in name history
+
+  Audit                                Before/after values, reason, actor, time
+
+  Failure cases                        Attempt to change centre, status or programme
+                                       here (redirected to the proper action)
+
+  Expected outcome                     Corrected record; past attendance still shown
+                                       under the same student
+
+
+
+W4. Assigning a worksheet identifier (scan credential)
+
+  Item                                 Detail
+
+  Actor                                Centre Assistant, Centre Manager or HO Admin
+
+  Preconditions                        Student Active; code format agreed with BKL
+                                       (Track 5)
+
+  Steps                                1) Open student. 2) Choose Bind code. 3) Scan the
+                                       code (or type with check-digit validation). 4)
+                                       Select type and programme scope if relevant. 5)
+                                       Save. 6) Test scan at kiosk.
+
+  Validation                           Value well-formed; never used before by any
+                                       student; student has no conflicting active
+                                       credential of the same type/scope (unless
+                                       multiples allowed)
+
+  Permission                           Issue credential
+
+  Data changes                         New Scan credential, status Active, valid from
+                                       today
+
+  Audit                                Issuer, value (or hash), time, student, type
+
+
+
+
+                                                                                                 Page 33 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Item                                 Detail
+
+  Failure cases                        Code belongs to another student (blocked, show
+                                       owner only to HO); code previously revoked
+                                       (blocked); unreadable code
+
+  Expected outcome                     Student can scan in and out
+
+
+
+W5. Replacing an identifier
+
+  Item                                 Detail
+
+  Actor                                Centre Manager (HO Admin anywhere)
+
+  Preconditions                        Student has an active credential that is lost,
+                                       damaged or wrong
+
+  Steps                                1) Open student. 2) Choose Replace code. 3) Pick
+                                       reason (lost, damaged, printing error, programme
+                                       change). 4) Scan new code. 5) Confirm.
+
+  Validation                           New value unused; old credential exists and is
+                                       active
+
+  Permission                           Replace credential
+
+  Data changes                         Old credential → Replaced/Lost with end time; new
+                                       credential Active with link to the old one
+
+  Audit                                Both values, reason, actor, time
+
+  Failure cases                        Old code scanned later (rejected, logged with
+                                       reason "replaced"); new code already in use
+                                       (blocked)
+
+  Expected outcome                     Only the new code works; history of visits under
+                                       the old code unchanged
+
+
+
+W6. Enrolling a student in Math
+
+  Item                                 Detail
+
+  Actor                                Centre Manager or HO Admin
+
+  Preconditions                        Student exists; Math offered at the centre
+
+
+
+
+                                                                                                 Page 34 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Item                                 Detail
+
+  Steps                                1) Open student. 2) Add programme → Math. 3)
+                                       Enter start date and centre (defaults to home
+                                       centre). 4) Save. 5) If codes are programme-
+                                       scoped, bind a Math credential (W4).
+
+  Validation                           No other active Math enrolment; centre offers
+                                       Math; start date within allowed range
+
+  Permission                           Manage enrolment (own centre)
+
+  Data changes                         New Programme enrolment (Math)
+
+  Audit                                Programme, centre, start date, actor, time
+
+  Failure cases                        Existing active Math enrolment (blocked); date
+                                       before student creation (warning)
+
+  Expected outcome                     Student eligible to scan
+
+
+
+W7. Enrolling a student in English
+
+  Item                                 Detail
+
+  Actor                                Centre Manager or HO Admin
+
+  Preconditions                        Student exists; English offered at the centre
+
+  Steps                                As W6, selecting English
+
+  Validation                           No other active English enrolment; centre offers
+                                       English
+
+  Permission                           Manage enrolment (own centre)
+
+  Data changes                         New Programme enrolment (English)
+
+  Audit                                As W6
+
+  Failure cases                        As W6
+
+  Expected outcome                     Student eligible to scan
+
+
+
+
+                                                                                                 Page 35 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+W8. Enrolling in both programmes
+
+  Item                                 Detail
+
+  Actor                                Centre Manager or HO Admin
+
+  Preconditions                        As W6
+
+  Steps                                1) Select both Math and English. 2) Enter a start
+                                       date for each (they may differ). 3) Save. 4) Bind one
+                                       student code, or one per programme if BKL uses
+                                       enrolment codes.
+
+  Validation                           Each programme checked as in W6/W7
+
+  Permission                           Manage enrolment (own centre)
+
+  Data changes                         Two Programme enrolment records
+
+  Audit                                One entry per enrolment
+
+  Failure cases                        One programme fails validation (the other may still
+                                       be saved, with a clear message)
+
+  Expected outcome                     One student, two active enrolments; one visit per
+                                       check-in by default (Section 8)
+
+
+
+W9. Changing a student's centre
+
+  Item                                 Detail
+
+  Actor                                Requested by sending or receiving Centre
+                                       Manager; executed by HO Admin
+
+  Preconditions                        Student Active or Inactive; target centre active
+
+  Steps                                1) Request transfer with target centre, effective
+                                       date, reason. 2) HO reviews. 3) HO executes. 4)
+                                       System ends old assignment and enrolments,
+                                       starts new ones. 5) Receiving centre re-binds
+                                       codes if codes are centre-specific.
+
+  Validation                           Effective date not before the last recorded visit; no
+                                       open visit at the old centre
+
+  Permission                           Request (centre); execute transfer (HO)
+
+
+
+
+                                                                                                 Page 36 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Item                                 Detail
+
+  Data changes                         Old assignment and enrolments end-dated; new
+                                       ones created; credentials kept or reissued
+
+  Audit                                Request, approval, execution, both centres, date,
+                                       reason
+
+  Failure cases                        Open visit (must be closed first); target centre
+                                       does not offer the programme
+
+  Expected outcome                     Student scans at the new centre; past visits stay
+                                       under the old centre
+
+
+
+W10. Temporarily deactivating a student
+
+  Item                                 Detail
+
+  Actor                                Centre Manager or HO Admin
+
+  Preconditions                        Student Active
+
+  Steps                                1) Mark inactive. 2) Choose reason (break, travel,
+                                       exams, other). 3) Set start date and optional
+                                       expected return. 4) Save.
+
+  Validation                           No open visit; reason from list
+
+  Permission                           Change status (own centre)
+
+  Data changes                         Status → Inactive; status-history row; credentials
+                                       remain but scans are refused
+
+  Audit                                Reason, dates, actor
+
+  Failure cases                        Open visit (close first)
+
+  Expected outcome                     Scans rejected with a staff prompt; history intact
+
+
+
+W11. Reactivating a student
+
+  Item                                 Detail
+
+  Actor                                Centre Manager or HO Admin (Centre Assistant at
+                                       the kiosk prompt if permitted)
+
+
+
+
+                                                                                                 Page 37 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Item                                 Detail
+
+  Preconditions                        Student Inactive (or Withdrawn, for a returning
+                                       student)
+
+  Steps                                1) Reactivate. 2) Confirm programmes and start
+                                       dates (new enrolment rows for returning
+                                       students). 3) Confirm or reissue credential. 4)
+                                       Save.
+
+  Validation                           Enrolment active after reactivation; credential
+                                       active
+
+  Permission                           Change status (own centre); HO for Withdrawn →
+                                       Active (recommended)
+
+  Data changes                         Status → Active; history row; new enrolments if
+                                       needed
+
+  Audit                                Actor, time, previous status, reason
+
+  Failure cases                        Record was merged (reactivate the survivor
+                                       instead)
+
+  Expected outcome                     Same student ID, old history reconnected,
+                                       scanning works
+
+
+
+W12. Withdrawing a student
+
+  Item                                 Detail
+
+  Actor                                Centre Manager requests; HO Admin confirms
+
+  Preconditions                        Student Active or Inactive
+
+  Steps                                1) Withdraw with last attendance date and reason.
+                                       2) HO confirms. 3) System ends enrolments,
+                                       revokes credentials, closes any open visit with a
+                                       flag.
+
+  Validation                           Last date not before last recorded visit
+
+  Permission                           Request (centre); confirm (HO)
+
+  Data changes                         Status → Withdrawn; enrolments end-dated;
+                                       credentials Revoked
+
+  Audit                                Request, confirmation, reason, dates
+
+
+
+
+                                                                                                 Page 38 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Item                                 Detail
+
+  Failure cases                        Withdrawal entered in error (HO reverses within a
+                                       window)
+
+  Expected outcome                     Student cannot scan; all attendance remains
+                                       readable; retention clock starts
+
+
+
+W13. Resolving duplicate profiles
+
+  Item                                 Detail
+
+  Actor                                HO Admin (centres report suspected duplicates)
+
+  Preconditions                        Two or more records believed to be one child
+
+  Steps                                1) Open duplicate review. 2) Compare records side
+                                       by side (names, centre, enrolments, codes, visits).
+                                       3) Choose survivor. 4) Choose field values to keep.
+                                       5) Merge.
+
+  Validation                           Overlapping visits flagged; conflicting active
+                                       enrolments resolved before merge
+
+  Permission                           Merge (HO only)
+
+  Data changes                         Visits, credentials, enrolments and external IDs
+                                       moved to survivor; other record → Merged, read-
+                                       only, linked
+
+  Audit                                Both IDs, values chosen, actor, time; merge
+                                       reversible within a set window
+
+  Failure cases                        Records are actually two children (cancel; mark
+                                       "not duplicate" to stop future warnings)
+
+  Expected outcome                     One record with full history; scans by any moved
+                                       credential work
+
+
+
+W14. Handling an unknown worksheet code
+
+  Item                                 Detail
+
+  Actor                                System at the scan point; Centre Assistant follows
+                                       up
+
+
+
+
+                                                                                                 Page 39 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Item                                 Detail
+
+  Preconditions                        A scanned value matches no credential
+
+  Steps                                1) Kiosk shows a neutral message ("Code not
+                                       recognised — please see your teacher"). 2) Scan
+                                       event logged with result "unknown". 3) Staff
+                                       dashboard shows the rejected scan. 4) Staff either
+                                       bind the code to the right student (W4) and then
+                                       record the visit as a manual entry, or ignore if
+                                       misread.
+
+  Validation                           No attendance is created from an unknown code
+                                       (BKL requirement)
+
+  Permission                           View rejected scans; create manual visit (own
+                                       centre)
+
+  Data changes                         Scan event only; later, a credential and a manual
+                                       visit flagged "entered after unknown scan"
+
+  Audit                                Raw scan event, staff action, link between them
+
+  Failure cases                        Repeated unknown scans from one device
+                                       (possible scanner or code-format fault: alert)
+
+  Expected outcome                     No false attendance; child is not stuck; staff fix the
+                                       record
+
+
+
+W15. Handling attendance for a deactivated student
+
+  Item                                 Detail
+
+  Actor                                System at scan point; Centre Manager decides
+
+  Preconditions                        Inactive or Withdrawn student scans a still-held
+                                       code
+
+  Steps                                1) Kiosk shows "Please see your teacher" (no status
+                                       detail shown to the child). 2) Scan logged as
+                                       "rejected – inactive" or "rejected – revoked". 3)
+                                       Staff prompt offers Reactivate (if permitted) or
+                                       Dismiss. 4) If reactivated, staff record the visit
+                                       manually with the scan time.
+
+  Validation                           No automatic attendance for non-active students
+
+  Permission                           Reactivate (W11); manual visit (own centre)
+
+
+
+                                                                                                 Page 40 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Item                                 Detail
+
+  Data changes                         Scan event; optionally status change and manual
+                                       visit
+
+  Audit                                Rejected scan, decision, actor
+
+  Failure cases                        Withdrawn student returns without re-enrolment
+                                       (HO path via W11)
+
+  Expected outcome                     Status rules respected; genuine returns handled
+                                       without a duplicate record
+
+
+
+
+20. Operational Risks and Mitigation
+The highest risks are a worksheet code that cannot identify a student, a poor first data
+load, and unclear authority between head office and franchisees.
+
+
+  Risk                                           Likelihood                          Impact                Mitigation
+
+  Worksheet code                                 Unknown until                       Critical: core flow   Get samples (Section
+  identifies the sheet, not                      samples seen                        fails                 21); design credential
+  the student                                                                                              layer to accept a
+                                                                                                           student label, card or
+                                                                                                           sticker if needed
+
+  Two children share or                          Medium (young                       Wrong                 Show short name on
+  swap worksheets/codes                          children)                           attendance            check-in screen; staff
+                                                                                                           review of odd
+                                                                                                           durations; credential
+                                                                                                           replacement
+                                                                                                           workflow
+
+  Initial data import has                        High                                Duplicate             Dry run, review
+  duplicates and spelling                                                            records, split        queue, merge tool,
+  variants                                                                           histories             pilot centre first
+
+  Bangla text corrupted in                       Medium                              Unreadable            Accept .xlsx; detect
+  CSV files                                                                          names                 encoding; reject
+                                                                                                           replacement
+                                                                                                           characters
+
+
+
+
+                                                                                                                           Page 41 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  Risk                                           Likelihood                          Impact                Mitigation
+
+  Centre staff with limited                      Medium;                             Errors,               Action-based
+  computer experience                            computer use                        workarounds,          screens, Bangla UI,
+                                                 nationally is about                 shared logins         short training, quick-
+                                                 11% of people                                             reference cards,
+                                                 (BBS via TBS)                                             support line
+
+  Shared logins at centres                       Medium                              Audit trail           Individual accounts,
+                                                                                     meaningless           quick PIN switch at
+                                                                                                           the dashboard
+
+  HO bottleneck on                               Medium                              Delays, stale         Service-level target;
+  transfers and                                                                      statuses              allow centre-
+  withdrawals                                                                                              executed actions if
+                                                                                                           BKL agrees
+
+  Franchisee exports and                         Low–medium                          Legal exposure        Export limits,
+  reuses data                                                                        for BKL (s.16)        watermarking,
+                                                                                                           logging, franchise-
+                                                                                                           agreement clause
+
+  Retention not defined                          High (no rule                       Over-retention        BKL sets periods
+                                                 found)                              against s.18          before go-live;
+                                                                                                           system enforces
+
+  Student not removed                            Medium                              Codes still active;   Monthly "no visit in N
+  when they leave                                                                    inflated counts       days" report
+                                                                                                           prompting status
+                                                                                                           review
+
+  Merge errors                                   Low                                 Two children's        HO-only, side-by-side
+                                                                                     histories mixed       review, reversible
+                                                                                                           window
+
+  IMS later uses different                       Medium                              Hard matching         External-ID table and
+  IDs                                                                                                      matching queue from
+                                                                                                           day one
+
+  Legal reading changes                          Medium                              Rework                Keep consent,
+  as regulations are issued                                                                                retention and breach
+                                                                                                           handling
+                                                                                                           configurable; review
+                                                                                                           once regulations
+                                                                                                           under the Act appear
+
+
+
+
+                                                                                                                           Page 42 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+21. Required Information and Sample Data from BKL
+Nimikh should request these items before the PRD is frozen; the first four block design
+decisions. Samples should be anonymised or dummy data, shared through a secure
+channel, given that they concern children.
+
+
+  #           Item to request                                      Why                            Blocks
+
+  1           Photos or scans of real Math                         Determines what the code       Credential design,
+              and English worksheets at                            identifies (Section 7)         scanner choice
+              several levels, showing any
+              printed code, plus any labels,
+              folders or cards students
+              carry
+
+  2           Anonymised IMS student                               Import template, matching,     Import design, IMS
+              export (or the screen fields),                       external-ID design             readiness
+              with column names and 10–
+              20 dummy rows
+
+  3           A blank AB Report and a                              Whether attendance is per      Section 8 decision;
+              filled example with dummy                            visit or per subject; export   export feature
+              data                                                 layout
+
+  4           Statement of data ownership                          Ownership model and            Model selection
+              between BKL and                                      permissions                    (Section 18)
+              franchisees; relevant
+              franchise-agreement
+              clauses
+
+  5           Current enrolment form and                           Consent basis under PDPA       Consent field,
+              consent wording                                      2026 s.5 and s.9               privacy notice
+
+  6           A photo of a centre                                  Current fields and habits      Data-entry design
+              attendance record book
+              page (dummy data)
+
+  7           Active student count per                             Scale, centre master           Onboarding plan
+              centre, centre list with
+              codes, opening dates
+
+  8           Staff roles per centre and at                        Role matrix                    Permissions
+              head office; typical staff
+              count
+
+
+
+
+                                                                                                                   Page 43 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  #           Item to request                                      Why                                    Blocks
+
+  9           Rules on students attending                          Section 13                             Multi-centre rules
+              two centres, temporary
+              visits and transfers
+
+  10          Status reasons BKL uses                              Status pick-lists                      Status design
+              today (break, leave,
+              withdrawal)
+
+  11          Retention and deletion                               PDPA 2026 s.18                         Archival rules
+              policy for student and
+              attendance records
+
+  12          Whether BKL plans Kumon                              Kumon Connect lets                     Long-term credential
+              Connect or other digital                             instructors see digital                design
+              worksheets in Bangladesh                             worksheets in real time in
+                                                                   some countries (Kumon);
+                                                                   digital work would change
+                                                                   the code question
+
+  13          Languages used on screens                            UI and storage                         Localisation
+              and in names (Bangla,
+              English, both)
+
+  14          Any existing BKL student-ID                          External-ID design                     IMS readiness
+              format and whether it is
+              stable
+
+
+
+
+22. Verified Facts
+These are facts confirmed in a cited source; items from the BKL brief are marked as
+client-stated because the brief PDF itself was not reviewed.
+
+
+  #           Fact                                                                               Source
+
+  F1          BKL presents itself as an initiative of KIE in                                     BKL
+              partnership with BRAC, offering Math and English
+              programmes
+
+  F2          Enrolment begins by booking a free assessment                                      BKL
+
+  F3          BKL offers a saving of up to 10% for enrolling in                                  BKL
+              both Math and English
+
+
+
+
+                                                                                                                           Page 44 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  #           Fact                                                                               Source
+
+  F4          Kumon study is described as about 30 minutes per                                   BKL
+              day per subject
+
+  F5          Franchisees own and operate centres, must be                                       BKL franchise page
+              directly involved, and may hire assistants
+
+  F6          Head office provides training (10-day NIT), support,                               BKL franchise page
+              marketing and business planning
+
+  F7          The franchise page does not mention IMS or any                                     BKL franchise page
+              student-management system
+
+  F8          Reported scale, April 2026: 35 centres in Dhaka and                                Dhaka Tribune
+              Chattogram, nearly 10,000 students
+
+  F9          BRAC's page states more than 7,000 learners                                        BRAC
+              across 29 centres (undated; conflicts with F8)
+
+  F10         Kumon instructors set individualised worksheet                                     Kumon Parent's Guide
+              plans; students take a placement test
+
+  F11         The Personal Data Protection Act, 2026 is Act No.                                  bdlaws
+              63 of 2026 and repealed the 2025 Ordinance
+
+  F12         Under the Act a child is a person under 18 (s.2(19));                              bdlaws
+              guardian consent applies to children (s.9)
+
+  F13         The Act sets security (s.17), retention (s.18), five-                              bdlaws
+              year processing records (s.19), breach notice to
+              the Authority (s.20) and fines up to BDT 25 lakh /
+              50 lakh (ss.32–33)
+
+  F14         OneRoster requires every object to carry a                                         1EdTech
+              sourcedId and a status of active or tobedeleted
+
+  F15         Bangla names have many interchangeable                                             BRAC University
+              spellings
+
+  F16         Bangladeshi name prefixes (Md./Mohammed,                                           UK HMPO
+              Mst./Mussamat) vary and surnames can differ
+              between siblings
+
+  F17         About 11.3% of people use computers (BBS 2026                                      TBS
+              survey)
+
+  C1          Client-stated: attendance is kept in a record book                                 BKL brief (via prompt)
+              and entered monthly into IMS via the AB Report
+
+
+
+
+                                                                                                                          Page 45 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  #           Fact                                                                               Source
+
+  C2          Client-stated: phase one will not integrate with                                   BKL brief (via prompt)
+              IMS; unknown codes must not create attendance;
+              corrections must keep the original
+
+
+
+
+23. Industry Best Practices
+These practices come from education data standards, privacy guidance and data-
+management convention; none is a Bangladesh legal requirement unless Section 15 says
+so.
+
+   1. Opaque, stable system identifiers separate from human-facing numbers; every
+       object carries a persistent source ID (OneRoster).
+   2. Soft status, not hard delete, for records other systems may reference (OneRoster
+      "active / tobedeleted").
+   3. Separate person, organisation and enrolment objects, each with its own dates and
+      status (OneRoster users, orgs, enrollments).
+   4. Effective dating of assignments and enrolments so history can be reconstructed for
+       any date.
+   5. Append-only audit and correction records instead of overwriting values.
+   6. Data minimisation for children: collect and keep only what the service actually needs;
+       do not repurpose (ICO Children's Code; gov.uk).
+   7. Record linkage with human review: standardise and clean names before matching;
+       send uncertain pairs to a person rather than auto-merge (Cross-language name
+       mapping).
+   8. Script-aware matching for Bangla names (phonetic encodings designed for Bangla)
+       (BRAC University).
+   9. Import by dry run, batch ID and row-level error report, with ability to reverse a batch.
+ 10. UTF-8 throughout, and .xlsx in preference to CSV for non-Latin text (Atlassian KB).
+ 11. Role-based, scope-limited access with individual accounts and stronger
+     authentication for administrators.
+ 12. Never reuse identifiers or credential values.
+ 13. Data-quality reports (missing IDs, estimated dates, inactive-but-not-updated
+     students) reviewed monthly.
+
+
+
+
+                                                                                                                          Page 46 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+24. Informed Recommendations
+These are Nimikh's recommendations drawn from the evidence above; each is a default to
+confirm with BKL, not a decision already made.
+
+
+  #           Recommendation                                                                     Based on
+
+  R1          Model student, centre assignment, programme                                        F3, F5, F14; Sections 8, 17
+              enrolment, scan credential and attendance
+              visit as separate, effective-dated concepts
+
+  R2          Use the Hybrid ownership model with an                                             F5, F6; Section 18
+              optional HO-approval switch
+
+  R3          Keep mandatory data to the eight items in                                          F12, F13; PDPA s.2(21); Section 6
+              Section 5; no photos, biometrics or government
+              IDs in phase one
+
+  R4          Treat scanned values as opaque credentials;                                        F10; Section 7
+              allow many per student; never reuse values
+
+  R5          Default to visit-level attendance; add subject-                                    F4, C1; Section 8
+              level only if the AB Report requires it
+
+  R6          Statuses: Active, Inactive, Withdrawn, plus                                        Section 9
+              system Merged; Pending only with HO
+              approval; transfers as events
+
+  R7          First load by admin-assisted .xlsx import with                                     F8, F9; Section 11
+              dry run and batch IDs; pilot one or two centres
+              first
+
+  R8          Hard uniqueness on codes and external IDs;                                         F15, F16; Section 12
+              name matching only as warnings with HO-run
+              merges
+
+  R9          Reject scans at other centres unless a dated                                       F5; Section 13
+              visiting permission exists
+
+  R10         Store a consent reference per student and                                          F12, F13
+              agree retention periods before go-live
+
+  R11         Build an external-ID table, version numbers and                                    C1; Section 16
+              change events now; offer a monthly AB Report-
+              style export as the first "integration"
+
+  R12         Bangla-first, action-based UI with individual                                      F17; Section 10
+              staff accounts
+
+
+
+
+                                                                                                                               Page 47 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  #           Recommendation                                                                     Based on
+
+  R13         Show only a short name and a confirmation at                                       BKL child-user requirement;
+              the scan point                                                                     Section 6
+
+
+
+
+25. Assumptions
+The analysis rests on these working assumptions; each should be replaced by a BKL
+answer before the SRS.
+
+
+  #           Assumption                                                               If wrong
+
+  A1          Students are enrolled in IMS today, so a                                 Initial load needs centre spreadsheets or
+              roster export is possible                                                manual entry
+
+  A2          Most students attend one home centre                                     Multi-centre rules move from exception
+                                                                                       to core
+
+  A3          One check-in/check-out per visit is                                      Subject-level attendance needed
+              enough, regardless of subjects                                           (Section 8)
+
+  A4          Some form of student-specific code can                                   Core scan flow needs a different
+              be placed on or with each worksheet                                      credential (card, label, folder)
+
+  A5          BKL's enrolment form already obtains                                     Consent wording must be updated
+              guardian consent that can cover                                          before go-live
+              attendance tracking
+
+  A6          Head office has staff able to act as                                     Model C needs adjustment or Nimikh-
+              system administrators                                                    operated admin support
+
+  A7          Centre staff work mainly in Bangla, with                                 UI language plan changes
+              English for names and some terms
+
+  A8          No guardian notifications in phase one                                   Guardian contact entity and consent
+                                                                                       needed
+
+  A9          Nimikh will act as a data processor for                                  Contract and legal duties differ
+              BKL, not as a fiduciary
+
+  A10         Machine-assisted reading of the Act's                                    Legal review may change Section 15
+              Bangla text is accurate at section level                                 details
+
+  A11         Average centre size of roughly 240–290                                   Onboarding effort estimates change
+              students (derived from press counts)
+
+
+
+
+                                                                                                                               Page 48 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+26. Unknowns Requiring BKL Confirmation
+Twenty questions remain open; the first five decide the shape of the data model.
+
+
+  #           Question for BKL                                                               Affects                  Priority
+
+  U1          What exactly is printed on a worksheet, and                                    Credential design        Blocking
+              does it identify the student, the sheet or the
+              level?
+
+  U2          Who is the data fiduciary for student                                          Ownership model,         Blocking
+              records: BKL, each franchisee, or both?                                        contracts
+
+  U3          Is attendance needed per visit or per                                          Attendance model         Blocking
+              subject, and how is the AB Report laid out?
+
+  U4          What is the source for the first student load                                  Onboarding               Blocking
+              (IMS export, spreadsheets, paper)?
+
+  U5          Does BKL have a stable student number, and                                     External IDs, matching   High
+              in what format?
+
+  U6          Current active student count per centre                                        Sizing                   High
+              (press figures conflict: Not found in official
+              BKL sources)
+
+  U7          Who may create students: franchisee,                                           Permissions              High
+              assistants, head office?
+
+  U8          Can a student attend two centres at once, or                                   Multi-centre rules       High
+              visit another centre temporarily?
+
+  U9          Who approves transfers and withdrawals?                                        Workflow                 Medium
+
+  U10         Which inactivity reasons and statuses does                                     Status pick-lists        Medium
+              BKL recognise today?
+
+  U11         Is attendance ever blocked for reasons like                                    Eligibility rules        Medium
+              unpaid fees?
+
+  U12         Retention periods for student and                                              Archival, PDPA s.18      High
+              attendance data after withdrawal
+
+  U13         Does the enrolment form's consent cover                                        Consent reference        High
+              this system, and where are signed forms
+              kept?
+
+  U14         Are guardian notifications wanted in any                                       Guardian data            Medium
+              phase?
+
+
+
+
+                                                                                                                        Page 49 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+  #           Question for BKL                                                               Affects                Priority
+
+  U15         Can the receiving centre see a transferred                                     Access rules           Medium
+              student's past attendance?
+
+  U16         Will Kumon Connect or digital worksheets                                       Long-term credential   Medium
+              be introduced in Bangladesh?                                                   design
+
+  U17         Languages for UI and names                                                     Localisation           Medium
+
+  U18         Head-office capacity to administer the                                         Model choice           Medium
+              system
+
+  U19         Who handles data-subject requests and                                          Governance             Medium
+              breach reporting at BKL?
+
+  U20         Any BKL or KIE global policy on student data                                   Governance             Medium
+              that overrides local choices
+
+
+
+
+27. Decisions and Open Questions for the PRD/SDD
+The PRD can proceed on the decisions below; items marked pending need the BKL
+answers in Section 26 first.
+
+Recommended student lifecycle approach. Eight-stage lifecycle (Section 4): source →
+registration → placement → credential issue → active use → change events → exit →
+retention end. All changes are named actions that write history; no state change deletes
+attendance.
+
+Recommended ownership model (subject to confirmation). Hybrid (Model C) with a
+configurable HO-approval switch. Pending: U2, U7, U9.
+
+Minimum required student attributes. Internal ID; display name (Bangla and/or English);
+home-centre assignment; programme enrolment(s) with start date; status; active scan
+credential(s); provenance (creator, time, source); consent reference. Optional: BKL/IMS
+number, second-script name, short name.
+
+Identifier-management decisions.
+
+       Internal ID: random, immutable, never printed.
+       Scan credential: separate entity; unique value for all time; many per student; statuses
+       Active, Revoked, Lost, Replaced, Expired; issuance and replacement logged; no
+       personal data in the value.
+       External IDs: separate table keyed by system and value.
+       Pending: what the code identifies and its format (U1, Track 5).
+
+
+
+
+                                                                                                                      Page 50 of 51
+Track 8: Student Information and Enrollment Lifecycle Research — BKL Student Attendance System
+
+
+
+
+Initial data-import approach. Admin-assisted .xlsx import (CSV UTF-8 accepted) using a
+BKL template; dry run, batch ID, row-level errors, reversible batches; pilot one or two
+centres, then roll out centre by centre. Pending: U4, U5, U6.
+
+Important conceptual entities. Student, External identifier, Scan credential, Centre,
+Centre assignment, Programme, Programme enrolment, Status history, Attendance visit,
+Attendance correction, Scan event, User, Data import batch, Data change audit record.
+
+Future integration requirements. Versioned API; change events; version numbers and
+last-modified timestamps on every record; field-group ownership markers; matching
+queue; soft-delete only; monthly AB Report-style export as first deliverable.
+
+Unresolved business rules. Per-visit vs per-subject attendance (U3); multi-centre and
+visiting rules (U8, U15); who may withdraw and transfer (U9); fee-based blocking (U11);
+retention periods (U12); guardian notifications (U14).
+
+Data privacy decisions. No photos, biometrics, government IDs, health, religion, address
+or fee data in phase one. Short name only at the kiosk. Centre-scoped access, individual
+accounts, MFA for HO. HO-only imports and network exports; exports logged. Consent
+reference per student. Retention enforced once BKL sets periods. Breach runbook
+aligned with PDPA 2026 s.20. Legal review of Section 15 before contract.
+
+Items that should not yet enter the database design
+
+       Guardian / contact entity (until notifications are approved).
+       Subject-level attendance fields (until U3 is answered).
+       Visiting-centre permission entity (until U8 confirms the scenario exists).
+       Pending status and approval queue (until the ownership model is chosen).
+       Any worksheet-format-specific fields such as level, set or page (until U1).
+       Expected-days or timetable fields (no stated business rule).
+       Photo, fee, level, school or date-of-birth fields.
+       IMS sync tables beyond the external-ID mapping (phase two).
+
+Sources: all links are inline in the sections above; the evidence list is in Section 3.
+
+
+
+
+                                                                                                 Page 51 of 51
+

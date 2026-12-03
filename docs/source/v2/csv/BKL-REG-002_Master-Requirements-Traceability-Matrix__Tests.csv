@@ -1,0 +1,357 @@
+<!-- SOURCE: BKL-REG-002_Master-Requirements-Traceability-Matrix.xlsx | Drive ID: 1pbNN8Wc60_ArJzw4DJr8MrGwwP-p5ZYy | Link: https://drive.google.com/file/d/1pbNN8Wc60_ArJzw4DJr8MrGwwP-p5ZYy/view | Converted: mechanical (python openpyxl data_only) -->
+Test case,Requirements,Objective,Type,Priority,Environment,Result
+TC-ARR-001,"FR-018, BR-ATT-005, FR-001, BIZ-001",A first valid scan creates exactly one arrival and an Open session.,Integration / E2E,Critical,QA,Not run
+TC-ARR-002,"FR-037, BR-ATT-006, FR-036",An arrival appears in the staff present list.,E2E,Critical,QA,Not run
+TC-DEP-001,"FR-020, BR-ATT-008, BR-ATT-012",A scan after the arrival guard closes the session and calculates the stay.,Integration / E2E,Critical,QA,Not run
+TC-DEP-002,"FR-020, BR-ATT-009, FR-067",Arrival and departure pair by student even when two different codes of the same student are used.,Integration,High,QA,Not run
+TC-DEP-003,"BR-ATT-012, FR-108, FR-020",Durations display in whole minutes rounded down and totals sum raw seconds.,Unit / Integration,High,CI,Not run
+TC-DUP-001,"FR-019, BR-ATT-007, NFR-012","A repeat scan within the arrival guard is an ignored repeat, not a departure.",Integration,Critical,QA,Not run
+TC-DUP-002,"FR-021, BR-ATT-010",A scan within the departure guard after a departure is an ignored repeat.,Integration,Critical,QA,Not run
+TC-DUP-003,"FR-023, BR-ATT-016",Capture-side debounce suppresses a double read within about 2 s.,Component,Critical,CI,Not run
+TC-DUP-004,"FR-024, BR-ATT-017, API-004, NFR-014",A retried submission with the same event ID creates no second record.,Integration,Critical,CI,Not run
+TC-DUP-005,"FR-025, DATA-011, FR-007",Two stations scanning the same student within one second produce one arrival.,Integration / HIL,Critical,HIL bench,Not run
+TC-DUP-006,"API-004, FR-024",A reused Idempotency-Key with a different payload is refused.,Integration (API),High,CI,Not run
+TC-UNK-001,"FR-014, BR-ATT-001, NFR-011, UX-003",An unknown code creates no attendance and shows a calm Ask-your-teacher message.,Integration / E2E,Critical,QA,Not run
+TC-UNK-002,"FR-003, FR-014, SEC-004","Malformed, truncated or product barcodes are rejected the same way.",Component / HIL,High,HIL bench,Not run
+TC-UNK-003,"FR-015, BR-ATT-002, FR-066",A revoked or replaced code is rejected.,Integration,High,QA,Not run
+TC-UNK-004,"FR-016, BR-ATT-003, FR-059",An Inactive or Withdrawn student's scan creates no attendance.,Integration,High,QA,Not run
+TC-UNK-005,"FR-017, BR-ATT-004",A scan at a center where the student is not assigned is rejected by default.,Integration,High,QA,Not run
+TC-MVS-001,"FR-022, BR-ATT-011",Under policy P2 a second visit the same day creates a second session.,Integration,High,QA,Not run
+TC-MVS-002,"FR-022, BR-ATT-011",Under policy P1 a scan after the day's departure is rejected.,Integration,Medium,QA,Not run
+TC-DAY-001,"FR-054, BR-ATT-015, FR-056, FR-085",At day close Open sessions become Incomplete with no invented departure.,Integration,Critical,QA,Not run
+TC-DAY-002,"BR-ATT-030, FR-029",A new day's first scan never closes the previous day's open session.,Integration,High,QA,Not run
+TC-DAY-003,"FR-026, BR-ATT-014",A session open past the long-stay threshold shows Presence uncertain and is never auto-closed with an invented time.,Integration,Medium,QA,Not run
+TC-TIM-001,"BR-ATT-029, DATA-010, FR-108",Instants are stored in UTC and displayed in Asia/Dhaka 12-hour format; exports use ISO 8601.,Unit,High,CI,Not run
+TC-TIM-002,"FR-028, BR-ATT-031, FR-029",Device clock offset beyond tolerance is flagged and never silently rewritten.,Integration,High,QA,Not run
+TC-COR-001,"FR-046, BR-ATT-022, FR-048, BR-ATT-024",Staff add a missing departure with a reason; the original stays visible.,E2E,Critical,QA,Not run
+TC-COR-002,"FR-045, BR-ATT-021",A manual arrival requires a reason and cannot be in the future or create a second Open session.,E2E,High,QA,Not run
+TC-COR-003,"FR-047, BR-ATT-023",An ignored repeat can be converted into a departure using its own capture time.,E2E,Medium,QA,Not run
+TC-COR-004,"FR-049, BR-ATT-025",Void and replacement for a wrong-student (sibling's worksheet) case is atomic and reversible.,E2E,High,QA,Not run
+TC-COR-005,"FR-050, BR-ATT-026, SEC-006",Correction authority follows the role and age matrix.,Security / E2E,Critical,QA,Not run
+TC-COR-006,"FR-051, BR-ATT-027, FR-090",Corrections after the reporting-period lock need approval and appear on the changed-after-reporting report.,E2E,Medium,QA,Not run
+TC-COR-007,"FR-048, BR-ATT-024, NFR-028",A correction cannot be saved without a reason; departure before arrival is refused.,Component,High,CI,Not run
+TC-COR-008,FR-053,Concurrent edits are detected by optimistic locking.,Integration,Medium,QA,Not run
+TC-COR-009,"FR-052, UX-022",Routine corrections offer a 10-second undo; destructive ones ask for confirmation.,UI,Low,QA,Not run
+TC-AUD-001,"FR-102, DATA-009, SEC-028","Logins, corrections, exports, imports and role changes write audit entries.",Integration,High,QA,Not run
+TC-AUD-002,"DATA-012, SEC-015, FR-102",The application database role cannot UPDATE or DELETE ledger or audit rows.,Security,Critical,CI,Not run
+TC-AUD-003,"FR-103, SEC-029",The audit hash chain detects tampering.,Security,High,QA,Not run
+TC-CHD-001,"FR-031, UX-001, UX-002, NFR-070","Every technical state maps to one of four child families and arrival differs from departure in icon, colour, words and sound.",Component / Usability review,Critical,QA,Not run
+TC-CHD-002,"FR-032, UX-005, SEC-003, NFR-056","The station never shows ID, code value, time, duration, history, lists or other children.",Review,Critical,QA,Not run
+TC-CHD-003,"FR-033, HW-002",The scanner's own good-read beep or light is not used as success.,HIL,Critical,HIL bench,Not run
+TC-CHD-004,"FR-005, FR-035, BR-ATT-018, NFR-013",No success is shown unless the event is durably saved.,Component / Recovery,Critical,QA,Not run
+TC-CHD-005,"UX-004, FR-006",Processing indicator appears only after 1 s; server wait 3 s then local queue.,Component,High,QA,Not run
+TC-CHD-006,"FR-011, UX-001",Two Ask-teacher outcomes for the same code within 60 s raise Assistance required.,Component,Medium,QA,Not run
+TC-CHD-007,"UX-006, UX-007, NFR-084, NFR-071",Sounds are short and adjustable to zero; no flashing above 3 per second.,Accessibility,High,QA,Not run
+TC-CHD-008,"FR-107, UX-009, UX-027",Every station message shows Bangla first and English together and renders conjuncts correctly.,Localization,High,QA,Not run
+TC-CHD-009,"UX-008, HW-007",Read zone at 510-915 mm reachable by the youngest children and seated users.,HIL / Usability,High,Pilot,Not run
+TC-CHD-010,"FR-012, SEC-001, SEC-002",The station holds no staff session and cannot reach staff screens.,Security,Critical,QA,Not run
+TC-CHD-011,"FR-008, BR-ATT-019, NFR-024","After a restart the station shows Starting, rebuilds state and keeps queued scans.",Recovery,Critical,HIL bench,Not run
+TC-CHD-012,"FR-034, UX-030","Per-center confirmation setting switches between short display name, personal symbol and generic tick.",Component,Low,QA,Not run
+TC-CHU-001,"UX-030, TEST-008, NFR-068, NFR-069",Child usability scenario CH-01: First-time user after one demonstration.,Usability (child),High,Pilot center,Not run
+TC-CHU-002,"UX-030, TEST-008, NFR-068, NFR-069",Child usability scenario CH-02: Child aged 4-5.,Usability (child),High,Pilot center,Not run
+TC-CHU-003,"UX-030, TEST-008, NFR-068, NFR-069",Child usability scenario CH-03: Child aged 12 or older.,Usability (child),High,Pilot center,Not run
+TC-CHU-004,"UX-030, TEST-008, NFR-068",Child usability scenario CH-04: Correct positioning.,Usability (child),High,Pilot center,Not run
+TC-CHU-005,"UX-030, TEST-008, NFR-068",Child usability scenario CH-05: Incorrect positioning.,Usability (child),High,Pilot center,Not run
+TC-CHU-006,"UX-030, TEST-008, NFR-068",Child usability scenario CH-06: Repeated scanning.,Usability (child),High,Pilot center,Not run
+TC-CHU-007,"UX-030, TEST-008, NFR-068",Child usability scenario CH-07: Scanning before the station is ready.,Usability (child),High,Pilot center,Not run
+TC-CHU-008,"UX-030, TEST-008, NFR-068",Child usability scenario CH-08: Unknown code.,Usability (child),High,Pilot center,Not run
+TC-CHU-009,"UX-030, TEST-008, NFR-068",Child usability scenario CH-09: Damaged worksheet.,Usability (child),High,Pilot center,Not run
+TC-CHU-010,"UX-030, TEST-008, NFR-068",Child usability scenario CH-10: Delayed confirmation (3 s).,Usability (child),High,Pilot center,Not run
+TC-CHU-011,"UX-030, TEST-008, NFR-068",Child usability scenario CH-11: Not understanding feedback.,Usability (child),High,Pilot center,Not run
+TC-CHU-012,"UX-030, TEST-008, NFR-068",Child usability scenario CH-12: Leaving without check-out.,Usability (child),High,Pilot center,Not run
+TC-CHU-013,"UX-030, TEST-008, NFR-068",Child usability scenario CH-13: Several children together (4-6).,Usability (child),High,Pilot center,Not run
+TC-CHU-014,"UX-030, TEST-008, NFR-068",Child usability scenario CH-14: Asking for help.,Usability (child),High,Pilot center,Not run
+TC-CHU-015,"UX-030, TEST-008, NFR-068",Child usability scenario CH-15: Return to ready.,Usability (child),High,Pilot center,Not run
+TC-STF-001,"FR-036, FR-040, UX-010, NFR-073","Today screen shows status strip, Needs attention, In the center now and Recent activity in fixed order.",Usability (staff),High,QA,Not run
+TC-STF-002,"FR-038, NFR-006, NFR-021, UX-012","Freshness states Live, Delayed, Stale, Offline display correctly.",Integration,High,QA,Not run
+TC-STF-003,"FR-041, UX-013, NFR-005","Search finds students by name (either script), student number or code.",Performance / UI,Medium,QA,Not run
+TC-STF-004,"FR-042, FR-043, NFR-008",History for 12 months loads within target and shows original evidence beside corrections.,E2E,High,QA,Not run
+TC-STF-005,"FR-055, FR-056, UX-023",Close the day: every child is checked out or explained before staff leave.,E2E,High,QA,Not run
+TC-STF-006,"FR-082, FR-080, BR-ATT-020, UX-011, NFR-017","Readiness is shown honestly: last scan received, test-card verified, silence prompt.",HIL,Critical,HIL bench,Not run
+TC-STF-007,"FR-073, FR-074, SEC-007, SEC-011, NFR-047",MFA and session timeouts work for each role.,Security,High,QA,Not run
+TC-STF-008,FR-070,Multi-center users switch centers explicitly and see only assigned centers.,Security / UI,Medium,QA,Not run
+TC-STU-001,"FR-057, DATA-003, SEC-039",A student can be created with the minimum data set only.,E2E,High,QA,Not run
+TC-STU-002,FR-058,Possible duplicates are flagged while typing and never auto-merged.,UI,Medium,QA,Not run
+TC-STU-003,"FR-059, FR-060",Status changes and transfers keep history and never delete records.,Integration,Medium,QA,Not run
+TC-STU-004,"FR-063, FR-062, FR-061",Logical merge keeps both histories; drafts cannot scan; enrollments are separate.,Integration,Low,QA,Not run
+TC-CRD-001,"FR-064, FR-065, DATA-004",A code value is unique for all time and never reassigned.,Integration,High,CI,Not run
+TC-CRD-002,"FR-066, FR-068, SEC-005",Replacement cards are opaque random tokens and the old code stops working.,Security,High,QA,Not run
+TC-IMP-001,"FR-092, FR-093, DATA-015",Template import dry run reports row-level errors without writing data.,E2E,High,QA,Not run
+TC-IMP-002,"FR-092, NFR-077",Bangla text survives import; files with replacement characters are rejected.,Integration,High,QA,Not run
+TC-IMP-003,"FR-094, FR-095",Batches are recorded and reversible; only permitted roles can import.,Security / E2E,Medium,QA,Not run
+TC-RPT-001,"FR-084, BR-ATT-036",Daily Register shows visits and unique students separately with status and source.,E2E,High,QA,Not run
+TC-RPT-002,"FR-086, FR-087",Corrections Log and Rejected Scans report list every correction and rejected scan.,E2E,Medium,QA,Not run
+TC-RPT-003,"FR-088, FR-115, BR-ATT-036, API-019","Monthly Student Summary export: attended days, sessions, total time, unresolved, provisional flag, Bangla intact.",E2E,Critical,QA,Not run
+TC-RPT-004,"FR-089, SEC-009, DATA-021","Exports are role-gated, scoped and logged.",Security,High,QA,Not run
+TC-HW-001,"HW-001, HW-003, TEST-005, NFR-016, HW-012","Hardware-in-the-loop Real worksheet read rate: >= 50 real worksheets across levels and print batches, 10 scans each (Track 21 HW-01).",HIL,Critical,HIL bench,Not run
+TC-HW-002,"HW-003, HW-012",Hardware-in-the-loop Code print-quality grading (ISO/IEC 15416 linear / 15415 2D) (Track 21 HW-02).,HIL,High,HIL bench,Not run
+TC-HW-003,"HW-001, HW-012","Hardware-in-the-loop Angles 0/15/30/45 degrees, distance, upside down (Track 21 HW-03).",HIL,High,HIL bench,Not run
+TC-HW-004,"HW-001, HW-012","Hardware-in-the-loop Lighting: low light during load shedding, strong sunlight, LED glare (Track 21 HW-04).",HIL,High,HIL bench,Not run
+TC-HW-005,"HW-003, HW-012","Hardware-in-the-loop Damaged codes: pencil, eraser, humidity, photocopy, plastic sleeve (Track 21 HW-05).",HIL,High,HIL bench,Not run
+TC-HW-006,"HW-001, NFR-072, HW-012",Hardware-in-the-loop 30 consecutive children (Track 21 HW-06).,HIL,High,HIL bench,Not run
+TC-HW-007,"FR-023, HW-002, HW-012",Hardware-in-the-loop Repeated scans: 5 in 10 s (Track 21 HW-07).,HIL,High,HIL bench,Not run
+TC-HW-008,"HW-011, HW-012",Hardware-in-the-loop Keyboard layout US/UK/Bangla input method active (Track 21 HW-08).,HIL,Critical,HIL bench,Not run
+TC-HW-009,"HW-011, HW-012",Hardware-in-the-loop Caps Lock and Num Lock states (Track 21 HW-09).,HIL,High,HIL bench,Not run
+TC-HW-010,"FR-009, HW-012",Hardware-in-the-loop Focus loss to another window (Track 21 HW-10).,HIL,Critical,HIL bench,Not run
+TC-HW-011,"HW-008, FR-080, HW-012","Hardware-in-the-loop USB disconnect idle, mid-scan, via hub (Track 21 HW-11).",HIL,Critical,HIL bench,Not run
+TC-HW-012,"HW-005, HW-012",Hardware-in-the-loop Sleep and USB power saving (Track 21 HW-12).,HIL,High,HIL bench,Not run
+TC-HW-013,"FR-081, HW-016, HW-012",Hardware-in-the-loop Driver or mode failure; start-of-day test scan (Track 21 HW-13).,HIL,High,HIL bench,Not run
+TC-HW-014,"FR-003, HW-012",Hardware-in-the-loop Malformed input (Track 21 HW-14).,HIL,High,HIL bench,Not run
+TC-HW-015,"FR-007, HW-004, HW-012",Hardware-in-the-loop Multiple scanners: one arrival (Track 21 HW-15).,HIL,Critical,HIL bench,Not run
+TC-HW-016,"FR-008, HW-012",Hardware-in-the-loop Application restart (Track 21 HW-16).,HIL,High,HIL bench,Not run
+TC-INT-001,"FR-002, HW-002","Integration: Scanner to scan screen (keystroke framing, terminator) (Track 21 INT-01).",Integration,High,CI,Not run
+TC-INT-002,"FR-004, API-003",Integration: Scan screen to backend: unique event ID + device time; retry same ID (Track 21 INT-02).,Integration,Critical,CI,Not run
+TC-INT-003,"DATA-011, FR-005",Integration: Backend to database: one transaction; one open session constraint; DB down returns 'not recorded' (Track 21 INT-03).,Integration,Critical,CI,Not run
+TC-INT-004,"FR-038, API-010",Integration: Attendance to dashboard: latency; reconnect reloads present list (Track 21 INT-04).,Integration,High,CI,Not run
+TC-INT-005,"FR-102, DATA-009",Integration: Correction to audit: same transaction; correction fails if audit fails (Track 21 INT-05).,Integration,Critical,CI,Not run
+TC-INT-006,"FR-084, DATA-024",Integration: Records to reports: corrected visit counted once (Track 21 INT-06).,Integration,High,CI,Not run
+TC-INT-007,"FR-099, DATA-023",Integration: Local store to central: offline queue sync (Track 21 INT-07).,Integration,High,CI,Not run
+TC-INT-008,"API-001, API-005, FR-109",Integration: Phase-one API contract: OpenAPI validation; unauthorised token; other center (Track 21 INT-08).,Integration,High,CI,Not run
+TC-E2E-001,"BIZ-002, FR-037",End-to-end scenario: Normal day: 40 arrivals over 2 h (Track 21 E2E-01).,E2E,High,Staging,Not run
+TC-E2E-002,"NFR-074, BIZ-004",End-to-end scenario: Rush hour: 15 arrivals in 5 min at one station (Track 21 E2E-02).,E2E,High,Staging,Not run
+TC-E2E-003,"FR-014, FR-019",End-to-end scenario: Mixed outcomes (Track 21 E2E-03).,E2E,High,Staging,Not run
+TC-E2E-004,"FR-054, BIZ-005",End-to-end scenario: Missed check-out and next day (Track 21 E2E-04).,E2E,High,Staging,Not run
+TC-E2E-005,"FR-048, BIZ-006",End-to-end scenario: Correction cycle (Track 21 E2E-05).,E2E,High,Staging,Not run
+TC-E2E-006,"FR-008, BIZ-008",End-to-end scenario: Restart mid-day with 12 present (Track 21 E2E-06).,E2E,High,Staging,Not run
+TC-E2E-007,"FR-096, BIZ-008",End-to-end scenario: Offline day (Track 21 E2E-07).,E2E,High,Staging,Not run
+TC-E2E-008,"FR-088, BIZ-009",End-to-end scenario: Month end and summary export (Track 21 E2E-08).,E2E,High,Staging,Not run
+TC-E2E-009,"FR-057, FR-064",End-to-end scenario: New student first day (Track 21 E2E-09).,E2E,High,Staging,Not run
+TC-E2E-010,"FR-075, BIZ-010",End-to-end scenario: Staff turnover: deactivate and replace a user (Track 21 E2E-10).,E2E,High,Staging,Not run
+TC-RES-001,"NFR-024, NFR-026",Failure and recovery: Computer restart (Track 21 FR-01).,Recovery,Critical,HIL bench,Not run
+TC-RES-002,"NFR-024, NFR-026",Failure and recovery: Browser restart (Track 21 FR-02).,Recovery,High,HIL bench,Not run
+TC-RES-003,FR-008,Failure and recovery: Application crash (Track 21 FR-03).,Recovery,High,HIL bench,Not run
+TC-RES-004,"HW-009, NFR-026",Failure and recovery: Power cut before scan (Track 21 FR-04).,Recovery,Critical,HIL bench,Not run
+TC-RES-005,"TEST-006, NFR-013","Failure and recovery: Power cut during write (test hook, >= 20 times) (Track 21 FR-05).",Recovery,Critical,HIL bench,Not run
+TC-RES-006,"TEST-006, NFR-026",Failure and recovery: Power cut within 1 s after confirmation (>= 20 times) (Track 21 FR-06).,Recovery,Critical,HIL bench,Not run
+TC-RES-007,"FR-096, FR-100",Failure and recovery: Internet loss (Track 21 FR-07).,Recovery,Critical,HIL bench,Not run
+TC-RES-008,NFR-088,"Failure and recovery: Slow internet (1 Mbps, 120 ms) (Track 21 FR-08).",Recovery,High,HIL bench,Not run
+TC-RES-009,FR-005,Failure and recovery: Database unavailable (Track 21 FR-09).,Recovery,High,HIL bench,Not run
+TC-RES-010,FR-006,Failure and recovery: Server unavailable (Track 21 FR-10).,Recovery,High,HIL bench,Not run
+TC-RES-011,FR-080,Failure and recovery: Scanner disconnected (Track 21 FR-11).,Recovery,High,HIL bench,Not run
+TC-RES-012,"FR-100, NFR-091, NFR-027",Failure and recovery: Storage full on station (Track 21 FR-12).,Recovery,High,HIL bench,Not run
+TC-RES-013,"OPS-010, NFR-038",Failure and recovery: Failed backup alert the same day (Track 21 FR-13).,Recovery,High,HIL bench,Not run
+TC-RES-014,"NFR-033, NFR-034",Failure and recovery: Restoration (Track 21 FR-14).,Recovery,High,HIL bench,Not run
+TC-RES-015,FR-028,"Failure and recovery: Wrong system clock (back a year, forward a day, dead CMOS) (Track 21 FR-15).",Recovery,High,HIL bench,Not run
+TC-RES-016,"FR-099, NFR-014",Failure and recovery: Sync retries interrupted 10 times (Track 21 FR-16).,Recovery,High,HIL bench,Not run
+TC-RES-017,FR-099,Failure and recovery: Power returns during sync (Track 21 FR-17).,Recovery,High,HIL bench,Not run
+TC-BK-001,"OPS-008, NFR-038",Backup and restore: Backup creation (Track 21 BK-01).,Recovery,High,Staging,Not run
+TC-BK-002,"NFR-042, NFR-043","Backup and restore: Backup integrity (checksum, counts) (Track 21 BK-02).",Recovery,High,Staging,Not run
+TC-BK-003,"NFR-034, TEST-012",Backup and restore: Full restore on a clean machine (Track 21 BK-03).,Recovery,Critical,Staging,Not run
+TC-BK-004,NFR-033,Backup and restore: Point-in-time recovery (Track 21 BK-04).,Recovery,Critical,Staging,Not run
+TC-BK-005,"NFR-037, HW-020",Backup and restore: Workstation replacement (Track 21 BK-05).,Recovery,High,Staging,Not run
+TC-BK-006,NFR-034,Backup and restore: Database failure (Track 21 BK-06).,Recovery,High,Staging,Not run
+TC-BK-007,FR-042,Backup and restore: History preservation 12 months (Track 21 BK-07).,Recovery,High,Staging,Not run
+TC-BK-008,NFR-038,Backup and restore: Backup while scanning (Track 21 BK-08).,Recovery,High,Staging,Not run
+TC-BK-009,OPS-010,Backup and restore: Failed backup alert the same day (Track 21 BK-09).,Recovery,High,Staging,Not run
+TC-BK-010,"NFR-039, NFR-040, SEC-026",Backup and restore: Off-site copy (Track 21 BK-10).,Recovery,Critical,Staging,Not run
+TC-BK-011,"SEC-026, NFR-044, NFR-041",Backup and restore: Backup security (Track 21 BK-11).,Recovery,High,Staging,Not run
+TC-SEC-001,"SEC-006, API-005, TEST-007, FR-072",Security: Role x action matrix in UI and API (zero unexpected allows).,Security,Critical,QA,Not run
+TC-SEC-002,"SEC-006, NFR-049, DATA-013",Security: Cross-center access by changing IDs.,Security,Critical,QA,Not run
+TC-SEC-003,"SEC-002, API-006",Security: Station credential limited to submit and status.,Security,Critical,QA,Not run
+TC-SEC-004,"SEC-004, SEC-005",Security: Unknown and revoked codes rejected and logged.,Security,High,QA,Not run
+TC-SEC-005,SEC-011,Security: Correction without permission refused.,Security,High,QA,Not run
+TC-SEC-006,"SEC-007, API-007",Security: Idle 15 min and absolute session limit.,Security,Critical,QA,Not run
+TC-SEC-007,"SEC-013, FR-075",Security: Deactivated user's sessions end within 1 minute.,Security,Critical,QA,Not run
+TC-SEC-008,"SEC-010, SEC-012, FR-076","Security: Password rules, breached-password check, throttling.",Security,High,QA,Not run
+TC-SEC-009,"SEC-008, API-018","Security: CSRF, output encoding, CSP, XSS via scan input.",Security,High,QA,Not run
+TC-SEC-010,SEC-009,Security: Spreadsheet formula injection neutralised in exports.,Security,High,QA,Not run
+TC-SEC-011,API-007,"Security: Session cookies Secure, HttpOnly, SameSite.",Security,High,QA,Not run
+TC-SEC-012,"SEC-021, NFR-045",Security: TLS configuration and HSTS.,Security,High,QA,Not run
+TC-SEC-013,"SEC-022, OPS-012",Security: Secrets not in code; dependency and secret scanning.,Security,High,QA,Not run
+TC-SEC-014,"SEC-030, API-017, NFR-059",Security: No personal data in logs or error pages.,Security,High,QA,Not run
+TC-SEC-015,"SEC-017, API-011",Security: Rate limits per device and user.,Security,High,QA,Not run
+TC-SEC-016,SEC-001,Security: Kiosk escape test.,Security,High,QA,Not run
+TC-SEC-017,FR-077,Security: Break-glass access logged and time-limited.,Security,High,QA,Not run
+TC-SEC-018,SEC-026,Security: Backup encryption and separate credentials.,Security,High,QA,Not run
+TC-SEC-019,"SEC-044, SEC-031",Security: Incident tabletop exercise.,Security,High,QA,Not run
+TC-SEC-020,SEC-032,Security: Independent penetration test before national rollout.,Security,High,QA,Not run
+TC-PERF-001,NFR-001,Performance: Consecutive scans at one station (Track 21 PERF-01).,Performance,High,Staging,Not run
+TC-PERF-002,"NFR-001, NFR-010",Performance: Burst: 20 arrivals within 10 min (H-2) (Track 21 PERF-02).,Performance,High,Staging,Not run
+TC-PERF-003,NFR-003,Performance: Staff concurrency (2-3 staff per center) (Track 21 PERF-03).,Performance,High,Staging,Not run
+TC-PERF-004,NFR-006,Performance: Dashboard latency (Track 21 PERF-04).,Performance,High,Staging,Not run
+TC-PERF-005,NFR-005,Performance: Search (Track 21 PERF-05).,Performance,High,Staging,Not run
+TC-PERF-006,NFR-009,Performance: Monthly report one center (Track 21 PERF-06).,Performance,High,Staging,Not run
+TC-PERF-007,NFR-063,Performance: Data growth (3 years online) (Track 21 PERF-07).,Performance,High,Staging,Not run
+TC-PERF-008,"NFR-010, NFR-063",Performance: Many centers opening at the same time (H-5: 50 centers) (Track 21 PERF-08).,Performance,High,Staging,Not run
+TC-PERF-009,NFR-018,Performance: Soak test 10 h (Track 21 PERF-09).,Performance,High,Staging,Not run
+TC-PERF-010,"NFR-088, NFR-089",Performance: Slow network (Track 21 PERF-10).,Performance,High,Staging,Not run
+TC-ACC-001,"NFR-080, TEST-010",Accessibility: axe-core in CI: zero WCAG A/AA violations on staff screens.,Accessibility,High,CI / QA,Not run
+TC-ACC-002,"NFR-085, UX-026",Accessibility: Keyboard-only operation of staff functions.,Accessibility,High,CI / QA,Not run
+TC-ACC-003,NFR-080,Accessibility: Focus visible and not obscured.,Accessibility,High,CI / QA,Not run
+TC-ACC-004,"NFR-081, UX-019",Accessibility: Target size >= 24 x 24 CSS px.,Accessibility,High,CI / QA,Not run
+TC-ACC-005,NFR-080,"Accessibility: Contrast 4.5:1 text, 3:1 icons.",Accessibility,High,CI / QA,Not run
+TC-ACC-006,"NFR-083, UX-018",Accessibility: Status never by colour alone.,Accessibility,High,CI / QA,Not run
+TC-ACC-007,NFR-080,Accessibility: NVDA screen reader pass.,Accessibility,High,CI / QA,Not run
+TC-ACC-008,"NFR-086, UX-027",Accessibility: Bangla lang attribute and 200% resize.,Accessibility,High,CI / QA,Not run
+TC-OFF-001,"FR-096, FR-097, FR-098, BR-ATT-032","Offline scans are saved durably, show provisional outcomes and sync later.",Recovery,Critical,HIL bench,Not run
+TC-OFF-002,"FR-097, SEC-004, DATA-023","The cached roster holds only code mapping, internal ID, short display name and status.",Security / Review,High,QA,Not run
+TC-OFF-003,"FR-100, NFR-031",Unsent scans older than 30 min while online raise an alert.,Integration,High,QA,Not run
+TC-OFF-004,FR-101,Corrections are available only when online.,UI,Medium,QA,Not run
+TC-API-001,"API-001, API-012, API-013, FR-111",OpenAPI matches the running API and lists no IMS or external endpoints.,Contract,High,CI,Not run
+TC-API-002,"API-002, API-008, API-009, API-015",Errors use RFC 9457; lists paginate; versions and schema_version present.,Contract,Medium,CI,Not run
+TC-API-003,"API-016, FR-112, FR-110, DATA-014",Outbox rows are written in the same transaction; the external-identifier table exists but is unused.,Integration,Medium,CI,Not run
+TC-API-004,"API-020, API-014",Exports resource is role-gated; dormant integration scopes cannot be issued.,Security,Medium,QA,Not run
+TC-LOC-001,"FR-106, NFR-077",Every staff string exists in Bangla and English; language remembered per user.,Localization,High,CI,Not run
+TC-UAT-001,"BIZ-003, BIZ-006, TEST-014",UAT script: Instructor: afternoon live check-ins; fix missed check-out and wrong arrival; find last week; last month's figures zero mismatches vs paper.,UAT,Critical,Staging / Pilot,Not run
+TC-UAT-002,"BIZ-005, FR-057",UAT script: Center manager: incomplete and unknown review; add and deactivate a student.,UAT,Critical,Staging / Pilot,Not run
+TC-UAT-003,"BIZ-010, FR-104","UAT script: BKL administrator: users, roles, centers; audit trail for a disputed record.",UAT,Critical,Staging / Pilot,Not run
+TC-UAT-004,"BIZ-008, HW-020",UAT script: IT personnel: replace computer and restore via runbook; configure a new scanner from stored settings.,UAT,Critical,Staging / Pilot,Not run
+TC-PIL-001,"TEST-015, OPS-028, BIZ-001, BIZ-011",Pilot measure: Daily reconciliation of system against the paper record book.,Pilot,Critical,Pilot,Not run
+TC-PIL-002,"BIZ-009, BIZ-012",Pilot measure: Month-end AB Report step using the monthly summary.,Pilot,Critical,Pilot,Not run
+TC-PIL-003,"BIZ-007, NFR-013, NFR-015",Pilot measure: Pilot exit: zero confirmed scans lost; every correction has complete audit.,Pilot,Critical,Pilot,Not run
+TC-FR-001,FR-010,Verify FR-010: Reserved test code.,Verification,Medium,QA,Not run
+TC-FR-002,FR-013,Verify FR-013: Every scan logged as an immutable scan event.,Verification,Medium,QA,Not run
+TC-FR-003,FR-027,Verify FR-027: Impossible durations.,Verification,Medium,QA,Not run
+TC-FR-004,FR-030,Verify FR-030: Visit-level attendance.,Verification,Medium,QA,Not run
+TC-FR-005,FR-039,Verify FR-039: Arrivals and departures feed.,Verification,Medium,QA,Not run
+TC-FR-006,FR-044,Verify FR-044: Corrections and activity views.,Verification,Medium,QA,Not run
+TC-FR-007,FR-069,Verify FR-069: Center record and settings.,Verification,Medium,QA,Not run
+TC-FR-008,FR-071,Verify FR-071: Individual staff accounts.,Verification,Medium,QA,Not run
+TC-FR-009,FR-078,Verify FR-078: Station enrolment.,Verification,Medium,QA,Not run
+TC-FR-010,FR-079,Verify FR-079: Station heartbeat.,Verification,Medium,QA,Not run
+TC-FR-011,FR-083,Verify FR-083: Device list.,Verification,Medium,QA,Not run
+TC-FR-012,FR-091,Verify FR-091: Head-office aggregate view.,Verification,Medium,Phase 2 (not executed in phase one),Not run
+TC-FR-013,FR-105,Verify FR-105: Paper fallback back-entry.,Verification,Medium,QA,Not run
+TC-FR-014,FR-113,Verify FR-113: Data subject requests.,Verification,Medium,QA,Not run
+TC-FR-015,FR-114,Verify FR-114: Consent reference.,Verification,Medium,QA,Not run
+TC-BR-001,BR-ATT-013,Verify BR-ATT-013: Impossible or negative duration.,Verification,Medium,QA,Not run
+TC-BR-002,BR-ATT-028,Verify BR-ATT-028: Historical preservation.,Verification,Medium,QA,Not run
+TC-BR-003,BR-ATT-033,Verify BR-ATT-033: Program ambiguity.,Verification,Medium,QA,Not run
+TC-BR-004,BR-ATT-034,Verify BR-ATT-034: Rejected-scan logging.,Verification,Medium,QA,Not run
+TC-BR-005,BR-ATT-035,Verify BR-ATT-035: Child feedback.,Verification,Medium,QA,Not run
+TC-NFR-001,NFR-002,Verify NFR-002: Confirmation time when the station answers from its local queue.,Verification,Medium,QA,Not run
+TC-NFR-002,NFR-004,Verify NFR-004: Database commit time for one scan transaction.,Verification,Medium,QA,Not run
+TC-NFR-003,NFR-007,Verify NFR-007: Staff screen interaction responsiveness (Interaction to Next Paint).,Verification,Medium,QA,Not run
+TC-NFR-004,NFR-019,Verify NFR-019: Cloud service availability during center operating hours.,Verification,Medium,QA,Not run
+TC-NFR-005,NFR-020,Verify NFR-020: Capture availability at the center (scanning possible).,Verification,Medium,QA,Not run
+TC-NFR-006,NFR-022,Verify NFR-022: Planned maintenance.,Verification,Medium,QA,Not run
+TC-NFR-007,NFR-023,Verify NFR-023: Releases without downtime.,Verification,Medium,QA,Not run
+TC-NFR-008,NFR-025,Verify NFR-025: Database synchronous commit.,Verification,Medium,QA,Not run
+TC-NFR-009,NFR-029,Verify NFR-029: Daily station-to-server reconciliation.,Verification,Medium,QA,Not run
+TC-NFR-010,NFR-030,Verify NFR-030: Offline capture.,Verification,Medium,QA,Not run
+TC-NFR-011,NFR-032,Verify NFR-032: Independent of IMS.,Verification,Medium,QA,Not run
+TC-NFR-012,NFR-035,Verify NFR-035: Restore of one center's service after a P1 incident.,Verification,Medium,QA,Not run
+TC-NFR-013,NFR-036,Verify NFR-036: Stations keep sent events for resend.,Verification,Medium,QA,Not run
+TC-NFR-014,NFR-046,"Verify NFR-046: Named accounts and MFA for HQ, admin and support.",Verification,Medium,QA,Not run
+TC-NFR-015,NFR-048,Verify NFR-048: Station least privilege.,Verification,Medium,QA,Not run
+TC-NFR-016,NFR-050,"Verify NFR-050: Audit log of corrections, logins, exports and role changes.",Verification,Medium,QA,Not run
+TC-NFR-017,NFR-051,Verify NFR-051: Encryption at rest.,Verification,Medium,QA,Not run
+TC-NFR-018,NFR-052,Verify NFR-052: Vulnerability remediation.,Verification,Medium,QA,Not run
+TC-NFR-019,NFR-053,Verify NFR-053: Verification standard.,Verification,Medium,QA,Not run
+TC-NFR-020,NFR-054,Verify NFR-054: Independent penetration test before national rollout.,Verification,Medium,QA,Not run
+TC-NFR-021,NFR-055,Verify NFR-055: Only authorized staff correct attendance.,Verification,Medium,QA,Not run
+TC-NFR-022,NFR-057,Verify NFR-057: Guardian consent recorded before scanning (if BKL approves gate).,Verification,Medium,QA,Not run
+TC-NFR-023,NFR-058,Verify NFR-058: No profiling or third-party tracking.,Verification,Medium,QA,Not run
+TC-NFR-024,NFR-060,Verify NFR-060: Retention and deletion jobs.,Verification,Medium,QA,Not run
+TC-NFR-025,NFR-061,Verify NFR-061: Data subject access and deletion handling.,Verification,Medium,QA,Not run
+TC-NFR-026,NFR-062,Verify NFR-062: Hosting location consistent with law.,Verification,Medium,QA,Not run
+TC-NFR-027,NFR-064,Verify NFR-064: Storage alert.,Verification,Medium,QA,Not run
+TC-NFR-028,NFR-065,Verify NFR-065: Center ID on every record.,Verification,Medium,QA,Not run
+TC-NFR-029,NFR-066,Verify NFR-066: Scaling triggers.,Verification,Medium,QA,Not run
+TC-NFR-030,NFR-067,Verify NFR-067: Touches needed per scan.,Verification,Medium,QA,Not run
+TC-NFR-031,NFR-075,Verify NFR-075: Staff learnability.,Verification,Medium,QA,Not run
+TC-NFR-032,NFR-076,Verify NFR-076: Corrections reviewable and reversible.,Verification,Medium,QA,Not run
+TC-NFR-033,NFR-078,Verify NFR-078: Consistent navigation.,Verification,Medium,QA,Not run
+TC-NFR-034,NFR-079,Verify NFR-079: Screen sizes.,Verification,Medium,QA,Not run
+TC-NFR-035,NFR-082,Verify NFR-082: Station touch targets (if any are ever added).,Verification,Medium,QA,Not run
+TC-NFR-036,NFR-087,Verify NFR-087: Release passes the supported-configuration matrix.,Verification,Medium,QA,Not run
+TC-NFR-037,NFR-090,Verify NFR-090: Scanner replacement.,Verification,Medium,QA,Not run
+TC-NFR-038,NFR-092,Verify NFR-092: Updates reach stations without center action.,Verification,Medium,QA,Not run
+TC-NFR-039,NFR-093,Verify NFR-093: Rollback time.,Verification,Medium,QA,Not run
+TC-NFR-040,NFR-094,Verify NFR-094: Outdated stations blocked from submitting incompatible data.,Verification,Medium,QA,Not run
+TC-NFR-041,NFR-095,Verify NFR-095: Per-center configuration versioned and audited.,Verification,Medium,QA,Not run
+TC-NFR-042,NFR-096,"Verify NFR-096: 'Copy diagnostics' on the station (version, browser, persistence, queue depth, last 20 outcomes, no names).",Verification,Medium,QA,Not run
+TC-NFR-043,NFR-097,Verify NFR-097: Automated tests on every change.,Verification,Medium,QA,Not run
+TC-NFR-044,NFR-098,Verify NFR-098: API-ready: published specification before rollout.,Verification,Medium,QA,Not run
+TC-NFR-045,NFR-099,Verify NFR-099: Operational runbooks.,Verification,Medium,QA,Not run
+TC-NFR-046,NFR-100,Verify NFR-100: Structured logs without personal data.,Verification,Medium,QA,Not run
+TC-NFR-047,NFR-101,Verify NFR-101: Error alerting.,Verification,Medium,QA,Not run
+TC-NFR-048,NFR-102,Verify NFR-102: External health check.,Verification,Medium,QA,Not run
+TC-NFR-049,NFR-103,Verify NFR-103: Synthetic scan during operating hours.,Verification,Medium,QA,Not run
+TC-NFR-050,NFR-104,Verify NFR-104: Station heartbeat.,Verification,Medium,QA,Not run
+TC-NFR-051,NFR-105,Verify NFR-105: Silent-station alert.,Verification,Medium,QA,Not run
+TC-NFR-052,NFR-106,Verify NFR-106: Unsent scans alert.,Verification,Medium,QA,Not run
+TC-NFR-053,NFR-107,Verify NFR-107: Backup alerts.,Verification,Medium,QA,Not run
+TC-NFR-054,NFR-108,Verify NFR-108: Latency histograms per center.,Verification,Medium,QA,Not run
+TC-NFR-055,NFR-109,Verify NFR-109: Audit retention protected from edit.,Verification,Medium,QA,Not run
+TC-UX-001,UX-014,Verify UX-014: Side-panel correction.,Verification,Medium,QA,Not run
+TC-UX-002,UX-015,Verify UX-015: No modal pop-ups for live events.,Verification,Medium,QA,Not run
+TC-UX-003,UX-016,Verify UX-016: Plain words and one primary action.,Verification,Medium,QA,Not run
+TC-UX-004,UX-017,Verify UX-017: Unambiguous times.,Verification,Medium,QA,Not run
+TC-UX-005,UX-020,Verify UX-020: Screen sizes and phone use.,Verification,Medium,QA,Not run
+TC-UX-006,UX-021,Verify UX-021: Honest offline state.,Verification,Medium,QA,Not run
+TC-UX-007,UX-024,Verify UX-024: Assisted path equal to self-scan.,Verification,Medium,QA,Not run
+TC-UX-008,UX-025,Verify UX-025: Accessible authentication.,Verification,Medium,QA,Not run
+TC-UX-009,UX-028,Verify UX-028: Staff error messages.,Verification,Medium,QA,Not run
+TC-UX-010,UX-029,Verify UX-029: Quick guide.,Verification,Medium,QA,Not run
+TC-DATA-001,DATA-001,Verify DATA-001: Four data layers.,Verification,Medium,QA,Not run
+TC-DATA-002,DATA-002,Verify DATA-002: Internal student ID.,Verification,Medium,QA,Not run
+TC-DATA-003,DATA-005,Verify DATA-005: Raw scan event.,Verification,Medium,QA,Not run
+TC-DATA-004,DATA-006,Verify DATA-006: Attendance event.,Verification,Medium,QA,Not run
+TC-DATA-005,DATA-007,Verify DATA-007: Derived session.,Verification,Medium,QA,Not run
+TC-DATA-006,DATA-008,Verify DATA-008: Correction record.,Verification,Medium,QA,Not run
+TC-DATA-007,DATA-016,Verify DATA-016: Versioned configuration.,Verification,Medium,QA,Not run
+TC-DATA-008,DATA-017,Verify DATA-017: Device record.,Verification,Medium,QA,Not run
+TC-DATA-009,DATA-018,Verify DATA-018: Rejected scan log.,Verification,Medium,QA,Not run
+TC-DATA-010,DATA-019,Verify DATA-019: Retention configuration.,Verification,Medium,QA,Not run
+TC-DATA-011,DATA-020,Verify DATA-020: Change metadata.,Verification,Medium,QA,Not run
+TC-DATA-012,DATA-022,Verify DATA-022: Consent reference.,Verification,Medium,QA,Not run
+TC-HW-017,HW-006,Verify HW-006: Station screen.,Verification,Medium,QA,Not run
+TC-HW-018,HW-010,Verify HW-010: Laser and light safety.,Verification,Medium,QA,Not run
+TC-HW-019,HW-013,Verify HW-013: Approved configuration record.,Verification,Medium,QA,Not run
+TC-HW-020,HW-014,Verify HW-014: Staff devices.,Verification,Medium,QA,Not run
+TC-HW-021,HW-015,Verify HW-015: Network.,Verification,Medium,QA,Not run
+TC-HW-022,HW-017,Verify HW-017: Optional Web Serial mode.,Verification,Medium,QA,Not run
+TC-HW-023,HW-018,Verify HW-018: Companion agent trigger.,Verification,Medium,QA,Not run
+TC-HW-024,HW-019,Verify HW-019: Maintenance.,Verification,Medium,QA,Not run
+TC-SEC-021,SEC-014,Verify SEC-014: MFA for all center leads.,Verification,Medium,QA,Not run
+TC-SEC-022,SEC-016,Verify SEC-016: Idempotency and duplicate window.,Verification,Medium,QA,Not run
+TC-SEC-023,SEC-018,Verify SEC-018: Versioned API with schema validation.,Verification,Medium,QA,Not run
+TC-SEC-024,SEC-019,"Verify SEC-019: Database on private network, least privilege, encryption at rest.",Verification,Medium,QA,Not run
+TC-SEC-025,SEC-020,Verify SEC-020: Row-level security.,Verification,Medium,QA,Not run
+TC-SEC-026,SEC-023,Verify SEC-023: WAF or edge rate limiting.,Verification,Medium,QA,Not run
+TC-SEC-027,SEC-024,"Verify SEC-024: Workstation baseline: supported OS, auto updates, endpoint protection, no admin rights.",Verification,Medium,QA,Not run
+TC-SEC-028,SEC-025,Verify SEC-025: Full-disk encryption on center PCs.,Verification,Medium,QA,Not run
+TC-SEC-029,SEC-027,Verify SEC-027: Monthly restore test.,Verification,Medium,QA,Not run
+TC-SEC-030,SEC-033,Verify SEC-033: SIEM and ISO/IEC 27001 alignment.,Verification,Medium,QA,Not run
+TC-SEC-031,SEC-034,Verify SEC-034: Passkeys for all staff; signed scanner identity.,Verification,Medium,QA,Not run
+TC-SEC-032,SEC-035,Verify SEC-035: Guardian consent.,Verification,Medium,QA,Not run
+TC-SEC-033,SEC-036,Verify SEC-036: Transparency notice.,Verification,Medium,QA,Not run
+TC-SEC-034,SEC-037,Verify SEC-037: Data subject rights.,Verification,Medium,QA,Not run
+TC-SEC-035,SEC-038,Verify SEC-038: No profiling or tracking.,Verification,Medium,QA,Not run
+TC-SEC-036,SEC-040,Verify SEC-040: Data processing agreement.,Verification,Medium,QA,Not run
+TC-SEC-037,SEC-041,Verify SEC-041: Hosting location approval.,Verification,Medium,QA,Not run
+TC-SEC-038,SEC-042,Verify SEC-042: No production data in test.,Verification,Medium,QA,Not run
+TC-SEC-039,SEC-043,Verify SEC-043: Present list exposure.,Verification,Medium,QA,Not run
+TC-OPS-001,OPS-001,Verify OPS-001: Environments.,Verification,Medium,QA,Not run
+TC-OPS-002,OPS-002,Verify OPS-002: CI/CD.,Verification,Medium,QA,Not run
+TC-OPS-003,OPS-003,Verify OPS-003: Safe migrations.,Verification,Medium,QA,Not run
+TC-OPS-004,OPS-004,Verify OPS-004: Release rules.,Verification,Medium,QA,Not run
+TC-OPS-005,OPS-005,Verify OPS-005: Maintenance windows.,Verification,Medium,QA,Not run
+TC-OPS-006,OPS-006,Verify OPS-006: Symptom-based alerting.,Verification,Medium,QA,Not run
+TC-OPS-007,OPS-007,Verify OPS-007: External checks.,Verification,Medium,QA,Not run
+TC-OPS-008,OPS-009,Verify OPS-009: Restore testing.,Verification,Medium,QA,Not run
+TC-OPS-009,OPS-011,Verify OPS-011: Log retention.,Verification,Medium,QA,Not run
+TC-OPS-010,OPS-013,Verify OPS-013: Patching.,Verification,Medium,QA,Not run
+TC-OPS-011,OPS-014,Verify OPS-014: Certificates and DNS.,Verification,Medium,QA,Not run
+TC-OPS-012,OPS-015,Verify OPS-015: Station updates.,Verification,Medium,QA,Not run
+TC-OPS-013,OPS-016,Verify OPS-016: Fallback and back-entry.,Verification,Medium,QA,Not run
+TC-OPS-014,OPS-017,Verify OPS-017: Opening and closing checks.,Verification,Medium,QA,Not run
+TC-OPS-015,OPS-018,Verify OPS-018: Support model.,Verification,Medium,QA,Not run
+TC-OPS-016,OPS-019,Verify OPS-019: No single person.,Verification,Medium,QA,Not run
+TC-OPS-017,OPS-020,Verify OPS-020: Station diagnostics.,Verification,Medium,QA,Not run
+TC-OPS-018,OPS-021,Verify OPS-021: Daily integrity checks.,Verification,Medium,QA,Not run
+TC-OPS-019,OPS-022,Verify OPS-022: Monthly service report.,Verification,Medium,QA,Not run
+TC-OPS-020,OPS-023,Verify OPS-023: Competence sign-off.,Verification,Medium,QA,Not run
+TC-OPS-021,OPS-024,Verify OPS-024: Commissioning record.,Verification,Medium,QA,Not run
+TC-OPS-022,OPS-025,Verify OPS-025: Site survey.,Verification,Medium,QA,Not run
+TC-OPS-023,OPS-026,Verify OPS-026: Access review.,Verification,Medium,QA,Not run
+TC-OPS-024,OPS-027,Verify OPS-027: Retention jobs.,Verification,Medium,QA,Not run
+TC-TEST-001,TEST-001,Verify TEST-001: Requirement coverage.,Verification,Medium,QA,Not run
+TC-TEST-002,TEST-002,Verify TEST-002: Unconfirmed rules.,Verification,Medium,QA,Not run
+TC-TEST-003,TEST-003,Verify TEST-003: Core regression every build.,Verification,Medium,QA,Not run
+TC-TEST-004,TEST-004,Verify TEST-004: Full suite before gates.,Verification,Medium,QA,Not run
+TC-TEST-005,TEST-009,Verify TEST-009: Staff usability rounds.,Verification,Medium,QA,Not run
+TC-TEST-006,TEST-011,Verify TEST-011: Performance workloads.,Verification,Medium,QA,Not run
+TC-TEST-007,TEST-013,Verify TEST-013: Security verification.,Verification,Medium,QA,Not run
+TC-TEST-008,TEST-016,Verify TEST-016: Synthetic test data.,Verification,Medium,QA,Not run

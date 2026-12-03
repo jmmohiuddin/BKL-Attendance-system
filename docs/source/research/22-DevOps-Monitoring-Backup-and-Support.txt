@@ -1,0 +1,2160 @@
+<!-- SOURCE: 22-DevOps-Monitoring-Backup-and-Support.pdf | Drive ID: 1FYlRwoEUuClC0Z8nMvpI-fNsm3oVrmJD | Link: https://drive.google.com/file/d/1FYlRwoEUuClC0Z8nMvpI-fNsm3oVrmJD/view | Converted: mechanical (pdftotext -layout) -->
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+Track 22: DevOps, Monitoring, Backup and
+Support — BKL Student Attendance System
+Nimikh operational readiness discovery · ​Dec 1, 2026 · ​Nimikh
+
+
+1. Executive Summary
+When the system stops at a centre during operating hours, attendance recording must
+not stop. The station keeps recording offline, or staff switch to a paper sheet within
+minutes. Records are reconciled afterwards, and the original entries stay untouched.
+Every other part of this operating model exists to make that switch rare, fast and lossless.
+
+Main findings
+
+       Centre-side failures are the likeliest outage, not the cloud. Load shedding passed
+       3,500 MW a day at the peak of Jul to Aug 2026, mostly in rural areas (ISAS, Sep 2026).
+       A submarine-cable repair slowed national internet for about 80 hours in April 2026
+       (bdnews24).
+       A cloud-only design turns every centre power or internet cut into an attendance
+       outage. This report therefore assumes a hybrid design: scans are written to durable
+       local storage first, then synced. Track 16 must confirm this.
+       A web page cannot tell whether a keyboard-mode USB scanner is plugged in. The
+       WebHID API is not meant for keyboard-class devices (WebHID draft). Scanner
+       readiness is inferred from the last good scan unless a local companion agent or a non-
+       keyboard scanner mode is used.
+       A backup is unproven until it is restored. Central data needs point-in-time recovery,
+       one isolated or offline copy (CISA) and timed restore drills.
+       Support hours, response times and RPO/RTO are commercial decisions. This report
+       proposes options; none is a commitment until BKL approves it and Nimikh prices the
+       staffing behind it.
+
+Recommended operating model in brief
+
+
+  Area                                        Recommendation
+
+  Architecture (assumed)                      Central API and database as the record of truth; an
+                                              offline-capable station at each centre
+
+  Environments                                Development, test (CI), staging, pilot centre,
+                                              production
+
+
+
+
+                                                                                                    Page 1 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+  Area                                        Recommendation
+
+  Deployment                                  Git-based CI, versioned build artifacts, one-click
+                                              rollback, manual approval for production
+
+  Monitoring                                  Alert on symptoms (scans not reaching the server,
+                                              station silent in operating hours), not on raw CPU
+
+  Backup                                      Continuous database archiving plus daily logical
+                                              dumps, one isolated copy, restore tested every
+                                              quarter
+
+  Fallback                                    Offline mode first, then a printed attendance
+                                              sheet, then reconciliation with an audit trail
+
+  Support                                     Business-hours remote support as the base;
+                                              extended or on-site coverage as priced options
+
+  Ownership                                   Nimikh runs the software and hosting; BKL owns
+                                              centre hardware, power, internet and data
+                                              accuracy
+
+
+
+
+2. Project Context and Document Review
+Only public web sources were available for this track, so architecture-dependent
+conclusions are conditional. The BKL brief PDF and the Gemini reports for tracks 1 to 6
+were not attached. Claude reports for tracks 7 to 21 were not found in the searchable chat
+history.
+
+
+  Input                                                              Status        Effect on this report
+
+  BKL brief PDF                                                      Not           Requirements are taken from the
+                                                                     attached      Track 22 prompt only
+
+  Gemini reports, tracks 1 to 6 (incl.                               Not           No provider or database is assumed
+  hosting/database, Track 6)                                         attached      as decided
+
+  Claude reports, tracks 7 to 21 (esp. 10,                           Not found     RPO/RTO, architecture and scanner
+  15, 16, 17, 19, 20, 21)                                                          choices are stated as assumptions
+                                                                                   to reconcile
+
+  BKL public website                                                 Reviewed      Facts below
+
+  Official docs (PostgreSQL, SQLite,                                 Reviewed      Basis for best practices
+  MDN, Microsoft, Let's Encrypt, CISA,
+  Google SRE)
+
+
+
+
+                                                                                                                Page 2 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+  Input                                                              Status               Effect on this report
+
+  Bangladesh news and vendor pages                                   Reviewed             Basis for power, internet, hardware
+                                                                                          and payment findings
+
+
+What the BKL website confirms
+
+       BKL runs Kumon Math and English programmes; the site says students study about
+       30 minutes per day per subject (brac-kumon.com.bd).
+       The home page names centres in Moghbazar, South Banasree, West Rampura and
+       Chawkbazar, but gives no total count (brac-kumon.com.bd).
+       Franchisees run their centres day to day; the franchise page lists 27 locations open for
+       new centres across Dhaka, Chattogram Division and other cities (franchise details).
+       Neither page states operating hours, centre equipment, IT support arrangements or
+       the IMS.
+
+Operational consequence of the franchise model. If centres are franchise-operated,
+centre PCs, internet and power are likely the franchisee's, not BKL head office's. The
+responsibility matrix in section 18 must name which party signs for each centre. This is
+unconfirmed.
+
+
+3. Operational Architecture Assumptions
+This report assumes a hybrid, offline-capable architecture, because only that option
+keeps scanning alive through a centre power or internet cut. Track 16 owns the decision;
+the table shows how operations change under each option.
+
+
+  Concern                               1. Centralised cloud                       2. Centre-local      3. Hybrid, offline-
+                                                                                   only                 capable (assumed)
+
+  Scanning during                       Stops                                      Continues            Continues; queued for
+  internet loss                                                                                         sync
+
+  Scanning during                       Stops unless PC and                        Stops unless PC      Stops unless PC is on
+  power loss                            router are on backup                       is on backup         backup power;
+                                        power                                      power                nothing already saved
+                                                                                                        is lost
+
+  Where the record                      Cloud database                             Each centre PC       Cloud database, fed
+  of truth lives                                                                                        by local event logs
+
+  Backup points                         One (central)                              One per centre,      Central, plus a short-
+                                                                                   hard to supervise    lived local queue
+
+
+
+
+                                                                                                                          Page 3 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+  Concern                               1. Centralised cloud                       2. Centre-local     3. Hybrid, offline-
+                                                                                   only                capable (assumed)
+
+  Cross-centre                          Native                                     Needs export or     Native
+  reporting and API                                                                later migration
+  readiness
+
+  Central monitoring                    Full                                       Little, unless an   Full for server; partial
+                                                                                   agent phones        for stations via
+                                                                                   home                heartbeats
+
+  Update rollout                        Server deploy only                         Visit or remote-    Server deploy plus
+                                                                                   update every PC     client update channel
+
+  Ops complexity                        Lowest                                     High per centre     Highest: sync,
+                                                                                                       conflicts, version skew
+
+
+Components assumed for the rest of this report
+
+   1. Central service. An API, an admin web interface and a relational database hosted by
+       Nimikh or a provider Nimikh manages.
+   2. Centre station. One PC per centre running the scan screen, either as an installed
+       browser app with local storage or as a small desktop app. It writes each scan to a local
+       durable store, shows it as present immediately and syncs in the background.
+   3. Scanner. A USB 2D imager, configured once, attached to the station.
+   4. Optional companion agent. A small local service that reports scanner presence,
+       station health and queue size to the server (section 9).
+   5. Event model. Every scan is an immutable event with a unique ID created on the
+       station. Corrections are new events that reference the original, which meets the
+       requirement to preserve original records.
+
+Why the event model matters to operations. Unique station-made IDs make sync retries
+safe: a resent event is recognised as a duplicate, not stored twice. That is what lets
+support staff tell a centre to simply reconnect, without manual clean-up.
+
+
+4. Environment Strategy
+Use five environments, and never put real student data outside production and the
+pilot. Children's records are personal data, so test environments run on generated data.
+
+
+
+
+                                                                                                                          Page 4 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+ Environment           Purpose                      Data                     Who has access   How code          Gate to leave
+                                                                                              arrives
+
+ Development Build features on                      Generated                Nimikh           Local             Code review
+             a developer                            fixtures                 developers
+             machine
+
+ Test (CI)             Automated unit,              Generated,               CI system        Automatic on      All tests pass
+                       API and sync                 reset per run                             each push
+                       tests on every
+                       change
+
+ Staging               Production-like              Generated or             Nimikh team;     Same artifact     QA sign-off;
+                       rehearsal:                   irreversibly             BKL testers by   that will go to   migration
+                       migrations,                  anonymised               invitation       production        rehearsed;
+                       offline/sync,                                                                            rollback
+                       scanner on a real                                                                        rehearsed
+                       station
+
+ Pilot                 One or two real              Real data of             Pilot centre     Production        Agreed pilot exit
+                       centres before               pilot centres            staff; Nimikh    pipeline, pilot   criteria (section
+                       wide rollout                 only                     support          release           27 M)
+                                                                                              channel
+
+ Production            All centres                  Real data                Named BKL        Approved          n/a
+                                                                             staff by role;   release only
+                                                                             Nimikh
+                                                                             operators with
+                                                                             logged access
+
+
+The pilot can be a separate deployment or a feature flag inside production. A flag is
+cheaper to run; a separate deployment isolates risk better. Recommendation: one
+production deployment with a pilot release channel for the centre app.
+
+Configuration. Keep settings in environment variables or a config service, never in code.
+Each environment has its own database, storage bucket, domain and credentials.
+
+Secrets. Store in the host's secret manager or an encrypted vault. No secrets in Git, chat
+or email. Rotate on staff departure and at least yearly. Production secrets are readable by
+at most two named Nimikh people, so no single person is a dependency.
+
+Database migrations. Versioned migration files run by the pipeline, rehearsed on a
+staging copy first. Use expand-then-contract steps (add new column, deploy code,
+backfill, remove old column later) so a rollback of code does not need a rollback of
+schema.
+
+Rollback. Every release keeps the previous artifact deployable. Schema changes are
+backward-compatible for at least one release, so the previous version can run against the
+new schema.
+
+
+
+
+                                                                                                                          Page 5 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+Testing requirements before production. Unit and API tests; a sync test that replays a
+day of offline events; a duplicate-scan test; an unknown-code test; a restart test proving
+queued scans survive a hard power-off; an upgrade test from the previous station version.
+
+
+5. Deployment and Release Management
+Recommended: Git-based CI that builds one versioned artifact (preferably a container
+image), deploys it to staging automatically, and to production only after a named
+approval. This gives a repeatable rollback without the overhead of an orchestration
+platform.
+
+ Approach         Deployment        Maintenance        Rollback       Downtime     Security      Cost        Complexity   Fit for this
+                  safety            effort                                                                                project
+
+ Manual           Low: steps        Low at first,      Manual,        Likely       Shared        Lowest      Low          Not
+ (SSH, copy       vary by           rises              error-                      logins        cash                     recommended
+ files)           person                               prone                       common
+
+ Scripted         Medium            Low                Script         Short        Fair          Low         Low          Acceptable for
+ (one                                                  redeploys                                                          the first
+ deploy                                                previous                                                           months
+ script)                                               version
+
+ CI/CD            High: same        Medium to          Re-run         Near-zero    Good: no      Low to      Medium       Recommended
+ pipeline         steps every       set up             previous       with a       human         medium
+                  time, tests                          build          health-      holds
+                  enforced                                            checked      production
+                                                                      switch       keys day to
+                                                                                   day
+
+ Container-       High:             Medium             Redeploy       Near-zero    Good, if      Low to      Medium       Recommended
+ based            identical                            previous                    images are    medium                   with CI/CD
+ (with            artifact in                          image tag                   patched
+ CI/CD)           staging and
+                  production
+
+ Managed          High              Lowest for         Platform       Near-zero    Provider      Higher      Low          Good if Track 6
+ hosting                            servers            keeps                       handles OS    per unit;                cost check
+ (PaaS)                                                releases                    patching      billed in                passes
+                                                                                                 foreign
+                                                                                                 currency
+
+
+
+Centre station releases follow a separate channel: pilot centres first, then all centres
+after a set soak period. The station must keep working if an update fails to install, and
+must be able to fall back to the previous version.
+
+Release management rules
+
+       Versioning. Semantic version numbers (major.minor.patch) on server, station and API.
+       The API carries a version so older stations still sync.
+
+
+
+
+                                                                                                                                    Page 6 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+       Backward compatibility. A station may be offline for days, then send events in an
+       older format. The server must accept the previous station version's event format for
+       an agreed period (proposal: at least two releases).
+       Approvals. Nimikh tech lead approves every production deploy. BKL approves
+       releases that change workflows staff see. Release notes go to BKL before deploy.
+       Database migrations. Run by the pipeline, rehearsed on staging, expand-then-
+       contract (section 4). Destructive changes need a fresh verified backup first.
+       Configuration management. Config is versioned and reviewed like code; a config
+       change counts as a release.
+       Emergency fixes. A hotfix path: branch from the released version, run the full test
+       suite, deploy with two-person approval, then merge back. No editing code on the
+       server.
+       Maintenance windows. Outside centre operating hours, which BKL must confirm.
+       Notify centres in advance; avoid exam or enrolment peaks.
+       Rollback procedure. (1) Redeploy previous artifact. (2) Leave schema in place if
+       backward-compatible; otherwise forward-fix. (3) Restore from backup only for data
+       corruption, because a restore discards newer valid data. (4) Roll back station versions
+       through the update channel.
+
+
+6. Hosting and Infrastructure Operations
+No provider is assumed; the duties below apply to any host Track 6 selects. A managed
+platform takes over OS patching and some monitoring; a plain virtual server leaves all of it
+to Nimikh.
+
+
+  Area                         What Nimikh does                           How often       Alert when
+
+  Server health                Track CPU, memory,                         Continuous      Disk above 80%,
+                               disk, process restarts                                     memory exhausted,
+                                                                                          service restarting in a
+                                                                                          loop
+
+  Database                     Connections,                               Continuous      Archiving stalled,
+  health                       replication or archiving                                   connections near limit
+                               status, slow queries,
+                               size growth
+
+  Storage                      Database, backups,                         Weekly review   Growth predicts full
+                               logs; growth trend                                         disk within 30 days
+
+
+
+
+                                                                                                              Page 7 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+  Area                         What Nimikh does                           How often             Alert when
+
+  Network                      External uptime check                      Every minute          Two consecutive
+  availability                 of the API and admin                                             failures
+                               site from outside the
+                               host
+
+  TLS                          Automated renewal                          Automatic; checked    Certificate expires in
+  certificates                 (ACME), renewal                            daily                 under 14 days
+                               monitoring
+
+  DNS                          Records under change                       On change             Domain or DNS record
+                               control; registrar                                               changed unexpectedly;
+                               account with two-                                                domain renewal under
+                               factor login and two                                             30 days
+                               named owners
+
+  Firewall                     Only HTTPS public;                         Reviewed quarterly    Unexpected open port
+                               admin ports closed or                                            found
+                               limited to VPN or fixed
+                               IPs
+
+  Access control               Named accounts, two-                       Reviewed quarterly    Login from new country
+                               factor login, least                        and on staff change   or failed-login burst
+                               privilege, access log
+
+  OS and                       Security patches;                          Security patches      Critical advisory for a
+  runtime                      runtime and library                        within days; others   component in use
+  updates                      updates                                    monthly
+
+
+Certificate lifetimes are shrinking, so manual renewal is no longer viable. Let's Encrypt
+moves its default certificates from 90 to 64 days on 10 February 2027 and to 45 days on 16
+February 2028; it advises automated renewal, ACME Renewal Information (ARI) and alerts
+for missed renewals (Let's Encrypt).
+
+Hosting location and law. Bangladesh's Personal Data Protection Ordinance was gazetted
+in November 2025 (Daily Star). An amendment gazetted on 5 February 2026 reportedly
+limits localisation to critical sectors such as banking and healthcare (TBS). Whether
+children's attendance data may be hosted outside Bangladesh was not verified and needs
+legal advice before the host is chosen.
+
+Payment for hosting. Foreign-currency cloud billing from Bangladesh faces card limits
+(section 19). This affects which provider is practical, not only which is cheapest.
+
+
+
+
+                                                                                                                    Page 8 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+7. Database Operations
+Two databases need operating: the central one, and the small local store on each centre
+station. The local store is where data is most at risk, because it sits on a PC exposed to
+power cuts.
+
+Central database (assumed relational, e.g. PostgreSQL; Track 6 or 16 to confirm)
+
+
+  Task                                 Practice                                    Frequency
+
+  Continuous                           Archive write-ahead log (WAL) files off     Continuous
+  archiving                            the server to enable point-in-time
+                                       recovery
+
+  Base backup                          Full physical backup that WAL replays on    Daily or weekly
+                                       top of
+
+  Logical dump                         pg_dump of the database, for portability    Daily
+                                       and table-level restore
+
+  Archive monitoring                   Check the archiver's last success time      Continuous alert
+                                       and failure count
+
+  Vacuum and                           Autovacuum on; ANALYZE after large          Automatic; reviewed
+  statistics                           loads or restores                           monthly
+
+  Capacity                             Size, row growth, index bloat               Monthly
+
+  Migrations                           Via pipeline only, rehearsed on staging     Per release
+
+  Access                               No shared superuser; application role       Reviewed quarterly
+                                       cannot drop tables; operator access
+                                       logged
+
+  Audit tables                         Attendance events and corrections are       Enforced by design
+                                       append-only; the application role cannot
+                                       update or delete them
+
+
+PostgreSQL documents that combining a base backup with archived WAL lets you restore
+to any moment since that backup, and it advises monitoring the archiving process
+(PostgreSQL docs). It also notes that pg_dump output cannot be used for WAL replay
+(PostgreSQL docs), so archiving (for point-in-time recovery) and dumps (for portable,
+table-level restores) are both needed. A pg_dump is a consistent snapshot taken without
+blocking normal work (PostgreSQL docs).
+
+Centre local store
+
+
+
+
+                                                                                                        Page 9 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+       If SQLite (desktop app or agent): use WAL mode with synchronous=FULL . SQLite
+       states that with NORMAL , recent transactions might roll back after a power failure
+       (SQLite). Given load shedding, durability matters more than write speed here. Back
+       up live files only with the online backup API or VACUUM INTO , never a plain file copy,
+       because the WAL file is part of the database state (SQLite backup).
+       If browser storage (installed web app): use IndexedDB and request persistent
+       storage with navigator.storage.persist() ; without it the browser may clear data
+       under storage pressure (MDN). Show the persistence status on the station's health
+       screen.
+       In both cases: keep each event locally until the server acknowledges it, and show the
+       number of unsynced events on screen. Clearing browser data or reinstalling must
+       warn if unsynced events exist.
+
+
+8. Monitoring and Observability
+Page a person only for symptoms that hurt a centre now; send everything else to a
+dashboard or a daily digest. Google's SRE guidance says paging is costly, alerts need high
+signal and low noise, and pages should be driven by symptoms rather than causes
+(Google SRE, ch. 6).
+
+Where each signal can be measured
+
+       Centrally (server side): anything that reaches the server, plus the absence of
+       expected traffic from a station.
+       Station or companion agent only: scanner presence, local queue size, local storage
+       persistence, PC clock drift, disk space, and anything that happens while the station is
+       offline.
+
+
+  Group                       Signal                                          Measured at   Output
+
+  Application                 API availability (external                      Central       Page if down 2+ minutes
+                              check)                                                        in operating hours
+
+  Application                 Error rate and response                         Central       Page on sustained spike;
+                              time                                                          dashboard otherwise
+
+  Application                 Database connectivity                           Central       Page
+
+  Application                 Background job failures                         Central       Ticket; page if backup job
+                              (sync processing, reports,                                    missed
+                              backups)
+
+
+
+
+                                                                                                                Page 10 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+  Group                       Signal                                          Measured at        Output
+
+  Attendance                  Scans received per centre                       Central            Ticket if a centre is silent
+                              vs that centre's normal                                            during its operating hours
+                              pattern
+
+  Attendance                  Unknown-code rate                               Central (after     Dashboard; ticket on
+                                                                              sync)              sharp rise (possible label
+                                                                                                 or worksheet-code
+                                                                                                 change)
+
+  Attendance                  Duplicate scans rejected                        Central and        Dashboard only
+                                                                              station
+
+  Attendance                  Incomplete sessions                             Central            Daily digest to centre
+                              (arrival without                                                   staff
+                              departure) at day end
+
+  Attendance                  Failed persistence (local                       Station            Red banner on station;
+                              write error)                                                       ticket via agent
+
+  Attendance                  Sync delay (oldest                              Station            Ticket if over agreed
+                              unsynced event age)                             heartbeat          threshold (e.g. 2 hours
+                                                                                                 online)
+
+  Device                      Station heartbeat (last                         Central            Ticket if silent in
+                              seen)                                                              operating hours
+
+  Device                      Scanner connected / last                        Station or agent   See section 9
+                              good scan
+
+  Infrastructure              CPU, memory, disk, DB                           Central            Dashboard; ticket at
+                              connections                                                        thresholds
+
+  Infrastructure              Backup completed;                               Central            Page if last good backup
+                              backup age                                      (heartbeat         older than schedule plus
+                                                                              check)             grace
+
+  Security                    Failed logins, lockouts                         Central            Ticket on burst
+
+  Security                    Correction attempts                             Central            Ticket; included in weekly
+                              without permission                                                 report to BKL
+
+  Security                    Role or permission                              Central            Notify BKL admin each
+                              changes                                                            time
+
+  Security                    Large or unusual exports                        Central            Notify BKL admin
+
+
+
+
+                                                                                                                       Page 11 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+  Group                       Signal                                          Measured at   Output
+
+  Security                    Login from unusual                              Central       Ticket
+                              location or many centres
+                              at once
+
+
+Alert severity
+
+       Page (immediate): production down, database unreachable, backup chain broken,
+       suspected data-integrity or security incident.
+       Ticket (same business day): a centre silent in operating hours, sync lag, certificate
+       renewal failing, disk trend.
+       Digest or dashboard: duplicates, unknown codes, incomplete sessions, resource
+       trends.
+
+Avoiding alert fatigue. Alert per centre only inside that centre's operating hours. Group
+many centre alerts into one incident when the cause is shared, such as a national internet
+slowdown. Review every alert that fired monthly and delete the ones nobody acted on.
+
+Monitoring is not incident response. An alert only matters if a named person receives it,
+has a runbook and has time allocated. Section 16 defines who.
+
+
+9. Scanner and Device Monitoring
+What the system can know about the scanner depends on how it is connected, and the
+default keyboard mode reveals the least. Most USB scanners ship as keyboard
+emulators: each scan arrives as typed characters followed by Enter. To a web page this is
+ordinary keyboard input.
+
+Evidence
+
+       The WebHID API is explicitly not intended for devices already served by high-level
+       APIs such as keyboard input (WebHID draft). A browser page therefore cannot query
+       a keyboard-mode scanner's presence.
+       Windows treats the HID barcode-scanner usage page (0x8C) as a shared collection,
+       separate from keyboards, which Windows opens exclusively (Microsoft Learn). A
+       local program can see scanners in that mode.
+       Zebra's reference guides list several USB device types, including HID keyboard
+       emulation, USB CDC (virtual serial) and SNAPI (Zebra DS82 guide). Mode is set by
+       scanning configuration barcodes.
+
+
+
+
+                                                                                                     Page 12 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+  Integration mode                    Can detect                  Can detect ready   Needs    Notes
+                                      connected?                  / errors?          local
+                                                                                     agent?
+
+  Keyboard                            No                          Indirectly: last   No       Simplest install;
+  emulation into a                                                good scan time;             scans go wherever
+  browser page                                                    scan-speed                  the cursor is, so the
+                                                                  check                       scan screen must
+                                                                                              hold focus
+
+  Keyboard                            Yes, via USB                Partly             Yes      Agent reports
+  emulation plus                      device list                                             presence; scans
+  companion agent                                                                             still arrive as
+                                                                                              keystrokes
+
+  HID POS or USB                      Yes                         Yes, where the     Yes      Scans arrive as
+  CDC mode with                                                   scanner reports             data, not
+  companion agent                                                 status                      keystrokes, so a
+                                                                                              stray scan cannot
+                                                                                              type into other
+                                                                                              windows
+
+
+Signals to collect from each station
+
+   1. Station heartbeat every minute while open, with app version, queue size and storage
+       persistence status.
+   2. Time of the last successful scan and of the last unknown-code scan.
+   3. Scanner present or absent (agent modes only), with the device model and USB mode.
+   4. A daily opening self-test: staff scan a printed test code; the result is logged.
+   5. Scan-input check: characters arriving faster than a person can type, ending in Enter,
+       are treated as a scan. Slow input is treated as manual entry and requires a staff login.
+
+Driver errors are rare in keyboard mode because the operating system's standard
+keyboard driver is used. They become relevant only in serial or POS modes, which is
+another reason to choose the mode once, during Track 15, and document it in the runbook.
+
+Local bridge health, if a companion agent is used, is monitored by its own heartbeat. If
+the agent stops, the station shows a yellow banner but keeps accepting keyboard-mode
+scans where configured to do so.
+
+
+
+
+                                                                                                            Page 13 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+10. Application Logging and Error Reporting
+Keep four separate records: the attendance audit trail (business data, kept long), the
+access log (security), application logs (technical, kept short) and error reports (for
+engineers). Mixing them either loses evidence or keeps children's data longer than
+needed.
+
+
+  Record                     Content                                               Who reads it         Retention (proposal,
+                                                                                                        BKL to approve)
+
+  Audit trail                Every scan event, rejection,                          BKL staff by role;   As long as attendance
+                             correction with who, when,                            auditors             records are kept
+                             why and the original value
+
+  Application                Request ID, station ID,                               Nimikh operators     30 to 90 days
+  logs                       centre ID, event ID, result,
+                             timing, error code
+
+  Error reports              Stack traces and context                              Nimikh               30 to 90 days
+                             from server and stations                              developers
+
+  Access log                 Logins, role changes,                                 BKL admin and        At least 1 year
+                             exports, operator access to                           Nimikh
+                             production
+
+
+Practices
+
+       Structured logs (one JSON line per event) with a correlation ID that follows a scan
+       from station to database.
+       No student names, guardian phone numbers or worksheet contents in technical logs.
+       Use internal IDs.
+       Station errors are buffered locally while offline and sent with the next sync.
+       Each error carries the app version and station ID, so a fault can be tied to a release.
+       Log levels are configurable without redeploying, so verbose logging can be switched
+       on for one centre during an investigation.
+       Logs and error reports are stored outside the application server, so a crashed server
+       does not take its own evidence with it.
+
+
+11. Backup Strategy
+Back up the central database continuously and daily, keep one copy that production
+credentials cannot delete, and treat unsynced station events as data at risk until the
+server confirms them. CISA advises offline, encrypted backups of critical data with
+
+
+
+                                                                                                                          Page 14 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+regular tests, because ransomware often hunts for and destroys reachable backups (CISA
+#StopRansomware Guide).
+
+What needs backup
+
+
+  Data                                       Where                       Needs backup?           Method
+
+  Students, worksheet                        Central DB                  Yes                     Archiving plus daily
+  codes, centres, users,                                                                         dump
+  roles
+
+  Attendance events                          Central DB                  Yes, highest priority   Archiving plus daily
+  and corrections (audit                                                                         dump
+  trail)
+
+  Unsynced scan events                       Station local               Protected by durable    Local durable store;
+                                             store                       writes and fast sync,   optional local copy
+                                                                         not by backup           (see below)
+
+  Station configuration                      Station                     Recoverable by re-      Re-enrol from admin
+  (centre ID, station key)                                               enrolment               console
+
+  Application code and                       Git host,                   Yes                     Git mirror; artifacts
+  build artifacts                            artifact                                            reproducible from
+                                             registry                                            tags
+
+  Infrastructure config,                     Git                         Yes                     Git mirror
+  runbooks
+
+  Secrets                                    Secret                      Yes, separately         Encrypted export held
+                                             manager                                             by two named people
+
+  Reports and exports                        Generated on                No                      Regenerated from DB
+                                             demand
+
+
+Backup requirements by architecture
+
+
+                                   Centralised                      Centre-local                 Hybrid (assumed)
+                                   cloud
+
+  Main backup                      Central DB                       Every centre PC              Central DB
+  target
+
+  Who can watch                    Nimikh, centrally                Each centre; hard to         Nimikh, centrally
+  backups                                                           supervise
+
+
+
+
+                                                                                                                     Page 15 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+                                   Centralised                      Centre-local             Hybrid (assumed)
+                                   cloud
+
+  Main loss risk                   Provider or                      Disk failure, theft,     Events lost on a station
+                                   account failure                  ransomware at the        before sync
+                                                                    centre
+
+  Workstation                      Log in on new PC                 Restore local backup;    Re-enrol station; only
+  replacement                                                       data since last backup   unsynced events at
+                                                                    lost                     risk
+
+
+Proposed schedule (requires BKL approval and Track 20 reconciliation)
+
+       Continuous: WAL archiving to separate storage; target archive lag under 5 minutes
+       during operating hours.
+       Daily: logical dump after centres close; encrypted; copied off-site to a different
+       provider or account.
+       Weekly: full base backup for point-in-time recovery.
+       Monthly: one copy moved to isolated storage: object-lock (immutable) storage or an
+       offline encrypted drive held by a named person.
+       Retention (proposal): daily for 35 days, weekly for 12 weeks, monthly for 12 months.
+       BKL's record-keeping rules may require longer.
+
+Isolation. Backup storage uses separate credentials. The production server can write new
+backups but cannot delete or overwrite old ones.
+
+Encryption. Backups are encrypted before leaving the server. Keys are stored apart from
+the backups and known to two named Nimikh people, with a sealed copy held by BKL.
+
+Who monitors. Nimikh. Each backup job reports success to a heartbeat (dead man's
+switch) monitor, which alerts when an expected report does not arrive (Healthchecks
+docs). This catches a job that never ran, which ordinary error alerts miss.
+
+Protecting offline events at the centre. (1) Durable local writes (section 7). (2) Sync as
+soon as connectivity returns, oldest first. (3) Unsynced count always visible. (4) Optional:
+the agent writes an encrypted daily export of unsynced events to a USB drive, only if
+Track 20 finds the residual risk unacceptable.
+
+Recovery after workstation replacement. Install the station app, enrol it with a one-time
+code from the admin console, and download the centre's student list. If the old PC's disk is
+readable, its unsynced events are recovered by the agent's import tool before the disk is
+wiped.
+
+
+
+
+                                                                                                               Page 16 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+12. Restoration and Verification
+A backup counts as working only after it has been restored and checked, on a schedule,
+with the time recorded. Measured restore times are the only honest basis for any RTO
+that goes into a contract.
+
+
+  Check                     What is done                       Frequency           Pass criteria     Owner
+
+  Job success               Heartbeat from                     Every run           Heartbeat on      Nimikh
+                            each backup job                                        time              (automatic)
+
+  Integrity                 Checksum of                        Every run           Checksum          Nimikh
+                            each backup file                                       matches           (automatic)
+                            after upload
+
+  Automated                 Restore latest                     Weekly              Restore           Nimikh
+  restore test              dump to a scratch                                      succeeds;         (automatic,
+                            database; run                                          counts within     reviewed
+                            integrity queries                                      expected range;   weekly)
+                            (row counts per                                        newest event
+                            table, latest event                                    within RPO
+                            time, foreign keys,
+                            sample student
+                            lookups)
+
+  Point-in-time             Restore to a                       Quarterly           Data matches      Nimikh
+  drill                     named past                                             that moment;      engineer;
+                            moment from                                            time taken        result sent to
+                            base backup plus                                       recorded          BKL
+                            WAL
+
+  Full DR drill             Rebuild the whole                  Yearly, and after   Service usable;   Nimikh; BKL
+                            service in a clean                 major               measured RTO      observer
+                            environment from                   architecture        and RPO
+                            backups and Git                    changes             recorded
+                            only
+
+  Station                   Replace a station                  Twice a year, at    No event loss;    Nimikh with
+  recovery                  PC and re-enrol;                   the pilot centre    time recorded     centre staff
+  drill                     recover unsynced
+                            events from the
+                            old disk
+
+
+
+
+                                                                                                              Page 17 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+  Check                     What is done                       Frequency                   Pass criteria          Owner
+
+  Isolated                  Confirm the                        Quarterly                   Verified               Nimikh
+  copy check                offline or
+                            immutable copy
+                            exists, is readable,
+                            and cannot be
+                            deleted with
+                            production
+                            credentials
+
+
+Restore notes from PostgreSQL documentation. Restore into a database created from
+template0, create required roles first, stop on the first error or use a single transaction,
+then run ANALYZE (PostgreSQL docs). These steps belong in the runbook.
+
+Record every drill: date, backup used, target time, time to restore, data loss observed,
+problems found, fixes made. Report results to BKL each quarter.
+
+
+13. Disaster Recovery
+Central failures can almost always be fixed remotely; centre hardware, power and
+network failures usually need someone on site. In both cases the centre keeps recording
+through offline mode or paper (section 14).
+
+
+ Scenario                 How it is                 Immediate                 Recovery             Remote or on     Data at risk
+                          detected                  action at the                                  site
+                                                    centre
+
+ Hosting                  External uptime           None: stations            Wait for provider,   Remote           None if
+ outage                   check                     keep recording            or restore to                         stations are
+                                                    offline                   standby host                          offline-capable
+                                                                              from backups if
+                                                                              outage exceeds
+                                                                              agreed limit
+
+ Database                 DB connectivity           None (offline             Fail over or         Remote           Up to RPO of
+ failure                  alert                     mode)                     restore to latest                     central DB
+                                                                              point in time;
+                                                                              replay queued
+                                                                              events
+
+ Application              Error rate and            None (offline             Automatic            Remote           None
+ crash                    uptime alerts             mode)                     restart; roll back
+                                                                              last release if
+                                                                              crash follows a
+                                                                              deploy
+
+
+
+
+                                                                                                                            Page 18 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+ Scenario                 How it is                 Immediate                 Recovery              Remote or on       Data at risk
+                          detected                  action at the                                   site
+                                                    centre
+
+ Computer                 Station                   Reopen station;           App starts at         On site (staff),   None if durable
+ restart                  heartbeat gap             check                     login; local queue    remote             writes are used
+                                                    unsynced                  survives restart      guidance
+                                                    count
+
+ Computer                 Heartbeat stops           Paper fallback            Re-enrol new PC       On site            Unsynced
+ replacement                                        until replaced            (section 11);                            events on a
+                                                                              recover old disk if                      dead disk
+                                                                              readable
+
+ Power failure            Heartbeat gap             Paper sheet if            Resumes when          On site            Scans in the
+                          across a centre           no backup                 power returns;                           seconds before
+                                                    power                     check unsynced                           the cut, if
+                                                                              count                                    writes are not
+                                                                                                                       durable
+
+ Internet                 Heartbeat gap;            Keep scanning             Auto-sync on          Remote check;      None, unless
+ outage                   station shows             (offline mode)            reconnection          ISP is BKL's or    the outage
+                          offline                                                                   franchisee's       outlasts local
+                                                                                                                       storage or the
+                                                                                                                       PC fails
+                                                                                                                       meanwhile
+
+ Scanner failure          No scans; agent           Swap to spare             Replace or            On site (spare     None
+                          reports                   scanner; else             reconfigure           swap); remote
+                          absence; self-            manual search-            scanner               guidance
+                          test fails                and-mark by
+                                                    staff
+
+ Corrupted                Station integrity         Paper fallback            Export what is        Remote             Unsynced
+ local data               check fails on                                      readable; reset       guidance,          events only
+                          start                                               and re-enrol          possibly on
+                                                                              station               site
+
+ Corrupted                Integrity                 Offline mode              Restore to the        Remote             Between
+ central                  checks, restore                                     last good point in                       corruption and
+ database                 tests, user                                         time; replay later                       detection
+                          reports                                             events from
+                                                                              station logs
+                                                                              where possible;
+                                                                              reconcile
+
+ Ransomware               Unusual file              Offline mode              Isolate; rebuild      Remote             Up to last clean
+ (central)                changes,                                            clean from Git                           backup
+                          service failure                                     and isolated
+                                                                              backups; rotate
+                                                                              all secrets; report
+                                                                              per CISA
+                                                                              checklist
+
+
+
+
+                                                                                                                               Page 19 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+ Scenario                 How it is                 Immediate                 Recovery            Remote or on   Data at risk
+                          detected                  action at the                                 site
+                                                    centre
+
+ Ransomware               Station fails;            Paper fallback;           Wipe and            On site        Unsynced
+ (centre PC)              files encrypted           disconnect PC             reinstall OS; re-                  events
+                                                                              enrol station
+
+ Accidental               Audit trail; user         None                      Deletes are         Remote         None if
+ deletion                 report                                              blocked for                        restored
+                                                                              attendance by
+                                                                              design; for other
+                                                                              data, point-in-
+                                                                              time restore to a
+                                                                              side database
+                                                                              and copy back
+                                                                              the lost rows
+
+ Failed                   Deploy health             None                      Automatic or        Remote         None
+ software                 check fails                                         manual rollback
+ update                                                                       (section 5)
+ (server)
+
+ Failed                   Version                   Paper fallback            Station keeps or    Remote         None if queue
+ software                 mismatch in                                         reverts to                         untouched
+ update                   heartbeat; crash                                    previous version
+ (station)                on start
+
+
+Synchronisation after recovery. Stations resend unacknowledged events oldest first. The
+server ignores events it already holds (by event ID). Events that conflict, such as a
+departure with no arrival, are flagged for staff review, not silently fixed.
+
+Attendance reconciliation. After any outage, the centre compares paper entries with
+system records for that period. Missing ones are entered as corrections marked with the
+source (paper fallback), the staff member and the reason. Originals and corrections both
+stay visible.
+
+
+14. Business Continuity and Manual Fallback
+Answer to the core question: centre staff keep recording, first in offline mode, then on
+paper, and nothing is fixed by guesswork afterwards. The flow below is what staff follow;
+the numbered procedure is what goes on the laminated card next to the station.
+
+
+
+
+                                                                                                                         Page 20 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+fallback flow when the system stops during operating hours
+
+Only a dead station or a power cut sends a centre to paper; every path ends in the same
+reconciliation step, so no attendance is lost or retyped from memory.
+
+Manual fallback procedure (for the station card)
+
+   1. If the station shows Offline but scans still appear in the present list, keep scanning.
+       Nothing else is needed.
+   2. If scans do not register, try the spare scanner. If there is no spare, staff search the
+       student by name or ID on the station and mark arrival manually (requires staff login;
+       logged as manual).
+
+
+
+
+                                                                                          Page 21 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+   3. If the station itself is unusable (power cut, PC fault), start the paper attendance
+       sheet: date, centre, student ID and name, arrival time, departure time, staff initials.
+       Pre-printed sheets with the centre's student list make this faster.
+   4. Call or message the support line (section 16) with the centre name, what is shown on
+       screen and the time the problem started.
+   5. When the station works again, check the unsynced count. Do not clear browser data
+       or reinstall anything without support's instruction.
+   6. Within one working day, staff enter the paper records as corrections with source
+       "paper fallback". The system keeps the paper entry, the staff member and the time of
+       entry. The paper sheet is kept for an agreed period (proposal: 3 months) as evidence.
+
+Continuity aids, ranked by value for cost
+
+
+  Aid                                                   What it protects           Notes
+                                                        against
+
+  Offline-capable station                               Internet loss              Main protection; software cost
+                                                                                   only
+
+  Pre-printed paper sheets and                          Any station failure        Near-zero cost; needs training
+  station card                                                                     and a refill routine
+
+  Spare scanner per centre or                           Scanner failure            Corded 2D scanners were
+  per cluster of nearby centres                                                    listed from about BDT 9,600 to
+                                                                                   10,000 at Dhaka retailers
+                                                                                   (section 19)
+
+  UPS for the station PC and                            Short power cuts;          Size and model need a local
+  router                                                protects local writes      supplier quote; Not found here
+
+  Second device able to run the                         PC failure                 Needs enrolment in advance
+  station (e.g. admin laptop)
+
+
+Which incidents can be resolved remotely: anything in the central service, station
+software settings, sync problems, and guiding staff through the fallback. Which need
+someone on site: dead PC, damaged scanner or cable, power and router problems, and
+reinstalling an OS. On-site help is likely to come from centre staff or a local technician
+first, with Nimikh guiding remotely.
+
+
+15. Maintenance and Software Updates
+Maintenance is a recurring cost from the day of launch, not a free extra. Dependencies
+age, certificates shorten, operating systems lose support, and BKL's needs change.
+
+
+
+
+                                                                                                            Page 22 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+  Type                   Examples                                                  Proposed cadence
+
+  Corrective             Bug fixes                                                 By incident priority (section 17)
+
+  Security               Library, runtime and OS patches;                          Critical within days; others monthly
+                         credential rotation
+
+  Preventive             Dependency upgrades, database                             Monthly to quarterly
+                         maintenance, log and storage clean-
+                         up, restore drills
+
+  Adaptive               Browser or OS changes, certificate                        As needed
+                         rules, law changes, future IMS API
+
+  Perfective             Small improvements requested by                           Batched into planned releases;
+                         BKL                                                       priced as change requests
+
+
+Centre PCs are part of the risk surface even though BKL or the franchisee owns them.
+
+       Forced restarts. Windows can restart after updates; administrators can set active
+       hours during which automatic restarts are suppressed (Microsoft Learn). Once an
+       update deadline and grace period pass, the restart happens regardless of active
+       hours (Microsoft Learn). Recommendation: set active hours to cover centre hours,
+       and let updates install after closing.
+       Unsupported Windows. Microsoft ended free updates and security fixes for
+       Windows 10 on 14 October 2025 (Microsoft Support). Stations still on Windows 10
+       without extended updates carry rising security risk; BKL should inventory centre PCs.
+       Browser updates. If the station is a browser app, browsers update themselves.
+       Nimikh tests against the current stable browser each month.
+       Scanner firmware. Rarely needed; change only to fix a known issue, and record the
+       configuration barcodes used.
+
+Software update process for stations. Pilot channel first; full rollout after a soak period
+with no new errors; automatic rollback to the previous version on repeated crash; never
+install during operating hours.
+
+
+16. Support Model
+Start with business-hours remote support plus a self-help fallback at every centre;
+offer extended and on-site cover as separately priced options. Promising cover beyond
+the people Nimikh can roster would create a commitment no one can keep.
+
+Support tiers
+
+
+
+
+                                                                                                                    Page 23 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+  Tier                             Who                                             Handles
+
+  L0: Centre self-                 Trained centre staff                            Station card, spare scanner swap,
+  help                                                                             paper fallback, restart
+
+  L1: First contact                BKL central coordinator, or                     Logging the issue, password
+                                   Nimikh helpdesk if contracted                   resets, account and roster
+                                                                                   questions, guiding fallback
+
+  L2: Technical                    Nimikh support engineer                         Station and sync faults,
+  support                                                                          configuration, data corrections
+                                                                                   needing elevated rights
+
+  L3: Engineering                  Nimikh developers                               Bugs, server incidents, data
+                                                                                   restores
+
+  External                         Cloud provider, ISP, hardware                   Provider outages, line faults,
+                                   vendor                                          warranty repairs
+
+
+Channels. One phone or WhatsApp number answered during covered hours; a ticket
+system or shared tracker so every issue has an ID, owner and status; email for non-urgent
+requests. A P1 is always phoned, never only messaged.
+
+Coverage options to price
+
+
+  Option                         Covers                                            Staffing implication
+
+  Business hours                 Nimikh's working hours, working                   Can run with existing staff; centres
+                                 days                                              outside these hours rely on L0
+
+  Extended                       All centre operating hours,                       Needs a rota of at least two trained
+                                 including weekends if centres                     people to cover leave and illness
+                                 open then
+
+  Emergency on-                  P1 and P2 outside covered hours                   Needs on-call allowance and a
+  call                                                                             reachable second person
+
+  On-site                        Visits to centres for hardware and                Travel time and cost per visit;
+                                 set-up                                            possibly a local technician partner
+
+  Preventive                     Quarterly health check, drills, staff             Planned hours per quarter
+                                 refresher training
+
+
+Centre operating hours are not public (section 2), so the gap between Nimikh hours and
+centre hours is unknown. BKL must supply them before an option is chosen.
+
+
+
+
+                                                                                                                    Page 24 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+Key-person risk. Every runbook task must be doable by at least two Nimikh people, and
+production access, the domain registrar and backup keys must have two named holders.
+
+
+17. Incident Classification and Escalation
+Priority is set by measurable criteria (how many centres, whether recording is blocked,
+whether data is wrong), not by how urgent the caller sounds. Response and update
+times are left as blanks for commercial agreement.
+
+
+                                  P1: System-                   P2: Centre-        P3: Partial or    P4: Query or
+                                  wide critical                 level critical     non-critical      enhancement
+
+  Criteria                        Central service               One or more        A feature         How-to
+                                  down for all                  centres            degraded with a   questions,
+                                  centres, OR                   cannot record      workaround        report requests,
+                                  attendance                    attendance by      (reports slow,    new features
+                                  data lost,                    any system         one station
+                                  corrupted or                  means and are      offline but
+                                  exposed, OR                   on paper, OR       another works,
+                                  security breach               one centre's       sync delayed)
+                                  suspected                     data wrong
+
+  Example                         Database                      Station PC         Unknown-code      Add a new
+                                  corrupted;                    dead at a          rate rising at    report column
+                                  production                    centre during      one centre
+                                  credentials                   class hours
+                                  leaked
+
+  Workaround                      Offline mode;                 Spare scanner,     Documented        Not applicable
+                                  paper if                      second device,
+                                  stations also                 paper
+                                  fail
+
+  First response                  To be agreed                  To be agreed       To be agreed      To be agreed
+  target                          and priced                    and priced         and priced        and priced
+
+  Status update                   To be agreed                  To be agreed       Daily while       On change
+  interval                                                                         open
+
+  Escalation                      Immediately to                L2 within the      L2                Product backlog
+                                  Nimikh tech                   response
+                                  lead and BKL                  target; L3 if
+                                  named contact                 not resolved
+                                                                within an
+                                                                agreed time
+
+
+
+
+                                                                                                               Page 25 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+                                  P1: System-                   P2: Centre-        P3: Partial or   P4: Query or
+                                  wide critical                 level critical     non-critical     enhancement
+
+  Communication                   Notice to all                 Affected           Ticket updates   Ticket
+                                  centres and                   centre and
+                                  BKL, then                     BKL
+                                  updates until                 coordinator
+                                  resolved
+
+  Closure                         BKL confirms                  Centre             Reporter         Accepted or
+                                  service                       confirms           confirms         scheduled
+                                  restored and                  recording
+                                  data reconciled               works; paper
+                                                                records
+                                                                entered
+
+  Root-cause                      Written,                      Short written      If recurring     No
+  analysis                        blameless                     review
+                                  postmortem
+                                  within an
+                                  agreed number
+                                  of days
+
+
+A P2 that hits several centres at once with a shared cause (for example a station release)
+is upgraded to P1.
+
+Postmortems are blameless. Google's SRE practice focuses postmortems on
+contributing causes rather than on blaming individuals (Google SRE, ch. 15). Each
+postmortem lists impact, timeline, causes, what went well, and actions with owners and
+due dates.
+
+Resolution tracking. Every incident gets an ID, priority, owner, timestamps (reported,
+acknowledged, workaround, resolved, closed) and linked actions. Monthly summary to
+BKL: counts by priority, time to acknowledge and resolve, open actions.
+
+
+18. Nimikh/BKL Responsibility Matrix
+Nimikh runs what it builds and hosts; BKL (or each franchisee) owns the centre, its
+equipment and the truth of student data. R = does the work, A = accountable, C =
+consulted, I = informed. This is a proposal for the contract, not an agreed term.
+
+
+
+
+                                                                                                             Page 26 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+  Activity                                           Nimikh                        BKL head office       Centre /
+                                                                                                         franchisee
+
+  Application maintenance                            A, R                          I                     I
+  and bug fixes
+
+  Hosting administration                             A, R                          I
+
+  Cloud account ownership                            R (if Nimikh resells) or      A (if BKL holds the
+  and billing                                        C                             account)
+
+  Database maintenance                               A, R                          I
+
+  Security patching (server)                         A, R                          I
+
+  Monitoring and alert                               A, R                          I
+  response
+
+  Backups and restore tests                          A, R                          I (quarterly
+                                                                                   report)
+
+  Software updates and                               A, R                          C (approves           I
+  release notes                                                                    workflow
+                                                                                   changes)
+
+  Technical support L2/L3                            A, R                          I                     C
+
+  First-line support L1                              R (if contracted)             A                     C
+
+  Incident response and                              A, R                          C                     I
+  postmortems
+
+  Student data accuracy                                                            A                     R
+  (names, codes, enrolment)
+
+  Staff accounts and role                            R (technical setup)           A                     C
+  approval
+
+  Centre computer purchase,                          C (specification)             A or I                R
+  OS updates and access
+
+  Physical protection of                                                           I                     A, R
+  equipment
+
+  Scanner purchase and                               C (model and                  A                     R
+  spares                                             configuration)
+
+  Local internet                                                                   I                     A, R
+
+  Power and backup power                             C (sizing advice)             I                     A, R
+
+
+
+
+                                                                                                                Page 27 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+  Activity                                           Nimikh                        BKL head office     Centre /
+                                                                                                       franchisee
+
+  Staff training participation                       R (delivers training)         A                   R (attends)
+
+  Operational procedures                             R (drafts)                    A (approves)        R (follows)
+  (paper fallback,
+  reconciliation)
+
+  Data protection compliance                         R (as processor,              A (as controller)   R (local
+                                                     technical controls)                               handling)
+
+  Restoration decisions (point                       R                             A                   I
+  in time to restore to)
+
+
+Where a column depends on whether the centre is company-run or franchised, the
+contract should state it per centre type.
+
+
+19. Bangladesh Operational Considerations
+Power and connectivity are the dominant local risks in 2026; scanners and PC servicing
+are readily available; paying for foreign cloud services is constrained.
+
+Power
+
+       Daily load shedding exceeded 3,500 MW at the peak of the Jul to Aug 2026 gas
+       shortage. Dhaka stayed comparatively stable while rural cooperatives carried about
+       3,000 MW of the shortfall (ISAS, 11 Sep 2026).
+       Reports in August 2026 described outages reaching parts of Dhaka and 10 to 12 hours
+       a day in some rural areas (Dhaka Tribune, 14 Aug and 13 Aug; seen as search excerpts
+       only, pages could not be opened).
+       Implication: station PCs need durable local writes and, ideally, a UPS for the PC and
+       router. Centres outside Dhaka are at higher risk.
+
+Internet
+
+       Bangladesh relies mainly on two government-owned submarine cables; an SMW-5
+       repair caused about 80 hours of possible slowdown from 9 to 13 April 2026
+       (bdnews24).
+       On 15 August 2026 an SMW-5 outage lasted about 2.5 hours; ISPs rerouted via SMW-4
+       and links with India, and service stayed up but slower (Daily Observer).
+       In July 2024 broadband was off for about five days during protests (bdnews24); OONI
+       documented disruptions on 20 of 22 days in that period (OONI).
+
+
+
+
+                                                                                                               Page 28 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+       Implication: offline-capable stations, and remote support that does not depend on a
+       centre's internet working (phone guidance).
+
+Hardware
+
+       Corded 2D scanners are stocked by Dhaka retailers. Example listings: Zebra DS2208
+       at BDT 9,600 (Star Tech) and BDT 8,400 across 8 sellers (BDStall); Zebra DS4608 at
+       BDT 17,000 with a 1-year warranty (Star Tech). Prices are retail listings, not quotes.
+       Local warranty service and repair turnaround for scanners: Not found. Plan on swap-
+       with-spare rather than repair-and-wait.
+       Local computer servicing: widely available in cities is assumed; no source checked.
+       Rural centres may wait longer.
+
+Cloud payment and access
+
+       A secondary source summarising a Bangladesh Bank circular of 30 Sep 2026 says
+       online international card payments are capped at USD 300 per transaction and drawn
+       from unused travel quota plus up to USD 1,000 a year; BASIS-member IT firms may pay
+       up to USD 40,000 a year (nsave). The circular itself was not read; confirm with
+       Nimikh's bank.
+       Bangladesh Bank introduced a bank-mediated framework in July 2026 for platforms
+       such as PayPal and Payoneer to operate through local banks (Dhaka Tribune, 29 Jul
+       2026; Financial Express).
+       Implication: decide early who pays the cloud bill (Nimikh resells, or BKL pays directly)
+       and keep monthly spend within the card route available. A failed card payment can
+       suspend hosting, which is a P1 risk.
+
+Remote support practicality. Remote desktop tools need the centre's internet; during
+outages support is by phone. A short station card and staff training carry most of the load.
+
+On-site logistics. BKL centres named on the website are in Dhaka neighbourhoods;
+franchise expansion lists Chattogram and other cities (franchise details). Travel time per
+visit is unknown; outside Dhaka, a local technician partner is more practical than Nimikh
+travel.
+
+Currency. Cloud and many SaaS tools bill in USD while BKL likely pays in BDT. The contract
+should say who carries exchange-rate risk.
+
+
+20. Operational Cost Drivers
+Staff time for support and maintenance, not hosting, is likely the largest recurring cost;
+hosting prices are Not found here because no provider has been chosen. The table lists
+what drives cost so it can be priced, without inventing figures.
+
+
+
+
+                                                                                          Page 29 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+  Cost item                        Driver                             One-time or     Likely payer   Evidence
+                                                                      recurring
+
+  Hosting                          Provider, managed                  Recurring,      To be agreed   Not found
+  (compute,                        vs self-run, region,               often USD                      (depends on
+  database,                        data volume                                                       Track 6)
+  storage)
+
+  Off-site and                     Retention period,                  Recurring       To be agreed   Not found
+  isolated backup                  number of copies
+  storage
+
+  Monitoring, error                Number of checks                   Recurring       Nimikh,        Not found
+  tracking, uptime                 and users; free                                    recharged
+  and heartbeat                    tiers may suffice
+  tools                            at pilot
+
+  Domain and DNS                   Domain                             Recurring,      To be agreed   Not found
+                                   registration                       yearly
+
+  TLS certificates                 Automated free                     Near zero       n/a            Let's Encrypt
+                                   certificates are
+                                   typical
+
+  Support staffing                 Coverage option                    Recurring       BKL via        To be priced
+                                   chosen (section                                    support fee    by Nimikh
+                                   16), number of
+                                   centres, ticket
+                                   volume
+
+  On-call                          Extended or                        Recurring       BKL via        To be priced
+  allowance                        emergency cover                                    support fee
+
+  Maintenance                      Dependencies,                      Recurring       BKL via        To be priced
+  and security                     OS, browser                                        maintenance
+  updates                          changes                                            fee
+
+  Restore drills                   Frequency                          Recurring,      Included in    To be priced
+  and DR tests                     (section 12)                       quarterly or    maintenance
+                                                                      yearly          fee
+
+  Scanners and                     Number of                          One-time plus   BKL or         Corded 2D
+  spares                           centres, spare                     replacements    franchisee     models listed
+                                   ratio                                                             from about
+                                                                                                     BDT 8,400 to
+                                                                                                     17,000
+                                                                                                     (section 19)
+
+
+
+
+                                                                                                             Page 30 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+  Cost item                        Driver                             One-time or          Likely payer         Evidence
+                                                                      recurring
+
+  Centre PC, UPS,                  Existing                           One-time plus        BKL or               Not found
+  router                           equipment                          replacements         franchisee
+                                   adequacy
+
+  On-site visits                   Distance,                          Per visit            To be agreed         Not found
+                                   frequency, local
+                                   partner
+
+  Training                         Number of                          One-time plus        To be agreed         To be priced
+                                   centres and staff                  refreshers
+                                   turnover
+
+  Exchange-rate                    USD-billed                         Recurring            Per contract         n/a
+  movement                         services
+
+  Change                           Scope                              Per request          BKL                  Out of
+  requests and                                                                                                  support
+  IMS integration                                                                                               scope
+
+
+
+
+21. Operational Risk Register
+The top risks are centre power and internet loss, silent backup failure, and depending
+on one Nimikh person. Likelihood and impact are judgements (H/M/L) for discussion, not
+measurements.
+
+
+ ID         Risk                                   Likelihood Impact                Mitigation                  Owner
+
+ R1         Centre power cut stops                 H                M               Offline-capable station     BKL / centre
+            the station                                                             with durable writes; UPS;
+                                                                                    paper fallback
+
+ R2         Centre or national                     H                M (L if         Offline mode; auto-sync;    Nimikh (design),
+            internet loss                                           offline-        phone support               centre (ISP)
+                                                                    capable)
+
+ R3         Unsynced events lost                   M                M               Fast sync; durable store;   Nimikh
+            when a station PC fails                                                 disk recovery tool;
+                                                                                    unsynced count visible
+
+ R4         Backups silently stop                  M                H               Heartbeat monitoring;       Nimikh
+                                                                                    weekly automated
+                                                                                    restore test
+
+ R5         Backups deleted or                     L                H               Isolated or immutable       Nimikh
+            encrypted by an                                                         copy; separate
+            attacker                                                                credentials
+
+
+
+
+                                                                                                                          Page 31 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+ ID         Risk                                   Likelihood Impact               Mitigation                  Owner
+
+ R6         Single Nimikh person                   H                H              Two named holders for       Nimikh
+            holds critical knowledge                                               every credential;
+            or access                                                              runbooks; drills by a
+                                                                                   second person
+
+ R7         Browser clears local data              M                M              Persistent storage          Nimikh, centre
+            or staff clear it                                                      request; warning before
+                                                                                   clearing; installed app
+
+ R8         Scanner mode reset to a                M                L              Configuration barcode       Centre
+            different keyboard                                                     sheet at each centre;
+            layout or suffix                                                       self-test each morning
+
+ R9         Windows update                         M                L              Active hours set;           Centre / BKL IT
+            restarts station in class                                              updates after closing
+            hours
+
+ R10        Unsupported OS on                      M                M              Inventory; upgrade or       BKL / centre
+            centre PCs                                                             isolate
+
+ R11        Failed release breaks                  M                M              Pilot channel; staged       Nimikh
+            stations                                                               rollout; automatic revert
+
+ R12        Cloud bill payment fails;              M                H              Clear payer; payment        To be agreed
+            service suspended                                                      route within bank limits;
+                                                                                   billing alerts; prepaid
+                                                                                   buffer if possible
+
+ R13        Certificate renewal fails              L                H              ACME automation, ARI,       Nimikh
+                                                                                   expiry alert
+
+ R14        Hosting choice conflicts               L to M           H              Legal check before          BKL (controller),
+            with data-protection law                                               hosting decision            Nimikh
+
+ R15        Alert fatigue; real alerts             M                M              Symptom-based paging;       Nimikh
+            ignored                                                                monthly alert review
+
+ R16        Unauthorised                           L                M              Role-based rights;          BKL, Nimikh
+            attendance corrections                                                 append-only corrections;
+                                                                                   weekly correction report
+
+ R17        Support expectations                   M                M              Written coverage, P1 to     Both
+            exceed contracted cover                                                P4 criteria, published
+                                                                                   support hours
+
+ R18        Paper records never                    M                M              Reconciliation deadline;    Centre, BKL
+            reconciled                                                             outstanding-paper
+                                                                                   report
+
+
+
+
+22. Verified Facts
+Facts below were checked against the linked page; items marked (excerpt) were seen
+only as a search excerpt.
+
+
+
+                                                                                                                        Page 32 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+  #          Fact                                                                  Source
+
+  F1         BKL's site names centres in Moghbazar, South                          brac-kumon.com.bd
+             Banasree, West Rampura and Chawkbazar; no total
+             count is given
+
+  F2         Franchisees run centres day to day; 27 locations                      Franchise details
+             are listed for new centres; no IT, hours or IMS
+             details are given
+
+  F3         Load shedding exceeded 3,500 MW a day at the Jul                      ISAS
+             to Aug 2026 peak; rural cooperatives carried about
+             3,000 MW; Dhaka comparatively stable
+
+  F4         Some rural areas faced 10 to 12 hours of load                         Dhaka Tribune
+             shedding a day in Aug 2026 (excerpt)
+
+  F5         SMW-5 repair: about 80 hours of possible                              bdnews24
+             slowdown, 9 to 13 April 2026; Bangladesh relies
+             mainly on two submarine cables
+
+  F6         SMW-5 outage of about 2.5 hours on 15 Aug 2026;                       Daily Observer
+             traffic rerouted, service slower but up
+
+  F7         Broadband was disrupted for about five days in                        bdnews24
+             July 2024 (excerpt)
+
+  F8         Zebra DS2208 corded 1D/2D scanner listed at BDT                       Star Tech
+             9,600, in stock
+
+  F9         Zebra DS4608 listed at BDT 17,000 with 1-year                         Star Tech
+             warranty (excerpt)
+
+  F10        Online international card payments: USD 300 per                       nsave
+             transaction, from travel quota plus up to USD 1,000
+             a year; BASIS IT firms up to USD 40,000 a year
+             (secondary summary of a 30 Sep 2026 circular)
+
+  F11        PDPO gazetted Nov 2025; amendment gazetted 5                          Daily Star, TBS
+             Feb 2026 reportedly limits localisation to critical
+             sectors such as banking and healthcare
+
+  F12        Let's Encrypt default certificates: 64 days from 10                   Let's Encrypt
+             Feb 2027, 45 days from 16 Feb 2028; ARI and
+             renewal alerts advised
+
+
+
+
+                                                                                                       Page 33 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+  #          Fact                                                                  Source
+
+  F13        PostgreSQL base backup plus archived WAL allows                       PostgreSQL, PostgreSQL 19
+             restore to any point since the base backup;
+             pg_dump cannot be used for WAL replay
+
+  F14        pg_dump gives a consistent snapshot and does not                      PostgreSQL
+             block normal operations
+
+  F15        SQLite WAL with synchronous=NORMAL may roll                           SQLite
+             back recent transactions after power loss; the WAL
+             file is part of database state
+
+  F16        Browser storage may be cleared under storage                          MDN
+             pressure unless persistence is granted via
+             navigator.storage.persist()
+
+  F17        WebHID is not intended for devices served by                          WebHID draft
+             high-level APIs such as keyboard input
+
+  F18        Windows opens keyboard HID collections                                Microsoft Learn
+             exclusively; the barcode-scanner usage page 0x8C
+             is shared
+
+  F19        Windows active hours suppress auto-restarts;                          Microsoft Learn, policies
+             after a deadline and grace period, restart occurs
+             regardless
+
+  F20        Windows 10 free updates and security fixes ended                      Microsoft Support
+             14 Oct 2025
+
+  F21        NIST defines RPO as the point in time to which data                   NIST RPO, NIST RTO
+             must be recovered, and RTO as the time a system
+             can be in recovery before harming the mission
+
+
+Not found: BKL centre count and operating hours; BKL IT support arrangements; local
+scanner repair turnaround; hosting prices for a chosen provider; provider SLAs; any legal
+retention period for attendance records.
+
+
+23. Industry Best Practices
+These are widely accepted practices from official guidance, applied to this system.
+
+   1. Keep offline, encrypted backups and test them regularly. Attackers often look for
+       and destroy reachable backups (CISA).
+   2. Combine continuous log archiving with periodic full backups for point-in-time
+       recovery, and monitor the archiver (PostgreSQL).
+
+
+
+                                                                                                               Page 34 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+   3. Back up live embedded databases with the database's own backup method, not a
+       file copy (SQLite backup).
+   4. Page on symptoms, keep alerts few and actionable, and use dashboards for causes
+       (Google SRE, ch. 6).
+   5. Watch scheduled jobs with a heartbeat that alerts when an expected signal does not
+       arrive (Healthchecks docs).
+   6. Run blameless postmortems with tracked actions (Google SRE, ch. 15).
+   7. Automate certificate renewal and alert on missed renewals (Let's Encrypt).
+   8. Set RPO and RTO from business impact, then prove them with timed restores (NIST
+       RTO).
+   9. Request persistent storage for web apps that hold data not yet saved elsewhere
+       (MDN).
+10. Control update restarts on shared work PCs with active hours and scheduled installs
+       (Microsoft Learn).
+11. Build once, deploy the same artifact everywhere; keep the previous release
+       deployable; make schema changes backward-compatible. (General engineering
+       practice; no single source checked.)
+12. Least privilege, named accounts, two-factor login, and no secrets in code. (General
+       security practice; no single source checked.)
+
+
+24. Informed Recommendations
+These are Nimikh's proposed positions, derived from the facts and practices above;
+each needs BKL agreement where it affects cost or contract.
+
+   1. Build the centre station offline-first. Write each scan durably on the station, show it
+       immediately, sync in the background with idempotent event IDs.
+   2. Choose the scanner USB mode once (Track 15) and ship a configuration sheet with
+       every scanner. Prefer a mode a local agent can detect if scanner-status visibility is a
+       firm requirement; otherwise keyboard mode with last-good-scan monitoring.
+   3. Adopt CI with versioned artifacts, staging, a pilot release channel and one-click
+       rollback before the first centre goes live.
+   4. Run central backups as WAL archiving plus daily encrypted dumps, with one
+       isolated copy, monitored by heartbeat and restore-tested weekly (automated) and
+       quarterly (manual drill).
+   5. Page only on symptoms: service down, backup chain broken, data-integrity or
+       security alarms. Everything else goes to tickets or digests.
+   6. Publish the P1 to P4 criteria and the station card before launch, and train every
+       centre on the paper fallback and reconciliation.
+
+
+                                                                                        Page 35 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+   7. Offer support as a base package (business-hours remote) plus priced options
+       (extended hours, emergency on-call, on-site, preventive). Do not quote response
+       times until staffing for the chosen option is confirmed.
+   8. Give every critical credential and runbook task two named Nimikh holders before
+       go-live.
+   9. Make BKL or the franchisee responsible for centre PC, power, internet and scanner
+       spares in writing, with Nimikh supplying the specification.
+10. Settle the hosting payer and payment route early, within Bangladesh Bank card
+       limits, and add billing alerts.
+11. Get a legal view on hosting children's data under the PDPO before choosing a
+       region.
+12. Run a pilot at one or two centres for an agreed period, including at least one
+       deliberate offline drill and one station replacement drill, before wide rollout.
+
+
+25. Assumptions
+Each assumption below changes the plan if it turns out wrong; the right-hand column
+says how.
+
+
+  ID         Assumption                                                            If wrong
+
+  A1         Hybrid, offline-capable architecture                                  Cloud-only: centres stop recording
+             (Track 16 to confirm)                                                 during internet loss; paper fallback
+                                                                                   becomes routine. Local-only: backup
+                                                                                   must be run per centre
+
+  A2         One station PC per centre, with a USB 2D                              Several stations per centre need per-
+             scanner                                                               station enrolment and duplicate-scan
+                                                                                   rules across stations
+
+  A3         Central database is relational (e.g.                                  Backup and PITR methods change;
+             PostgreSQL)                                                           principles hold
+
+  A4         Nimikh operates hosting; BKL or                                       Responsibility matrix and costs change
+             franchisee owns centre equipment
+
+  A5         Centres operate in the afternoon and                                  If not, business-hours support may
+             evening, partly outside Nimikh's working                              already cover centre hours
+             hours
+
+  A6         Worksheet codes are machine-readable                                  Scanner choice and unknown-code
+             by a standard 2D imager                                               handling change
+
+
+
+
+                                                                                                                        Page 36 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+  ID         Assumption                                                            If wrong
+
+  A7         Attendance data must be kept for at                                   Retention and storage cost change
+             least one year
+
+  A8         Nimikh team is small; extended cover                                  If Nimikh has a larger roster, extended
+             needs added staff or a partner                                        cover is cheaper
+
+  A9         Station PCs run Windows                                               Restart and update guidance differs for
+                                                                                   other systems
+
+  A10        Remote desktop tools are acceptable to                                Support relies on phone guidance and
+             BKL for support sessions                                              site visits only
+
+
+
+
+26. Unknowns BKL Must Confirm
+These answers decide support cover, RPO/RTO and cost; Nimikh cannot finalise the
+operating model without them.
+
+       Number of centres at launch and in 12 months, and their locations (Dhaka vs other
+       cities)
+       Centre operating days and hours, including weekends and holidays
+       Which centres are company-run and which are franchised, and who owns their PCs,
+       internet and power
+       Current centre PC specifications and operating system versions
+       Backup power at centres (UPS, IPS, generator) and typical outage length
+       Internet type at centres (broadband, mobile) and whether a backup connection exists
+       Number of students per centre and peak arrivals per hour
+       Exact format of worksheet identifiers (barcode type, content, whether shared across
+       worksheets)
+       Whether BKL has internal IT staff or a central coordinator to act as L1 support
+       Required support hours and acceptable response time per priority
+       Acceptable data loss (RPO) and downtime (RTO) for central and centre systems
+       Retention period for attendance records and for paper fallback sheets
+       Data-protection position: BKL as controller, Nimikh as processor; any rule on hosting
+       outside Bangladesh
+       Who pays the hosting bill, in which currency, and through which payment route
+       Who approves releases and who receives incident notices on the BKL side
+       Whether remote desktop support sessions on centre PCs are allowed
+       Pilot centre(s), pilot duration and exit criteria
+
+
+
+                                                                                                                       Page 37 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+       Expected date and scope of future IMS integration
+
+
+27. Decisions and Open Questions for the PRD/SDD
+This is the operational handoff: what the PRD and SDD should state as requirements,
+and what still needs a decision.
+
+A. Environment and deployment requirements
+
+       Five environments (development, test, staging, pilot channel, production); no real
+       student data outside pilot and production.
+       Secrets in a secret manager; per-environment credentials; two named holders for
+       production access.
+
+B. CI/CD and release strategy
+
+       Every change built and tested in CI; one versioned artifact promoted from staging to
+       production with named approval.
+       Expand-then-contract migrations; previous release always redeployable; station
+       releases via pilot channel then staged rollout.
+       Server accepts the previous station event format for at least two releases.
+
+C. Monitoring and alerting requirements
+
+       External uptime check; error-rate, latency and DB-connectivity alerts; backup
+       heartbeat.
+       Per-centre silence alert during that centre's operating hours; daily digest of
+       incomplete sessions and unknown codes.
+       Security notices to BKL for role changes and large exports.
+
+D. Scanner and device monitoring capabilities
+
+       Station heartbeat with version, queue size, storage persistence and last good scan.
+       Daily scanner self-test logged. Scanner presence reporting only if a companion agent
+       and a detectable USB mode are chosen (decision for Track 15).
+
+E. Backup architecture and schedules
+
+       Continuous WAL archiving, weekly base backup, daily encrypted dump off-site,
+       monthly isolated copy.
+       Proposed retention: daily 35 days, weekly 12 weeks, monthly 12 months (subject to
+       BKL's record rules).
+       Station: durable local writes; events kept until server acknowledgement.
+
+F. Restoration test requirements
+
+
+
+
+                                                                                        Page 38 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+       Weekly automated restore with integrity queries; quarterly point-in-time drill; yearly
+       full DR rebuild; twice-yearly station replacement drill. Results reported to BKL.
+
+G. RPO/RTO decisions requiring approval (proposals, not commitments)
+
+
+  System                                    Proposed RPO                       Proposed RTO                Depends on
+
+  Central database                          15 minutes (WAL                    4 hours to restore          Drill results;
+                                            archiving)                         service during operating    coverage option
+                                                                               hours
+
+  Centre recording                          0 for events                       Under 5 minutes to          Station design;
+  (attendance capture)                      written to the                     switch to offline mode or   training
+                                            station                            paper
+
+  Unsynced station                          Time since last                    Next working day via re-    Disk recovery;
+  events after PC failure                   sync                               enrolment                   spare device
+
+
+These must be reconciled with Track 20 and confirmed by timed drills before they enter
+the contract.
+
+H. Disaster recovery procedures — the 15 scenarios in section 13 become runbook
+chapters, each with detection, first action, recovery steps and verification.
+
+I. Manual fallback procedures — station card and paper sheet (section 14); reconciliation
+within one working day; corrections carry source, staff and reason.
+
+J. Maintenance responsibilities — security patches, dependency updates, drills and
+monitoring reviews by Nimikh; centre PC updates and active hours by BKL or franchisee.
+
+K. Support hours and escalation options — base: business-hours remote; options:
+extended, emergency on-call, on-site, preventive. Escalation L0 to L3 as in section 16.
+
+L. Nimikh/BKL responsibility boundaries — the matrix in section 18, signed per centre
+type (company-run or franchised).
+
+M. Operational acceptance criteria (before wide rollout)
+
+       Restore test passed from production backups, with measured time recorded
+       Offline drill at a pilot centre: scans during a forced internet cut appear centrally after
+       reconnection, with no duplicates
+       Hard power-off test: no saved scans lost on restart
+       Station replacement drill completed within the agreed time
+       Alerts reach two named people; each alert type has a runbook entry
+       Certificate renewal and backup heartbeats verified
+       Centre staff trained; station card and paper sheets in place
+
+
+
+                                                                                                                     Page 39 of 40
+Track 22: DevOps, Monitoring, Backup and Support — BKL Student Attendance System
+
+
+
+
+       Responsibility matrix and support option signed
+
+N. Support and SLA decisions requiring commercial approval — coverage hours;
+response and update targets per priority; on-site visit terms; who pays hosting and in
+which currency; exchange-rate risk; service credits, if any; change-request rates.
+
+O. Required content for the Operations Runbook and Maintenance Document
+
+   1. System overview, architecture diagram, environments and access list (named
+       holders).
+   2. Deployment, rollback and hotfix procedures.
+   3. Monitoring: every alert, its meaning, its first action and escalation.
+   4. Backup: schedule, locations, keys custody, retention.
+   5. Restore procedures: full, point-in-time, single-table, station recovery.
+   6. Disaster recovery playbooks per scenario (section 13).
+   7. Station set-up, enrolment, scanner configuration sheet and self-test.
+   8. Manual fallback card, paper sheet template and reconciliation steps.
+   9. Incident management: P1 to P4 criteria, contacts, communication templates,
+       postmortem template.
+10. Maintenance calendar: patching, dependency reviews, drills, certificate and domain
+       renewals.
+11. Security: account lifecycle, credential rotation, access reviews.
+12. Change log of the runbook itself, reviewed quarterly.
+
+
+Sources
+All pages linked in sections 1 to 27, listed in section 22 (facts) and section 23 (practices).
+Pages seen only as search excerpts are marked there.
+
+
+
+
+                                                                                        Page 40 of 40
+

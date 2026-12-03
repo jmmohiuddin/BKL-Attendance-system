@@ -1,0 +1,11 @@
+<!-- SOURCE: BKL-REG-001_Research-Coverage-Matrix-25-Tracks-x-54-Documents.xlsx | Drive ID: 1v8igrOXfhlXQdxR6op3AcxC-vLPFLcp9 | Link: https://drive.google.com/file/d/1v8igrOXfhlXQdxR6op3AcxC-vLPFLcp9/view | Converted: mechanical (python openpyxl data_only) -->
+Document,BKL-REG-001 Research Coverage Matrix (25 tracks x 54 documents)
+Project,BKL Student Attendance System
+Prepared for,BRAC Kumon Limited (BKL)
+Prepared by,Nimikh
+Version,1.0
+Date,1 December 2026
+Status,Issued for BKL review; Not yet approved by BKL
+Note,"Each cell shows the track, whether its use is substantive (cited outside the document's introduction), the number of citations and the pages and sections cited."
+Note,Green = substantive use; amber = cited only in the introduction; grey = not cited. Declared mapping = the tracks the brief and add-on assign to each document.
+Note,Generated from the citation records of the built documents (DOCX) and the slide sources of DOC-033 (PPTX). Track 25 (audit) overrides Tracks 1-24 where they conflict.

@@ -1,0 +1,2684 @@
+<!-- SOURCE: 13-Student-Facing-UX-and-Interaction-Design.pdf | Drive ID: 1yxqdknD5e5MIRyyIY7NK43chdGVJaHri | Link: https://drive.google.com/file/d/1yxqdknD5e5MIRyyIY7NK43chdGVJaHri/view | Converted: mechanical (pdftotext -layout) -->
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+Track 13: Student-Facing UX and Interaction
+Design Research — BKL Student Attendance
+System
+  ​Dec 1, 2026 · ​Nimikh
+
+
+
+1. Executive Summary
+Recommendation: build a scan-only, no-touch station. It is always ready to scan. It
+confirms each scan with a large icon, a two-to-four-word Bangla and English message and
+a distinct short sound. Every exception goes to staff. Children never press a button, never
+choose between arrival and departure, and never see anyone's attendance data.
+
+What the child experiences
+
+       One action. Hold the worksheet code under the scanner light. The system decides
+       whether this is an arrival or a departure from the student's current state.
+       Four outcomes the child must tell apart: You're in (arrival), Goodbye (departure),
+       Already done (a duplicate, which is not an error) and Ask your teacher (every failure).
+       The eleven technical states in the brief collapse into these four families on screen.
+       Staff still see each state separately.
+       Success is shown only after the record is durably saved, meaning it survives a
+       restart. The scanner's own "good read" beep and light only mean "decoded". They
+       must not act as the success signal, or a failed save would sound successful.
+       Arrival and departure look and sound different (icon, colour, words and sound), so a
+       child can tell which one happened without reading.
+       Privacy by default. The screen shows only a short display name for about three
+       seconds. It never shows student IDs, other children's names, times, stay duration,
+       history or contact details.
+
+Why this direction. Children under about 9 struggle with small targets and precise
+pointing (NN/g). Young children often miss subtle feedback (NN/g). Many Bangladeshi
+children cannot yet read fluently: the World Bank puts learning poverty at 58% (2022
+brief). A design with no buttons, little text and redundant icon-plus-sound feedback
+removes most of these failure points.
+
+Legal context (needs qualified legal review). Bangladesh's Personal Data Protection Act
+2026 defines a child as a person under 18. It requires guardian consent to process a child's
+data, through a procedure to be set by regulation (s. 2(19), s. 9) (Act text). Whether
+timestamped attendance at a known centre counts as sensitive location data is an open
+legal question.
+
+
+
+                                                                                              Page 1 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+Evidence limits. The BKL brief PDF and the earlier track reports (Gemini tracks 1 to 6,
+Claude tracks 7 to 12) were not attached. They were also not found in Nimikh's Google
+Drive or past chats. This report therefore rests on the Track 13 prompt's restatement of
+the brief, plus public sources. Nothing here assumes BKL has approved an earlier
+recommendation.
+
+Decisions BKL must make before build: student age range per centre; where the code
+sits on the worksheet; scanner model and mounting; Bangla-only or bilingual screen; what
+name, if any, the confirmation may show; and the minimum stay before a second scan
+counts as departure. Section 26 lists every decision.
+
+Next step: prototype test in one or two centres, comparing three scanner placements
+and two language layouts (Section 18).
+
+
+2. Project Context and Constraints
+The station replaces a paper record book that gives no live attendance view. Children are
+its physical operators, so the student-facing screen must work with almost no help.
+
+
+  Area                                      What is known                                     Source and status
+
+  Client                                    BRAC Kumon Limited runs                           Track 13 prompt; BKL website
+                                            Kumon Math and English after-
+                                            school programmes in
+                                            Bangladesh
+
+  Age bands the                             4–5, 6–12 and 12+, with no upper                  BKL website. These are
+  website advertises                        limit stated                                      programme bands, not centre
+                                                                                              enrolment data
+
+  Study pattern                             About 30 minutes per day per                      BKL website
+                                            subject, at home or in the centre
+
+  Typical Kumon centre                      Pick up a folder, hand in                         Kumon US parents' guide.
+  visit (global)                            homework, do new worksheets                       BKL's own flow is not
+                                            and record start and finish                       confirmed
+                                            times, then leave with new
+                                            homework
+
+  Centre hours (listing                     Several Dhaka BKL centres are                     Google Maps listings saved in
+  data)                                     listed as open 10 AM to 6 PM                      Nimikh's Drive (example). Not
+                                            and closed Thursday and Friday                    confirmed by BKL
+
+
+
+
+                                                                                                                         Page 2 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  Area                                      What is known                                     Source and status
+
+  Current process                           Manual record book,                               Track 13 prompt
+                                            transferred to the monthly AB
+                                            Report in IMS the following
+                                            month
+
+  Proposed flow                             Scan the worksheet code on                        Track 13 prompt
+                                            arrival; the student appears
+                                            present; scan the same
+                                            worksheet on departure;
+                                            duration is calculated; history
+                                            saves automatically
+
+  Phase one scope                           Standalone, with no IMS                           Track 13 prompt
+                                            integration, but API-ready
+
+
+
+Constraints that shape the student experience
+
+  Constraint (from the brief)                                                    Effect on the student screen
+
+  Scanner connection or readiness must be                                        The ready state must show readiness, and a
+  visible                                                                        separate state must show when the scanner
+                                                                                 is not usable
+
+  Duplicate scans must not create wrong                                          A repeat scan needs its own non-error
+  records                                                                        "already done" message
+
+  Unknown codes create no attendance and                                         A failure must never look like success
+  need clear feedback
+
+  Records must survive a restart                                                 Success is shown only after a durable save
+
+  Staff correct records in a separate interface                                  The child is never asked to fix anything;
+                                                                                 failures send the child to staff
+
+  Age, reading ability, technology familiarity                                   The design must work for pre-readers and
+  and accessibility needs are unconfirmed                                        for teenagers, and choices that depend on
+                                                                                 age are marked for testing
+
+
+Out of scope for this track: the instructor dashboard, reports, correction screens,
+hosting and code. Dependencies on them are listed in Section 26.
+
+
+
+
+                                                                                                                          Page 3 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+3. Document Review and Research Methodology
+None of the primary inputs named in the brief were available. This report is built from the
+Track 13 prompt plus public standards and research.
+
+
+  Input named in the brief                                                       Status
+
+  BKL brief PDF                                                                  Not found. It was not attached, and Drive
+                                                                                 searches for "BRAC Kumon", "BKL" and
+                                                                                 "Kumon" plus "attendance" found no such
+                                                                                 file
+
+  Gemini reports, tracks 1–6 (stakeholders,                                      Not found
+  child UX, scanner hardware and others)
+
+  Claude reports, tracks 7–12 (ambiguity,                                        Not found in past chats or Drive
+  business rules, failures, scope, dashboard)
+
+  Related Nimikh material                                                        A separate Nimikh proposal for a BKL staff-
+                                                                                 training LMS (September 2026) exists in
+                                                                                 Drive. It has no bearing on student
+                                                                                 attendance and was not used
+
+
+Consequence. Every statement about tracks 2, 3, 5, 7, 9, 10, 11 and 12 is replaced here by
+public evidence or marked as an assumption. Where this report proposes a business rule,
+such as the minimum stay before departure, it is a proposal for Track 9 to confirm, not a
+confirmed rule.
+
+
+Method
+   1. Extracted the requirements stated in the prompt (Section 2).
+   2. Reviewed primary standards: W3C WCAG 2.2 understanding documents, the US 2010
+       ADA and ABA standards (reach ranges, machine speech output) and EN 301 549
+       (closed-functionality ICT).
+   3. Reviewed child-UX research: Nielsen Norman Group studies with children aged 3 to 12
+       on motor skills and cognition, and Nielsen's response-time limits.
+   4. Reviewed Bangladesh law from primary or near-primary sources: the Personal Data
+       Protection Act 2026 text on bdlaws, a Supreme Court commentary on the Children
+       Act 2013, and reporting on the Rights and Protection of Persons with Disabilities Act
+       2013.
+   5. Reviewed Bangladesh context: World Bank learning-poverty data, Bangla readability
+       research, and colour-vision studies.
+
+
+
+
+                                                                                                                        Page 4 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+   6. Reviewed scanner vendor documentation (Zebra, Honeywell) for duplicate-read
+       controls, and comparable school check-in kiosks (Infinite Campus, Jackrabbit).
+   7. Synthesised an interaction model, then wrote it as states, transitions and acceptance
+       criteria that can be tested.
+
+Evidence labels used throughout: Verified (a cited source states it), Best practice (a
+standard or research finding, not law in Bangladesh), Recommendation (Nimikh's design
+judgement), Assumption (unconfirmed premise) and Unknown (BKL must answer).
+Sections 21 to 25 collect each class.
+
+
+4. Student User Needs and Experience Goals
+The student's job is to record "I'm here" or "I'm leaving" in a few seconds, without help, and
+know for certain it worked. Because ages are unconfirmed, the needs below cover the
+widest plausible range: a 4-year-old pre-reader through a teenager.
+
+
+Needs
+
+  Student need                                      Why it matters                            Design response
+
+  Know where and how to                             The 4–5 band exists;                      A permanent illustration
+  scan without reading                              reading proficiency is low                shows the action; a physical
+                                                    nationally (World Bank)                   target is marked on the stand
+
+  Know the scan worked                              Children under 6 missed                   A large icon, a short message
+                                                    subtle feedback in testing                and a distinct sound together;
+                                                    (NN/g)                                    success only after save
+
+  Know whether it was                               A second scan does                        Arrival and departure differ in
+  arrival or departure                              something different from                  icon, colour, words and sound
+                                                    the first
+
+  Not be blamed or alarmed                          Errors cost children more                 Duplicates are "already done",
+  by a mistake                                      effort and frustration than               not errors; every failure says
+                                                    adults (NN/g)                             "ask your teacher" in a calm
+                                                                                              tone
+
+  Not have to remember or                           Children's working memory                 No arrival/departure choice,
+  decide anything                                   is smaller than adults'                   no menus, no codes to type
+                                                    (NN/g)
+
+  Reach the scanner and see                         Children's reach ranges                   Scanner window placed in the
+  the screen                                        differ by age (ADA advisory               overlap of all child reach
+                                                    308)                                      bands; screen tilted to be
+                                                                                              visible from low eye heights
+
+
+
+                                                                                                                        Page 5 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  Student need                                      Why it matters                             Design response
+
+  Keep their information                            Other people stand in the                  Short display name only, for a
+  private from other children                       queue; the PDP Act 2026                    short time; no IDs, history or
+  and parents                                       governs children's data (s.                times
+                                                    9)
+
+  Not disturb others                                Kumon centres aim for a                    Short, low-volume sounds with
+  studying                                          quiet study environment                    staff-adjustable volume; no
+                                                    (example: one US centre's                  voice by default
+                                                    policy)
+
+
+
+Experience goals
+These are targets for the prototype test (Section 18). They are Nimikh's
+recommendations, not measured results.
+
+
+  Goal                                                                            Proposed target
+
+  A first-time user succeeds without help after                                   90% of children aged 6+; 75% of children
+  one demonstration                                                               aged 4–5
+
+  Time from reaching the station to seeing                                        Median 5 seconds or less
+  confirmation
+
+  The child correctly says whether they arrived                                   95%
+  or left
+
+  No failure is mistaken for success                                              0 cases in testing
+
+  The child knows what to do after a failure                                      90%
+  (goes to staff)
+
+  Staff interventions per 100 scans after the                                     5 or fewer
+  first week
+
+
+
+
+5. Student-Facing Interaction Principles
+Ten principles govern every screen state. Each one either reflects cited evidence or is
+marked as a Nimikh recommendation.
+
+   1. One action, no decisions. The only student action is presenting the code. The system
+       infers arrival or departure from state. (Recommendation, based on children's limited
+       working memory: NN/g.)
+
+
+
+
+                                                                                                                         Page 6 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+   2. Show, don't tell. Instructions are an illustration of a child holding a worksheet under
+       the light, with text secondary. Visual instructions worked for children even without
+       audio (NN/g).
+   3. Every message uses three channels. Icon, short text and sound carry the same
+       meaning, and colour is never the only signal (WCAG 1.4.1).
+   4. Exaggerated, unmistakable feedback. Large full-screen result states, not small
+       toasts. Subtle cues were missed by children under 6 (NN/g).
+   5. Success means saved. The success state appears only after the attendance record is
+       durably committed. Anything less shows the "ask your teacher" family.
+       (Recommendation, derived from the brief's restart requirement.)
+   6. The scanner's own signals are not the confirmation. A scanner's beep and light mean
+       only that a code was decoded. Turn them off, or make them neutral, so the
+       application's sound is the only "done" signal. (Recommendation; check per scanner
+       model.)
+   7. A duplicate is not an error. "Already done" uses a calm, neutral treatment, never the
+       failure treatment. (Recommendation.)
+   8. Every failure has one next step: the teacher. Children are never asked to diagnose or
+       fix a problem. (Recommendation.)
+   9. Show the least personal data that still lets a child catch a mistake. A short display
+       name only, for about three seconds; nothing else. (Recommendation; the exact rule
+       needs BKL approval, Section 15.)
+ 10. Quiet and calm by default. Short sounds at low volume, no voice by default, no
+       flashing (WCAG 2.3.1), no decorative animation and no gamification.
+
+
+6. Initial Ready-State Design
+The ready screen should be a fixed, always-ready scanning screen that staff start and
+lock. It shows one illustration of the scan action, a two-word instruction in Bangla and
+English, and a readiness indicator. It has no buttons.
+
+
+Approaches compared
+
+  Approach                               Strength                             Weakness for this         Verdict
+                                                                              station
+
+  Always-ready                           Zero steps before                    Needs a clear readiness   Adopt as the base
+  scanning screen                        scanning; supports                   cue
+                                         back-to-back
+                                         students
+
+
+
+
+                                                                                                                     Page 7 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  Approach                               Strength                             Weakness for this        Verdict
+                                                                              station
+
+  Instruction-first                      Explains the task                    Adds a touch step        Reject
+  screen (tap "Start")                                                        children must learn;
+                                                                              slows a queue
+
+  Illustration-led                       Works for pre-                       Illustration must be     Adopt inside the
+  guidance                               readers; shows                       tested for               ready screen
+                                         rather than tells                    comprehension
+
+  Minimal text and                       Fast to scan                         Icons alone are not      Adopt, paired with
+  icons                                  visually                             reliably understood by   words and the
+                                                                              young children (NN/g)    illustration
+
+  Language-selection                     Lets a child pick                    Adds a decision and a    Reject; show both
+  screen                                 Bangla or English                    touch on a shared        languages instead
+                                                                              device; the next child   (Section 11)
+                                                                              inherits the choice
+
+  Staff-controlled                       Children cannot                      Needs a staff exit       Adopt
+  setup with a fixed                     reach settings or                    method
+  student screen                         other apps;
+                                         matches kiosk
+                                         products that log
+                                         staff out when
+                                         launched (Infinite
+                                         Campus)
+
+
+
+Answers to the brief's questions
+   1. What appears when ready? A full-screen view with: the illustration of a worksheet
+       held under the scanner light; the instruction “এখানে স্ক্যান করো / Scan here”; a large
+       arrow pointing toward the physical scanner's position; a readiness indicator (a
+       scanner icon with the word “প্রস্তুত / Ready”); and the centre name in small type. No
+       student data appears.
+   2. Should instructions show continuously? Yes. The illustration and two-word
+       instruction stay on the ready screen all the time, because the next child may be a first-
+       time user. Longer guidance belongs on a printed sign beside the station, not on
+       screen.
+   3. What information is needed before scanning? Only three things: that the station is
+      ready, where to hold the code, and which way the code faces. Which side of the
+       worksheet carries the code is unknown (Section 25), and the illustration depends on
+       it.
+
+
+
+                                                                                                                    Page 8 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+   4. Should students touch buttons? No. A touch layer adds learning, mis-taps and
+       hygiene issues, and nothing in the student task needs it. If BKL later wants a touch
+       element, targets for young children should be at least 2 cm × 2 cm (NN/g), well above
+       the WCAG minimum of 24 × 24 CSS pixels (WCAG 2.5.8).
+   5. How does the system show readiness? In three ways at once: the “Ready” indicator, a
+       slow "breathing" glow around the scan arrow (no flashing), and the scanner's own
+       aiming light. The application declares "ready" only when it has confirmed the scanner
+       is connected and the storage layer is writable.
+   6. What happens during inactivity? After a staff-set idle period (suggested default: 10
+       minutes), the screen dims to about 30% brightness and the illustration drifts slowly
+       to avoid burn-in. The scanner stays live. The first scan during idle is processed
+       normally; it is never consumed just to wake the screen.
+   7. How does it return to ready? Automatically after each result state's display time
+       (Section 10), or immediately when a different code is scanned once the current result
+       has shown for at least one second. Failure states return to ready too, so one child's
+       problem does not block the queue; the staff exception list keeps the record.
+
+
+7. Arrival Experience
+A successful arrival should take one gesture and about five seconds, from reaching the
+station to seeing “Welcome”. The journey below is the target design; each timing is a
+recommendation to validate in testing.
+
+
+  Step                          What the child does                     What the system does      What the child sees
+                                                                                                  and hears
+
+  1. Approach                   Walks to the station,                   Ready state shown;        Illustration, “Scan
+                                possibly behind                         scanner aiming light on   here”, Ready indicator;
+                                others                                                            floor marking shows
+                                                                                                  where to stand
+
+  2. Find the                   Takes the worksheet                     Nothing                   Printed sign shows the
+  code                          (or folder) and finds                                             code's location on the
+                                the printed code                                                  worksheet
+
+  3. Present                    Holds the code under                    Scanner decodes in        Scanner aiming light;
+                                the scanner's light,                    presentation (hands-      no beep from the
+                                about a hand's width                    free) mode                scanner (disabled)
+                                away
+
+
+
+
+                                                                                                                    Page 9 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  Step                          What the child does                     What the system does      What the child sees
+                                                                                                  and hears
+
+  4. Processing                 Waits                                   Validates the code,       If processing passes 1
+                                                                        applies state rules,      second: a “Checking…”
+                                                                        writes the arrival        spinner. Otherwise
+                                                                        durably                   straight to the result
+
+  5.                            Reads or glances at                     Shows the arrival state   Large arrival icon
+  Confirmation                  the screen                              for about 3 seconds       (person entering a
+                                                                                                  door), “স্বাগতম, [display
+                                                                                                  name]! / Welcome —
+                                                                                                  you're in”, rising two-
+                                                                                                  note arrival sound
+
+  6. Leave the                  Moves to the study                      Returns to ready, or      Ready screen
+  station                       area                                    shows the next child's
+                                                                        result sooner
+
+
+
+Design details
+       Worksheet positioning. A presentation-mode scanner reads codes held in front of it
+       without a trigger. A small physical target on the stand (a printed worksheet outline
+       under the scan window) shows where to hold the sheet. A QR code tolerates creases
+       and partial damage far better than a 1D barcode, because it has built-in error
+       correction (GS1 UK). That matters for worksheets carried in bags. The code format is a
+       Track 5 and BKL decision.
+       Scan readiness. The scanner is live whenever the ready state shows. Codes scanned
+       in any other state are handled by the rules in Sections 9 and 17.
+       Processing feedback. Target under 0.5 second from decode to result. Nielsen's limits
+       put 1 second as the edge of uninterrupted flow and 10 seconds as the limit of
+       attention (NN/g). A spinner appears only after 1 second, and the attempt fails to the
+       “ask your teacher” family at 5 seconds.
+       Preventing accidental repeats. Two layers. First, the scanner's same-symbol timeout
+       stops a code held still from being read again and again. Zebra devices default to 0.5
+       second, adjustable from 0 to 9.9 seconds (Zebra); Honeywell offers a reread delay of
+       500 to 2,000 ms (Honeywell). Suggested setting: about 1.5 seconds. Second, the
+       application treats a repeat scan within the minimum-stay window as a duplicate
+       (Section 8).
+       Privacy of confirmation. The arrival screen shows only the display name. It shows no
+       ID, no time and nothing about anyone else.
+
+
+
+
+                                                                                                                     Page 10 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+       Return to ready. After 3 seconds, or earlier if a different student scans once this
+       result has shown for 1 second.
+
+
+8. Departure Experience
+Departure should feel like arrival but look and sound clearly different. The child performs
+the same action, and the system decides that it is a departure. The child does not need to
+be told in advance that they are checking out; the confirmation tells them.
+
+
+Arrival and departure compared
+
+  Element                    Arrival                                                          Departure
+
+  Icon                       Person walking in through a door                                 Person walking out with a wave
+                             (arrow inward)                                                   (arrow outward)
+
+  Headline                   “স্বাগতম, [display name]!”                                       “আবার দেখা হবে, [display name]!”
+
+  Secondary                  “Welcome — you're in”                                            “Goodbye — you're checked out”
+  line
+
+  Colour family              One accent hue, for example teal                                 A clearly different hue, for example
+                                                                                              indigo; both carry an icon and text,
+                                                                                              never colour alone
+
+  Sound                      Rising two-note chime                                            Falling two-note chime
+
+  Display time               About 3 seconds                                                  About 3 seconds
+
+  Data shown                 Display name only                                                Display name only; no stay duration
+                                                                                              and no time
+
+
+
+Avoiding accidental departure
+The most likely accident is a child scanning twice on arrival: once, then again because they
+were unsure it worked. Without a guard, the second scan would record a departure two
+seconds after arrival.
+
+       Proposed rule for Track 9: minimum stay. A second scan within N minutes of a
+       recorded arrival is a duplicate, not a departure. The child sees “Already done”.
+       Suggested default N = 10 minutes, configurable per centre. The right value depends
+       on BKL's shortest real visit and is an open BKL decision.
+       Reduce the cause. Clear, fast confirmation (Section 7) is the main defence. Children
+       rescan when they are unsure.
+
+
+
+
+                                                                                                                               Page 11 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+       Staff correction. If a real early departure falls inside the guard window, staff record it
+       in the admin interface. The child is never asked to confirm a departure.
+
+An on-screen “Are you leaving? Yes or No” prompt was considered and rejected. It adds a
+touch step, invites wrong taps, and breaks the scan-only model.
+
+
+Errors without exposing attendance information
+Error messages never state the student's state or times. They do not say, for example,
+“You arrived at 4:12 and have been here 38 minutes”.
+
+
+  Situation                                                                      Child sees
+
+  Departure scanned within the minimum-stay                                      “তু মি আগেই স্ক্যান করেছ / You've already
+  window                                                                         scanned” plus the neutral "already done"
+                                                                                 icon
+
+  Second scan after departure (same day)                                         Depends on a BKL rule: either a new arrival
+                                                                                 (re-entry allowed) or “Already done”.
+                                                                                 Unknown
+
+  Departure save fails                                                           “সংরক্ষণ হয়নি / Not saved” plus “Ask your
+                                                                                 teacher”. The record stays “present” until
+                                                                                 saved or corrected
+
+
+
+
+9. Complete Student Interface State Inventory
+The station needs 13 states. The 11 named in the brief are all here, plus Idle and Staff mode.
+On screen, the outcome states group into four families a child can learn: In, Out, Already
+done and Ask teacher.
+
+
+ ID          State                     Brief item          Child-visible Entered when                      Leaves when
+                                                           family
+
+ S0          Starting /                9                   Please wait          App starts, or scanner     Scanner confirmed and
+             scanner not                                                        wakes or re-initialises    storage writable → S1
+             ready
+
+ S1          Ready to scan             1                   (Ready)              Startup complete, or a     A code is decoded → S2;
+                                                                                result times out           idle timer → S12; scanner
+                                                                                                           lost → S8
+
+ S2          Processing                2                   Checking             A code is decoded in S1,   A result is decided → S3–
+                                                                                S3–S7 or S12               S7 or S9; 5-second
+                                                                                                           timeout → S9
+
+
+
+
+                                                                                                                            Page 12 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+ ID          State                     Brief item          Child-visible Entered when                       Leaves when
+                                                           family
+
+ S3          Arrival                   3                   In                   Valid code, student not     3 seconds → S1; a
+             recorded                                                           present, arrival saved      different code after 1
+                                                                                                            second → S2
+
+ S4          Departure                 4                   Out                  Valid code, student         Same as S3
+             recorded                                                           present past the
+                                                                                minimum stay, departure
+                                                                                saved
+
+ S5          Already done              6                   Already              Valid code inside the       3 seconds → S1; a
+             (duplicate)                                   done                 duplicate window            different code → S2
+                                                                                (Section 8)
+
+ S6          Unknown code              5                   Ask teacher          Well-formed code with       6 seconds → S1; a
+                                                                                no matching active          different code → S2
+                                                                                student
+
+ S7          Invalid identifier        7                   Ask teacher          Decoded data is not a       6 seconds → S1; a
+                                                                                BKL code (wrong format,     different code → S2
+                                                                                product barcode,
+                                                                                damaged read)
+
+ S8          Scanner                   8                   Ask teacher          Scanner disconnected or     Scanner reconnected →
+             unavailable                                                        not responding              S0
+
+ S9          Temporary                 10                  Ask teacher          Save failed, storage        8 seconds → S1 if
+             problem                                                            unavailable or timeout      healthy, otherwise stays
+                                                                                                            until healthy
+
+ S10         Assistance                11                  Ask teacher          Same child fails twice in   Staff dismisses it in staff
+             required                                                           60 seconds, or several      mode, or 30 seconds
+                                                                                failures in a row           pass with no scan → S1
+
+ S11         Staff mode                (not in             Not for              Staff uses the exit         Staff returns to kiosk →
+                                       brief)              students             method (Section 16, INT-    S0
+                                                                                12)
+
+ S12         Idle (dimmed)             (inactivity)        (Ready,              No scan for the idle        Any decode → S2
+                                                           dimmed)              period                      (processed, not
+                                                                                                            swallowed)
+
+
+Two design notes.
+
+       Unknown and invalid codes look identical to the child. Both say “We don't know this
+       code — show your teacher”. Only the staff log separates them, because the child's
+       next step is the same.
+       Unknown includes inactive students. A withdrawn or suspended student's code, or
+       another centre's code, appears to the child as Unknown. Staff see the real reason.
+       Telling the child "your enrolment is inactive" would disclose account status in public.
+
+
+
+
+                                                                                                                                Page 13 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+10. Feedback and Error Communication Matrix
+Each state has one purpose, one message and one next action. The matrix is split into two
+tables: how each state looks and sounds, then what it says and how it ends. All wording is
+draft. It uses the informal তু মি register common with children, and needs review by a
+native Bangla speaker and BKL approval.
+
+
+A. Purpose, trigger and presentation
+
+ State                  Purpose                Trigger                Visual treatment        Icon or illustration   Sound
+
+ Ready (S1)             Invite a scan;         Healthy                Calm neutral            Child holding a        None
+                        show                   system, no             background; large       worksheet under
+                        readiness              active result          illustration; slow      the scanner light;
+                                                                      glow on the scan        scanner icon with
+                                                                      arrow                   a tick
+
+ Processing             Show that the          Decode                 Shown only after 1      Rotating dots (no      None
+ (S2)                   scan was               accepted               second: neutral         flashing)
+                        received                                      background,
+                                                                      spinner
+
+ Arrival (S3)           Confirm the            Arrival                Full screen in the      Person entering a      Rising two-note
+                        arrival was            durably saved          arrival accent; very    door                   chime, under 0.6
+                        saved                                         large icon                                     s
+
+ Departure              Confirm the            Departure              Full screen in the      Person leaving         Falling two-note
+ (S4)                   departure              durably saved          departure accent        with a wave            chime, under 0.6
+                        was saved                                                                                    s
+
+ Already done           Reassure;              Repeat inside          Neutral or soft         Tick inside a          Single soft tone
+ (S5)                   prevent a              the guard              background; not         circle with a small
+                        false record           window                 the error style         "2" or a clock
+
+ Unknown                Stop and               No active              Amber attention         Question mark on       Low two-tone
+ (S6)                   redirect to            student                style; never red-       a worksheet, plus      "attention"
+                        staff                  matches                alarm                   a teacher figure       sound, used for
+                                                                                                                     all Ask-teacher
+                                                                                                                     states
+
+ Invalid (S7)           Same as                Decoded data Same as S6                        Same as S6             Same as S6
+                        Unknown for            is not a BKL
+                        the child              code
+
+ Scanner                Stop                   Scanner lost           Amber; the scan         Scanner with a         Attention sound
+ unavailable            scanning; get                                 arrow and               cross, plus a          once, on entry
+ (S8)                   staff                                         illustration are        teacher figure
+                                                                      hidden
+
+ Not ready              Ask the child          Startup or             Neutral; illustration   Hourglass              None
+ (S0)                   to wait                scanner                greyed out
+                                               waking
+
+
+
+
+                                                                                                                               Page 14 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+ State                  Purpose                Trigger                Visual treatment           Icon or illustration     Sound
+
+ Temporary              Make clear             Save failed or         Amber; "not saved" Cloud or folder                  Attention sound
+ problem (S9)           nothing was            timed out              icon               with a cross, plus
+                        saved                                                            a teacher figure
+
+ Assistance             Bring an adult         Repeated               Amber; teacher             Teacher figure           Attention sound,
+ (S10)                                         failures               figure fills the           with a raised            repeated once
+                                                                      screen                     hand                     after 5 s
+
+
+
+B. Message, timing, next action, privacy and accessibility
+
+ State                 Message (Bangla /             Duration or reset            Next action      Privacy              Accessibility
+                       English)
+
+ Ready                 এখানে স্ক্যান করো /           Persistent                   Scan             No personal          Illustration carries
+                       Scan here                                                                   data                 the meaning for
+                                                                                                                        non-readers
+
+ Processing            দেখছি… /                      Up to 5 s, then S9           Wait             None                 Spinner meets
+                       Checking…                                                                                        contrast rules; no
+                                                                                                                        flashing
+
+ Arrival               স্বাগতম, [display             3 s, or the next             Go to the        Display name         Icon, text and
+                       name]! / Welcome              scan after 1 s               study area       only                 sound are
+                       — you're in                                                                                      redundant; text at
+                                                                                                                        least 4.5:1 contrast
+
+ Departure             আবার দেখা হবে,                3 s, or the next             Leave            Display name         Same as arrival
+                       [display name]! /             scan after 1 s                                only; no
+                       Goodbye — you're                                                            duration
+                       checked out
+
+ Already               তু মি আগেই স্ক্যান            3s                           Nothing;         Display name         Calm tone avoids
+ done                  করেছ / You've                                              carry on         optional; no         alarm for anxious
+                       already scanned                                                             state details        children
+
+ Unknown or            এই কোডটি চেনা                 6 s, or the next             Take the         Never echo           The teacher figure
+ invalid               যাচ্ছে না — শিক্ষককে          scan                         worksheet to     the scanned          carries the action
+                       দেখাও / We don't                                           staff            value                for non-readers
+                       know this code —
+                       show your teacher
+
+ Scanner               স্ক্যানার কাজ করছে না         Until                        Tell staff       None                 Shown in large
+ unavailable           — শিক্ষককে বলো /              reconnected                                                        type, readable from
+                       Scanner isn't                                                                                    the queue
+                       working — tell
+                       your teacher
+
+ Not ready             একটু অপেক্ষা করো /            Until ready                  Wait             None                 No time limit
+                       Please wait                                                                                      applies to the child
+
+
+
+
+                                                                                                                                     Page 15 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+ State                 Message (Bangla /             Duration or reset            Next action   Privacy      Accessibility
+                       English)
+
+ Temporary             সংরক্ষণ হয়নি —               8 s, then ready if           Tell staff    None         Says plainly that
+ problem               শিক্ষককে বলো / Not            healthy                                                 nothing was saved
+                       saved — tell your
+                       teacher
+
+ Assistance            শিক্ষকের সাহায্য নাও          Until staff                  Fetch staff   None         Large figure and
+                       / Ask your teacher            dismisses it, or 30                                     repeated sound
+                       for help                      s with no scan                                          reach children who
+                                                                                                             do not read
+
+
+Rules that apply to every state.
+
+       Colour is never the only cue (WCAG 1.4.1). Text contrast is at least 4.5:1 (WCAG 1.4.3),
+       and icons are at least 3:1 against their background (WCAG 1.4.11).
+       Nothing flashes more than three times a second (WCAG 2.3.1).
+       Every sound is under one second and plays at staff-set volume, which can be set to
+       zero. WCAG's audio-control rule applies to audio over 3 seconds (Access Board
+       baseline); these sounds are shorter, but volume control is still needed for quiet study
+       rooms.
+       The display name is the only personal data on any screen.
+
+
+11. Child-Friendly Language and Visual Communication
+Show both languages: Bangla first and larger, English second and smaller, with two to five
+words per line. The illustration and sound carry the meaning for children who read neither.
+Only some of these conventions rest on research; the rest need local testing.
+
+
+  Dimension                                   Recommendation                                    Evidence status
+
+  Bangla and English                          Stack both on every message,                      Needs local testing. BKL runs
+                                              Bangla first. No language-                        an English programme, and
+                                              selection screen. Possible later:                 some children may read
+                                              a per-student language                            English better than Bangla;
+                                              preference applied to the                         the mix is unknown
+                                              confirmation
+
+  Simple language                             Two to five words per line;                       Research-supported in
+                                              everyday verbs (এসেছ, স্ক্যান                     principle: text barriers hurt
+                                              করো); avoid conjunct-heavy                        young children (NN/g). Exact
+                                              formal words such as নথিভু ক্ত                    wording needs testing
+                                              ("recorded")
+
+
+
+
+                                                                                                                         Page 16 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  Dimension                                   Recommendation                                  Evidence status
+
+  Reading level                               Design so that a child who                      Research-supported
+                                              cannot read still succeeds                      context: 58% learning
+                                                                                              poverty in Bangladesh (World
+                                                                                              Bank); a cited UNICEF 2021
+                                                                                              survey found about 39% of
+                                                                                              readers aged 7–14 had
+                                                                                              reading difficulties in Bangla
+                                                                                              (ATypI 2026). BKL's own
+                                                                                              students may differ
+
+  Icons                                       Use concrete, familiar pictures                 Research-supported: familiar
+                                              (door, person, teacher) rather                  metaphors were understood
+                                              than abstract symbols; always                   at once, while unfamiliar icons
+                                              pair an icon with words                         had to be learned (NN/g).
+                                                                                              Specific icons need testing
+
+  Illustrations                               One ready-state illustration                    Research-supported:
+                                              showing the action, drawn in                    showing goal and method
+                                              local context (school uniform                   helped 6-year-olds (NN/g).
+                                              style, a Kumon-like worksheet)                  The drawing needs testing
+
+  Audio feedback                              Short non-speech tones                          Mixed. Sound plus graphics
+                                              (earcons) for In, Out, Already                  outperforms graphics alone
+                                              done and Attention; optional                    in HCI studies (Brewster).
+                                              recorded Bangla voice, off by                   Children may not hear or
+                                              default                                         remember speech, so audio
+                                                                                              must supplement visuals
+                                                                                              (NN/g). Volume in a quiet
+                                                                                              centre needs testing
+
+  Colour meaning                              Two distinct, positive hues for In              Convention, not research.
+                                              and Out; amber for Ask teacher;                 Cultural colour meanings in
+                                              avoid red because a duplicate is                Bangladeshi classrooms were
+                                              not a failure                                   not verified. About 8–9% of
+                                                                                              the world population has a
+                                                                                              colour-vision deficiency, and
+                                                                                              Bangladesh data are
+                                                                                              described as inadequate
+                                                                                              (Dhaka University study)
+
+
+
+
+                                                                                                                      Page 17 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  Dimension                                   Recommendation                                  Evidence status
+
+  Typography                                  A Unicode Bangla typeface with                  Needs local testing. Bangla
+                                              correct conjunct shaping,                       legibility research is sparse,
+                                              tested on the actual kiosk                      and conjuncts and vowel
+                                              browser; Bangla set larger than                 signs complicate legibility
+                                              English; headline at least about                (ATypI 2026; Udaya Kumar)
+                                              48 px at the planned viewing
+                                              distance
+
+  Motion and animation                        One entrance animation per                      Standard: no flashing above
+                                              result, under 400 ms; a slow                    three per second (WCAG
+                                              glow in the ready state; nothing                2.3.1). Animation can show
+                                              decorative; a reduced-motion                    sequence clearly (NN/g)
+                                              setting
+
+  Confirmation clarity                        Full-screen result, very large                  Research-supported:
+                                              icon, one headline, a distinct                  exaggerated cues work
+                                              sound                                           better than subtle ones for
+                                                                                              young children (NN/g)
+
+  Gamification (streaks,                      Do not add                                      No evidence it helps
+  stars, avatars)                                                                             attendance recording; it adds
+                                                                                              noise and could expose
+                                                                                              attendance patterns
+
+
+Literal-instruction risk. Children take instructions literally. In one study, a child told to
+"use the mouse" switched away from a preferred trackpad (NN/g). Instructions must
+therefore match the real hardware exactly, for example “under the light” rather than
+naming a device.
+
+
+12. Scan-Only Versus Interactive Experience Comparison
+The recommended direction combines options 1, 3 and 5: a scan-only, no-touch station
+with visual and audio confirmation, and staff handling every exception. Ratings below are
+Nimikh's qualitative judgement from the cited research; prototype testing must confirm
+them.
+
+
+
+
+                                                                                                                       Page 18 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+ Criterion                  1. Scan-only, no         2. Scan plus                3. Scan with       4. Scan with       5. Staff-
+                            touch                    simple                      visual and audio   visual-only        assisted for
+                                                     touchscreen                 confirmation       confirmation       exceptions
+
+ Child                      High: one                Medium:                     High: sound        Medium: missed High: an adult
+ comprehension              action                   buttons must be             confirms           if the child looks explains
+                                                     learned; under-             without looking    away
+                                                     9s struggle with            or reading
+                                                     small targets
+                                                     (NN/g)
+
+ Speed                      Fastest                  Slower: a tap per           Same as 1          Same as 1          Slow per case,
+                                                     child                                                             but used only
+                                                                                                                       for exceptions
+
+ Accessibility              Good for motor           Adds motor                  Best: two          Fails children     Covers
+                            and reading              demand                      senses             who cannot see     anyone the
+                            needs; weak                                                             the screen well    station cannot
+                            for blind users                                                                            serve
+                            without audio
+
+ Error likelihood           Low; main risk           Higher: wrong               Lowest: a clear    Higher: unseen     Low, but
+                            is double scans          taps, e.g. Yes or           signal reduces     confirmation       depends on
+                            (guarded)                No on leaving               nervous rescans    leads to rescans   staff
+                                                                                                                       availability
+
+ Privacy                    Good: nothing            Risk: touch                 Sound itself       Good               Good: staff
+                            to browse                menus can lead              reveals nothing                       see detail
+                                                     to other screens            personal                              privately
+
+ Hardware                   Scanner and              Touch display               Adds a speaker     Scanner and        Staff device
+ dependency                 display                  needed                                         display            (separate
+                                                                                                                       interface)
+
+ Maintenance                Low                      Higher: screen              Low: volume        Low                Process, not
+                                                     cleaning,                   set-up                                hardware
+                                                     calibration,
+                                                     broken touch
+
+ Staff                      Exceptions               Exceptions plus             Exceptions only    Exceptions plus    By definition
+ involvement                only                     explaining the                                 rescans
+                                                     buttons
+
+
+
+Recommendation and what needs testing
+       Adopt: scan-only (1) plus visual and audio confirmation (3), with staff-assisted
+       exceptions (5) as the safety net.
+       Reject for phase one: a touchscreen (2). Keep the hardware choice open (a touch-
+       capable display can run in no-touch mode) in case testing shows a need.
+       Keep as a configuration: visual-only (4), for centres where any sound is unacceptable.
+       Test whether children then rescan more often.
+
+
+
+                                                                                                                              Page 19 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+       Prototype tests required: whether children notice a 3-second confirmation; whether
+       the arrival and departure sounds are told apart; whether volume is acceptable in a
+       working study room; and how often staff must step in.
+
+
+13. Shared Scanner and Queue Experience
+One station serves every child, so it must reset fast, ignore stray reads, and never show
+one child's information to the next. The station runs itself; staff supervise only at peak
+arrivals and for exceptions.
+
+
+Scenarios
+
+  Scenario                                          Risk                                      Design response
+
+  Consecutive students                              Child B waits for child A's               A different code can pre-empt
+                                                    confirmation to clear                     a result after 1 second; same-
+                                                                                              code repeats cannot
+
+  Several children arriving                         Pushing; codes read from                  Floor marking for one waiting
+  together (siblings, car-                          the wrong sheet; a child                  position; a “one at a time”
+  pool, start of session)                           walks off before seeing                   picture on the station sign;
+                                                    their result                              staff stand nearby during the
+                                                                                              first 15 minutes of each session
+                                                                                              (recommendation)
+
+  Turn-taking                                       Two sheets held under the                 Scanner reads one code per
+                                                    scanner at once                           decode. The second child sees
+                                                                                              their own result next. If only
+                                                                                              one was read, the other child
+                                                                                              sees no result and rescans
+
+  Delayed responses                                 The next child scans while                Scans are queued in order and
+                                                    the previous scan is still                processed one at a time; each
+                                                    saving                                    result shows in turn. Never
+                                                                                              drop a decoded scan silently
+
+  Interference                                      A worksheet left on the                   Same-symbol timeout plus the
+                                                    stand is re-read; a phone                 application duplicate rule; non-
+                                                    screen shows a code                       BKL codes go to Invalid
+
+  Privacy in a shared space                         Others see a name; a                      Display name only, for 3
+                                                    parent sees another child's               seconds; no list of who is
+                                                    status                                    present; no recent-scans strip
+
+
+
+
+                                                                                                                        Page 20 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  Scenario                                          Risk                                       Design response
+
+  A parent scans for a young                        Allowed or not?                            Unknown; a BKL policy
+  child                                                                                        decision. The station cannot
+                                                                                               tell the difference
+
+
+
+Automatic versus staff-supervised
+
+  Handled automatically by the station                                           Needs staff
+
+  Deciding arrival or departure                                                  Every Ask-teacher state (unknown, invalid,
+                                                                                 unavailable, not saved, assistance)
+
+  Blocking duplicates inside the guard                                           A child who scanned someone else's
+  window                                                                         worksheet
+
+  Ignoring jitter rereads                                                        A missed departure (the child left without
+                                                                                 scanning)
+
+  Queuing near-simultaneous scans                                                Early departure inside the minimum-stay
+                                                                                 window
+
+  Returning to ready after each result                                           Scanner reconnection, restart and kiosk exit
+
+  Logging every failed attempt for the staff                                     Queue control at peak times, and helping 4–
+  exception list                                                                 5-year-olds
+
+
+Staff visibility (dependency on Track 12). The admin interface should show a live
+exception list (unknown codes, failed saves, assistance requests) so staff can act without
+watching the station. Designing that list is out of scope here; the station must emit the
+events (Section 26).
+
+
+14. Accessibility and Inclusive Design
+The station should meet WCAG 2.2 Level AA where its criteria apply to a single-purpose
+kiosk screen, and borrow kiosk practice from ADA and EN 301 549 for the physical parts.
+None of these standards is a legal requirement in Bangladesh. The Rights and Protection
+of Persons with Disabilities Act 2013 recognises access to ICT as a right (Dhaka Tribune),
+but no specific technical standard for private kiosks was found.
+
+
+
+
+                                                                                                                        Page 21 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+By need
+
+  Need                                                     Barrier at a scan station          Provision
+
+  Visual limitations (low vision,                          Small text; meaning carried        Very large icon and
+  colour-vision deficiency)                                by colour                          headline; text contrast at
+                                                                                              least 4.5:1, icons at least
+                                                                                              3:1; icon, words and sound
+                                                                                              for every state (WCAG
+                                                                                              1.4.1)
+
+  Blindness                                                Cannot see the screen or           Distinct sounds for each
+                                                           find the scan window               outcome family; a tactile
+                                                                                              edge or raised frame
+                                                                                              around the scan window;
+                                                                                              staff assistance. Speech
+                                                                                              output is the kiosk norm
+                                                                                              for blind users (ADA 707;
+                                                                                              EN 301 549 5.1); an
+                                                                                              optional recorded voice
+                                                                                              covers this
+
+  Hearing limitations                                      Misses the sounds                  Every sound has a visual
+                                                                                              equivalent; no information
+                                                                                              is audio-only
+
+  Motor coordination                                       Holding a sheet steady;            Presentation-mode
+                                                           reaching                           scanner with a wide read
+                                                                                              zone; no buttons; a stand
+                                                                                              at child height; no time
+                                                                                              pressure to scan
+
+  Reading ability                                          Cannot read messages               Illustration, icons and
+                                                                                              sounds carry every
+                                                                                              meaning; text is
+                                                                                              supporting
+
+  Language                                                 Reads only Bangla, or only         Both languages on every
+                                                           English                            message; wording tested
+                                                                                              with children
+
+  Cognitive accessibility                                  Memory load; unfamiliar            One action; identical
+                                                           steps                              layout every time; no
+                                                                                              choices; same next step
+                                                                                              for every failure
+
+
+
+
+                                                                                                                    Page 22 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  Need                                                     Barrier at a scan station                   Provision
+
+  Neurodevelopmental                                       Sudden loud sounds; bright                  Soft, short, consistent
+  differences (for example                                 flashing; unpredictability                  sounds at adjustable
+  autism or ADHD)                                                                                      volume; no flashing or
+                                                                                                       strobing; predictable
+                                                                                                       layout; calm amber rather
+                                                                                                       than alarm red; a visual-
+                                                                                                       only configuration where
+                                                                                                       needed
+
+
+
+Physical station
+
+  Element                              Recommendation                                          Basis
+
+  Scanner read zone                    Between 510 and 915 mm (20–36                           US advisory children's reach
+  height                               in) above the floor, the overlap of                     ranges: ages 3–4, 20–36 in; 5–8,
+                                       all three children's reach bands                        18–40 in; 9–12, 16–44 in (ADA
+                                                                                               advisory 308). Advisory only
+
+  Adult and                            Also within the adult forward                           Same source
+  wheelchair access                    reach of 15–48 in
+
+  Screen                               Mounted above or beside the                             No cited child eye-height data
+                                       scanner, tilted up so a small child                     was found; measure
+                                       can see it; final height set by
+                                       measuring real children at the
+                                       pilot centre
+
+  Approach                             Clear floor space in front; no                          General kiosk practice (ADA 707)
+                                       step; the queue does not block a
+                                       wheelchair
+
+  Hygiene and                          No touch surface for children; a                        Recommendation
+  durability                           cleanable scanner window
+
+
+
+WCAG 2.2 mapping for the student screen
+
+  Criterion                                                    Applies?                       How it is met
+
+  1.4.1 Use of Color (A)                                       Yes                            Icon, text and sound for every
+                                                                                              state
+
+
+
+
+                                                                                                                           Page 23 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  Criterion                                                    Applies?                       How it is met
+
+  1.4.3 Contrast (AA) and 1.4.11 Non-                          Yes                            4.5:1 text and 3:1 icons (1.4.3, 1.4.11)
+  text Contrast (AA)
+
+  2.2.1 Timing Adjustable (A)                                  Partly                         The child has no time limit to act.
+                                                                                              Result messages auto-clear; the
+                                                                                              W3C community disputes
+                                                                                              whether notification-only
+                                                                                              messages are covered (WAI-IG
+                                                                                              thread). Redundant audio and
+                                                                                              icons reduce reliance on reading
+                                                                                              time
+
+  2.3.1 Three Flashes (A)                                      Yes                            No flashing content
+
+  2.5.8 Target Size (AA)                                       Only if touch is               Children's targets at least 2 cm × 2
+                                                               added                          cm
+
+  4.1.3 Status Messages (AA)                                   Yes, if built as a             Results announced through a live
+                                                               web app                        region, so an attached screen
+                                                                                              reader would read them (4.1.3)
+
+
+
+
+15. Child Privacy and Safeguarding
+The student screen should disclose nothing beyond a short display name, shown for about
+three seconds after the child's own scan. Every student is under 18 for most purposes, so
+Bangladesh's child-data rules apply to almost every record.
+
+
+What the public screen may and may not show
+
+  Data                                                    On the student screen?                 Reason
+
+  Display name (first name or a                           Yes, for 3 seconds after               Lets a child notice “that's not
+  staff-set short name)                                   that child's scan                      me” when they scan the wrong
+                                                                                                 sheet
+
+  Full name                                               No                                     Not needed for confirmation
+
+  Student ID, roll or code value                          No; never echo the                     An identifier that could be
+                                                          scanned value                          copied
+
+  Arrival or departure time, stay                         No                                     Attendance detail; visible to
+  duration                                                                                       others in the queue
+
+
+
+
+                                                                                                                               Page 24 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  Data                                                    On the student screen?              Reason
+
+  Attendance history, streaks,                            No                                  Profiling-like; not needed
+  absences
+
+  Who is present now; recent                              No                                  Reveals other children's
+  scans                                                                                       location
+
+  Guardian or contact details                             No                                  Not needed
+
+  Photo                                                   No                                  Higher-risk data; not needed
+
+  Enrolment status (inactive,                             No; shows as “unknown               Would disclose status publicly
+  fees owed)                                              code”
+
+
+Display-name options for BKL to decide. (a) First name, the recommended default; (b)
+first name plus last initial, if names clash often; (c) a nickname chosen by guardian or
+staff; (d) no name, just a neutral "you're in". Option (d) is the most private, but the child
+can no longer detect a wrong-worksheet scan. Testing should measure whether children
+notice a wrong name at all.
+
+
+Legal requirements versus voluntary practice
+
+  Item                                                 Type                                     Source
+
+  A child is a person under 18                         Law                                      PDP Act 2026, s. 2(19)
+  (or a lower age the                                                                           (bdlaws); Children Act 2013,
+  government may set)                                                                           s. 4 (Supreme Court
+                                                                                                commentary)
+
+  A parent, legal guardian or                          Law                                      PDP Act 2026, s. 9(1)–(2)
+  authorised person must
+  consent to processing a
+  child's data, under a
+  procedure set by regulation;
+  processing must protect the
+  child's interests
+
+  Consent must be informed                             Law                                      PDP Act 2026, s. 5
+  and withdrawable; the data
+  subject is told the purpose,
+  retention period and
+  transfers
+
+
+
+
+                                                                                                                           Page 25 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  Item                                                 Type                                   Source
+
+  Further processing must be                           Law                                    PDP Act 2026, s. 6, 16
+  compatible with the original
+  purpose
+
+  Retention no longer than the                         Law                                    PDP Act 2026, s. 18
+  period set by regulation
+
+  Appropriate security                                 Law                                    PDP Act 2026, s. 17, 20
+  measures; breaches likely to
+  cause significant harm
+  reported to the Authority
+
+  Showing only a display name                          Voluntary best practice                The Act text has no express
+  on screen                                            (data minimisation)                    minimisation principle (s.
+                                                                                              17(2)(a) mentions volume
+                                                                                              only as a security factor)
+
+  No profiling, gamification or                        Voluntary under the Act                Act text shows no child-
+  attendance leaderboards for                          text; commentaries on the              specific profiling ban; treat
+  children                                             earlier Ordinance described            it as best practice
+                                                       a ban (Jural Acuity)
+
+  Accessible ICT                                       Law (principle); no technical          Rights and Protection of
+                                                       standard found                         Persons with Disabilities Act
+                                                                                              2013
+
+
+
+Issues that need qualified legal review
+   1. Is attendance location data "sensitive"? The Act lists real-time geolocation as
+       sensitive data (s. 2(21), s. 7). A timestamped scan at a known centre may count. If so,
+       explicit consent and stronger safeguards apply.
+   2. Consent basis. Is attendance processing covered by the enrolment contract (s. 5(3)),
+       or does s. 9 always require separate guardian consent for under-18s? What consent
+       wording do BKL's enrolment forms need?
+   3. Regulations not yet found. The guardian-consent procedure, retention periods,
+       security standards and breach timeframes are all left to regulation. No such
+       regulations were found during this research.
+   4. Conflicting secondary reports. One analysis says the Act has no mandatory breach
+       notification (Daily Star), while the bdlaws text of s. 20 requires reporting harmful
+       breaches. The Daily Star dates the Act to 15 April 2026; the bdlaws header shows 10
+       April 2026, with the Act deemed in force from 6 November 2025.
+
+
+
+
+                                                                                                                        Page 26 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+   5. Data residency. Whether attendance data falls into a category that must be stored in
+       Bangladesh (s. 29 and its schedule) affects hosting (Track 5 and the SDD).
+
+
+Safeguarding beyond data law
+       Departure is not a safeguarding release. A departure scan records that a child left. It
+       must not be presented to staff or parents as proof that a guardian collected the child.
+       Whether BKL needs a guardian hand-over check is a separate policy question
+       (Section 25).
+       No cameras or photos at the station.
+       Staff mode is PIN-protected, so children cannot reach settings, records or other
+       apps.
+
+
+16. Detailed Interaction Specifications
+Twelve interaction specifications cover every state in Section 9. Business-rule names
+(BR-) are proposals for Track 9 to confirm, not approved rules:
+
+       BR-DIR: direction comes from the student's current state.
+       BR-MINSTAY: a second scan inside the minimum stay is a duplicate.
+       BR-DUP: repeats create no record.
+       BR-UNK: unknown, invalid or inactive codes create no attendance.
+       BR-SAVE: confirm only after a durable save.
+       BR-LOG: every attempt is logged for staff.
+
+
+INT-01 Ready to scan (S1)
+       Purpose: invite a scan and show readiness. Entry: startup checks pass, or a result
+       times out.
+       Student action: none, or present a code. Device: scanner in presentation mode with
+       aiming light on; scanner beep off.
+       System response: watches for a decode; checks scanner and storage health every
+       few seconds.
+       Visual: illustration, “এখানে স্ক্যান করো / Scan here”, Ready indicator, slow glow. Audio:
+       none.
+       Errors: a health check fails → S8 or S9. Exit: decode → S2; idle → S12.
+       Accessibility: illustration-led; contrast rules. Privacy: no personal data. Rules: BR-DIR.
+       Acceptance: with scanner and storage healthy, the Ready indicator shows within 10
+       seconds of app start; when the scanner is unplugged, Ready disappears within 5
+       seconds.
+
+
+
+                                                                                              Page 27 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+INT-02 Processing (S2)
+       Purpose: acknowledge the scan. Entry: a decode in S1, S3–S7 or S12.
+       Student action: wait. Device: further decodes are queued.
+       System response: parse → look up → apply rules → save → decide the result.
+       Visual: nothing for the first 1 second, then “দেখছি… / Checking…” with a spinner.
+       Audio: none.
+       Errors: 5-second timeout or save failure → S9. Exit: a result state.
+       Accessibility: no flashing. Privacy: none. Rules: BR-SAVE, BR-LOG.
+       Acceptance: the 95th-percentile time from decode to result is under 1 second on
+       target hardware; no result state appears before the save is confirmed.
+
+
+INT-03 Arrival recorded (S3)
+       Purpose: confirm the arrival was saved. Entry: valid active code, student not present,
+       arrival saved.
+       Student action: look or listen, then go. Device: none.
+       System response: student becomes present, with arrival time; event
+        arrival_recorded .
+       Visual: arrival accent, door-in icon, “স্বাগতম, [display name]! / Welcome — you're in”.
+       Audio: rising chime under 0.6 s.
+       Errors: none in this state. Exit: 3 s → S1; a different code after 1 s → S2; the same code
+       → S5.
+       Accessibility: three channels. Privacy: display name only. Rules: BR-DIR, BR-SAVE.
+       Acceptance: shown only when a matching arrival record exists in durable storage; no
+       ID, time or other child's data appears.
+
+
+INT-04 Departure recorded (S4)
+       Purpose: confirm the departure was saved. Entry: valid code, student present,
+       minimum stay passed, departure saved.
+       Student action: look or listen, then leave. Device: none.
+       System response: student no longer present; departure time and duration stored;
+       event departure_recorded .
+       Visual: departure accent, door-out icon, “আবার দেখা হবে, [display name]! / Goodbye —
+       you're checked out”. Audio: falling chime.
+       Errors: none in this state. Exit: as INT-03.
+       Accessibility: must differ from arrival in at least icon, headline and sound. Privacy: no
+       duration shown. Rules: BR-DIR, BR-MINSTAY, BR-SAVE.
+
+
+
+                                                                                              Page 28 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+       Acceptance: in testing, 95% of children correctly say whether they arrived or left
+       after seeing the screen.
+
+
+INT-05 Already done (S5)
+       Purpose: reassure; prevent a false record. Entry: a repeat inside the duplicate
+       window.
+       Student action: none. Device: none.
+       System response: no attendance change; event duplicate_ignored .
+       Visual: neutral style, tick-in-circle icon, “তু মি আগেই স্ক্যান করেছ / You've already
+       scanned”. Audio: single soft tone.
+       Errors: none. Exit: 3 s → S1; a different code → S2.
+       Accessibility: must not use the failure style. Privacy: no state or time details. Rules:
+       BR-DUP, BR-MINSTAY.
+       Acceptance: ten scans of the same code within the window create exactly one
+       record.
+
+
+INT-06 Unknown code (S6) and INT-07 Invalid identifier (S7)
+       Purpose: stop and redirect to staff. Entry: S6 = well-formed but unmatched or
+       inactive; S7 = not a BKL format.
+       Student action: take the worksheet to staff. Device: none.
+       System response: no attendance; events unknown_code or invalid_code , each with
+       a reason only staff see.
+       Visual: amber, question-mark worksheet plus teacher figure, “এই কোডটি চেনা যাচ্ছে না —
+       শিক্ষককে দেখাও / We don't know this code — show your teacher”. Audio: attention
+       sound.
+       Errors: a second failure from the same source within 60 s → S10. Exit: 6 s → S1; a
+       different code → S2.
+       Accessibility: teacher figure for non-readers. Privacy: never echo the code or the
+       reason. Rules: BR-UNK, BR-LOG.
+       Acceptance: no attendance row is created for any unknown or invalid code; the
+       screen never shows the success style.
+
+
+INT-08 Scanner unavailable (S8)
+       Purpose: prevent futile scanning. Entry: scanner disconnected or unresponsive.
+       Student action: tell staff. Device: none works.
+       System response: event scanner_offline ; watches for reconnection.
+
+
+
+
+                                                                                               Page 29 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+       Visual: amber, scanner-with-cross icon, “স্ক্যানার কাজ করছে না — শিক্ষককে বলো / Scanner
+       isn't working — tell your teacher”. The scan illustration is hidden. Audio: attention
+       sound once.
+       Exit: reconnected → S0. Accessibility: large type readable from the queue. Privacy:
+       none. Rules: brief requirement on scanner readiness.
+       Acceptance: when the scanner is unplugged during ready, S8 shows within 5
+       seconds. Dependency: a keyboard-emulation (HID) scanner in a plain browser cannot
+       report disconnection; this needs a device API or a local helper service (Track 5 and
+       SDD).
+
+
+INT-09 Starting / scanner not ready (S0)
+       Purpose: ask children to wait. Entry: app start, scanner waking or re-initialising.
+       Student action: wait. Device: decodes received here are discarded and logged, never
+       processed later.
+       Visual: greyed illustration, hourglass, “একটু অপেক্ষা করো / Please wait”. Audio: none.
+       Exit: health checks pass → S1. Errors: still not ready after 60 s → S8.
+       Accessibility and privacy: none specific. Rules: BR-LOG.
+       Acceptance: a code scanned during S0 creates no record, and the child is not shown
+       success.
+
+
+INT-10 Temporary application problem (S9)
+       Purpose: make clear nothing was saved. Entry: save failure, storage unavailable, or
+       processing timeout.
+       Student action: tell staff. Device: scanning continues if the system recovers.
+       System response: event save_failed with the scanned student, so staff can enter it
+       manually.
+       Visual: amber, "not saved" icon, “সংরক্ষণ হয়নি — শিক্ষককে বলো / Not saved — tell your
+       teacher”. Audio: attention sound.
+       Exit: 8 s → S1 if healthy; otherwise stays. Accessibility: explicit “not saved” text.
+       Privacy: none. Rules: BR-SAVE, BR-LOG.
+       Acceptance: fault injection (storage write failure) never produces S3 or S4. Note: if
+       the architecture queues scans durably on the local machine while offline, a queued
+       scan counts as saved. That is an SDD decision.
+
+
+INT-11 Assistance required (S10)
+       Purpose: bring an adult. Entry: two Ask-teacher outcomes for the same code within
+       60 s, or three failures in a row from any source.
+
+
+
+                                                                                              Page 30 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+       Student action: fetch a teacher. Device: a new valid scan still works.
+       System response: event assistance_requested raised to the staff interface.
+       Visual: amber, large teacher figure, “শিক্ষকের সাহায্য নাও / Ask your teacher for help”.
+       Audio: attention sound, repeated once after 5 s.
+       Exit: staff dismisses it, a valid scan arrives, or 30 s pass. Accessibility: works without
+       reading. Privacy: none. Rules: BR-LOG.
+       Acceptance: the staff interface receives the event within 2 seconds.
+
+
+INT-12 Idle (S12) and staff mode (S11)
+       Idle: entered after the idle period with no scan. Screen dims, the scanner stays live,
+       and the first decode is processed normally. Acceptance: a scan during idle produces
+       the correct result in a single scan.
+       Staff mode: entered by a staff-only method, such as a staff QR card plus a PIN, or a
+       hidden key combination plus a PIN. It exits kiosk mode for settings, scanner tests and
+       volume. No student can reach it. Acceptance: no gesture or code available to a child
+       leaves the student screen.
+
+
+17. State-Transition Diagram
+Every scan passes through Processing, and no result appears until the save succeeds. The
+outcome is one of four families the child can learn: In, Out, Already done or Ask teacher.
+
+
+
+
+                                                                                              Page 31 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+student station states · 13 states, 4 child-visible outcome families
+
+The text version below is the SDD's reference. It lists every transition, including the timed
+returns the drawing summarises in its footnote.
+
+
+  From             Event                               Condition                              To                 Child sees
+
+  App              Launch                              —                                      S0                 Please wait
+  start
+
+  S0               Health check                        Scanner connected                      S1                 Scan here
+                                                       and storage writable
+
+  S0               Timer                               Not ready after 60 s                   S8                 Scanner isn't
+                                                                                                                 working
+
+  S0, S8,          Decode                              —                                      Same state (scan   No change
+  S11                                                                                         discarded and
+                                                                                              logged)
+
+  S1               Decode                              —                                      S2                 Checking
+                                                                                                                 (only after 1 s)
+
+
+
+                                                                                                                          Page 32 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  From             Event                               Condition                              To        Child sees
+
+  S1               Timer                               No scan for the idle                   S12       Dimmed
+                                                       period                                           ready screen
+
+  S1, S12          Health check                        Scanner lost                           S8        Scanner isn't
+                                                                                                        working
+
+  S1, S12          Health check                        Storage unavailable                    S9        Not saved
+
+  S12              Decode                              —                                      S2        Result of that
+                                                                                                        scan
+
+  S2               Rules applied                       Valid code, student                    S3        Welcome
+                                                       not present, save
+                                                       committed
+
+  S2               Rules applied                       Valid code, present,                   S4        Goodbye
+                                                       minimum stay passed,
+                                                       save committed
+
+  S2               Rules applied                       Valid code inside                      S5        Already
+                                                       duplicate window                                 scanned
+
+  S2               Rules applied                       Well-formed code, no                   S6        Ask teacher
+                                                       active student
+
+  S2               Rules applied                       Not a BKL code format                  S7        Ask teacher
+
+  S2               Save fails, or 5 s                  —                                      S9        Not saved
+                   timeout
+
+  S6, S7,          Failure count                       Second failure for                     S10       Ask your
+  S9                                                   same code in 60 s, or                            teacher for
+                                                       third in a row                                   help
+
+  S3, S4,          Timer                               3 s elapsed                            S1        Scan here
+  S5
+
+  S6, S7           Timer                               6 s elapsed                            S1        Scan here
+
+  S9               Timer                               8 s elapsed and                        S1        Scan here
+                                                       healthy
+
+  S3–S7,           Decode                              Different code,                        S2        Result of the
+  S9, S10                                              current result shown                             new scan
+                                                       at least 1 s
+
+  S3, S4           Decode                              Same code                              S2 → S5   Already
+                                                                                                        scanned
+
+
+
+
+                                                                                                                Page 33 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  From             Event                               Condition                              To         Child sees
+
+  S10              Staff dismisses,                    —                                      S1 or S2   Scan here, or
+                   valid scan, or 30 s                                                                   the new
+                   timeout                                                                               result
+
+  S8               Health check                        Scanner reconnected                    S0         Please wait
+
+  Any              Staff exit method                   Staff credential                       S11        Student
+                                                                                                         screen
+                                                                                                         hidden
+
+  S11              Staff returns to                    —                                      S0         Please wait
+                   kiosk
+
+
+
+
+18. Prototype and Usability Testing Plan
+Test a working prototype in one or two real BKL centres during normal sessions, with
+about 20–30 children across the age bands BKL confirms. Use the real scanner, real
+worksheets and the real room. Sessions are observational and short, and run under
+guardian permission and child assent.
+
+
+Set-up
+       Prototype: the ready state and all result states running against a test database, with
+       fault injection to trigger unknown codes, failed saves and scanner disconnection.
+       Variants: three scanner placements (A: table-top stand at 600–700 mm; B: wall-
+       mounted at 750–850 mm; C: angled stand in front of the screen) and two language
+       layouts (Bangla over English; Bangla-only with icons).
+       Participants to recruit: spread across BKL's real age bands (at least 4–5, 6–8, 9–12 and
+       12+ if enrolled); first-time and experienced Kumon students; children who are not yet
+       fluent readers; children with disabilities only where guardians opt in. Record age
+       band, not birth date.
+       Observers: one facilitator and one note-taker who does not interact. Record actions,
+       not faces (top-down camera on hands and screen only, if any recording is approved).
+
+
+
+
+                                                                                                                   Page 34 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+Tests
+
+ Test                        Objective               Task                       Expected          Observe            Success
+                                                                                behaviour                            measure
+
+ T1 First-time use           Can a new               Brief: “Please             Child finds the   Hesitation,        75% succeed
+                             child scan              check in for               code and          wrong side,        unaided within
+                             with no help?           today”. No                 holds it under    wrong distance,    20 s; 90% after
+                                                     demonstration              the light         looking for        one
+                                                                                                  buttons            demonstration
+
+ T2 Independent              Can                     Normal arrival             Scan in one       Time at station;   Median under 5
+ scanning                    experienced                                        pass              rescans            s; under 10%
+                             children do it                                                                          rescans
+                             in passing?
+
+ T3 Arrival                  Do children             After the scan,            “I checked in”,   Did they look at   90% correct
+ confirmation                notice and              ask “What                  or similar        the screen?
+                             understand              happened?”                                   React to the
+                             it?                                                                  sound?
+
+ T4 Departure                Do children             Scan on leaving;           Correct           Confusion          95% correct
+ confirmation                tell departure          ask “Did you               answer            between the
+                             from arrival?           come in or go                                two
+                                                     out?”
+
+ T5 Unknown-                 Do children go Facilitator hands                   Child goes to     Retries,           90% reach staff
+ code recovery               to staff?      over a test sheet                   the teacher       freezing,          within 2 retries;
+                                            with an                                               distress           no distress
+                                            unknown code                                                             observed
+
+ T6 Duplicate-               Do children             Child scans                Child carries     Do they think      85% say it is OK;
+ scan recovery               read “Already           again right after          on                something          one record only
+                             done” as fine?          arrival                                      broke?
+
+ T7 Scanner                  Do children             Unplug the                 Child tells       Repeated           90% tell staff
+ unavailable                 notice and tell         scanner before a           staff and does    attempts
+                             staff?                  child arrives              not keep
+                                                                                scanning
+
+ T8 Bangla and               Which layout            Show each                  Correct           Which language     Each message
+ English                     do children             message; ask               meaning in        they read;         understood by
+ comprehension               understand?             what it means              their own         reliance on        85% in the
+                                                     (A/B between               words             icons              chosen layout
+                                                     children)
+
+ T9 Scanner                  Which                   Use placements             Comfortable       Stretching,        Choose the
+ placement                   placement               A, B and C on              reach; screen     crouching,         placement with
+                             works for all           different days             visible           misreads           highest first-
+                             heights?                                                                                pass success
+                                                                                                                     and no reach
+                                                                                                                     problems for the
+                                                                                                                     smallest
+                                                                                                                     children
+
+
+
+
+                                                                                                                               Page 35 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+ Test                        Objective               Task                       Expected         Observe           Success
+                                                                                behaviour                          measure
+
+ T10 Several                 Does the                Observe session            Orderly turns;   Pushing, missed   Every child sees
+ children arriving           queue work?             start with 3+              each child       confirmations,    their own result;
+ together                                            arrivals                   sees their       wrong-sheet       no cross-reads
+                                                                                result           reads
+
+ T11 Children                Do the                  Trigger two                Assistance       Staff response    Staff alerted
+ needing                     assistance              failures                   screen; staff    time; child       within 2 s; child
+ assistance                  flow and staff                                     alerted          behaviour while   waits or fetches
+                             alert work?                                                         waiting           staff
+
+ T12 Sound in the            Is audio                Normal session             Children         Complaints;       Staff and
+ study room                  acceptable              with sound on,             react; others    heads turning     children rate it
+                             and useful?             at a set volume            not disturbed                      acceptable;
+                                                                                                                   detection better
+                                                                                                                   than with sound
+                                                                                                                   off
+
+
+
+Ethical safeguards
+       Guardian permission and child assent. Written guardian consent plus the child's own
+       assent in simple Bangla, with a clear right to stop at any time without consequence.
+       This follows the consent-and-assent norm in UNICEF and ERIC guidance (UNICEF
+       policy; ERIC charter; NN/g).
+       Data minimisation. Use test codes and pseudonymous participant numbers. Record
+       only age band and observations; no names in notes; no faces on video. Delete raw
+       media after analysis on a stated date.
+       No pressure. Never tell a child they "failed". Thank every participant equally. A BKL
+       staff member the child knows stays present.
+       No disruption to study. Keep tests within the natural arrival and departure moments.
+       Ethics review. Check whether BKL or BRAC has an internal ethics or safeguarding
+       review for research with children. This was not found and needs confirming.
+       Legal basis. Test data about children falls under PDP Act 2026 s. 9, so guardian
+       consent must cover the research purpose specifically.
+
+
+19. UX Acceptance Criteria
+These 24 criteria are written so a tester can pass or fail each one. Thresholds marked † are
+proposals to confirm after the prototype test.
+
+Ready and readiness
+
+   1. AC-01 The student screen offers no button, menu, link or text field to students.
+
+
+
+
+                                                                                                                             Page 36 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+   2. AC-02 The Ready indicator appears only when the scanner is connected and storage
+       is writable. It disappears within 5 seconds† of either failing.
+   3. AC-03 In S0, S8 and S11 no decoded code creates a record, and no success state
+       appears.
+   4. AC-04 The ready screen shows the scan illustration and “Scan here” in Bangla and
+       English at all times while ready or idle.
+   5. AC-05 A scan made while idle is processed in that same scan.
+
+Confirmation
+
+   6. AC-06 S3 (arrival) and S4 (departure) appear only after the matching record is
+       durably committed and would survive an immediate power loss.
+   7. AC-07 The 95th-percentile time from decode to result is 1 second or less† on the
+       chosen hardware; a processing indicator appears whenever it exceeds 1 second.
+   8. AC-08 Arrival and departure differ in icon, headline text, colour and sound.
+   9. AC-09 Each result state uses an icon, text and sound (or a visual equivalent when
+       sound is off). Colour is never the sole cue.
+ 10. AC-10 The scanner's own good-read beep is disabled or neutral, and no hardware light
+       colour implies success before the application confirms.
+ 11. AC-11 Success states show for 3 seconds†; Ask-teacher states for 6–8 seconds†; a
+       different code may pre-empt a result only after 1 second.
+
+Errors and duplicates
+
+ 12. AC-12 A repeat scan of the same code within the minimum-stay window creates no
+       record and shows S5, never S4.
+ 13. AC-13 Unknown, invalid and inactive codes create no attendance and show the Ask-
+       teacher family, never a success style.
+ 14. AC-14 Under fault injection (write failure, timeout, scanner unplugged), no success
+       state is ever shown. Tested with at least 100 injected faults.
+ 15. AC-15 Two Ask-teacher outcomes for the same code within 60 seconds trigger S10
+       and send assistance_requested to staff within 2 seconds.
+ 16. AC-16 Every attempt, successful or not, is logged with time, outcome and reason for
+       staff.
+
+Privacy
+
+ 17. AC-17 No student screen shows a student ID, scanned code value, time, duration,
+       history, contact detail, photo or enrolment status.
+ 18. AC-18 The only personal data shown is the approved display name. It shows only in S3,
+       S4 and optionally S5, and is cleared within the stated display time.
+ 19. AC-19 No screen lists present students or recent scans.
+
+
+                                                                                              Page 37 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+Accessibility and comfort
+
+ 20. AC-20 Text contrast is at least 4.5:1 and icon contrast at least 3:1. Nothing flashes more
+       than 3 times per second.
+ 21. AC-21 Volume is staff-adjustable down to zero; no sound lasts longer than 1 second.
+ 22. AC-22 The scanner read zone sits between 510 and 915 mm above the floor, unless
+       testing selects another height.
+
+Usability (from the Section 18 test)
+
+ 23. AC-23 At least 90%† of children aged 6+ check in unaided after one demonstration; at
+       least 95%† correctly tell arrival from departure.
+ 24. AC-24 No participant in testing believes a failed scan succeeded.
+
+
+20. Design Risks and Unresolved Decisions
+The biggest risk is a failure that looks like success: a child walks away believing they
+checked in when nothing was saved. The design addresses it with BR-SAVE and by
+silencing the scanner's own beep. Both must be verified on the chosen hardware.
+
+
+Risks
+
+  Risk                                     Likelihood                Impact                   Mitigation           Owner
+
+  Scanner beep or                          High if left              High                     Disable or           Track 5,
+  green light read as                      at defaults                                        neutralise scanner   SDD
+  success when the                                                                            feedback; app
+  save failed                                                                                 sound only after
+                                                                                              save (AC-10)
+
+  A double scan on                         High                      High                     Minimum-stay rule    Track 9
+  arrival records an                       without a                                          (BR-MINSTAY)
+  instant departure                        guard
+
+  Code location or                         Unknown                   High                     QR with error        BKL,
+  print quality makes                                                                         correction; test     Track 5
+  scanning slow                                                                               print quality;
+                                                                                              physical target on
+                                                                                              the stand
+
+  Keyboard-emulation                       Medium                    Medium                   Kiosk lock; focus    SDD
+  scanner types into                                                                          guard; or a device
+  another window if                                                                           API instead of
+  focus is lost                                                                               keyboard input
+
+
+
+
+                                                                                                                     Page 38 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  Risk                                     Likelihood                Impact                      Mitigation                Owner
+
+  Scanner                                  High for                  High, since                 Device API, serial        Track 5,
+  disconnection cannot                     plain HID                 readiness is a              mode or a local           SDD
+  be detected (HID in a                                              requirement                 helper service
+  browser)
+
+  Wrong worksheet                          Medium                    Medium                      Display name lets         BKL
+  scanned (sibling's or                                                                          the child notice;         policy
+  friend's)                                                                                      staff correction
+
+  Sounds disturb the                       Medium                    Medium                      Short, low,               Pilot
+  study room                                                                                     adjustable sounds; a      test
+                                                                                                 visual-only option
+
+  Youngest children                        Medium                    Low to medium               Staff help on arrival;    BKL
+  (4–5) cannot                                                                                   accept assisted           policy
+  complete it alone                                                                              scans
+
+  Bangla text renders                      Medium                    Medium                      Test the font on the      Build
+  badly (broken                                                                                  actual kiosk
+  conjuncts)                                                                                     browser
+
+  Display name raises                      Medium                    Medium                      BKL decision plus         BKL,
+  privacy concerns                                                                               legal review;             legal
+                                                                                                 configurable
+
+  Departure scan                           Low to                    High                        State in staff            BKL
+  misread as a safe-                       medium                                                training and the UI
+  collection record                                                                              that departure is
+                                                                                                 not a hand-over
+                                                                                                 check
+
+  Legal classification of                  Unknown                   High                        Qualified legal           BKL,
+  attendance as                                                                                  review before             legal
+  sensitive location                                                                             launch
+  data
+
+
+
+Unresolved decisions
+
+  Decision                                     Options                                    Recommended default          Who
+                                                                                                                       decides
+
+  Display name on                              First name / first name                    First name                   BKL, after
+  confirmation                                 + initial / nickname /                                                  legal review
+                                               none
+
+
+
+
+                                                                                                                             Page 39 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  Decision                                     Options                                    Recommended default      Who
+                                                                                                                   decides
+
+  Minimum stay before a                        5, 10 or 15 minutes, or                    10 minutes,              BKL (Track
+  departure counts                             per centre                                 configurable             9)
+
+  Re-entry on the same                         New arrival / Already                      New arrival              BKL
+  day after a departure                        done / staff only
+
+  Screen languages                             Bangla + English /                         Bangla + English         BKL, after
+                                               Bangla only / per-                                                  T8
+                                               student
+
+  Sound                                        On, low by default / off                   Short tones on, low;     BKL, after
+                                               / voice prompts                            voice off                T12
+
+  Parent scanning for a                        Allowed / staff only                       Allowed for under-6s     BKL
+  child
+
+  Code symbology and                           QR / 1D barcode;                           QR in a fixed corner     BKL, Track 5
+  position on the                              position
+  worksheet
+
+  Touch layer                                  None / staff-only touch                    None for students        Nimikh,
+                                                                                                                   after testing
+
+  Offline behaviour                            Block scanning / queue                     Queue durably if the     SDD
+                                               durably on the local                       architecture allows
+                                               machine
+
+
+
+
+21. Verified Facts
+Each fact below is stated by the linked source. Facts drawn only from the Track 13 prompt
+are marked as such.
+
+
+  #           Fact                                                                            Source
+
+  F1          BKL offers Kumon Math and English                                               BKL website
+              programmes; its site lists age groups 4–5, 6–12
+              and 12+ and study of about 30 minutes per day
+              per subject
+
+  F2          The current process is a manual record book,                                    Track 13 prompt (BKL brief not
+              transferred to the monthly AB Report in IMS;                                    seen)
+              phase one is standalone and API-ready
+
+
+
+
+                                                                                                                          Page 40 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  #           Fact                                                                            Source
+
+  F3          In a typical Kumon centre visit, students collect                               Kumon US parents' guide
+              folders, hand in homework, do new worksheets
+              and record start and finish times
+
+  F4          Bangladesh's Personal Data Protection Act 2026                                  bdlaws text
+              (Act 63 of 2026) defines a child as under 18 (s.
+              2(19)) and requires parent or guardian consent
+              to process a child's data under a procedure set
+              by regulation (s. 9)
+
+  F5          The Act is dated 10 April 2026 and deemed in                                    bdlaws text
+              force from 6 November 2025, except ss. 23 and
+              31–35; it lists real-time geolocation as sensitive
+              data and requires reporting breaches likely to
+              cause significant harm (s. 20)
+
+  F6          The Children Act 2013 defines a child as anyone                                 Supreme Court commentary
+              up to 18 (s. 4)
+
+  F7          The Rights and Protection of Persons with                                       Dhaka Tribune
+              Disabilities Act 2013 recognises access to ICT as
+              a fundamental right
+
+  F8          58% of children in Bangladesh at late-primary                                   World Bank 2022
+              age are not proficient in reading (learning
+              poverty)
+
+  F9          NN/g recommends touch targets of at least 2                                     NN/g
+              cm × 2 cm for young children; dragging and
+              clicking small objects is hard under age 9
+
+  F10         Children under 6 missed subtle feedback; audio                                  NN/g
+              should supplement visuals; children's working
+              memory is smaller than adults'
+
+  F11         Response-time limits: 0.1 s feels instant, 1 s                                  NN/g
+              keeps flow, 10 s holds attention
+
+  F12         WCAG 2.2 sets a 24 × 24 CSS px minimum                                          W3C WAI and linked pages
+              target (2.5.8); colour must not be the only cue
+              (1.4.1); text contrast 4.5:1 (1.4.3); non-text 3:1
+              (1.4.11); no more than 3 flashes per second (2.3.1)
+
+  F13         US advisory children's reach ranges: ages 3–4,                                  ABA/ADA 308
+              20–36 in; 5–8, 18–40 in; 9–12, 16–44 in
+
+
+
+
+                                                                                                                         Page 41 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  #           Fact                                                                            Source
+
+  F14         Zebra scanners offer a same-symbol timeout of                                   Zebra; Honeywell
+              0–9.9 s (default 0.5 s on some models);
+              Honeywell offers a reread delay of 500–2,000
+              ms
+
+  F15         QR codes use error correction and tolerate                                      GS1 UK
+              damage better than 1D barcodes
+
+  F16         About 8–9% of the world population has a                                        Dhaka University study
+              colour-vision deficiency; Bangladesh data are
+              described as inadequate
+
+
+Not found: BKL centre count, BKL enrolment by age, BKL's in-centre study flow, any BKL
+policy on attendance or departure, any Bangladesh kiosk accessibility standard, and
+regulations under the PDP Act 2026.
+
+
+22. Industry Best Practices
+These practices come from standards and research outside Bangladesh law. They are
+strong guidance, not legal obligations here.
+
+
+  Practice                                                                      Origin
+
+  Never use colour as the only signal; pair it                                  WCAG 2.2 SC 1.4.1
+  with shape, text or sound
+
+  4.5:1 text contrast and 3:1 for meaningful                                    WCAG 2.2 SC 1.4.3 and 1.4.11
+  graphics
+
+  No content flashing more than three times                                     WCAG 2.2 SC 2.3.1
+  per second
+
+  Announce status changes to assistive                                          WCAG 2.2 SC 4.1.3
+  technology without moving focus
+
+  Larger targets for children (2 cm × 2 cm)                                     NN/g child UX research
+  than the adult minimum
+
+  Show the goal and the method visually;                                        NN/g child UX research
+  avoid relying on text for young children
+
+  Make feedback explicit and exaggerated for                                    NN/g child UX research
+  young children
+
+
+
+
+                                                                                                                       Page 42 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  Practice                                                                      Origin
+
+  Prevent errors rather than explaining them;                                   NN/g child UX research
+  tolerate mistakes
+
+  Respond within 1 s; show progress beyond 1                                    Nielsen response-time limits
+  s; never leave users past 10 s
+
+  Speech output and private access for self-                                    ADA 707; EN 301 549 clause 5.1 (closed
+  service machines used by blind people                                         functionality)
+
+  Place child-operated controls within                                          ADA/ABA advisory 308.1
+  children's reach ranges
+
+  Use a same-symbol timeout in presentation                                     Zebra and Honeywell scanner
+  mode to stop repeat reads                                                     documentation
+
+  Lock self-service check-in into a kiosk mode                                  Comparable school products, e.g. Infinite
+  that staff launch and that logs staff out                                     Campus
+
+  Provide a manual fallback for forgotten or                                    Comparable products, e.g. Jackrabbit
+  unreadable codes                                                              (laminated code cards), SchoolTracs
+                                                                                (exception process)
+
+  Pair non-speech sounds with graphics;                                         Auditory-interface research (Brewster)
+  sound improves noticing of events
+
+  Obtain guardian consent and child assent;                                     UNICEF ethics policy; ERIC charter; NN/g
+  minimise identifiable data in research
+
+  Collect and display only the data needed for                                  General data-protection practice; not an
+  the purpose                                                                   express principle in the PDP Act 2026 text
+
+
+
+
+23. Informed Recommendations
+These are Nimikh's design judgements, built on the facts and practices above. Each needs
+prototype validation or a BKL decision before it becomes a requirement.
+
+
+  #           Recommendation                                               Rests on                            Validate by
+
+  R1          Scan-only, no-touch student                                  F9, F10; comparable kiosks          T1, T2
+              station in a locked kiosk mode
+
+  R2          The system infers arrival or                                 F10 (working memory)                T4
+              departure; the child never
+              chooses
+
+
+
+
+                                                                                                                         Page 43 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  #           Recommendation                                               Rests on                          Validate by
+
+  R3          Confirm success only after a                                 Brief's restart requirement;      AC-06, AC-10,
+              durable save; silence the                                    scanner behaviour                 AC-14
+              scanner's own beep
+
+  R4          Four child-visible outcome                                   F10                               T3–T7
+              families: In, Out, Already done,
+              Ask teacher
+
+  R5          Arrival and departure differ in                              F12 (1.4.1), F10                  T4
+              icon, headline, colour and sound
+
+  R6          Minimum stay of about 10 minutes                             Common double-scan                Pilot logs;
+              (configurable) before a second                               behaviour (assumption A4)         BKL
+              scan counts as departure
+
+  R7          Same-symbol timeout of about 1.5                             F14                               T6, AC-12
+              s on the scanner, plus the
+              application duplicate rule
+
+  R8          QR code with error correction, in                            F15                               T9; print trials
+              a fixed worksheet position
+
+  R9          Bangla-first bilingual text, two to                          F8, F10                           T8
+              five words; illustration and sound
+              carry the meaning
+
+  R10         Short earcons, low volume, voice                             F10; quiet-room norm              T12
+              off by default; visual-only option
+
+  R11         Display name only, for about 3                               F4; minimisation practice         T3, legal
+              seconds; nothing else personal on                                                              review
+              screen
+
+  R12         Scanner read zone at 510–915 mm;                             F13                               T9
+              screen tilted for low eye heights
+
+  R13         Every failure routes to staff and is                         F10                               T5, T11
+              logged; an assistance event after
+              repeated failures
+
+  R14         No gamification, leaderboards or                             Privacy; no evidence of benefit   n/a
+              attendance streaks on the
+              student screen
+
+
+
+
+                                                                                                                       Page 44 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  #           Recommendation                                               Rests on                                Validate by
+
+  R15         Choose a scanner integration that                            Brief's readiness requirement           Track 5 bench
+              can report disconnection (device                                                                     test
+              API or a local helper), not plain
+              keyboard emulation
+
+  R16         Treat attendance data as                                     F5                                      Legal review
+              potentially sensitive until legal
+              review says otherwise
+
+
+
+
+24. Assumptions
+The design depends on these premises. If any proves false, the listed sections need
+revisiting.
+
+
+  #           Assumption                                                                      If false, revisit
+
+  A1          Each student has a code that identifies the student                             Sections 7, 9, 16
+              (not just the worksheet), printed on every
+              worksheet or folder they carry
+
+  A2          One scanning station per centre, at or near the                                 Sections 13, 20
+              entrance, within sight of staff
+
+  A3          Staff are present throughout opening hours and                                  Sections 9, 13
+              can respond to Ask-teacher states within about a
+              minute
+
+  A4          Double scans on arrival are common enough to                                    Section 8 (BR-MINSTAY)
+              need a guard
+
+  A5          The station runs on a centre computer or tablet                                 Sections 6, 12, 14
+              with a display children can see, a speaker, and a
+              dedicated scanner
+
+  A6          Students attend for at least about 15–30 minutes                                Section 8
+              per visit, so a 10-minute guard rarely blocks a real
+              departure
+
+  A7          Children can be given a short demonstration in                                  Sections 4, 18
+              their first week
+
+  A8          The student population includes pre-readers (ages                               Sections 11, 14
+              4–5), as the website's age bands suggest
+
+
+
+
+                                                                                                                           Page 45 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  #           Assumption                                                                       If false, revisit
+
+  A9          Centres are quiet study environments where loud                                  Sections 10, 11
+              sounds are unwelcome
+
+  A10         BKL wants children to scan for themselves rather                                 Section 12
+              than staff scanning for them
+
+
+
+
+25. Unknowns BKL Must Confirm
+These questions are blocking for design, build or testing. Each is ready to send to BKL as
+written.
+
+
+  #           Question for BKL                                                                Blocks
+
+  U1          What is the actual age range of enrolled students                               Language, layout, testing sample
+              per centre, and roughly how many are under 6?
+
+  U2          Are students' reading abilities in Bangla and                                   Section 11
+              English known? Which language do they use at
+              the centre?
+
+  U3          Do any students have known disabilities or                                      Section 14
+              accessibility needs relevant to the station?
+
+  U4          Where exactly will the code be printed: every                                   Ready illustration, physical set-
+              worksheet, the folder, or a card? Which side, and                               up
+              in which corner?
+
+  U5          Does one code identify the student across all                                   Lookup rules, duplicates
+              worksheets, or does it change per worksheet
+              set? Does a student with two subjects carry two
+              codes?
+
+  U6          Who prints the codes, and on what paper and                                     Code format and read reliability
+              printer?
+
+  U7          How many students arrive in the busiest 15                                      Queue design, number of
+              minutes at the largest centre?                                                  stations
+
+  U8          Where in each centre can the station go                                         Placement test
+              (entrance, desk, wall)? Is power available?
+
+  U9          What is the shortest real visit? May a student                                  BR-MINSTAY, re-entry rule
+              leave and return the same day?
+
+  U10         May parents scan on behalf of young children?                                   Section 13
+
+
+
+                                                                                                                          Page 46 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  #           Question for BKL                                                                Blocks
+
+  U11         What name, if any, may the confirmation show?                                   Section 15
+
+  U12         Must departure confirm that a guardian has                                      Safeguarding scope
+              collected the child, or only record leaving?
+
+  U13         Do enrolment forms already include guardian                                     Legal basis (PDP Act s. 9)
+              consent covering attendance tracking?
+
+  U14         Does BKL or BRAC require an internal ethics or                                  Section 18
+              safeguarding review before research with
+              children?
+
+  U15         Is sound acceptable in the study room?                                          Section 10
+
+  U16         Will each centre's computer be dedicated to the                                 Kiosk mode, staff mode
+              station, or shared with staff work?
+
+  U17         What are the real opening hours and session                                     Idle and peak behaviour
+              times? (Map listings suggest 10 AM to 6 PM,
+              closed Thursday and Friday, unconfirmed)
+
+
+
+
+26. Decisions and Open Questions for the PRD/SDD
+This is the handoff. The PRD should adopt the student interaction model, states and
+acceptance criteria below. The SDD must implement the events and the save-before-
+confirm rule. Items marked BKL need approval before build.
+
+
+  Topic                                                         Handoff content
+
+  Recommended interaction model                                 Scan-only, no-touch, always-ready kiosk station;
+                                                                visual and audio confirmation; staff handle every
+                                                                exception (Section 12)
+
+  Required screen states                                        S0 Starting/not ready, S1 Ready, S2 Processing, S3
+                                                                Arrival, S4 Departure, S5 Already done, S6
+                                                                Unknown, S7 Invalid, S8 Scanner unavailable, S9
+                                                                Temporary problem, S10 Assistance, S11 Staff mode,
+                                                                S12 Idle (Section 9)
+
+  Exact feedback requirements                                   Icon, text and sound per state as in the Section 10
+                                                                matrix; colour never alone; display times of 3 s for
+                                                                success, 6–8 s for Ask-teacher states
+
+
+
+
+                                                                                                                           Page 47 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+  Topic                                                         Handoff content
+
+  Arrival and departure confirmation                            Shown only after a durable save; distinct icon,
+                                                                headline, colour and sound; display name only; no
+                                                                time or duration
+
+  Error and recovery                                            All failures go to "ask your teacher"; no record on
+                                                                failure; assistance after repeated failures; every
+                                                                attempt logged
+
+  Accessibility requirements                                    WCAG 2.2 AA where applicable (1.4.1, 1.4.3, 1.4.11,
+                                                                2.3.1, 4.1.3); read zone at 510–915 mm; adjustable
+                                                                volume; visual-only mode; optional recorded voice
+
+  Privacy constraints                                           Display name is the only personal data on screen;
+                                                                never echo the code; no presence lists; legal
+                                                                review of PDP Act 2026 ss. 2(21), 5, 7, 9, 29 (BKL /
+                                                                legal)
+
+  Language                                                      Bangla first plus English on every message; native-
+                                                                speaker review of all strings (BKL after T8)
+
+  Scanner readiness display                                     Ready only when the scanner is connected and
+                                                                storage is writable; S8 within 5 s of disconnection;
+                                                                the integration must be able to detect
+                                                                disconnection
+
+  Physical dependencies                                         Presentation-mode 2D scanner; same-symbol
+                                                                timeout about 1.5 s; scanner beep disabled or
+                                                                neutral; QR code position fixed on the worksheet
+                                                                (BKL); a stand with a scan target; screen tilt;
+                                                                speaker
+
+  Usability tests required                                      T1–T12 (Section 18), with guardian consent and
+                                                                child assent
+
+  UX acceptance criteria                                        AC-01 to AC-24 (Section 19)
+
+  Decisions requiring BKL approval                              Display-name rule; minimum stay; same-day re-
+                                                                entry; languages; sound; parent scanning; code
+                                                                position and format; departure versus safe-
+                                                                collection scope; consent wording; ethics review
+
+
+
+
+                                                                                                                      Page 48 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+State and event requirements for the SDD
+The student station must emit these events to the attendance service and the staff
+interface. Each event carries a timestamp, station ID, outcome and an internal reason
+code. Student-identifying data is included only where a record exists.
+
+
+  Event                                                          Emitted when                  Creates or changes
+                                                                                               attendance?
+
+   scan_decoded                                                  Any decode, in any state      No
+
+   arrival_recorded                                              S3 entered                    Yes: the student
+                                                                                               becomes present
+
+   departure_recorded                                            S4 entered                    Yes: the student leaves;
+                                                                                               duration is stored
+
+   duplicate_ignored                                             S5 entered                    No
+
+   unknown_code / invalid_code                                   S6 or S7 entered, with a      No
+                                                                 reason (no match, inactive,
+                                                                 other centre, bad format)
+
+   scan_discarded_not_ready                                      Decode during S0, S8 or S11   No
+
+   save_failed                                                   S9 entered, with the          No; staff can enter it
+                                                                 decoded student where         manually
+                                                                 known
+
+   assistance_requested                                          S10 entered                   No
+
+   scanner_offline /                                             Health check changes          No
+   scanner_online
+
+   station_ready / station_idle                                  S1 or S12 entered             No
+
+   staff_mode_entered /                                          S11 boundaries                No (audit only)
+   staff_mode_exited
+
+
+SDD rules:
+
+       A result state is chosen only after the attendance write returns a durable commit.
+       Processing is serialised per station, in decode order.
+       The duplicate window and minimum stay are configuration values per centre.
+       The original record is never overwritten by station events; corrections happen in the
+       staff interface and keep their history, as the brief requires.
+
+
+
+
+                                                                                                                  Page 49 of 50
+Track 13: Student-Facing UX and Interaction Design Research — BKL Student Attendance System
+
+
+
+
+Sources
+All sources were accessed on 1 December 2026.
+
+       BRAC Kumon Limited — website
+       Bangladesh Personal Data Protection Act 2026 (Act 63 of 2026) — bdlaws text;
+       commentary: Daily Star, Jural Acuity
+       Children Act 2013 — Supreme Court commentary
+       Rights and Protection of Persons with Disabilities Act 2013 — Dhaka Tribune
+       W3C WCAG 2.2 Understanding: 1.4.1, 1.4.3, 1.4.11, 2.2.1, 2.3.1, 2.5.8, 4.1.3
+       US ADA/ABA standards — 308 reach ranges, 707 machines
+       EN 301 549 clause 5.1 — Accessibility Standards Canada copy
+       Nielsen Norman Group — children's physical development, children's cognition,
+       response-time limits, young users
+       World Bank — Bangladesh Learning Poverty Brief 2022
+       Bangla readability — ATypI 2026; Udaya Kumar, Legibility: same for all scripts?
+       Colour vision — Islam, Roy & Shehreen, Dhaka Univ. J. Biol. Sci. 2016
+       Scanners — Zebra same-symbol timeout; Honeywell reread delay; GS1 UK on QR error
+       correction
+       Comparable products — Infinite Campus kiosk; Jackrabbit; SchoolTracs
+       Kumon — US parents' guide; example US centre policy
+       Auditory feedback — Brewster, earcons research
+       Research ethics — UNICEF ethics policy; ERIC charter (IFRC guidelines)
+       Nimikh Drive — Google Maps listing export for BKL centres
+
+
+
+
+                                                                                              Page 50 of 50
+

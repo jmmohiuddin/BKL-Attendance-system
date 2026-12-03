@@ -1,0 +1,3127 @@
+<!-- SOURCE: 21-QA-Testing-and-Product-Validation.pdf | Drive ID: 1vThKCcuejIzN_4SpZd327Vq6sLtBZ41h | Link: https://drive.google.com/file/d/1vThKCcuejIzN_4SpZd327Vq6sLtBZ41h/view | Converted: mechanical (pdftotext -layout) -->
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+Track 21: QA, Testing and Product Validation
+— BKL Student Attendance System
+  ​Dec 1, 2026 · ​Nimikh
+
+
+
+1. Executive summary
+The attendance system should not go to pilot until it has been proven with real
+worksheets, real children, real center computers and real power cuts. Four facts that
+decide the test plan are still unknown: what the worksheet code encodes, the duplicate
+and departure rules, how missed check-outs are handled, and whether the system runs
+locally, in the cloud or both.
+
+What this report delivers
+
+       A 12-level test hierarchy, from requirements review to user acceptance, with
+       hardware-in-the-loop and child usability as separate levels (sections 4 to 16).
+       A provisional requirements catalogue (REQ-01 to REQ-22) taken from the brief, a
+       scan-outcome decision table and a traceability format that links every requirement to
+       tests, evidence and defects (sections 2, 5, 17).
+       Nine fully specified sample test cases, a defect severity scale written for attendance
+       data, six release gates and a pilot method (sections 18 to 22).
+       A list of decisions BKL must make before expected results can be written (sections 29
+       and the final section).
+
+The five risks that drive the plan
+
+   1. The worksheet identifier is unverified. No public source shows that Kumon
+       worksheets carry a student-specific barcode or QR code. If the code identifies the
+       worksheet rather than the student, identification needs a mapping step, and every
+       test changes.
+   2. USB scanners act as keyboards. A keyboard-wedge scanner types characters using
+      the computer's keyboard layout. A Bangla input layout, Caps Lock or a pop-up that
+       steals focus can corrupt or misdirect a scan. This cannot be proven in a browser
+       emulator.
+   3. Power cuts are frequent in 2026. Rural areas reported 8 to 10 hours of load shedding
+       a day in April 2026, and national load shedding exceeded 3,500 MW in August. Power
+       loss in the middle of a scan must be tested by pulling the plug, not by a clean
+       shutdown.
+
+
+
+
+                                                                                          Page 1 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+   4. The second scan is ambiguous. The brief asks the system to prevent duplicate scans
+      and also to record departure when the same worksheet is scanned again. Only a BKL-
+      approved time rule can separate the two.
+   5. Corrections touch trust. Staff can change attendance, so the audit history must be
+      tamper-resistant and tested as a security control, not only as a feature.
+
+Recommended pilot approach. Run one center in Dhaka and one outside Dhaka for at
+least one full monthly cycle, with the paper record book kept in parallel as the reference.
+Daily reconciliation against the paper book gives a measured attendance accuracy rather
+than an opinion. BKL sets the pass thresholds after the first week's baseline.
+
+Inputs. The BKL brief PDF and the earlier track reports (1 to 20) were not attached and
+were not found in past conversations. This report works from the project context in the
+Track 21 prompt, BKL's public website and published standards. Every expected result
+that depends on an unconfirmed rule is marked as a BKL decision.
+
+
+2. Project context and document review
+BKL wants a standalone application that replaces handwritten attendance with
+worksheet scans, and phase one has no IMS integration. Instructors currently write
+attendance in record books and later type the previous month's attendance into the AB
+Report in IMS.
+
+About BKL (public sources). BRAC Kumon Limited is a Kumon Institute of Education
+initiative in partnership with BRAC that runs Math and English programs. Its site groups
+benefits by ages 4–5, 6–12 and 12+, and describes daily worksheet study of about 30
+minutes per subject. The franchise page lists centers in Dhaka, Chattogram Division,
+Cumilla, Feni, Noakhali and Rajshahi, says owners may hire assistants at their discretion,
+and says nothing about computers, internet or IT systems at centers.
+
+The age range matters for QA: the youngest scanner users may be four or five years old
+and may not read.
+
+
+Inputs reviewed
+
+  Input                                     Status                             Effect on this report
+
+  BKL brief PDF                             Not attached                       Requirements taken from the
+                                                                               prompt's project context;
+                                                                               wording may differ from the brief
+
+  Gemini reports,                           Not attached                       No primary evidence on BKL
+  tracks 1–6                                                                   operations beyond the website
+
+
+
+
+                                                                                                           Page 2 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  Input                                     Status                             Effect on this report
+
+  Claude reports,                           Not attached; not found in         No confirmed business rules,
+  tracks 7–20                               past conversations                 architecture or database design
+                                                                               to test against
+
+  Track 21 prompt                           Used                               Source of the provisional
+                                                                               requirements below
+
+  BKL website and                           Opened                             Ages served, locations, staffing
+  franchise page                                                               model
+
+  Standards and public                      Opened                             See section 25
+  sources
+
+
+
+Provisional requirements catalogue
+These IDs are Nimikh-provisional, built from the brief text. Replace them with the
+PRD/SRS IDs once tracks 7–20 are reconciled.
+
+
+  ID                 Requirement (from the brief)                                    Type
+
+  REQ-01             Identify the student from the worksheet code                    Functional
+
+  REQ-02             Record arrival on the first valid scan                          Functional
+
+  REQ-03             Show the student as currently present                           Functional
+
+  REQ-04             Record departure on a later scan of the same                    Functional
+                     worksheet
+
+  REQ-05             Calculate stay duration                                         Functional
+
+  REQ-06             Save attendance history automatically                           Functional
+
+  REQ-07             Prevent incorrect duplicate scans                               Business rule
+
+  REQ-08             Unknown codes create no attendance and show                     Business rule
+                     clear feedback
+
+  REQ-09             Staff view arrivals and departures                              Functional
+
+  REQ-10             Staff see currently present students                            Functional
+
+  REQ-11             Staff view stay duration                                        Functional
+
+  REQ-12             Staff review attendance history                                 Functional
+
+  REQ-13             Authorized staff correct missed or incorrect                    Functional
+                     attendance
+
+
+
+                                                                                                           Page 3 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  ID                 Requirement (from the brief)                                           Type
+
+  REQ-14             Original records stay accessible in correction                         Audit
+                     history
+
+  REQ-15             Saved records survive center-computer restarts                         Reliability
+
+  REQ-16             Show scanner connection or readiness where                             Functional
+                     applicable
+
+  REQ-17             Standalone operation with independent student                          Constraint
+                     and attendance data
+
+  REQ-18             API-ready for future integration                                       Architecture
+
+  REQ-19             Only authorized staff use the admin interface                          Security
+                     (implied)
+
+  REQ-20             Backup and restoration (BKL asked for                                  Reliability
+                     recommendations)
+
+  REQ-21             Active/inactive students and student-center                            Functional
+                     relationships (QA scope)
+
+  REQ-22             Children can operate the scanner unaided (implied                      Usability
+                     by users)
+
+
+
+Conflicts and ambiguities found in the brief
+These are flagged rather than resolved, because each one changes an expected result.
+
+
+  #           Conflict                                                         Why it matters for testing
+
+  C1          "Prevent duplicate scans" vs "scan the                           A second scan of the same code is both
+              same worksheet again to leave"                                   a duplicate and a departure. Only a time
+                                                                               rule or a confirmation step separates
+                                                                               them
+
+  C2          "Display scanner readiness where                                 A USB keyboard-wedge scanner is
+              applicable"                                                      invisible to a web page until it types.
+                                                                               Readiness may only be detectable with
+                                                                               a desktop agent or a different scanner
+                                                                               mode
+
+  C3          "Records survive restarts"                                       Unclear whether this covers scans
+                                                                               captured offline and not yet synced
+
+
+
+
+                                                                                                                  Page 4 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  #           Conflict                                                         Why it matters for testing
+
+  C4          "Standalone" vs hosting                                          Local, cloud or hybrid changes every
+              recommendations                                                  failure and recovery test
+
+  C5          "Same worksheet" at departure                                    Students may receive new worksheets
+                                                                               during the visit. The departure scan may
+                                                                               come from a different sheet
+
+  C6          "Multiple visits, if approved"                                   A third scan in a day is either a new visit
+                                                                               or an error
+
+  C7          "Original records remain accessible"                             Who may see the original, and whether
+                                                                               corrections can themselves be
+                                                                               corrected, is not stated
+
+
+
+
+3. QA objectives and scope
+QA must show that every attendance a child sees confirmed is stored correctly, survives
+failure and can be corrected only by authorized staff with the original kept. Everything
+else in the plan supports that claim.
+
+
+Objectives
+
+  ID          Objective                                                        Proven by
+
+  O1          Every requirement has at least one                               Traceability matrix (section 17)
+              passing test with evidence
+
+  O2          Children aged 4 and up can check in and                          Child usability rounds (section 6)
+              out with little or no help
+
+  O3          Approved scanners read real worksheets                           Hardware-in-the-loop tests (section 8)
+              reliably at the center
+
+  O4          No confirmed scan is lost, and no lost scan                      Failure and recovery tests (section 11)
+              is shown as confirmed
+
+  O5          Corrections are restricted, reasoned and                         Staff workflow and security tests
+              fully audited                                                    (sections 7, 12)
+
+  O6          Records can be restored after a computer                         Backup drills (section 15)
+              or database is lost
+
+  O7          Staff accept the system for daily work                           UAT and pilot (sections 21, 22)
+
+
+
+
+                                                                                                                     Page 5 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  ID          Objective                                                        Proven by
+
+  O8          The data model and API can support later                         API contract tests (section 9)
+              IMS integration
+
+
+
+Quality characteristics
+ISO/IEC 25010:2023 defines a product quality model of nine characteristics intended for
+specifying requirements and identifying acceptance criteria. This plan gives most weight
+to functional suitability, reliability, security, interaction capability (usability) and
+compatibility, in that order, because attendance data loss is the most damaging failure.
+
+
+In scope
+       The child-facing scan screen and the physical scanning station.
+       The staff interface: live attendance, history, search, corrections, audit, student
+       management, users and roles, reports, device status.
+       Backend, database, local storage and any sync component the architecture includes.
+       Scanner hardware, center computers, USB connections, power and network
+       conditions.
+       Backups, restoration and workstation replacement.
+       Phase-one APIs, tested as contracts even though nothing consumes them yet.
+
+
+Out of scope for phase one
+       IMS integration and any data exchange with IMS.
+       Importing historical attendance from record books, unless BKL approves a migration.
+       Parent notifications, billing, worksheet grading and other features not in the brief.
+       Load testing beyond the center counts BKL confirms.
+
+
+4. Requirements-based test strategy
+Each requirement is tested at the lowest level that can prove it, and again end to end on
+real hardware. The hierarchy follows the test processes of ISO/IEC/IEEE 29119, whose Part
+3 supplies the documentation templates used in sections 17 and 18.
+
+
+
+
+                                                                                                                Page 6 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+Test levels
+
+ #           Level                     What it proves                     Owner             Environment       Exit condition
+
+ 1           Requirements              Each requirement is                QA lead with      Documents         Every requirement
+             review                    testable,                          BKL                                 has an expected
+                                       unambiguous and has                                                    result or a logged
+                                       an approved                                                            BKL question
+                                       expected result
+
+ 2           Unit                      Rules in isolation:                Developers        CI                Agreed coverage on
+                                       session state,                                                         rule modules; all rule
+                                       duplicate window,                                                      tests pass
+                                       duration, permission
+                                       checks
+
+ 3           Component                 Scan handler,                      Developers and CI with test         All component tests
+                                       attendance service,                QA             database             pass
+                                       correction service
+                                       and audit writer each
+                                       work alone
+
+ 4           Integration               Interfaces between                 QA                QA                All interface
+                                       scanner input, app,                                  environment       contracts pass,
+                                       API, database,                                                         including failure
+                                       dashboard and sync                                                     responses
+
+ 5           End-to-end                Full days at a                     QA                Staging           All E2E scenarios
+                                       simulated center                                                       pass (section 10)
+                                       through the real UI
+
+ 6           Hardware-in-              Real scanners, real                QA with           Test bench and    Read-rate and failure
+             the-loop                  worksheets, real                   Nimikh            a center          tests pass on every
+                                       center computers                   hardware lead                       approved device
+                                                                                                              combination
+
+ 7           Human                     Children and staff                 UX researcher     A real center     Rounds meet the
+             usability                 complete tasks                                                         BKL-approved
+                                       unaided                                                                criteria
+
+ 8           Accessibility             Staff UI meets WCAG                QA                Staging           No open AA failures
+                                       2.2 AA; scan screen                                                    on staff UI
+                                       works without
+                                       reading
+
+ 9           Security                  Access control, audit              Security tester   Staging           No open critical or
+                                       integrity, session and                                                 high findings
+                                       API security
+
+ 10          Performance               Peak arrival bursts,               QA                Production-like   Results within BKL-
+                                       staff concurrency,                                                     approved targets
+                                       data growth
+
+ 11          Recovery                  Power cuts, crashes,               QA                Test bench and    No confirmed scan
+                                       network loss, restore                                staging           lost in any run
+                                       drills
+
+
+
+
+                                                                                                                               Page 7 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+ #           Level                     What it proves                     Owner            Environment     Exit condition
+
+ 12          User                      BKL roles accept the               BKL with         Staging, then   Signed UAT record
+             acceptance                workflows                          Nimikh support   pilot centers
+
+
+
+Test design techniques
+       State transition testing for the attendance session. Each student-day moves through
+       Not arrived → Present → Departed, with Incomplete when a session is never closed.
+       Every valid and invalid transition gets a test.
+       Decision tables for scan outcomes. The inputs are code validity, student status,
+       center, session state and time since the last scan (section 5).
+       Boundary value analysis for the duplicate window, the end of the day and duration
+       rounding. Test one second below, at and above each boundary.
+       Equivalence partitioning for code formats: valid, unknown, malformed, truncated, too
+       long and containing unexpected characters.
+       Pairwise combinations for the compatibility matrix of scanner, computer, operating
+       system and browser.
+       Exploratory sessions with a charter, for example "break the present list during a
+       rush", time-boxed to 60 to 90 minutes and logged.
+       Risk-based ordering. Tests that protect attendance accuracy and audit integrity run
+       first in every cycle and in every regression run.
+
+
+Rule for unconfirmed requirements
+Where a business rule is not confirmed, the test case is written with the expected result
+marked "BKL decision pending" and stays blocked. It is never filled with a guess.
+
+
+5. Business rules test coverage
+Six of the fourteen rules below are confirmed by the brief; eight need a BKL decision
+before their tests can have expected results. The decision table after the rules is the
+single source for scan-outcome tests.
+
+
+Rules and their status
+
+  Rule          Statement                                          Status                        How it is tested
+
+  BR-           A known, active student's                          Confirmed                     State transition: Not arrived
+  01            first valid scan of the day                                                      → Present
+                records arrival
+
+
+
+
+                                                                                                                            Page 8 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  Rule          Statement                                          Status                 How it is tested
+
+  BR-           A later valid scan records                         Confirmed              State transition: Present →
+  02            departure and stay                                                        Departed; duration =
+                duration                                                                  departure − arrival
+
+  BR-           Unknown codes create no                            Confirmed              Database row count
+  03            attendance and show clear                                                 unchanged; feedback
+                feedback                                                                  shown; event logged
+
+  BR-           Duplicate scans must not                           Confirmed in intent;   Boundary tests around
+  04            create incorrect records                           window not defined     window T, once BKL sets T
+
+  BR-           Authorized staff can                               Confirmed              Permission matrix and
+  05            correct attendance                                                        correction workflow tests
+
+  BR-           Originals stay accessible                          Confirmed              Before/after comparison in
+  06            after correction                                                          audit history
+
+  BR-           Duplicate window T: how                            BKL decision           Scan at T−1 s, T and T+1 s
+  07            long after arrival a second
+                scan counts as a duplicate,
+                not a departure
+
+  BR-           Scan shortly after                                 BKL decision           Must not start a new visit
+  08            departure (child scans                                                    by accident
+                twice at the door)
+
+  BR-           Multiple visits in one day                         BKL decision           Third scan: new visit, or
+  09                                                                                      rejected with feedback
+
+  BR-           Missed check-out                                   BKL decision           Auto-close at a set time and
+  10                                                                                      flag Incomplete, or leave
+                                                                                          open for staff
+
+  BR-           Inactive student scans                             BKL decision           Rejected with "see your
+  11                                                                                      instructor", or recorded and
+                                                                                          flagged
+
+  BR-           Student scans at a center                          BKL decision           Rejected, or recorded
+  12            they are not enrolled at                                                  against the visited center
+
+  BR-           Stay duration rounding and                         BKL decision           Boundary tests at 59 s, 60 s,
+  13            display (minutes, h:mm)                                                   59 min 59 s
+
+  BR-           Who may correct, whether                           BKL decision           Permission matrix; reason-
+  14            a reason is mandatory, and                                                required validation;
+                whether corrections can                                                   chained-correction audit
+                be corrected
+
+
+
+
+                                                                                                                  Page 9 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+Scan-outcome decision table
+T is the duplicate window from BR-07. Rows marked "BKL" stay blocked until the rule is
+approved.
+
+
+ #           Code                       Student                Session state     Time since   Expected outcome
+                                        status                 today             last scan
+
+ D1          Unknown                    —                      —                 —            No record; "not recognised,
+                                                                                              ask your instructor"
+                                                                                              feedback; event logged for
+                                                                                              staff
+
+ D2          Malformed or               —                      —                 —            No record; same feedback as
+             truncated                                                                        D1; raw input logged safely
+
+ D3          Known                      Inactive               Any               Any          BKL (BR-11)
+
+ D4          Known                      Active, other          Any               Any          BKL (BR-12)
+                                        center
+
+ D5          Known                      Active                 None              —            Arrival recorded; "Welcome"
+                                                                                              feedback; appears on
+                                                                                              present list
+
+ D6          Known                      Active                 Present           <T           No change; "already checked
+                                                                                              in" feedback
+
+ D7          Known                      Active                 Present           ≥T           Departure recorded; duration
+                                                                                              calculated; leaves present list
+
+ D8          Known                      Active                 Departed          <T           BKL (BR-08); must not
+                                                                                              silently create a new arrival
+
+ D9          Known                      Active                 Departed          ≥T           BKL (BR-09)
+
+ D10         Known                      Active                 Present since a   Any          BKL (BR-10)
+                                                               previous day
+
+ D11         Any                        Any                    Storage           Any          Scan is queued durably or
+                                                               unavailable                    clearly refused; never shown
+                                                                                              as recorded if it was not
+
+
+
+Other rules to cover
+       Time source. Arrival and departure use one trusted clock. Bangladesh uses UTC+6
+       with no daylight saving, so tests also cover sessions that span midnight and a
+       computer whose clock is wrong.
+       Concurrency. One open session per student. Two scans of the same student on two
+       scanners within a second must produce one arrival.
+
+
+
+
+                                                                                                                     Page 10 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+       History immutability. No user, including an administrator, can delete an attendance
+       record through the UI or API; only corrections that keep the original are allowed.
+
+
+6. Child-facing human QA
+The scan station is validated by watching real children use it at a real center, in age groups,
+with guardian permission and the child's own agreement. A passing API test says nothing
+about whether a five-year-old knows the scan worked.
+
+
+Method
+       Where. At a BKL center during normal hours, not in an office. Children behave
+       differently in unfamiliar rooms.
+       Age groups. Test 4–5, 6–8, 9–12 and 12+ separately, matching the age bands on the
+       BKL site. Nielsen Norman Group advises segmenting minors by maturity, recruiting a
+       few more participants than needed and running 6–8-year-olds in friendship pairs.
+       No think-aloud for young children. Observe instead, then ask one or two simple
+       questions such as "What did the screen tell you?"
+       Rounds. Run at least two rounds: one on a prototype before build freeze, one on the
+       release candidate. Fix and retest between rounds.
+       Observers. One facilitator (ideally a person the children know, such as an instructor),
+       one silent note-taker with a structured sheet. Nimikh staff do not prompt.
+
+
+Ethics and privacy
+       Written permission from a parent or guardian before any session, in Bangla and
+       English.
+       The child's own assent at the start, in words they understand, and the right to stop at
+       any time without consequence.
+       Follow the Ethical Research Involving Children charter, a joint project led by UNICEF's
+       Office of Research – Innocenti.
+       Use participant codes (for example C-07, age band 6–8), never names, in notes. Use
+       test worksheets with test codes where possible.
+       Record video only if the guardian agrees, aim the camera at the screen and hands, and
+       delete recordings after analysis on a stated date.
+       BKL's legal adviser should confirm obligations under Bangladesh's data protection law
+       (section 12).
+
+
+
+
+                                                                                        Page 11 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+Scenarios
+
+  #             Scenario                               Set-up                            What to observe
+
+  CH-           First-time child                       No demonstration beyond           Finds the scanner, holds the
+  01                                                   what BKL plans to give            sheet correctly, notices
+                                                                                         confirmation
+
+  CH-           Younger student                        Worksheet from their usual        Reach, grip, whether
+  02            (4–5)                                  level                             feedback works without
+                                                                                         reading
+
+  CH-           Older student (12+)                    Normal sheet                      Speed; whether they skip or
+  03                                                                                     misread feedback
+
+  CH-           Correct positioning                    Code in view                      Time to confirmation; first-
+  04                                                                                     attempt success
+
+  CH-           Incorrect                              Child holds sheet upside          Recovery without help; how
+  05            positioning                            down, too far or at an angle      many attempts
+
+  CH-           Repeated scanning                      Child scans again because         Understands "already
+  06                                                   unsure                            checked in"; no wrong
+                                                                                         record (rule D6)
+
+  CH-           Scanning before                        Screen still loading or offline   Whether the child sees it is
+  07            ready                                                                    not ready; whether a scan is
+                                                                                         lost
+
+  CH-           Unknown code                           Test sheet with unregistered      Understands to ask an
+  08                                                   code                              instructor; is not upset
+
+  CH-           Damaged                                Folded, smudged, wet or torn      Number of attempts; when
+  09            worksheet                              code                              they ask for help
+
+  CH-           Delayed                                Response slowed on purpose        Rescans, walks away or
+  10            confirmation                           (e.g. 3 s)                        waits
+
+  CH-           Not understanding                      Any outcome                       Can the child say what
+  11            feedback                                                                 happened?
+
+  CH-           Leaving without                        Observed during normal            How often it happens; what
+  12            check-out                              departures                        reminder works
+
+  CH-           Several children                       4–6 children arrive at once       Queue behaviour; scans
+  13            together                                                                 attributed correctly; screen
+                                                                                         not overwritten too fast
+
+
+
+
+                                                                                                                  Page 12 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  #             Scenario                               Set-up                          What to observe
+
+  CH-           Asking for help                        Any blocked state               How long until help; whether
+  14                                                                                   staff can see the problem
+
+  CH-           Return to ready                        After every outcome             Screen resets for the next
+  15            state                                                                  child; previous name not left
+                                                                                       visible too long
+
+
+
+Measures
+
+  Measure                                            Definition
+
+  Task completion                                    Child reaches the intended outcome (checked in
+                                                     or out)
+
+  First-attempt scan success                         Code read on the first presentation
+
+  Time to confirmation                               From sheet presented to feedback seen, in
+                                                     seconds
+
+  Assistance                                         Count and type of help (verbal, pointing, adult did
+                                                     it)
+
+  Errors                                             Wrong outcome, wrong student, duplicate, lost
+                                                     scan
+
+  Comprehension                                      Child correctly states what happened
+
+  Confusion                                          Observable hesitation over 5 s, repeated scans,
+                                                     looking around
+
+  Privacy                                            Whether other children or parents can read names
+                                                     or data on screen
+
+  Accessibility                                      Reach height, grip, colour-blind and non-reader
+                                                     success
+
+
+BKL approves the pass criteria for each measure after round one sets a baseline. This
+report does not set them.
+
+
+Design questions this testing will answer
+       Whether the confirmation should show the child's first name, a photo, an icon or
+       nothing, given that other families can see the screen.
+
+
+
+
+                                                                                                              Page 13 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+       Whether sound helps in a noisy center or confuses children when several stations
+       beep.
+       The scanner mounting height and angle for the smallest children.
+
+
+7. Staff workflow testing
+Staff workflows are tested twice: as scripted functional tests with known data, and as
+timed tasks with real instructors who have not seen the system before. The correction
+workflow gets the most negative tests because it is where trust in the data is won or lost.
+
+
+  Workflow                       Functional checks                             Key negative tests       Usability task
+                                                                                                        (timed)
+
+  Staff login                    Valid login; logout;                          Wrong password;          Log in at the start of
+                                 lockout; password reset                       disabled user;           a shift
+                                 path                                          expired session;
+                                                                               login from a second
+                                                                               computer
+
+  Live                           New arrivals appear;                          Two scans in one         Tell how many
+  attendance                     departures leave; counts                      second; scanner          students are present
+                                 match database                                offline; browser         now
+                                                                               refreshed mid-rush
+
+  Student                        By name, ID, worksheet                        Partial names; similar   Find a named
+  search                         code; Bangla and English                      names; inactive          student in under a
+                                 names                                         students; other          minute
+                                                                               center's students not
+                                                                               shown
+
+  Student profile                Details, status, center,                      Profile of student       Check a student's
+                                 recent attendance                             from another center      status
+                                                                               is not reachable by
+                                                                               URL
+
+  Attendance                     Filter by date, student,                      Midnight-spanning        Find last Tuesday's
+  history                        center; durations correct                     session; corrected       arrival time for a
+                                                                               record shows             student
+                                                                               current and original
+
+
+
+
+                                                                                                                         Page 14 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  Workflow                       Functional checks                             Key negative tests       Usability task
+                                                                                                        (timed)
+
+  Manual                         Add missed                                    Departure before         Fix a missed check-
+  correction                     arrival/departure; change                     arrival; future time;    out reported by a
+                                 wrong time; mark                              duplicate session;       parent
+                                 incorrect record                              reason left empty;
+                                                                               user without
+                                                                               permission
+
+  Correction                     Reason required if BKL                        Very long text; script   Enter a reason
+  reason                         rules so; reason stored                       tags; Bangla text
+                                 and shown
+
+  Audit history                  Who, when, what                               Audit entry cannot       Find who changed a
+                                 changed, before and                           be edited or deleted     record
+                                 after values, reason                          by any UI or API call
+
+  Student                        Create, edit, activate,                       Duplicate code;          Register a new
+  management                     deactivate, assign center                     reusing a code of an     student
+                                 and worksheet code                            inactive student;
+                                                                               deleting a student
+                                                                               with history
+
+  User                           Roles see only their                          Role change takes        —
+  permissions                    functions and center                          effect on next
+                                                                               request, not next
+                                                                               login
+
+  Reports                        Monthly attendance per                        Month with               Produce last month's
+                                 student; totals match                         corrections; empty       data needed for the
+                                 history                                       month; very large        AB Report
+                                                                               month
+
+  Device status                  Shows scanner and app                         Unplug scanner; stop     Notice that the
+                                 readiness as the                              local service;           scanner is not
+                                 architecture allows                           disconnect network       working
+
+  Exception                      Unknown-code log;                             Many unknown             Clear yesterday's
+  handling                       incomplete sessions list                      scans in a row           incomplete sessions
+                                                                               (possible misuse)
+
+
+Month-end check. Instructors currently copy last month's attendance into the IMS AB
+Report by hand. Phase one does not integrate with IMS, so UAT must confirm that the
+monthly report gives exactly the figures instructors need for that manual step, in the
+order they type them.
+
+
+
+
+                                                                                                                         Page 15 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+Measures for staff. Task success, time on task, errors, and a short post-session
+questionnaire such as the System Usability Scale, in Bangla. BKL approves the thresholds
+after the first round.
+
+
+8. Scanner and hardware testing
+No scanner is approved until it has read real BKL worksheets on a real center computer,
+under center lighting, many times, and has survived being unplugged. Browser emulation
+and typed test strings prove the software path only.
+
+
+What the published evidence says
+       Scanner type limits what codes can be read. Laser scan engines only read 1D
+       barcodes; linear imagers read 1D codes and cope better with poor print; 2D area
+       imagers read 1D and 2D codes. Commercial lasers cannot read QR or Data Matrix. The
+       code type on the worksheet therefore decides which scanners can even be tested.
+       USB scanners usually type like a keyboard. In keyboard mode a scanner sends
+       keystrokes, and it must match the computer's keyboard layout or characters arrive
+       wrong. One reported case shows 1000124-FLAT arriving as 1000!@4-flat under a
+       mismatched layout. Scanner manuals cover Caps Lock and keystroke-speed settings
+       because lost or wrong characters are a known failure.
+       Print quality is measurable. ISO/IEC 15416:2025 is the current print-quality test
+       specification for linear barcodes, and grades items such as symbol contrast, quiet
+       zone, defects and decodability.
+
+
+Bangladesh-specific risks to test
+       A Bangla keyboard layout or Bangla input tool left active on the center computer.
+       Staff type Bangla names, so this is likely, and a keyboard-wedge scan may then arrive
+       garbled.
+       Low light during load shedding, when only backup lights may be on, and strong
+       sunlight near windows.
+       Photocopied or locally printed worksheets with weaker contrast than originals.
+       Humidity, pencil smudges and eraser damage on the code area.
+       USB ports worn by daily use; cheap USB hubs; voltage dips.
+
+
+
+
+                                                                                        Page 16 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+Hardware test matrix
+
+  Test                                       Method                            Pass evidence
+
+  HW-01 Real worksheet                       Sample at least 50 real           Read log with first-attempt and
+  read rate                                  worksheets across levels and      eventual success per sheet
+                                             print batches; scan each 10
+                                             times at the station
+
+  HW-02 Code                                 Grade a sample of printed         Grade report per sample
+  verification                               codes with a verifier against
+                                             ISO/IEC 15416 (linear) or 15415
+                                             (2D), if BKL controls printing
+
+  HW-03 Angles and                           0°, 15°, 30°, 45° tilt; near,     Read/no-read grid
+  distance                                   normal, far; upside down
+
+  HW-04 Lighting                             Normal light, dim backup light,   Read/no-read grid with lux
+                                             direct sunlight, glare from       reading if available
+                                             laminated sheets
+
+  HW-05 Damaged                              Folded, creased, smudged, wet     Read/no-read grid
+  codes                                      then dried, torn edge, stapled,
+                                             partly covered by a finger
+
+  HW-06 Consecutive                          30 different sheets scanned       All 30 attributed to the right
+  children                                   back to back at a natural pace    students; no merged or split
+                                                                               strings
+
+  HW-07 Repeated                             Same sheet scanned 5 times in     Outcomes follow rules D6/D7
+  scans                                      10 s
+
+  HW-08 Keyboard                             Repeat HW-06 with English         Every code arrives byte-
+  layout                                     (US), English (UK) and each       identical, or the app rejects it
+                                             Bangla layout or input tool       safely
+                                             used at centers active
+
+  HW-09 Caps Lock and                        Repeat HW-06 with each lock       Codes arrive correctly or are
+  Num Lock                                   key on                            normalised
+
+  HW-10 Focus loss                           Scan while a Windows              Scan is not typed into another
+                                             notification, update prompt or    app; the station recovers focus
+                                             another window has focus          or warns
+
+  HW-11 USB disconnect                       Unplug during idle, during a      No partial record; readiness
+                                             scan, then replug; also via hub   indicator changes if the design
+                                                                               supports it; scanning resumes
+
+
+
+
+                                                                                                           Page 17 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  Test                                       Method                             Pass evidence
+
+  HW-12 Sleep and                            Leave idle past the power-         First scan after resume is
+  power saving                               saving timeout; resume             captured
+
+  HW-13 Driver or mode                       Scanner reset to factory           Detected by a start-of-day test
+  failure                                    defaults or switched to the        scan; documented recovery
+                                             wrong USB mode
+
+  HW-14 Malformed                            Barcodes with extra                Rejected safely; nothing
+  input                                      characters, missing suffix, very   executed or stored as code
+                                             long data, control characters,
+                                             script-like text
+
+  HW-15 Multiple                             Two stations on one computer       One arrival only
+  scanners                                   or two computers, same
+                                             student scanned on both
+
+  HW-16 Application                          Restart the app or browser         Scanning works without
+  restart                                    with the scanner attached          reconfiguring the scanner
+
+
+
+Rules for this level
+       Every approved configuration is recorded as scanner model, firmware, interface
+       mode, suffix setting, keyboard-country setting, computer model, operating system
+       and browser.
+       The scanner's configuration barcodes used are stored with the test evidence, so a
+       replacement scanner can be set up the same way.
+       A start-of-day test card (a sheet with a reserved test code) lets staff confirm the
+       station works without creating attendance.
+
+
+9. Component and integration testing
+Every boundary between components is tested for its normal response, its error
+responses and what happens when the other side is slow or gone. IMS is not part of phase
+one, so no IMS interface is tested.
+
+
+
+
+                                                                                                             Page 18 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  ID            Interface                                      Normal-path checks            Failure-path checks
+
+  INT-          Scanner input → scan                           Full code captured            Partial code with no suffix
+  01            screen                                         including suffix; input       times out and is
+                                                               buffer clears between         discarded; manual typing
+                                                               scans; scans faster than      on the keyboard is not
+                                                               human typing are              accepted as a scan if BKL
+                                                               recognised                    decides so
+
+  INT-          Scan screen → backend                          Each scan sent with a         Timeout, 4xx and 5xx
+  02            or local service                               unique event ID and           responses each map to
+                                                               device time; response         clear child feedback; retry
+                                                               returns outcome code          reuses the same event ID
+                                                               and display text
+
+  INT-          Backend → database                             Arrival, departure and        Constraint violation
+  03                                                           correction each               returns a defined
+                                                               committed in one              outcome, not a crash;
+                                                               transaction; one open         database down returns
+                                                               session per student           "not recorded"
+                                                               enforced by a constraint
+
+  INT-          Attendance processing                          New events appear within      Dashboard reconnects
+  04            → staff dashboard                              the approved latency;         after network loss and
+                                                               counts match the              reloads current state
+                                                               database                      without duplicates
+
+  INT-          Correction workflow →                          Audit row written in the      Correction fails if the
+  05            audit history                                  same transaction as the       audit write fails; no
+                                                               correction; before and        correction without an
+                                                               after values stored           audit row
+
+  INT-          Attendance records →                           Report totals equal           Corrected records
+  06            reports                                        history totals for the same   counted once, using the
+                                                               filter                        current value; originals
+                                                                                             visible on request
+
+  INT-          Local store → central                          Queued events sync in         Sync interrupted mid-
+  07            server (only if hybrid or                      order; server applies each    batch; server down for a
+                offline mode is                                event ID once                 day; same event sent
+                approved)                                                                    twice; device clock wrong;
+                                                                                             conflict between a local
+                                                                                             scan and a central
+                                                                                             correction
+
+
+
+
+                                                                                                                   Page 19 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  ID            Interface                                      Normal-path checks        Failure-path checks
+
+  INT-          Phase-one API (API-                            Documented contract       Unauthorised token; other
+  08            readiness)                                     (for example OpenAPI)     center's data; invalid
+                                                               matches actual            parameters
+                                                               responses; versioned
+                                                               paths; pagination
+
+
+Idempotency is a release blocker. Retries are normal on poor networks, so every write
+that can be retried must carry an ID that the server applies only once. INT-02 and INT-07
+prove this.
+
+Contract tests for API readiness. Even with no consumer, API responses are checked
+against the published contract in CI. This keeps the future IMS integration from
+depending on undocumented behaviour.
+
+
+10. End-to-end testing
+End-to-end tests replay full center days through the real UI with a real scanner attached,
+and each one ends by reconciling the screen, the database and the report. A test that
+only checks the check-in message is not an end-to-end test.
+
+
+  ID             Scenario                              Key steps                       Reconciliation at the end
+
+  E2E-           Normal day                            Open center; start-of-day       Present list empty or
+  01                                                   test card; 40 arrivals over 2   matches stayers; durations
+                                                       hours with bursts;              correct; report matches
+                                                       departures; close
+
+  E2E-           Rush hour                             15 children scan within 5       Every child recorded once;
+  02                                                   minutes on one station          order of arrival correct
+
+  E2E-           Mixed outcomes                        Known, unknown, inactive,       Each follows the decision
+  03                                                   duplicate and departure         table; unknown log complete
+                                                       scans interleaved
+
+  E2E-           Missed check-out                      Two students leave without      Rule BR-10 applied;
+  04             and next day                          scanning; next day they         incomplete list shows both;
+                                                       arrive                          staff close them
+
+  E2E-           Correction cycle                      Parent reports wrong            Current value updated;
+  05                                                   arrival; instructor corrects    original visible; audit
+                                                       with reason; admin reviews      complete
+                                                       audit
+
+
+
+
+                                                                                                                 Page 20 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  ID             Scenario                              Key steps                    Reconciliation at the end
+
+  E2E-           Restart mid-day                       Restart the computer at      All 12 still present after
+  06                                                   11:00 with 12 students       restart; no duplicates
+                                                       present
+
+  E2E-           Offline day (if                       Network off from opening     All scans synced once;
+  07             supported)                            to close; back on at night   central and local records
+                                                                                    identical
+
+  E2E-           Month end                             Run a month of generated     Figures match a manual
+  08                                                   history with corrections;    count from the generated
+                                                       produce monthly report       data
+
+  E2E-           New student first                     Register student; print or   Arrival recorded; appears in
+  09             day                                   assign code; first scan      reports
+
+  E2E-           Staff turnover                        Deactivate an instructor;    Old account cannot log in;
+  10                                                   new instructor joins         their past corrections still
+                                                                                    attributed to them
+
+
+
+
+11. Failure and recovery testing
+One invariant governs every test here: if the child saw "recorded", the record exists after
+recovery, and if the record does not exist, the child never saw "recorded". Power loss is
+tested by cutting power at the wall, repeatedly, at chosen moments.
+
+
+Why this matters in Bangladesh now
+       Load shedding rose sharply in 2026. In April, rural areas were reported to face 8 to 10
+       hours a day, and in August daily load shedding exceeded 3,500 MW while Dhaka
+       stayed comparatively stable.
+       Outages have reached Dhaka too: in August 2026 load shedding reached the capital.
+       Storage hardware can make sudden power loss worse. SQLite's documentation warns
+       that most consumer-grade storage devices lie about syncing, so data reported as
+       saved may still be in a buffer when power fails.
+       Internet capacity depends on two submarine cables. An SMW-5 cable repair in April
+       2026 caused up to 80 hours of slow or partial service, and a short SMW-5 outage in
+       August forced rerouting through backup links.
+
+
+
+
+                                                                                                                 Page 21 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+Failure scenarios
+
+  ID           Failure                                  How to inject it                  Expected behaviour
+
+  FR-          Computer restart                         Windows restart with              All present students still
+  01                                                    students present                  present; no duplicates
+
+  FR-          Browser restart                          Kill the browser process          Scan screen returns to
+  02                                                                                      ready; no scan lost that was
+                                                                                          confirmed
+
+  FR-          Application crash                        Kill the app or local service     Same as FR-02; crash logged
+  03                                                    process
+
+  FR-          Power cut before                         Pull the plug while idle          Clean start; start-of-day test
+  04           scan                                                                       passes
+
+  FR-          Power cut during                         Pull the plug in the window       Either recorded and
+  05           write                                    between scan and                  confirmed, or not recorded
+                                                        confirmation (use a test          and not confirmed. Repeat
+                                                        hook that pauses the write)       at least 20 times
+
+  FR-          Power cut just after                     Pull the plug within 1 s of the   Record exists after restart.
+  06           confirmation                             confirmation                      Repeat at least 20 times
+
+  FR-          Internet loss                            Disconnect network at the         Per approved architecture:
+  07                                                    router                            local capture continues, or
+                                                                                          the station clearly shows it
+                                                                                          cannot record
+
+  FR-          Slow internet                            Throttle to a slow, high-         Child feedback within the
+  08                                                    latency profile                   approved time, or a clear
+                                                                                          "please wait"; no double
+                                                                                          records from rescans
+
+  FR-          Database unavailable                     Stop the database service         "Not recorded" shown;
+  09                                                                                      nothing shown as recorded;
+                                                                                          staff alerted
+
+  FR-          Server unavailable                       Stop the central server           Same as FR-07 for the
+  10                                                    (cloud or hybrid)                 chosen design
+
+  FR-          Scanner                                  Unplug the scanner                Readiness changes where
+  11           disconnected                                                               supported; reconnect
+                                                                                          resumes
+
+  FR-          Storage full                             Fill the disk on the local        Warning before full; scans
+  12                                                    machine                           refused clearly at full; no
+                                                                                          corruption
+
+
+
+                                                                                                                  Page 22 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  ID           Failure                                  How to inject it               Expected behaviour
+
+  FR-          Failed backup                            Make the backup                Backup failure alerted to an
+  13                                                    destination unreachable        administrator the same day
+
+  FR-          Restoration                              Restore last backup to a       All records and audit history
+  14                                                    clean machine                  back; see section 15
+
+  FR-          Wrong system clock                       Set clock back a year,         Station detects implausible
+  15                                                    forward a day, and to 1        time and blocks or warns; no
+                                                        January (dead CMOS             records with impossible
+                                                        battery)                       times
+
+  FR-          Sync retries (if                         Interrupt sync 10 times mid-   Every event applied once;
+  16           applicable)                              batch                          order preserved
+
+  FR-          Power returns during                     Cut power while syncing;       Sync resumes; no duplicates
+  17           sync                                     restore                        or gaps
+
+
+UPS or IPS question. Whether centers have a UPS or IPS on the scan computer is
+unknown. Tests FR-04 to FR-06 run both with and without one, and BKL decides whether
+a UPS is a deployment requirement.
+
+Evidence for each run. Time of cut, last confirmation shown (video of screen), database
+state after restart, application logs.
+
+
+12. Security and privacy testing
+Security tests use OWASP ASVS 5.0 as the list of controls to verify and the OWASP Web
+Security Testing Guide as the method, with access control and audit integrity tested first.
+The system holds children's data, so privacy checks run alongside.
+
+
+Standards used
+       OWASP ASVS 5.0.0, released May 2025, is the current stable version of the
+       verification standard. Nimikh and BKL should agree which ASVS level applies; Level 1
+       is the minimum, Level 2 is common for applications holding personal data.
+       The OWASP Web Security Testing Guide supplies test procedures. Its last numbered
+       release is 4.2 and version 5.0 is in development, so cite versioned test IDs.
+       The OWASP Top 10:2025 keeps Broken Access Control at A01 and adds Mishandling of
+       Exceptional Conditions at A10, both directly relevant here.
+
+
+
+
+                                                                                                              Page 23 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+Security test catalogue
+
+  ID             Area                                 Test                            Pass condition
+
+  SEC-           Authentication                       Password policy, lockout        Matches approved ASVS
+  01                                                  after failed attempts, reset    level
+                                                      flow, no default accounts
+
+  SEC-           Role permissions                     Run every action as every       Only permitted cells
+  02                                                  role (role × action matrix)     succeed, in UI and API
+
+  SEC-           Cross-center                         As center A staff, request      All refused; refusal logged
+  03             access                               center B students, history
+                                                      and reports by changing IDs
+                                                      in URLs and API calls
+
+  SEC-           Unauthorized                         Correct attendance as a role    Refused; no audit row except
+  04             correction                           without permission, via UI      the refusal
+                                                      and direct API call
+
+  SEC-           Audit-log                            Try to edit or delete audit     Impossible; database
+  05             protection                           rows via UI, API and the        account has insert and read
+                                                      application's database          only on audit tables
+                                                      account
+
+  SEC-           Insecure exports                     Export as each role; names      Exports respect role and
+  06                                                  starting with =, +, − or @      center; spreadsheet formula
+                                                                                      injection neutralised
+
+  SEC-           Session handling                     Idle timeout on shared          Session ends after the
+  07                                                  center computers; logout;       approved idle time; cookies
+                                                      session fixation; cookie        Secure, HttpOnly, SameSite
+                                                      flags
+
+  SEC-           API authorization                    Every endpoint without          All refused except published
+  08                                                  token, with expired token,      public endpoints
+                                                      with another center's token
+
+  SEC-           Input validation                     Injection payloads in search,   No injection; output encoded
+  09                                                  names, correction reasons
+                                                      and scanned codes
+
+  SEC-           Scanner as attack                    A printed barcode or QR         Treated as data; rejected as
+  10             path                                 code containing script text     invalid code
+                                                      or control characters
+
+
+
+
+                                                                                                               Page 24 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  ID             Area                                 Test                            Pass condition
+
+  SEC-           Kiosk escape                         From the child scan screen,     Child station cannot reach
+  11                                                  try keyboard shortcuts,         staff functions or the
+                                                      right-click, back button, new   operating system
+                                                      tab
+
+  SEC-           Backup access                        Who can read backup files;      Backups encrypted; access
+  12                                                  are they encrypted; where       limited to named roles
+                                                      are keys
+
+  SEC-           Dependencies                         Software composition scan       No known critical
+  13                                                  of all packages                 vulnerabilities unresolved
+
+  SEC-           Error handling                       Force errors in each            No stack traces or data
+  14                                                  component                       shown to users; errors
+                                                                                      logged
+
+  SEC-           Transport                            TLS on every network hop        Valid certificates; no plain
+  15                                                  the architecture includes       HTTP for staff or API traffic
+
+  SEC-           Operating system                     Check center computers'         Supported OS with security
+  16                                                  OS support status               updates, or BKL-accepted
+                                                                                      risk
+
+
+Operating system note. Microsoft ended Windows 10 support on 14 October 2025; the
+consumer Extended Security Updates program covered up to a year after that date.
+Centers still on Windows 10 should be found during the hardware survey.
+
+
+Privacy checks
+Bangladesh's Personal Data Protection Ordinance 2025 was gazetted in November 2025
+and amended by an ordinance on 5 February 2026 that changed data residency rules for
+some categories of data. One report says it became an Act on 15 April 2026; this could not
+be confirmed from an official source. Which obligations apply to BKL is a legal question
+for BKL's adviser, not a QA finding.
+
+QA can still test these privacy properties:
+
+       Minimisation. The system stores only fields BKL approves; the child scan screen
+       shows the minimum needed.
+       Location of data. Where every copy lives: local computer, server, backups, logs. This
+       supports any residency decision.
+       Retention. If BKL sets a retention period, records past it are handled as specified.
+       Access logging. Viewing a student's history is logged, if BKL requires it.
+
+
+
+
+                                                                                                                Page 25 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+       Test data. No real children's data in development or QA environments; synthetic data
+       only.
+
+
+13. Performance and load testing
+The performance that matters most is the time between a child presenting a worksheet
+and seeing confirmation, measured during an arrival rush. BKL has published no center
+sizes or peak counts, so the workload below is hypothetical and must be replaced with
+observed numbers.
+
+
+Hypothetical workload (replace after the center survey)
+
+  Label         Assumption                                                     Replace with
+
+  H-1           Up to 60 student visits per center per day                     Count from record books for the
+                                                                               busiest month
+
+  H-2           Up to 20 arrivals within 10 minutes at                         Observed peak at two centers
+                session start
+
+  H-3           1–2 scan stations per center                                   BKL deployment decision
+
+  H-4           2–3 staff logged in per center at once                         BKL staffing data
+
+  H-5           50 centers on one central server, if                           BKL rollout plan
+                centralised
+
+  H-6           3 years of history kept online                                 BKL retention decision
+
+
+
+Tests
+
+  ID                  Test                                 Measure
+
+  PERF-01             Consecutive scans                    Scan-to-feedback time, median and 95th
+                                                           percentile, at the station, on the slowest approved
+                                                           computer
+
+  PERF-02             Arrival burst                        H-2 burst replayed by a scripted input device; time
+                                                           to confirmation and to dashboard update
+
+  PERF-03             Staff concurrency                    H-4 staff browsing, searching and correcting
+                                                           during PERF-02
+
+  PERF-04             Dashboard latency                    Time from scan commit to the present list updating
+
+  PERF-05             Search                               Search time with H-6 data volume
+
+
+
+                                                                                                                 Page 26 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  ID                  Test                                 Measure
+
+  PERF-06             Reports                              Monthly report time for one center and for all
+                                                           centers with H-6 data
+
+  PERF-07             Data growth                          Database size and query plans after generating H-6
+                                                           data
+
+  PERF-08             Multi-center                         H-5 centers sending H-2 bursts at the same
+                                                           opening time
+
+  PERF-09             Soak                                 10-hour run at normal load; memory, handles and
+                                                           disk growth on the center computer
+
+  PERF-10             Slow network                         PERF-02 repeated on a throttled, high-latency link
+
+
+
+Candidate targets for BKL to approve or replace
+These are proposals to start the discussion, not BKL targets. Approve only after PERF-01
+is run on real center hardware.
+
+
+  Measure                                                                      Candidate
+
+  Scan to child feedback, 95th percentile, local                               1 second
+  network
+
+  Scan to dashboard update                                                     3 seconds
+
+  Staff search                                                                 2 seconds
+
+  Monthly report, one center                                                   10 seconds
+
+
+The end-to-end time a child experiences is measured with a video at 30 frames per
+second or more, from sheet presented to feedback shown, because server logs miss
+scanner and screen delays.
+
+
+14. Compatibility testing
+The supported configuration list is built from a survey of what centers actually own, and
+each listed combination is tested on real hardware. No two centers should be assumed to
+have the same computer, scanner or connection.
+
+
+
+
+                                                                                                                Page 27 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  Dimension                              Values to cover                       Notes
+
+  Operating system                       Windows 11; Windows 10 only if        Windows 10 no longer receives
+                                         centers still run it; Linux only if   free security updates (section
+                                         supported                             12)
+
+  Browser                                Current Chrome and Edge; one          Firefox only if BKL needs it
+                                         version back
+
+  Desktop app or                         If the architecture selects one       Test auto-start after power
+  kiosk shell                                                                  returns
+
+  Screen size                            1366×768 laptop, 1920×1080            Scan screen readable from a
+                                         monitor, any touch screen used        child's height and distance
+                                         at the station
+
+  USB                                    USB 2.0 and 3.x ports, front and      Some hubs drop devices on
+                                         rear, through a hub                   power dips
+
+  Scanner                                Each approved model, in its           Section 8 matrix per model
+                                         approved mode and settings
+
+  Keyboard and input                     English layouts plus every            HW-08
+  language                               Bangla layout or input tool in use
+
+  Network                                Wired broadband, Wi-Fi, mobile        Matches the approved
+                                         hotspot, offline                      architecture
+
+  Display language                       Bangla and English, if both are       Bangla conjuncts render
+                                         required                              correctly; long Bangla labels fit
+
+  Regional settings                      Date and number formats of the        Dates in reports unambiguous
+                                         center computer
+
+
+Use pairwise selection to keep the matrix small, but always run the full set of hardware
+tests on the most common center configuration and on the weakest one.
+
+
+15. Backup and disaster recovery testing
+A backup counts only after it has been restored onto a clean machine and the restored
+records match the source. BKL must set two numbers first: how much attendance it can
+afford to lose (recovery point objective) and how long a center can work without the
+system (recovery time objective).
+
+
+
+
+                                                                                                              Page 28 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+What the database documentation says
+       PostgreSQL documents three approaches: SQL dump, file-system backup, and
+       continuous archiving with point-in-time recovery.
+       For SQLite, copying a live database file mid-transaction can corrupt the copy; safer
+       options are VACUUM INTO , the backup API or sqlite3_rsync . Recovery after a crash
+       also depends on the journal or WAL file staying with the database.
+
+The database is not yet chosen, so the tests below are written for either.
+
+
+Tests
+
+  ID           Test                                      Method                       Pass condition
+
+  BK-          Backup creation                           Let scheduled jobs run on    Job runs at the set time;
+  01                                                     each center computer and     result logged
+                                                         server
+
+  BK-          Backup integrity                          Verify checksum; open the    Checksum matches; counts
+  02                                                     backup; count records        equal source at backup time
+
+  BK-          Full restore                              Restore to a clean machine   Attendance, students, users,
+  03                                                                                  corrections and audit
+                                                                                      history all present and equal
+
+  BK-          Point-in-time restore                     Restore to a chosen minute   Records after it absent;
+  04           (if supported)                                                         records before it present
+
+  BK-          Workstation                               New computer from            First scan works; history
+  05           replacement                               scratch; install; restore;   intact
+                                                         configure scanner from
+                                                         stored settings
+
+  BK-          Database failure                          Corrupt or delete the live   Recovered within the
+  06                                                     database; recover from       approved time; loss within
+                                                         backup                       the approved window
+
+  BK-          History preservation                      Compare 12 months of         No differences
+  07                                                     history and all audit rows
+                                                         before and after restore
+
+  BK-          Backup while                              Run backup during an         Backup consistent; no scan
+  08           scanning                                  arrival burst                delayed beyond the
+                                                                                      approved time
+
+  BK-          Failed backup alert                       Make destination full or     Administrator alerted the
+  09                                                     unreachable                  same day
+
+
+
+
+                                                                                                             Page 29 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  ID           Test                                      Method                                     Pass condition
+
+  BK-          Off-site copy                             Keep at least one copy                     Copy exists and restores
+  10                                                     outside the center                         (BK-03 on that copy)
+
+  BK-          Backup security                           Check read access to                       Encrypted; only named roles
+  11                                                     backup files and key                       can restore
+                                                         storage
+
+
+Drill schedule. Run BK-03 before pilot, before production and then on a schedule BKL
+approves, for example quarterly. Each drill records date, operator, backup used, time
+taken and differences found.
+
+
+
+16. Accessibility testing
+The staff interface is tested against WCAG 2.2 Level AA, and the child scan station is
+tested so that a child who cannot read, cannot see colour well or is very small can still
+check in. WCAG 2.2 became a W3C Recommendation on 5 October 2023 and adds nine
+success criteria over 2.1.
+
+
+Staff interface (WCAG 2.2 AA)
+
+  Check                                                                        Method
+
+  Automated scan of every screen                                               axe-core or similar in CI; zero violations at A and
+                                                                               AA
+
+  Keyboard-only use of every workflow                                          Manual run of section 7 tasks with no mouse
+
+  Visible focus and focus not hidden                                           Manual check of every interactive element
+
+  Target size of at least 24×24 CSS pixels                                     WCAG 2.5.8 Target Size (Minimum), manual
+                                                                               measurement
+
+  Colour contrast and colour not the only                                      Contrast checker; status badges have text or
+  cue                                                                          icons
+
+  Screen reader                                                                NVDA on Windows across login, live attendance
+                                                                               and correction
+
+  Bangla content                                                               Language attribute set; screen reader
+                                                                               pronounces Bangla labels; text resizes to 200%
+                                                                               without loss
+
+
+
+
+                                                                                                                            Page 30 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+Automated tools catch only part of WCAG; the newer criteria on focus, target size and
+authentication need manual testing.
+
+
+Child scan station
+
+  Check                                  Pass condition
+
+  Non-reader success                     Children aged 4–5 identify success and failure
+                                         without reading (icon, colour and sound together)
+
+  Colour-blind safe                      Success and failure differ by shape and icon, not
+                                         only red and green
+
+  Contrast and size                      Feedback readable from where the child stands
+
+  Reach                                  Scanner and sheet position reachable by the
+                                         smallest child without climbing
+
+  Sound                                  Distinct success and failure sounds; volume set for
+                                         the room; feedback still clear with sound off
+
+  Motor                                  A child with limited grip can present the sheet
+                                         (stand-mounted, hands-free scanner tested)
+
+  Timing                                 Feedback stays long enough to be seen, but clears
+                                         before the next child steps up (CH-13)
+
+
+
+
+17. Requirements traceability matrix
+The matrix has one row per requirement–test pair, so a requirement with five tests has
+five rows and coverage can be counted. Full coverage may only be claimed when every
+requirement row has a passing status and linked evidence.
+
+
+Column definitions
+
+  Column                           Content                                     Example
+
+  Requirement ID                   PRD/SRS ID (provisional REQ-xx until        REQ-07
+                                   replaced)
+
+  Test case ID                     Unique test ID; prefix shows the area       TC-DUP-001
+
+  Test level                       One of the 12 levels in section 4           Unit; E2E; HIL
+
+  Preconditions                    State before the test                       Student S-1001 active, no
+                                                                               session today
+
+
+
+                                                                                                           Page 31 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  Column                           Content                                             Example
+
+  Test data                        Exact codes, users, times                           Code KM-TEST-1001; T = BKL
+                                                                                       value
+
+  Steps                            Reference to the test case steps                    See TC-DUP-001
+
+  Expected result                  From the approved rule, never                       No second record; "already
+                                   guessed                                             checked in"
+
+  Actual result                    What happened, in words                             As expected
+
+  Status                           Not run / Pass / Fail / Blocked                     Blocked (BR-07 pending)
+
+  Evidence                         Link to screenshot, video, log,                     evidence/TC-DUP-001/run-3
+                                   database extract
+
+  Defect                           Tracker ID if failed                                DEF-0042
+  reference
+
+  Retest status                    Not needed / Pending / Passed /                     Passed on build 1.4.2
+                                   Failed
+
+
+
+Sample matrix
+
+ Req            Test case         Level                 Expected result              Status      Evidence Defect Retest
+                                                        (summary)
+
+ REQ-01         TC-ID-001         Component             Known code returns the       Not run
+                                                        correct student
+
+ REQ-01         TC-HW-            HIL                   30 real sheets attributed    Not run
+                006                                     correctly
+
+ REQ-           TC-ARR-           E2E                   Arrival recorded with        Not run
+ 02             001                                     correct time
+
+ REQ-           TC-ARR-           E2E                   Student on present list      Not run
+ 03             001
+
+ REQ-           TC-DEP-           E2E                   Departure recorded;          Blocked
+ 04             001                                     leaves present list          (BR-07)
+
+ REQ-           TC-DEP-           Unit + E2E            Duration = departure −       Blocked
+ 05             001                                     arrival, rounded per BR-13   (BR-13)
+
+ REQ-           TC-HIS-           Integration           Every event in history       Not run
+ 06             001                                     without manual save
+
+ REQ-07 TC-DUP-                   Unit + HIL            No second record within T    Blocked
+        001                                                                          (BR-07)
+
+ REQ-           TC-UNK-           E2E                   No record; clear feedback;   Not run
+ 08             001                                     logged
+
+
+
+
+                                                                                                                 Page 32 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+ Req            Test case         Level                 Expected result              Status    Evidence Defect Retest
+                                                        (summary)
+
+ REQ-           TC-STF-           E2E                   Staff views match            Not run
+ 09–12          001 to 004                              database
+
+ REQ-13         TC-COR-           E2E                   Authorized correction        Blocked
+                001                                     applied                      (BR-14)
+
+ REQ-14         TC-COR-           Integration           Original kept; audit         Not run
+                001                                     complete
+
+ REQ-15         TC-PWR-           Recovery              Confirmed scans survive      Not run
+                001                                     power cut
+
+ REQ-16         TC-HW-            HIL                   Readiness reflects scanner   Blocked
+                011                                     state, where supported       (C2)
+
+ REQ-17         TC-ARC-           Review +              Full day with no IMS         Not run
+                001               E2E                   connection
+
+ REQ-18         TC-API-           Integration           API matches published        Not run
+                001                                     contract
+
+ REQ-19         TC-SEC-           Security              Cross-center access          Not run
+                003                                     refused
+
+ REQ-           TC-BK-            Recovery              Restore to clean machine     Not run
+ 20             003                                     matches source
+
+ REQ-21         TC-STU-           E2E                   Inactive student handled     Blocked
+                001                                     per BR-11                    (BR-11)
+
+ REQ-           TC-CHD-           Usability             Child completes check-in     Not run
+ 22             001                                     unaided per approved
+                                                        criteria
+
+
+
+Coverage measures to report at each gate
+       Requirements with at least one test, as a share of all requirements.
+       Requirements whose tests all passed on the release candidate build.
+       Blocked tests, each linked to the open BKL decision blocking it.
+       Open defects by severity, each linked to its requirement.
+
+This matrix works best as a shared spreadsheet so testers can update status and
+evidence links during runs.
+
+
+
+18. Sample detailed test cases
+Nine test cases show the level of detail every case needs: exact data, numbered steps and
+a checkable expected result. Values marked "BKL" come from the approved rule and are
+not filled in here.
+
+
+
+                                                                                                              Page 33 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+TC-ARR-001 — Arrival of a known, active student
+
+  Field                        Value
+
+  Requirements                 REQ-01, REQ-02, REQ-03, REQ-06
+
+  Level                        End-to-end on the HIL bench
+
+  Preconditions                Student S-1001 active at center C-01; no session
+                               today; station ready; clock correct
+
+  Test data                    Test worksheet with code for S-1001; approved
+                               scanner
+
+  Steps                        1. Note the time. 2. Scan the sheet once. 3. Observe
+                               the station. 4. Open live attendance as instructor. 5.
+                               Query the database for S-1001 today
+
+  Expected                     Station shows arrival confirmation within the
+                               approved time; S-1001 on present list; one session
+                               row with arrival time within 2 s of noted time and
+                               no departure
+
+  Evidence                     Screen video, dashboard screenshot, query output
+
+
+
+TC-DEP-001 — Departure and stay duration
+
+  Field                        Value
+
+  Requirements                 REQ-04, REQ-05, REQ-11
+
+  Preconditions                S-1001 present since a known arrival time A;
+                               current time ≥ A + T
+
+  Steps                        1. Scan the same sheet. 2. Observe station. 3.
+                               Check present list. 4. Open history for S-1001
+
+  Expected                     Departure confirmation; S-1001 removed from
+                               present list; departure time D recorded; duration
+                               shown = D − A, rounded per BR-13
+
+  Variant                      Repeat with a different worksheet belonging to S-
+                               1001 (conflict C5)
+
+
+
+
+                                                                                        Page 34 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+TC-DUP-001 — Duplicate window boundaries
+
+  Field                        Value
+
+  Requirements                 REQ-07
+
+  Level                        Unit (with a controllable clock) and HIL
+
+  Preconditions                T approved by BKL (BR-07); S-1002 arrived at time
+                               A
+
+  Steps                        1. Scan at A + T − 1 s. 2. Reset; scan at A + T. 3. Reset;
+                               scan at A + T + 1 s
+
+  Expected                     Step 1: no change, "already checked in". Steps 2 and
+                               3: per BKL's definition of whether T is inclusive;
+                               departure recorded
+
+  Status now                   Blocked until BR-07 is approved
+
+
+
+TC-UNK-001 — Unknown code
+
+  Field                        Value
+
+  Requirements                 REQ-08
+
+  Test data                    Printed code in the right format but not registered;
+                               a random retail barcode
+
+  Steps                        1. Count session rows. 2. Scan each code. 3.
+                               Observe station. 4. Count rows. 5. Open the
+                               unknown-code log
+
+  Expected                     Row count unchanged; station shows the approved
+                               "not recognised" feedback and returns to ready;
+                               both scans in the log with time and station
+
+
+
+TC-COR-001 — Correction keeps the original
+
+  Field                        Value
+
+  Requirements                 REQ-13, REQ-14
+
+  Preconditions                S-1003 has arrival 15:10 recorded; actual arrival was
+                               14:55; user U-INS (instructor) has correction
+                               permission per BR-14
+
+
+
+                                                                                            Page 35 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  Field                        Value
+
+  Steps                        1. Log in as U-INS. 2. Open S-1003 history. 3. Change
+                               arrival to 14:55 with reason "Scanner not working,
+                               register shows 14:55". 4. Save. 5. View history and
+                               audit. 6. Log in as a role without permission and try
+                               the same through the API
+
+  Expected                     History shows 14:55 as current with a corrected
+                               marker; audit shows 15:10 → 14:55, U-INS, time and
+                               reason; duration recalculated; step 6 refused and
+                               logged
+
+
+
+TC-PWR-001 — Power cut just after confirmation
+
+  Field                        Value
+
+  Requirements                 REQ-15
+
+  Level                        Recovery, on the real center computer model, no
+                               UPS
+
+  Steps                        1. Film the screen. 2. Scan S-1004. 3. Within 1 s of
+                               confirmation, switch off power at the wall. 4.
+                               Restore power and start the system. 5. Query S-
+                               1004
+
+  Expected                     S-1004 arrival exists with the original time. Repeat
+                               20 times; every run passes
+
+  Evidence                     Video per run; database extract; system log
+
+
+
+TC-HW-008 — Bangla keyboard layout active
+
+  Field                        Value
+
+  Requirements                 REQ-01, REQ-22
+
+  Preconditions                Each Bangla layout or input tool found at centers
+                               installed and set active
+
+  Steps                        1. Scan 30 test sheets with English layout active. 2.
+                               Switch to each Bangla layout. 3. Repeat
+
+
+
+
+                                                                                       Page 36 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  Field                        Value
+
+  Expected                     Every code is received byte-identical to the
+                               English run, or the station rejects it as invalid and
+                               never records a wrong student
+
+
+
+TC-SEC-003 — Cross-center access
+
+  Field                        Value
+
+  Requirements                 REQ-19
+
+  Preconditions                User U-A belongs to center C-01 only; student S-
+                               2001 belongs to C-02
+
+  Steps                        1. As U-A, open S-2001's profile URL directly. 2. Call
+                               the history API for S-2001. 3. Request a C-02 report
+                               by changing the center parameter. 4. Try a
+                               correction on S-2001 via API
+
+  Expected                     All four refused with no data in the response;
+                               refusals logged with user and target
+
+
+
+TC-CHD-001 — First-time child check-in (usability)
+
+  Field                        Value
+
+  Requirements                 REQ-22
+
+  Participants                 Children from each age band, with guardian
+                               permission and child assent
+
+  Set-up                       Station as it will be deployed; only the introduction
+                               BKL plans to give
+
+  Task                         "Please check in with your worksheet."
+
+  Record                       Completion, attempts, time to confirmation,
+                               assistance, what the child says happened
+
+  Expected                     Meets the BKL-approved criteria from round one
+                               baseline
+
+
+
+
+                                                                                        Page 37 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+19. Defect management
+Defects are rated on two separate scales: severity (how much damage) and priority (how
+soon to fix). The ISTQB glossary defines severity as the degree of impact a defect has on a
+component or system, and priority as the level of business importance assigned to it. The
+scale below is Nimikh's proposal; BKL should confirm it.
+
+
+Severity
+
+  Level                    Definition                                          Attendance-system examples
+
+  S1 Critical              Data is lost, wrong or exposed, or the              Confirmed scan missing after restart;
+                           core flow is unusable with no                       wrong student recorded; audit row
+                           workaround                                          editable; cross-center data visible;
+                                                                               scan station unusable at a center
+
+  S2 Major                 Core function wrong or unreliable,                  Duplicate window ignored; duration
+                           but a workaround exists                             wrong; correction saves without
+                                                                               reason when one is required; scanner
+                                                                               disconnect not shown
+
+  S3 Minor                 Non-core function wrong, or core                    Report column order wrong; search
+                           function awkward                                    slow but within tolerance; Bangla
+                                                                               label truncated
+
+  S4                       Appearance only                                     Spacing, colour shade, typo with no
+  Cosmetic                                                                     change in meaning
+
+
+
+Priority
+
+  Level         Meaning
+
+  P1            Fix before the next build leaves QA
+
+  P2            Fix before the next release gate
+
+  P3            Fix in a planned later release
+
+  P4            Fix when convenient, or not at all with BKL
+                agreement
+
+
+
+Lifecycle
+   1. New — logged with full evidence.
+
+
+
+
+                                                                                                              Page 38 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+   2. Triaged — severity and priority set at the triage meeting (QA lead, developer lead,
+       Nimikh product owner; BKL joins for S1 and S2).
+   3. Assigned — an owner is named.
+   4. Fixed — code changed; unit test added that fails without the fix.
+   5. Ready for retest — fix deployed to the QA environment.
+   6. Verified or Reopened — QA re-runs the original test plus related regression tests.
+   7. Closed — verified on the release candidate build.
+   8. Deferred or Rejected — only with a recorded reason; deferring an S1 or S2 needs BKL
+       sign-off.
+
+
+What every defect report contains
+       Build, environment, center computer model, scanner model and settings.
+       Exact steps, test data and time of occurrence.
+       Expected and actual results, with the rule or requirement ID.
+       Evidence: screenshot or video, logs, database extract.
+       For intermittent defects: how many attempts and how many failures.
+
+
+Root-cause analysis
+Every S1, and any S2 found after pilot starts, gets a short written root-cause analysis.
+Classify the cause (requirement gap, design, code, data, configuration, hardware,
+environment, test gap) and record the preventive action, such as a new test or a review
+checklist item.
+
+
+Regression
+       A core regression suite (arrival, departure, duplicate, unknown, correction, audit,
+       restart, permission) runs on every build.
+       The full suite, including hardware-in-the-loop and recovery tests, runs before every
+       release gate.
+       Any change to scanning, the session rules, storage or sync triggers the full hardware
+       and recovery set again.
+
+
+Release blockers
+       Any open S1 blocks every gate.
+       Open S2 defects block pilot and production unless BKL signs a time-limited waiver
+       with a workaround.
+
+
+
+
+                                                                                        Page 39 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+       Defects that lose attendance, record the wrong student or weaken the audit trail
+       cannot be waived.
+
+
+Sign-off
+
+  Decision                                       Prepared by                   Signed by
+
+  Defect severity disputes                       QA lead                       Nimikh product owner; BKL for S1/S2
+
+  Waiver for an open S2                          Nimikh product owner          BKL project sponsor
+
+  Release gate exit                              QA lead                       See section 20
+
+
+
+
+20. Release gates and sign-off
+Six gates stand between development and production, and each has written exit criteria
+and a named signer. Gates 2, 3 and 4 can run in parallel once gate 1 passes; pilot needs all
+three. Numeric thresholds come from BKL, not from this report.
+
+
+
+
+release gates · 6 gates, 3 in parallel
+
+G5 is the decision BKL signs to start the pilot; it needs G2, G3 and G4 to have passed.
+
+
+
+
+                                                                                                              Page 40 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+Gate criteria
+
+  Gate                           Entry                                    Exit criteria             Signed by
+
+  G1 Internal QA                 Feature-complete                         All functional,           Nimikh QA lead and
+  complete                       build; all BKL rules                     integration and E2E       engineering lead
+                                 for in-scope features                    tests run; no open S1;
+                                 approved                                 open S2 listed;
+                                                                          traceability matrix
+                                                                          current; regression
+                                                                          suite green
+
+  G2 Hardware                    G1 passed; candidate                     Section 8 matrix          Nimikh QA lead; BKL IT
+  validated                      scanners and center                      passed for every          representative
+                                 computers available                      approved combination;
+                                                                          read rate meets BKL
+                                                                          threshold on real
+                                                                          worksheets; keyboard-
+                                                                          layout and focus tests
+                                                                          passed; supported-
+                                                                          configuration list
+                                                                          published
+
+  G3 Child                       Release candidate on                     Two rounds complete;      BKL program or
+  usability                      the deployed station                     BKL-approved criteria     academic lead; Nimikh
+  approved                       design                                   met for each age band;    UX lead
+                                                                          no unresolved privacy
+                                                                          concern on the scan
+                                                                          screen
+
+  G4 Security                    G1 passed                                Agreed ASVS level         Nimikh security tester;
+  ready                                                                   verified; no open         BKL IT representative
+                                                                          critical or high
+                                                                          findings; audit-log
+                                                                          protection proven;
+                                                                          backup encryption
+                                                                          verified
+
+  G5 Pilot ready                 G2, G3, G4 passed                        Recovery tests passed     BKL project sponsor
+                                                                          (no confirmed scan
+                                                                          lost); restore drill
+                                                                          passed; UAT scenarios
+                                                                          passed; staff trained;
+                                                                          paper-register fallback
+                                                                          agreed; support
+                                                                          contacts set
+
+
+
+                                                                                                                     Page 41 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  Gate                           Entry                                    Exit criteria              Signed by
+
+  G6 Production                  Pilot complete                           Pilot criteria met         BKL project sponsor
+  ready                                                                   (section 22); all S1       and Nimikh CEO
+                                                                          closed; S2 closed or
+                                                                          waived by BKL; rollout,
+                                                                          support and backup
+                                                                          schedule approved;
+                                                                          restore drill repeated
+                                                                          on production set-up
+
+
+
+Gate rules
+       A gate passes only with a signed record listing the build, the evidence location and
+       any waivers.
+       A failed gate returns the build to the earlier gate that owns the failure.
+       Any change to scanning, session rules, storage or sync after G2 means G2 and the
+       recovery tests are repeated.
+
+
+21. User acceptance testing
+UAT is run by BKL's own people on scenarios written in their words, with Nimikh observing
+and fixing, and it ends with a signed acceptance record per role. BKL writes or approves
+the acceptance criteria; Nimikh supplies the draft scenarios below.
+
+
+Participants and scenarios
+
+  Role                          Scenario                                  Expected result            Acceptance criterion
+                                                                                                     (BKL to confirm)
+
+  Instructor                    Run an afternoon                          Present list correct       Instructor confirms list
+                                session with live                         throughout                 matches the room at
+                                check-ins                                                            three spot checks
+
+  Instructor                    Fix a missed check-                       Correction saved with      Completed without
+                                out and a wrong                           reason; original visible   help
+                                arrival
+
+  Instructor                    Find a student's                          Correct dates and          Completed without
+                                attendance for last                       durations                  help
+                                week
+
+
+
+
+                                                                                                                       Page 42 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  Role                          Scenario                                  Expected result         Acceptance criterion
+                                                                                                  (BKL to confirm)
+
+  Instructor                    Produce last month's                      Figures match the       Zero mismatches
+                                figures for the AB                        paper register
+                                Report
+
+  Center                        Review today's                            Lists complete;         Manager can act on
+  manager                       incomplete sessions                       actions available       each item
+                                and unknown scans
+
+  Center                        Add a new student                         First scan works;       Completed without
+  manager                       and deactivate a                          inactive student        help
+                                leaving one                               handled per BR-11
+
+  BKL                           Create users, assign                      Permissions take        Spot test of three roles
+  administrator                 roles and centers                         effect                  passes
+
+  BKL                           Review the audit trail                    Full history visible    Administrator can
+  administrator                 for a disputed record                                             answer "who changed
+                                                                                                  what, when, why"
+
+  IT personnel                  Replace a center                          Center scanning again   Drill completed using
+                                computer and restore                      within the approved     the written runbook
+                                                                          time                    only
+
+  IT personnel                  Configure a new                           Scanner works first     Completed using the
+                                scanner from stored                       time                    runbook only
+                                settings
+
+
+
+Running UAT
+       Environment. Staging with realistic synthetic data, then the pilot centers.
+       Language. Scenario sheets and feedback forms in Bangla and English.
+       Feedback. Each scenario sheet records pass or fail, time taken, difficulty (1–5) and
+       free comments. A short debrief follows each session.
+       Issues. UAT issues enter the same defect tracker with a UAT tag and follow section 19.
+       Change requests (new wishes, not defects) are logged separately for BKL to
+       prioritise.
+       Approval record. One sheet per role: scenarios run, results, open issues with agreed
+       handling, participant name, role, date and signature. Stored with the gate G5
+       evidence.
+
+
+
+
+                                                                                                                    Page 43 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+22. Pilot validation criteria
+The pilot proves accuracy by comparing the system with an independent record, not by
+asking whether people liked it. The recommended design is two centers, at least one full
+monthly cycle, and the paper register kept in parallel as the reference.
+
+
+Pilot design
+       Centers. One in Dhaka and one outside Dhaka. Load shedding in 2026 has fallen most
+       heavily on rural Bangladesh, so the second center tests the power and network
+       assumptions.
+       Length. At least one full month, so the month-end AB Report step is exercised once
+       with the new data.
+       Reference record. Staff keep the paper register as now. A designated person
+       reconciles system and register daily for the first two weeks, then weekly.
+       Observation. Nimikh observes the first three days at each center and the first month-
+       end.
+       Fallback. If the station fails, staff continue on paper and enter the missed records
+       later as corrections with reason "pilot fallback".
+
+
+Measures
+
+  Area                              Measure                                    How it is calculated
+
+  Attendance                        Sessions matching the reference            Matching sessions ÷ sessions in
+  accuracy                                                                     the reconciled reference
+
+  Time accuracy                     Arrival and departure difference           Median and largest difference,
+                                    vs reference                               minutes (reference must record
+                                                                               times)
+
+  Scan reliability                  First-attempt read rate                    Successful first scans ÷ all scan
+                                                                               attempts (from scan log)
+
+  Unknown scans                     Unknown-code rate                          Unknown scans ÷ all scans
+
+  Incomplete                        Missed check-outs                          Incomplete sessions ÷ all sessions
+  sessions
+
+  Correction                        Corrections with complete audit            Corrections with before, after,
+  integrity                                                                    user, time and reason ÷ all
+                                                                               corrections (must be all)
+
+  Correction load                   Corrections per 100 sessions               Indicates rule or usability
+                                                                               problems
+
+
+
+                                                                                                             Page 44 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  Area                              Measure                                      How it is calculated
+
+  Staff usability                   Task success and questionnaire               From pilot-end staff sessions
+                                    score
+
+  Child usability                   Assistance rate at the station               Observed assists ÷ observed
+                                                                                 scans
+
+  Availability                      Station usable during opening                Minutes usable ÷ opening
+                                    hours                                        minutes
+
+  Recovery                          Time to resume after each outage             Logged per incident
+
+  Training                          Staff able to do the core tasks              Checklist completed per staff
+  readiness                         after standard training                      member
+
+
+
+Targets
+BKL sets each target after the first week's baseline. Two are not negotiable by design: no
+confirmed scan may be lost, and every correction must have a complete audit record.
+
+
+Pilot exit
+The pilot passes when BKL confirms the targets are met over the final two weeks, all S1
+defects found in pilot are closed, and staff at both centers sign the pilot review.
+
+
+23. Testing tools and environment recommendations
+The most important environment is a physical test bench that copies a center scan
+station, because most risks in this product live in hardware, power and people. Software
+tools are chosen once the stack is fixed; the names below are common options, not
+requirements.
+
+
+Environments
+
+  Environment                Purpose                                           Data
+
+  DEV                        Developer work, unit tests                        Synthetic
+
+  CI                         Unit, component, contract and                     Synthetic, reset each run
+                             accessibility scans on every commit
+
+  QA                         Integration, E2E, security and                    Synthetic, realistic volume
+                             performance tests
+
+
+
+
+                                                                                                             Page 45 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  Environment                Purpose                                             Data
+
+  HIL bench                  Hardware, keyboard layout, power-                   Synthetic students; real worksheets
+                             cut and recovery tests                              with test codes
+
+  Staging                    UAT and release candidates; same                    Synthetic
+                             configuration as production
+
+  Pilot centers              Pilot                                               Real, under BKL's data rules
+
+
+
+HIL bench contents
+       Two or three candidate scanners (at least one 2D area imager, plus a 1D model if the
+       codes are linear), with stands.
+       The most common and the weakest center computer models from the survey, with
+       Windows versions as found.
+       A switched power strip or smart plug to cut mains power on command, and a UPS for
+       comparison runs.
+       A USB hub, spare cables, and a router that can be disconnected and throttled.
+       A worksheet set: real sheets from several levels and print batches, plus damaged
+       copies prepared to a recipe.
+       A phone or camera on a stand to film the screen at 30 frames per second or more.
+       A lux meter or phone light-meter app for lighting tests.
+
+
+Tool options
+
+  Need                                                   Common options
+
+  Browser E2E automation                                 Playwright or Cypress
+
+  Scanner input simulation in CI                         A test hook that injects keystroke sequences at
+                                                         scanner speed (does not replace HIL)
+
+  API contract tests                                     OpenAPI schema validation in CI
+
+  Load and burst tests                                   k6 or Locust
+
+  Dynamic security scanning                              OWASP ZAP
+
+  Dependency scanning                                    The package manager's audit tool or OWASP
+                                                         Dependency-Check
+
+  Accessibility                                          axe-core in CI; NVDA for manual screen-reader
+                                                         tests
+
+
+
+
+                                                                                                                Page 46 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  Need                                                   Common options
+
+  Test management and RTM                                A shared spreadsheet at first; a test-management
+                                                         tool if the suite grows
+
+  Defect tracking                                        One tracker shared by Nimikh and BKL with the
+                                                         fields in section 19
+
+  Network conditions                                     Browser network throttling and router-level
+                                                         throttling
+
+  Clock control                                          Injectable clock in code for unit tests; OS clock
+                                                         changes on the bench
+
+
+Browser device emulation and typed strings prove only the software path. They never
+count as evidence for section 8.
+
+
+24. Risks and testing gaps
+The largest risks are unknown inputs, not difficult tests: until the worksheet code, the
+rules and the architecture are fixed, a third of the test cases cannot have expected
+results.
+
+
+ ID          Risk or gap                         Effect                        Likelihood     Mitigation               Owner
+
+ R1          Worksheet code                      Identification tests          High           Obtain sample            BKL
+             content and format                  and scanner choice                           worksheets and BKL's
+             unknown; may                        cannot be finalised                          code specification
+             identify the                                                                     before G1
+             worksheet, not the
+             student
+
+ R2          Business rules BR-07                Tests blocked;                High           Rules workshop with      BKL with
+             to BR-14 not approved               developers may guess                         BKL; block, never        Nimikh
+                                                                                              guess
+
+ R3          Architecture (local,                Recovery and sync             High           Decide in SDD; plan      Nimikh
+             cloud, hybrid) not                  tests cannot be                              includes both
+             decided                             finalised                                    branches
+
+ R4          Keyboard-wedge                      Wrong or lost scans           Medium         HW-08 to HW-10;          Nimikh
+             input corrupted by                                                               consider scanner
+             layout, Caps Lock or                                                             modes that bypass
+             focus                                                                            the keyboard path
+
+ R5          Power loss mid-write                Lost or corrupted             Medium to      FR-05, FR-06; UPS        Nimikh
+             on consumer                         records                       high in 2026   decision; safe storage   and BKL
+             hardware                                                                         settings
+
+
+
+
+                                                                                                                        Page 47 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+ ID          Risk or gap                         Effect                        Likelihood   Mitigation               Owner
+
+ R6          Children cannot                     Duplicates, missed            Medium       Two usability rounds;    Nimikh
+             interpret feedback                  check-ins, staff                           non-text feedback        UX
+                                                 burden
+
+ R7          Center hardware                     Works in one center,          Medium       Hardware survey;         BKL IT
+             varies widely                       fails in another                           supported-
+                                                                                            configuration list
+
+ R8          Unsupported                         Security exposure             Unknown      Survey; SEC-16; BKL      BKL IT
+             Windows versions at                                                            risk decision
+             centers
+
+ R9          Missed check-outs                   Inflated durations and        Medium       BR-10 rule; pilot        BKL
+             common                              correction load                            measure
+
+ R10         Privacy of names on a               Complaint or legal            Medium       Minimal display; BKL     BKL
+             shared screen                       issue                                      legal review
+
+ R11         No real baseline for                Targets arbitrary             High         Center survey; record-   BKL
+             performance targets                                                            book counts
+
+ R12         Testing with children               G3 slips                      Medium       Prepare consent          BKL
+             delayed by consent                                                             forms early; schedule
+             logistics                                                                      with centers
+
+ R13         No IMS integration in               Month-end manual              Certain      Report designed for      Nimikh
+             phase one                           entry errors continue                      the manual step; UAT
+                                                                                            check
+
+
+
+Known gaps in this report
+       No BKL brief PDF or earlier track reports were available, so requirement IDs and rules
+       are provisional.
+       No physical worksheets were examined, so code symbology and print quality are
+       unknown.
+       No center was surveyed, so hardware, connectivity, power backup and peak loads are
+       unknown.
+
+
+25. Verified facts
+Each fact below was read on the linked page on or before 1 December 2026.
+
+
+  #           Fact                                                                 Source
+
+  F1          BRAC Kumon Limited is a Kumon Institute                              brac-kumon.com.bd
+              of Education initiative with BRAC; it runs
+              Math and English programs; its site groups
+              benefits by ages 4–5, 6–12 and 12+
+
+
+
+                                                                                                                      Page 48 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  #           Fact                                                             Source
+
+  F2          Franchise centers are run by owners who                          BKL franchise page
+              may hire assistants at their discretion; the
+              franchise page lists Dhaka, Chattogram
+              Division, Cumilla, Feni, Noakhali and
+              Rajshahi; it states no IT or computer
+              requirements
+
+  F3          No public source found shows that Kumon                          Search of public sources (absence of
+              worksheets carry a student-specific                              evidence)
+              barcode or QR code
+
+  F4          Laser scan engines read only 1D barcodes;                        Wasp Barcode
+              2D area imagers read 1D and 2D codes
+
+  F5          Keyboard-mode scanners send keystrokes                           Cheqroom help; Odoo docs
+              and must match the host keyboard layout
+
+  F6          ISO/IEC 15416:2025 (edition 3, January                           ISO
+              2025) is the print-quality test specification
+              for linear barcodes
+
+  F7          ISO/IEC 25010:2023 defines a product                             ISO
+              quality model of nine characteristics,
+              usable for acceptance criteria
+
+  F8          ISO/IEC/IEEE 29119-3:2021 specifies test                         ISO
+              documentation templates for the
+              processes in Part 2
+
+  F9          OWASP ASVS 5.0.0 (May 2025) is the latest                        OWASP ASVS GitHub
+              stable verification standard
+
+  F10         OWASP Top 10:2025 keeps Broken Access                            OWASP
+              Control at A01 and adds Mishandling of
+              Exceptional Conditions at A10
+
+  F11         WSTG's last numbered release is 4.2;                             OWASP WSTG
+              version 5.0 is in development
+
+  F12         WCAG 2.2 became a W3C                                            W3C
+              Recommendation on 5 October 2023 with
+              nine new success criteria
+
+  F13         WCAG 2.2 SC 2.5.8 sets a minimum pointer                         Deque
+              target of 24×24 CSS pixels, with
+              exceptions
+
+
+
+
+                                                                                                               Page 49 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  #           Fact                                                                     Source
+
+  F14         Windows 10 support ended on 14 October                                   Microsoft
+              2025
+
+  F15         Rural Bangladesh faced 8–10 hours of load                                Daily Sun
+              shedding a day in April 2026
+
+  F16         Daily load shedding exceeded 3,500 MW in                                 ISAS, NUS
+              July–August 2026; rural areas absorbed
+              most of it
+
+  F17         SMW-5 cable repairs in April 2026 caused                                 SubTel Forum
+              up to 80 hours of slow or partial internet
+
+  F18         The Personal Data Protection Ordinance                                   Daily Star; Digital Policy Alert
+              2025 was gazetted in November 2025 and
+              amended on 5 February 2026
+
+  F19         Most consumer storage devices may                                        SQLite
+              report data as saved before it is on
+              persistent media; SQLite recommends
+              synchronous=FULL and safe backup
+              methods
+
+  F20         PostgreSQL documents SQL dump, file-                                     PostgreSQL
+              system backup and continuous archiving
+              with point-in-time recovery
+
+
+Could not be verified: whether the data protection ordinance was converted into an Act
+by parliament (one news report says 15 April 2026); BKL center counts, hours, computers,
+connectivity and power backup; the content and format of worksheet codes.
+
+
+26. Industry best practices
+These are established practices from standards bodies and practitioners, applied in this
+plan.
+
+
+  Practice                                                                     Basis                              Where
+                                                                                                                  applied
+
+  Separate test processes, documentation                                       ISO/IEC/IEEE 29119                 Sections 4, 17,
+  and techniques; templates for plans and                                                                         18
+  cases
+
+
+
+
+                                                                                                                            Page 50 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  Practice                                                                     Basis                         Where
+                                                                                                             applied
+
+  Rate defects on independent severity                                         ISTQB glossary                Section 19
+  and priority scales
+
+  Verify security against a control                                            OWASP ASVS; SC World on the   Section 12
+  standard, not only a top-10 list; the Top 10                                 Top 10
+  is an awareness document
+
+  Match scanner keyboard settings to the                                       Morovia                       Section 8
+  host layout; configure via the manual's
+  barcodes
+
+  Grade barcode print quality with a                                           ISO/IEC 15416                 HW-02
+  verifier
+
+  Segment child participants by maturity;                                      Nielsen Norman Group          Section 6
+  over-recruit; use friendship pairs for ages
+  6–8
+
+  Guardian consent plus child assent;                                          ERIC / UNICEF Innocenti       Section 6
+  follow the ERIC charter
+
+  Test new WCAG 2.2 criteria manually;                                         WCAG 2.2 overview             Section 16
+  automated tools miss many of them
+
+  Never copy a live database file as a                                         SQLite                        Section 15
+  backup; use the database's backup
+  method
+
+  Prove backups by restoring them                                              General operations practice   BK-03 drills
+
+  Use idempotency keys for retried writes                                      General distributed-systems   INT-02, INT-07
+                                                                               practice
+
+
+
+
+27. Informed recommendations
+These are Nimikh's recommendations, reasoned from the facts and practices above. BKL
+may accept, change or reject each one.
+
+   1. Get the worksheet codes first. Ask BKL for 50 or more real worksheets and the code
+       specification before choosing scanners or writing identification tests.
+   2. Hold a rules workshop. Settle BR-07 to BR-14 in one session with BKL instructors,
+      using the decision table in section 5 as the agenda.
+
+
+
+
+                                                                                                                       Page 51 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+   3. Prefer a 2D area imager on a stand unless the codes are confirmed to be linear and
+      well printed. Imagers read both code types and are more tolerant of angle, which suits
+       children.
+   4. Remove the keyboard-layout risk at design time. Either lock the station to an English
+      layout, use a scanner mode that does not depend on the keyboard layout, or validate
+       every code against a strict format and checksum so a garbled scan is rejected, never
+       misattributed.
+   5. Commit before confirming. The station shows "recorded" only after the record is
+      durably stored; test this with FR-05 and FR-06.
+   6. Plan for offline. Given 2026 power and connectivity conditions, local capture with
+       later sync should be evaluated in the SDD; if chosen, idempotent sync is a release
+       blocker.
+   7. Decide on UPS or IPS per station after the power-cut tests, and include it in the
+       deployment checklist if BKL agrees.
+   8. Make audit tables append-only at the database level, not only in the application.
+   9. Show the minimum on the child screen, decided with BKL after usability round one.
+ 10. Pilot with the paper register in parallel at one Dhaka and one non-Dhaka center for at
+     least a full month.
+ 11. Publish a supported-configuration list and treat anything else as unsupported until
+       tested.
+ 12. Keep the RTM in a shared spreadsheet from the first sprint, so coverage is visible at
+       every gate.
+
+
+28. Assumptions
+Each assumption below shapes the plan and should be confirmed or corrected.
+
+
+  #           Assumption                                                       If wrong
+
+  A1          Each worksheet carries a code that BKL                           Identification design and tests change
+              can map to one student                                           (R1)
+
+  A2          Scan stations run on Windows                                     Compatibility matrix changes
+              computers at centers
+
+  A3          USB handheld or stand-mounted                                    Hardware tests change completely
+              scanners will be used, not phone
+              cameras or tablets
+
+  A4          The staff interface is a web application in                      Browser matrix and kiosk tests change
+              Chrome or Edge
+
+
+
+
+                                                                                                                  Page 52 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  #           Assumption                                                       If wrong
+
+  A5          One student attends one center                                   Cross-center rules and tests change
+                                                                               (BR-12)
+
+  A6          Attendance is recorded per student per                           Session model changes (BR-09)
+              day, with one visit unless BKL approves
+              more
+
+  A7          Staff can be given individual accounts                           Audit attribution is not possible with
+                                                                               shared logins
+
+  A8          Bangla and English are both needed in                            Localization tests reduce
+              the staff interface
+
+  A9          Real children's data will not be used                            Test-data handling changes
+              before pilot
+
+  A10         Workload figures H-1 to H-6 are                                  Performance results are not meaningful
+              placeholders                                                     until replaced
+
+
+
+
+29. Unknowns BKL must confirm
+Each answer unblocks specific tests; the right-hand column shows which.
+
+
+  #           Question for BKL                                                            Unblocks
+
+  Q1          What exactly is printed on worksheets: symbology                            REQ-01, section 8
+              (1D or QR), content, and whether it identifies the
+              student, the worksheet or both? Can BKL change
+              it?
+
+  Q2          Who prints worksheets and codes, and can print                              HW-02
+              quality be specified?
+
+  Q3          Duplicate window T, and whether it is inclusive                             BR-07, TC-DUP-001
+
+  Q4          What happens when a child scans again just after                            BR-08
+              departure?
+
+  Q5          Are multiple visits per day allowed?                                        BR-09
+
+  Q6          How are missed check-outs closed, and at what                               BR-10, E2E-04
+              time?
+
+  Q7          How are inactive students and students from other                           BR-11, BR-12
+              centers handled at the station?
+
+
+
+
+                                                                                                                   Page 53 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  #           Question for BKL                                                 Unblocks
+
+  Q8          How should duration be rounded and shown?                        BR-13
+
+  Q9          Which roles may correct; is a reason mandatory;                  BR-14, SEC-04
+              can corrections be corrected?
+
+  Q10         Must departure use the same worksheet as arrival?                Conflict C5
+
+  Q11         Number of centers, students per center, opening                  Section 13
+              hours and peak arrival counts
+
+  Q12         Computers, operating systems, internet type and                  Sections 8, 11, 14
+              power backup at each center
+
+  Q13         Is a UPS or IPS per station acceptable as a                      FR-04 to FR-06
+              deployment requirement?
+
+  Q14         Required languages for the child screen and staff                Sections 14, 16
+              interface
+
+  Q15         What the child screen may show (name, photo,                     CH-15, privacy
+              nothing)
+
+  Q16         Data retention period and where data may be                      Sections 12, 15
+              hosted
+
+  Q17         Acceptable data loss window and recovery time                    Section 15
+
+  Q18         Who signs each gate on BKL's side                                Section 20
+
+  Q19         Consent process and forms for testing with                       Section 6, G3
+              children
+
+  Q20         Which centers can host the pilot, and for how long               Section 22
+
+  Q21         Severity scale and waiver rules acceptable to BKL                Section 19
+
+  Q22         Pass thresholds for usability, read rate, accuracy               Gates G2, G3, G5, G6
+              and performance (after baseline)
+
+
+
+
+Decisions and open questions for the PRD/SDD
+This section restates the plan as items to copy into the QA Strategy, Test Plan, RTM,
+PRD/SRS and SDD. "Decided" means proposed by this report for adoption; "Open" means
+BKL or the SDD must answer.
+
+
+
+
+                                                                                                      Page 54 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  Ref         Topic                                              Content for the PRD/SDD            Status
+
+  A           Required QA scope                                  12 test levels (section 4);        Decided
+                                                                 scope and exclusions
+                                                                 (section 3); IMS excluded
+
+  B           Testable business rules                            BR-01 to BR-06 confirmed;          Open (Q3–Q10)
+                                                                 BR-07 to BR-14 and decision-
+                                                                 table rows D3, D4, D8–D10
+                                                                 need values
+
+  C           Child usability validation                         Two rounds, four age bands,        Decided; criteria open
+                                                                 CH-01 to CH-15, consent and        (Q22)
+                                                                 assent, measures in section 6
+
+  D           Hardware compatibility                             HW-01 to HW-16 on every            Decided; scanner
+              tests                                              approved scanner and               shortlist open (Q1,
+                                                                 computer combination               Q12)
+
+  E           Staff workflow tests                               Section 7 table and month-         Decided
+                                                                 end AB Report check
+
+  F           Failure and recovery                               FR-01 to FR-17 with the            Decided; UPS open
+              scenarios                                          "confirmed means stored"           (Q13)
+                                                                 invariant
+
+  G           Security acceptance tests                          SEC-01 to SEC-16; ASVS 5.0         Decided; ASVS level
+                                                                 level to agree; no open critical   open
+                                                                 or high at G4
+
+  H           Performance targets                                Scan-to-feedback, dashboard        Open (Q11, Q22)
+              requiring approval                                 latency, search, report time;
+                                                                 workload H-1 to H-6 to
+                                                                 replace
+
+  I           Backup and restoration                             BK-01 to BK-11; restore drill      Decided; RPO and
+              tests                                              before pilot and production        RTO open (Q17)
+
+  J           Test environments and                              DEV, CI, QA, HIL bench,            Decided
+              hardware                                           staging, pilot; bench contents
+                                                                 in section 23
+
+  K           Requirements traceability                          One row per requirement–           Decided
+              format                                             test pair; columns in section
+                                                                 17
+
+  L           Release gates                                      G1 to G6 with exit criteria and    Decided; BKL signers
+                                                                 signers (section 20)               open (Q18)
+
+
+
+
+                                                                                                                      Page 55 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+  Ref         Topic                                              Content for the PRD/SDD           Status
+
+  M           Pilot UAT methodology                              Two centers, one month or         Decided; centers
+                                                                 more, paper register as           open (Q20)
+                                                                 reference, daily reconciliation
+
+  N           Test evidence                                      Every executed test links to      Decided
+              requirements                                       screenshot or video, logs and
+                                                                 database extract; power-cut
+                                                                 runs filmed; evidence kept
+                                                                 with the gate record
+
+  O           BKL approval                                       Business rules; thresholds        Open (Q18, Q21)
+              responsibilities                                   after baseline; consent
+                                                                 process; S2 waivers; gate
+                                                                 sign-off for G2–G6; legal view
+                                                                 on data protection
+
+  P           Acceptance criteria                                Each requirement states its       Decided
+              required in the PRD/SRS                            expected result, the rule it
+                                                                 depends on and its
+                                                                 measurable threshold; no
+                                                                 requirement without an
+                                                                 acceptance criterion
+
+  Q           Architecture validation                            Where the system of record        Open for SDD
+              required in the SDD                                lives; offline capture and
+                                                                 idempotent sync; durable
+                                                                 commit before confirmation;
+                                                                 append-only audit at
+                                                                 database level; scanner input
+                                                                 mode and readiness
+                                                                 detection; clock source;
+                                                                 backup method per database;
+                                                                 supported configurations
+
+
+
+Acceptance criteria the PRD/SRS must contain
+       For REQ-01 to REQ-08: the exact outcome and child feedback for every decision-table
+       row.
+       For REQ-13 and REQ-14: who may correct, required fields, and what the audit record
+       holds.
+       For REQ-15 and REQ-20: the recovery invariant, the data-loss window and the
+       recovery time.
+
+
+
+
+                                                                                                                     Page 56 of 57
+Track 21: QA, Testing and Product Validation — BKL Student Attendance System
+
+
+
+
+       For REQ-16: what "ready" means for the chosen scanner mode.
+       For REQ-22: the child usability criteria approved after round one.
+
+
+Architecture items the SDD must make testable
+       A test hook or injectable clock for duplicate-window and midnight tests.
+       A way to pause a write for FR-05 power-cut timing tests in a test build.
+       Structured logs for every scan event with event ID, station, raw-input hash and
+       outcome.
+       A documented API contract, versioned, for INT-08.
+
+
+
+
+                                                                                         Page 57 of 57
+

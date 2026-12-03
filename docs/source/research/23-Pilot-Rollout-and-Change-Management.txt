@@ -1,0 +1,2950 @@
+<!-- SOURCE: 23-Pilot-Rollout-and-Change-Management.pdf | Drive ID: 1n3r3jkrbhHdzBmbhxX8F2qF89oTsIsfL | Link: https://drive.google.com/file/d/1n3r3jkrbhHdzBmbhxX8F2qF89oTsIsfL/view | Converted: mechanical (pdftotext -layout) -->
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+Track 23: Pilot, Rollout and Change-
+Management Research
+BKL Student Attendance System · Nimikh deployment strategy discovery · ​Dec 1, 2026 ·
+  ​Nimikh
+
+
+
+1. Executive Summary
+Recommendation: introduce the system through a gated pilot that runs digital
+attendance alongside the paper book for at least one full AB Report month, then switch to
+digital-first with a paper fallback kept for incidents only. Expand in waves only after BKL
+formally accepts the pilot on operational, not just technical, criteria.
+
+Why this shape:
+
+       The network is varied, not uniform. Public sources report about 35 centres in Dhaka
+       and Chattogram serving nearly 10,000 students, and centres are run by owner-
+       instructors under a franchise model. Hardware, staffing and habits will differ by
+       centre, so one centre cannot stand in for all.
+       Children use the scanner. BKL lists programmes for ages 4–5, 6–12 and 12+. Whether
+       the youngest can scan unaided is unknown until observed. The pilot must test it, not
+       assume it.
+       Power and internet fail in Bangladesh. Load-shedding returned in 2026, with
+       Chattogram reporting 6–7 hours a day, and the country had a nationwide internet
+       blackout from 18 to 23 July 2024. A paper fallback with a clean reconciliation rule is a
+       requirement, not an extra.
+       The monthly AB Report is the existing accountability rhythm. The digital record only
+       earns trust once it has matched the paper book across one complete month that
+       instructors then report into IMS.
+
+What must be true before the pilot starts:
+
+   1. BKL confirms what code is printed on the worksheet, whether it is unique per
+      student, and who prints it. This is the largest open technical question.
+   2. BKL names a sponsor and an operations owner, and the pilot centre's owner-
+      instructor agrees to take part.
+   3. Guardian consent for collecting attendance data is settled with BKL's legal adviser
+      under the Personal Data Protection Ordinance 2025.
+   4. Baseline data from the paper books is collected before go-live, so results can be
+      compared.
+
+
+
+
+                                                                                          Page 1 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+This report does not set targets, dates, a pilot centre, or a number of pilot centres. Those
+are BKL decisions; Section 25 lists them and the handoff at the end turns them into PRD
+and project-plan inputs.
+
+Evidence note. The BKL brief PDF, the Gemini reports for tracks 1–6, and the Claude
+reports for tracks 7–22 were not attached and were not found in earlier conversations.
+Facts here come from BKL's and Kumon's public pages, news reports and standards
+bodies, and are cited inline. Where a track's findings would normally feed a decision, the
+gap is flagged.
+
+
+2. Project Context and Document Review
+BKL wants to replace monthly, after-the-fact attendance entry with live digital
+attendance, and the rollout must survive children as scanner users, varied franchise
+centres, and unreliable power and internet.
+
+
+What the brief establishes (from the Track 23 prompt)
+
+  Item                            As stated in the brief
+
+  Current process                 Attendance is written in physical record books
+                                  during the month; the following month, instructors
+                                  enter it through the AB Report in IMS
+
+  Gap                             BKL has no live attendance visibility
+
+  Product                         A standalone attendance application, no IMS
+                                  integration in phase one, API-ready for later
+
+  Scan flow                       Student scans the code on the worksheet on arrival
+                                  and again on departure; the system records both
+                                  and the stay duration
+
+  Staff needs                     See arrivals, departures, who is present, stay
+                                  duration and history; correct missed or wrong
+                                  records
+
+  Controls                        Duplicate-scan protection, unknown-code
+                                  rejection, authorised correction with original
+                                  records kept, records survive a computer restart
+
+
+
+
+                                                                                          Page 2 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+What public sources add
+
+  Fact                                                                                    Source
+
+  BRAC Kumon Limited is an initiative of the Kumon                                        BKL home page
+  Institute of Education with BRAC and opened the
+  first Kumon centres in Bangladesh
+
+  About 35 centres across Dhaka and Chattogram,                                           The Daily Star
+  nearly 10,000 students (press release, publication
+  date not shown on the page)
+
+  An earlier release gave 32 centres, so the count                                        The Daily Star, Baridhara DOHS
+  changes as centres open
+
+  Centres are franchises; the owner must be                                               BKL franchise page
+  involved day to day, cannot be absent, and decides
+  how many assistants to hire
+
+  New instructors take a 10-day New Instructor                                            BKL franchise page
+  Training; centres usually open within 3 months of
+  signing
+
+  Programmes are listed for ages 4–5, 6–12 and 12+;                                       BKL home page
+  study is worksheet-based, about 30 minutes per
+  subject per day, at home or at the centre
+
+  Globally, Kumon students typically visit their                                          Kumon
+  centre twice a week so the instructor can observe
+  them
+
+  BRAC Bank provides QR-code fee payment for                                              TBS News
+  Kumon centres
+
+
+
+Track reports
+None of the supplied-track inputs were available: no BKL brief PDF, no Gemini reports
+(tracks 1–6), and no Claude reports (tracks 7–22) were attached or found in earlier chats.
+The table shows what each missing track would settle and how this report covers the gap.
+
+
+  Track                                       What this report needed from                      How the gap is handled
+                                              it
+
+  1 Center operations                         Class days, hours, peak arrival                   Uses Kumon's public norm
+                                              times                                             (twice weekly); BKL must
+                                                                                                confirm local schedules
+
+
+
+
+                                                                                                                           Page 3 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  Track                                       What this report needed from                How the gap is handled
+                                              it
+
+  2 Stakeholders and                          How children arrive, queue,                 Pilot observation and baseline
+  child behaviour                             carry worksheets                            study (Sections 6, 8)
+
+  3 Accessibility and                         Accommodation needs,                        WCAG and child-UX guidance;
+  safeguarding                                safeguarding policy                         BKL policy listed as unknown
+
+  5 Hardware and                              Scanner models, local                       Hardware-agnostic readiness
+  procurement                                 suppliers, prices                           checks; no prices given
+
+  7, 11 Requirements and                      Final scope                                 Pilot scope set against the brief
+  MVP                                                                                     (Section 5)
+
+  8, 9 Onboarding and                         Enrolment and scan rules                    Proposed in Sections 8 and 13
+  workflow                                                                                for PRD confirmation
+
+  10, 20 Failure and                          Offline behaviour of the                    Fallback written for both local-
+  reliability                                 chosen architecture                         first and cloud-only designs
+
+  15, 16 Scanner and                          Code symbology, hosting                     Listed as blocking unknowns
+  architecture                                model
+
+  19 Security                                 Roles, audit, data handling                 Basic training content only;
+                                                                                          detail deferred
+
+  21, 22 QA and support                       Test plan, support model                    Acceptance and support
+                                                                                          requirements stated at pilot
+                                                                                          level
+
+
+When those reports exist, Sections 4, 11, 13 and the handoff should be re-checked against
+them.
+
+
+3. Pilot Strategy
+The pilot exists to prove three things in a real centre: children can scan reliably, staff trust
+and use the record, and attendance is never lost when equipment, power or internet fails.
+
+
+Pilot objectives
+   1. Capture: every arrival and departure is recorded once, correctly, for every enrolled
+       student present.
+   2. Usability: children in each age band complete the scan with a known level of help, and
+       staff can run a session without slowing it down.
+
+
+
+
+                                                                                                                     Page 4 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+   3. Trust: the digital record matches the paper book closely enough for the instructor to
+       prepare the AB Report from it.
+   4. Resilience: scanner, computer, power and internet failures are handled by the fallback
+       procedure, and reconciled records contain no duplicates.
+   5. Operability: BKL and Nimikh can support the centre at the response times agreed for
+       the pilot.
+
+
+How it is introduced to BKL
+Introduce it as an operations change, owned by BKL, with Nimikh as delivery partner. In
+practice:
+
+       Head-office first. A short decision session with the BKL sponsor and operations lead
+       agrees the objectives above, who decides pilot acceptance, and the transition policy
+       (Section 14).
+       Then the centre. The owner-instructor of the candidate centre sees a demonstration
+       on their own computer with a sample worksheet, before agreeing to take part.
+       Franchise owners run their own centres, so participation is something BKL asks for,
+       not something Nimikh assumes.
+       Then guardians. Guardians are told what is collected and why, through BKL's usual
+       channel, before any child is enrolled.
+
+
+Pilot design in brief
+
+  Element                       Approach
+
+  Sequence                      One centre first; then a small, deliberately varied
+                                cohort if BKL wants more evidence before waves
+                                (Section 15)
+
+  Record of truth               Paper book stays the official record until the pilot
+                                gate is passed (Section 14)
+
+  Comparison                    Baseline from paper books before go-live; daily and
+                                month-end comparison during the pilot
+
+  Support                       Named Nimikh contact on site in week one; remote
+                                support afterwards (Section 9, K in the handoff)
+
+  Decision                      A written go/no-go against the exit criteria in
+                                Section 16, signed by BKL
+
+
+
+
+                                                                                          Page 5 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+Technical completion is not operational acceptance
+The software can pass every QA test and still fail the pilot if children need help on most
+scans or staff keep the paper book because they do not trust the screen. The pilot gate
+therefore has two halves: a technical half owned by Nimikh QA and an operational half
+owned by BKL operations and the centre.
+
+
+4. Pilot Center Selection Criteria
+Pick the first pilot centre for a willing owner-instructor and typical conditions, not for the
+best computer or the closest address. No BKL centre data was available, so the criteria
+below are to be scored by BKL from its own records.
+
+
+  Criterion                     What to look at                         Why it matters          Preferred for the first
+                                                                                                centre
+
+  Staff                         Owner-instructor                        A reluctant centre      Required
+  willingness                   and assistants agree                    will keep the paper
+                                to the pilot, the extra                 book and the pilot
+                                steps and feedback                      will measure
+                                sessions                                resistance, not the
+                                                                        product
+
+  Centre size                   Enrolled students                       Queues and              Middle of BKL's range,
+                                and students present                    duplicate scans only    not the smallest
+                                at the busiest                          show up at volume
+                                session
+
+  Age mix                       Share of students                       Youngest children       Includes the youngest
+                                aged 4–5, 6–12, 12+                     are the hardest         band
+                                                                        scanning case
+
+  Programme                     Math only, English                      Students studying       Both subjects offered
+  mix                           only, or both                           both subjects may
+                                                                        stay longer or arrive
+                                                                        twice
+
+  Session                       Class days, opening                     Defines when            Known in advance
+  pattern                       hours, peak arrival                     support and
+                                window                                  observation are
+                                                                        needed
+
+
+
+
+                                                                                                                    Page 6 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  Criterion                     What to look at                         Why it matters           Preferred for the first
+                                                                                                 centre
+
+  Computer                      Model, operating                        The system must run      A typical centre
+                                system, browser, free                   on what centres          computer, not a new
+                                USB ports, who owns                     actually have            one bought for the pilot
+                                it
+
+  Internet                      Connection type,                        Tests offline handling   Typical, not the best in
+                                provider, observed                                               the network
+                                outages
+
+  Power                         Load-shedding                           Tests power-cut          Typical exposure; UPS
+                                exposure, existing                      handling                 installed as part of pilot
+                                UPS or generator                                                 kit
+
+  Operational                   Number of staff on                      Complexity creates       Some complexity, not
+  complexity                    duty, make-up                           the exceptions the       the most chaotic centre
+                                classes, walk-ins,                      PRD must handle
+                                siblings
+
+  Hardware                      Can a spare scanner                     Shortens recovery        Yes
+  availability                  and spare cable be                      from a scanner fault
+                                kept on site
+
+  Support                       Travel time from                        Week-one on-site         Reachable the same day
+  access                        Nimikh's office and                     support needs a
+                                BKL head office                         short trip
+
+  Accessibility                 Entrance, desk                          The scan point must      Representative of other
+                                height, students with                   work for every child     centres
+                                known access needs
+
+
+
+Is a technically convenient centre representative?
+No, not on its own. A centre with a new computer, fibre internet, a generator and an
+enthusiastic owner will show the system at its best. It will hide the failures that matter
+most at scale: old browsers, shared computers, power cuts, slow connections and
+overstretched staff.
+
+The practical answer is a two-step choice:
+
+   1. First centre: a willing owner with conditions close to BKL's typical centre, reachable
+      for support. Willingness is non-negotiable; convenience is a tie-breaker only.
+
+
+
+
+                                                                                                                      Page 7 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+   2. Before waves: add centres that cover what the first one did not, such as a
+       Chattogram centre, a busier centre, or one with weaker power or internet. BKL
+       decides how many.
+
+Public sources show centres in Dhaka and Chattogram, and power reports differ sharply
+between the two cities in 2026: Dhaka city was largely kept free of outages while
+Chattogram reported 6–7 hours a day. A Dhaka-only pilot would understate power risk.
+
+
+Scoring
+BKL scores each candidate 1–3 per criterion, treats willingness as a pass/fail gate, and
+records the scores so later waves can be planned from the same sheet.
+
+
+5. Pilot Scope and Exclusions
+The pilot includes everything needed to run a real attendance day end to end, including
+failure and recovery, and excludes anything that does not help answer the pilot's
+objectives.
+
+
+  Function                            In                Why                               Notes for the PRD
+                                      pilot?
+
+  Student enrolment                   Yes               No scan works without a           Bulk import of the pilot
+                                                        student record linked to a        centre's roster plus single
+                                                        code                              add/edit; guardian consent
+                                                                                          recorded
+
+  Scanner setup                       Yes               Hardware readiness is part        Includes a scanner-ready
+                                                        of what is being tested           indicator where the
+                                                                                          architecture allows
+
+  Check-in / check-                   Yes               The core flow                     Same worksheet code for
+  out                                                                                     both; clear on-screen and
+                                                                                          sound feedback
+
+  Live attendance                     Yes               The reason BKL is buying          Visible to staff only, not on a
+  (present now)                                         the system                        public screen
+
+  Stay duration                       Yes               Requested by BKL                  Calculated, not typed
+
+  Attendance                          Yes               Needed for month-end              Per student and per day
+  history                                               comparison and AB Report
+                                                        preparation
+
+
+
+
+                                                                                                                    Page 8 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  Function                            In                Why                               Notes for the PRD
+                                      pilot?
+
+  Manual                              Yes               Missed and wrong scans            Reason required; original
+  corrections                                           will happen                       kept; who and when
+                                                                                          recorded
+
+  Staff accounts and                  Yes               Corrections must be               At least instructor, assistant
+  roles                                                 authorised                        and head-office viewer
+
+  Reporting                           Minimal           Pilot needs a daily list and a    Monthly summary shaped
+                                                        monthly summary to                like the AB Report fields BKL
+                                                        compare with paper                uses; no analytics
+                                                                                          dashboards
+
+  Backup                              Yes               Data persistence is a             Automated, with one restore
+                                                        success criterion                 test during the pilot
+
+  Failure recovery                    Yes               Resilience is a pilot             Fallback sheet, backfill entry,
+                                                        objective                         duplicate check (Section 13)
+
+  Restart                             Yes               Required by the brief             Tested at commissioning and
+  persistence                                                                             during the pilot
+
+  Audit trail of                      Yes               Required by the brief             Read-only history view
+  corrections
+
+
+
+Deliberately excluded from the pilot
+       IMS integration or AB Report upload. Phase one is standalone by BKL's decision; the
+       pilot only produces a summary staff can copy from.
+       Guardian notifications (SMS, app or email). They add consent, cost and message-
+       timing questions that are not needed to prove attendance capture.
+       Fee, progress or worksheet-grading features. Outside attendance.
+       Multi-centre head-office dashboards. Needed for scale, not for a one-centre pilot; a
+       read-only view of the pilot centre is enough.
+       Biometric identification, cameras or photo capture of children. Not requested, and it
+       would raise child-data issues under the Personal Data Protection Ordinance 2025.
+       Mobile apps. Unless Track 16 chooses a mobile-first design, the pilot uses the centre
+       computer and a browser.
+       Performance tuning for the whole network. Load at 35 centres is a later test, not a
+       pilot question.
+
+
+
+
+                                                                                                                   Page 9 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+Scope rule during the pilot
+New feature requests are logged, not built, unless they fix a defect that blocks a pilot
+objective. This keeps the pilot measuring one version of the product.
+
+
+6. Pilot Duration and Evaluation Approach
+The pilot should end when its evidence is complete, not on a fixed date: at minimum it
+must cover onboarding, a period of normal operation, and one full calendar month that
+closes with an AB Report prepared from the digital record.
+
+
+What sets the length
+
+  Factor                                        Effect on duration
+
+  Monthly AB Report cycle                       The pilot must contain at least one complete
+                                                calendar month so the digital month can be
+                                                compared with the paper month instructors report
+                                                into IMS
+
+  Visit frequency                               Globally, Kumon students typically attend twice a
+                                                week. If BKL centres follow this, each student is
+                                                seen roughly 8–9 times in a month (2 × about 4.3
+                                                weeks, a derived estimate). Fewer visits per
+                                                student means more weeks to see each child scan
+                                                enough times
+
+  Onboarding                                    Every enrolled student must have scanned with
+                                                staff help at least once before "normal operation"
+                                                begins. With twice-weekly visits, that takes at
+                                                least one full week of class days
+
+  Peak periods                                  If BKL has known busy periods (new-term intakes,
+                                                exam seasons, holidays), the pilot should include
+                                                one or record that it did not
+
+  Different student groups                      Each class-day pattern and age band must appear
+                                                in the data
+
+  Hardware reliability                          At least one deliberate failure drill per failure type
+                                                (Section 13), plus any real incidents
+
+  Staff adoption                                Staff behaviour usually settles after the novelty
+                                                wears off; adoption measured only in week one is
+                                                misleading
+
+
+
+
+                                                                                                         Page 10 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  Factor                                        Effect on duration
+
+  Exception frequency                           Rare events (lost worksheet, sibling scanning for
+                                                sibling) need enough days to appear at all
+
+  Feedback and fix cycles                       Each fix needs a few class days in use before it can
+                                                be judged
+
+
+
+Illustrative planning range
+For planning only, and to be replaced once BKL confirms schedules: about 6 to 10 weeks
+of live operation. The arithmetic is one complete calendar month (4–5 weeks), plus 1–2
+weeks of onboarding, plus up to 3 weeks of partial month if go-live falls mid-month. This is
+not a commitment and assumes the twice-weekly pattern above.
+
+Add time when any of these happen: a severe defect is fixed late in the pilot; a failure type
+has not occurred or been drilled; staff still keep a full parallel paper book by habit rather
+than policy; or the month-end comparison shows unexplained differences.
+
+
+Evaluation approach
+   1. Before go-live: baseline. For two to four weeks of normal operation (BKL decides),
+       record from the paper book and short observation: students present per session, how
+       departures are recorded today, missing or unclear entries, staff minutes spent on
+       attendance, and peak arrival windows. Without this, "better" cannot be shown.
+   2. Daily during the pilot: the system's own logs (scans, rejects, duplicates, corrections,
+       fallbacks) plus a 5-minute end-of-day check by the instructor comparing the screen
+       with the paper book.
+   3. Weekly: a 30-minute review between the centre, BKL operations and Nimikh:
+       incidents, defects, feedback, metric trends.
+   4. Month-end: a reconciliation of the full digital month against the paper month, student
+       by student, with every difference explained.
+   5. Usability sessions: structured observation of children scanning, with guardian
+       consent and child assent (NN/g on research with minors), in the first week and again
+       near the end.
+   6. Exit review: a written report against the success metrics (Section 7) and exit criteria
+       (Section 16); BKL decides go, extend, or stop.
+
+This follows a widely used edtech-pilot principle: agree what success looks like and which
+data will show it before the tool goes in, and match the rigour of the pilot to the cost and
+risk of adopting it.
+
+
+
+
+                                                                                                       Page 11 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+7. Pilot Success Metrics
+Each metric below has a definition and a data source but no target: BKL sets thresholds
+after the baseline, and nothing is declared a success before it is measured.
+
+
+  Area                                   Metric (definition)                       Data source             Baseline
+                                                                                                           needed?
+
+  Scan success                           First-attempt scan                        System scan log, with   No
+                                         success = scans                           a sample of observed
+                                         accepted on the first                     sessions to catch
+                                         try ÷ all scan attempts                   attempts that never
+                                         by enrolled students                      reached the system
+
+  Attendance                             Match rate = student-                     Daily check and         Yes (paper error
+  accuracy                               sessions where digital                    month-end               rate)
+                                         and verified paper                        reconciliation
+                                         records agree on
+                                         presence ÷ all
+                                         student-sessions
+
+  Arrival/departure                      Share of records                          Observation sample      No
+  time accuracy                          whose times fall within
+                                         a tolerance BKL sets
+                                         of the observed time
+
+  Duplicate-scan                         Duplicate scans                           System log plus         No
+  handling                               blocked ÷ duplicate                       history audit
+                                         scans attempted; and
+                                         duplicate records that
+                                         reached history
+                                         (should be
+                                         investigated
+                                         individually)
+
+  Unknown-code                           Unknown or invalid                        System log, plus        No
+  handling                               codes rejected ÷                          seeded test codes
+                                         unknown codes                             during drills
+                                         presented; plus any
+                                         unknown code
+                                         wrongly accepted
+
+  Missed checkout                        Check-ins with no                         System end-of-day       Yes, if paper
+  rate                                   check-out by end of                       report                  records
+                                         day ÷ all check-ins                                               departures
+
+
+
+
+                                                                                                                      Page 12 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  Area                                   Metric (definition)                       Data source              Baseline
+                                                                                                            needed?
+
+  Manual correction                      Corrections ÷ student-                    Correction audit trail   No
+  frequency                              sessions, split by
+                                         reason (missed scan,
+                                         wrong student, device
+                                         failure, other)
+
+  Dashboard                              Share of staff who say                    Short weekly staff       No
+  usefulness                             the live view answered                    survey and interviews
+                                         "who is here now"
+                                         when they needed it;
+                                         examples of decisions
+                                         made from it
+
+  Student usability                      Unassisted completion                     Structured               No
+                                         rate and average                          observation
+                                         assists per scan, by
+                                         age band (4–5, 6–12,
+                                         12+)
+
+  Staff usability                        Time to complete                          Observation and          Yes (time spent
+                                         common tasks (find a                      questionnaire            on paper today)
+                                         student, correct a
+                                         record, start the day);
+                                         task success; a
+                                         standard short
+                                         questionnaire such as
+                                         SUS if BKL agrees
+
+  System availability                    Minutes the                               Monitoring plus          No
+                                         attendance function                       incident log
+                                         was usable during
+                                         class hours ÷
+                                         scheduled class
+                                         minutes
+
+  Data persistence                       Records lost after                        Restart drills and the   No
+                                         restarts, power cuts or                   backup restore test
+                                         crashes (count,
+                                         investigated
+                                         individually); restore
+                                         test outcome
+
+
+
+
+                                                                                                                       Page 13 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  Area                                   Metric (definition)                       Data source              Baseline
+                                                                                                            needed?
+
+  Recovery                               Time from failure to                      Incident log and         No
+                                         attendance being                          reconciliation log
+                                         captured again (by any
+                                         method); fallback
+                                         records reconciled ÷
+                                         fallback records
+                                         created
+
+  Support                                Time to first response                    Support ticket log       No
+  responsiveness                         and to resolution, by
+                                         severity, against the
+                                         pilot support terms
+
+  Staff time                             Minutes per session                       Baseline observation,    Yes
+                                         spent on attendance                       then pilot observation
+                                         tasks, before and
+                                         during the pilot
+
+
+
+How baseline data is collected
+   1. Paper audit. Copy (photo, with BKL permission) the attendance book pages for the
+       baseline period. Count student-sessions, blank or unclear entries, and whether
+       departure is recorded at all.
+   2. Time-and-motion observation. On a sample of class days, a Nimikh or BKL observer
+       notes arrival peaks, queue length at the desk, and staff minutes spent on attendance
+       and on the AB Report preparation.
+   3. Staff interview. Ask the instructor and assistants how long month-end AB Report
+       entry takes and where errors come from.
+   4. Hardware and connectivity log. Record power cuts and internet outages at the
+       centre during the baseline weeks, if staff can note them simply.
+
+Record the baseline in the same sheet the pilot metrics will use, so comparisons are like
+for like. If the paper book does not record departure times, the missed-checkout rate has
+no baseline and is reported as a new measure.
+
+
+
+8. Student Onboarding Strategy
+Every child's first scan should happen beside a staff member, as a small routine like
+handing in a worksheet, with instant and friendly feedback; independence is earned by
+observation, not assumed.
+
+
+
+                                                                                                                       Page 14 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+Principles
+       Make it part of the existing routine. Kumon worksheets are designed so students can
+       solve the problems on their own. The scan should feel like one more self-managed
+       step, done with the worksheet they already carry.
+       Design for the youngest user. BKL serves children from age 4–5. UX research groups
+       children into bands such as 3–5, 6–8 and 9–12 because reading and motor skills differ
+       sharply, and motor development affects how children handle devices. The scan point
+       must work for a five-year-old with staff help and a twelve-year-old without.
+       No penalty language. A rejected scan says "Try again" or "Ask your teacher", never
+       "Error" or "Invalid".
+       Feedback a child can read without reading. A large green tick and a sound for
+       success; a different sound and an amber symbol for "try again"; the child's first name
+       so they know it was them.
+
+
+Onboarding steps
+
+  Step                                  When                                  What happens                 Who
+
+  1. Guardian notice                    Before enrolment in                   Guardian told what is        BKL / centre
+  and consent                           the system                            recorded (arrival,
+                                                                              departure, duration) and
+                                                                              why; consent recorded
+                                                                              per BKL's legal advice
+
+  2. Record and code                    Before the child's                    Student record created;      Centre staff,
+  check                                 first visit after go-                 their worksheet code         Nimikh at go-live
+                                        live                                  tested on the centre
+                                                                              scanner
+
+  3. Demonstration                      First visit                           Staff shows the scan         Instructor or
+                                                                              once with the child's own    assistant
+                                                                              worksheet: hold, wait for
+                                                                              the beep, look for the
+                                                                              tick
+
+  4. Practice scan                      First visit                           Child scans with staff       Child, with staff
+                                                                              beside them; a practice
+                                                                              card can be used so the
+                                                                              first real scan is not the
+                                                                              first try
+
+
+
+
+                                                                                                                      Page 15 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  Step                                  When                                  What happens                 Who
+
+  5. Departure scan                     First visit, on leaving               Staff reminds the child at   Staff
+                                                                              the door or desk; this is
+                                                                              the step most likely to be
+                                                                              forgotten
+
+  6. Reinforcement                      First 2–4 visits                      Staff watches and            Staff
+                                                                              praises; poster and floor
+                                                                              marker stay up
+
+  7. Independence                       After several visits                  Staff notes whether the      Staff, logged for
+  check                                                                       child scans unaided;         metrics
+                                                                              children who still need
+                                                                              help keep it
+
+
+
+Visual instruction
+A poster at child eye level beside the scanner, mostly pictures: (1) hold the worksheet
+code under the scanner, (2) wait for the beep, (3) see your name and the green tick, (4) do
+it again when you leave. Text in Bangla with English beneath. A floor or desk marker shows
+where to stand and where to hold the sheet.
+
+
+Bangla and English
+On-screen confirmation and posters in both languages, with Bangla first unless BKL
+directs otherwise. Names must display correctly in the script they were entered in. Staff
+explain verbally in whichever language the child is comfortable with.
+
+
+Accessibility accommodations
+       Scanner and screen reachable from a seated or wheelchair position; if a fixed stand is
+       too high for small children, use a hand-held scanner the child or staff can bring to the
+       sheet.
+       Children with visual, motor or learning needs may always be scanned by staff; this is
+       recorded as an assisted scan, not a failure.
+       Sound plus colour plus symbol, never colour alone, so colour-blind children get the
+       message.
+       Any touch control on the student-facing screen meets at least WCAG 2.2's 24 × 24
+       CSS-pixel minimum target size; larger is better for young children.
+
+
+
+
+                                                                                                                      Page 16 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+First-time and occasional users
+New enrolments mid-pilot, make-up class students and walk-ins follow steps 2–5 on their
+first visit. A student whose code is not yet in the system is checked in manually by staff
+with reason "not yet enrolled", never turned away.
+
+
+Privacy at the scan point
+The student-facing screen shows only the current child's first name and the confirmation,
+then clears. The live "who is present" list stays on the staff screen, out of view of children
+and visiting guardians.
+
+
+What is not claimed
+This report does not claim that children of any age can scan independently. That is
+measured in the pilot by age band (Section 7) and decided by BKL afterwards.
+
+
+9. Staff Training Plan
+Training is a sequence, not a login demo: hands-on practice before go-live, on-site
+coaching in the first week, short refreshers once real problems appear, and reference
+material that stays at the desk.
+
+
+Training needs by role
+The role names follow the brief. In a franchise centre the owner usually is the instructor
+(BKL franchise page); "center manager" is kept as a role in case some centres separate it.
+
+
+ Topic                                     Instructor         Assistant              Center    Head-office   IT personnel
+                                                              instructor             manager   admin
+
+ Student management (add,                  Full               View, add if           Full      View, bulk    Support only
+ edit, deactivate, code link)                                 delegated                        import
+
+ Scanner operation and                     Full               Full                   Full      Awareness     Full, incl.
+ readiness check                                                                                             configuration
+
+ Attendance monitoring                     Full               Full                   Full      View          Awareness
+ (present now, arrivals,
+ departures)
+
+ Missed scans and end-of-                  Full               Full                   Full      Awareness     —
+ day check
+
+ Manual correction with                    Full               Per BKL                Full      Review and    —
+ reasons                                                      policy                           audit
+
+ Attendance history and                    Full               View                   Full      Full          —
+ month summary
+
+
+
+
+                                                                                                                     Page 17 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+ Topic                                     Instructor         Assistant              Center         Head-office     IT personnel
+                                                              instructor             manager        admin
+
+ Device failure first steps                Full               Full                   Full           Awareness       Full, incl.
+                                                                                                                    replacement
+
+ Manual fallback and                       Full               Full (fallback         Full           Review          Awareness
+ reconciliation                                               sheet)
+
+ Escalation and support                    Full               Full                   Full           Full            Full
+ contacts
+
+ Basic privacy and security                Full               Full                   Full           Full            Full
+ (passwords, screen
+ locking, child data, who
+ may see what)
+
+ Backup and restore                        Awareness —                               Awareness      Awareness       Full
+ awareness
+
+ User and role                             —                  —                      If delegated   Full            Support
+ administration
+
+
+
+Delivery mix
+
+  Format                                                 Use it for                                          Who
+
+  In-person session at the                               First training before go-live: real                 Centre staff
+  centre                                                 computer, real scanner, the
+                                                         centre's own sample worksheets,
+                                                         practice on scan, correction and
+                                                         fallback
+
+  On-site coaching during first                          Watching real sessions, fixing                      Centre staff
+  live sessions                                          habits immediately, building
+                                                         confidence
+
+  Remote sessions (video call)                           Head-office admins, refreshers, a                   Head office, later
+                                                         new assistant who joins mid-pilot                   waves
+
+  Short videos (2–4 minutes                              One task per video: start the day,                  All
+  each, Bangla narration with                            correct a missed scan, use the
+  English subtitles)                                     fallback sheet, end-of-day check
+
+  Quick-reference card at the                            The five most common tasks and                      Centre staff
+  desk                                                   the fallback steps, on one
+                                                         laminated sheet
+
+  User manual                                            Full reference, screenshots,                        All, especially head
+                                                         troubleshooting                                     office and IT
+
+
+
+
+                                                                                                                              Page 18 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  Format                                                 Use it for                            Who
+
+  Practical exercises                                    Scripted scenarios: a child forgets   Centre staff, as part
+                                                         to scan out; a sibling scans the      of sign-off
+                                                         wrong sheet; the scanner stops
+                                                         beeping; power cuts mid-session;
+                                                         a code is not recognised
+
+
+
+Competence sign-off
+Before go-live, each centre staff member completes the practical exercises without help.
+Sign-off is recorded per person; a centre does not go live until at least the staff on duty
+for every session are signed off. This turns "trained" from attendance at a session into
+demonstrated ability, matching the Knowledge and Ability stages of the ADKAR model.
+
+
+Train-the-trainer for waves
+From the pilot, BKL operations should own at least one trained internal trainer, so later
+waves are trained by BKL with Nimikh materials and Nimikh support, rather than by
+Nimikh alone. This matches BKL's existing practice of training franchisees through its own
+New Instructor Training.
+
+
+Timing
+Session lengths are set after a short training-needs check with the pilot centre (digital
+comfort, computer familiarity, language preference). They are not estimated here.
+
+
+10. Change-Management Strategy
+The change will stick only if instructors see it removing month-end work rather than
+adding daily work, and if they trust the screen as much as their own handwriting; the plan
+is built around those two tests.
+
+
+Framework
+Use Prosci's ADKAR model, which tracks five outcomes each person needs: Awareness,
+Desire, Knowledge, Ability and Reinforcement. It suits this project because adoption
+happens one instructor and one centre at a time, and because franchise owners choose
+how they run their centres.
+
+
+
+
+                                                                                                               Page 19 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  ADKAR stage                  What it means here                           Actions                        Owner
+
+  Awareness                    Staff know why BKL                           Message from BKL               BKL sponsor
+                               wants live attendance                        leadership (not Nimikh)
+                               and what will change for                     explaining the reason:
+                               them                                         live visibility, less month-
+                                                                            end re-entry, fewer
+                                                                            disputes
+
+  Desire                       Staff want it, or at least                   Show the time saved on         BKL operations,
+                               do not resist it                             AB Report preparation;         centre owner
+                                                                            involve the instructor in
+                                                                            choosing the scan-point
+                                                                            location and poster
+                                                                            wording; be explicit that
+                                                                            the system is not for
+                                                                            monitoring staff
+                                                                            performance (if that is
+                                                                            BKL's intent)
+
+  Knowledge                    Staff know how to use it                     Training plan (Section 9)      Nimikh, BKL
+                                                                                                           trainer
+
+  Ability                      Staff can do it under real                   On-site coaching,              Nimikh
+                               conditions                                   practical drills, quick-       deployment
+                                                                            reference card
+
+  Reinforcement                The new way becomes                          Share pilot results with       BKL sponsor,
+                               the normal way                               staff; fix their reported      operations
+                                                                            issues visibly; retire the
+                                                                            parallel paper book only
+                                                                            when the gate is passed;
+                                                                            recognise the pilot
+                                                                            centre
+
+
+
+Concerns to expect and how to answer them
+
+  Concern                                                                  Response
+
+  "This adds work every day."                                              Measure it. Baseline staff minutes before go-
+                                                                           live and compare during the pilot (Section 7). If
+                                                                           scanning adds desk time, fix the flow before
+                                                                           rollout.
+
+
+
+
+                                                                                                                      Page 20 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  Concern                                                                  Response
+
+  "I don't trust the computer's numbers."                                  Parallel paper during the pilot, daily spot
+                                                                           checks, and a month-end reconciliation the
+                                                                           instructor signs. Trust is earned against their
+                                                                           own book.
+
+  "What if it breaks in the middle of a                                    A rehearsed fallback with a printed sheet at the
+  session?"                                                                desk; staff practise it before go-live.
+
+  "I've done it on paper for years."                                       Keep the paper habit as the fallback, not as
+                                                                           waste. Show that the paper step moves from
+                                                                           "always" to "only when something fails".
+
+  "Who sees this data? Is it used against                                  BKL states plainly who can see what and for
+  me?"                                                                     what purpose, before go-live.
+
+  "What is my role now?"                                                   Role cards per person: who scans in new
+                                                                           students, who corrects, who does the end-of-
+                                                                           day check.
+
+  "Children will play with the scanner."                                   Scanner placement within staff sight;
+                                                                           duplicate-scan protection; the live screen out
+                                                                           of children's view.
+
+
+
+Communication plan
+
+  When                             Audience                           Message                            Channel
+
+  Before pilot                     All instructors                    BKL is piloting digital            BKL's usual
+  selection                                                           attendance; why; nothing           instructor channel
+                                                                      changes yet for most
+                                                                      centres
+
+  Pilot agreement                  Pilot centre owner                 What will happen, when,            Meeting at the
+                                   and staff                          what support they get, what        centre
+                                                                      they will be asked
+
+  Two weeks                        Pilot centre                       What is collected, why, who        BKL's usual
+  before go-live                   guardians                          sees it, consent                   guardian channel
+
+  Go-live week                     Pilot staff                        Daily check-in: what worked,       In person
+                                                                      what did not
+
+  Weekly                           BKL sponsor and                    Metrics, incidents, decisions      Short written
+                                   operations                         needed                             update
+
+
+
+
+                                                                                                                      Page 21 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  When                             Audience                           Message                            Channel
+
+  Pilot end                        All instructors                    Results, what changes next,        BKL meeting
+                                                                      when their wave is likely
+
+
+
+Feedback channels
+       A single named support contact (phone and WhatsApp) for the pilot centre.
+       A one-page weekly feedback form for staff, in Bangla.
+       An issue log visible to BKL and Nimikh, with status on each item, so staff can see their
+       reports acted on.
+
+
+Role clarity
+The RACI in Section 17 is translated into one-line role cards for the centre. Assistants
+should know exactly which corrections they may make; everything else goes to the
+instructor.
+
+
+11. Center Hardware and Operational Readiness
+A centre is ready when the worksheet code scans reliably on its own computer, a power
+cut does not lose data, staff and student records are loaded, and every staff member on
+duty is signed off; equipment is surveyed per centre because no two will be identical.
+
+
+Readiness requirements
+
+  Area                                 Requirement                                        How it is checked
+
+  Computer                             Operating system, browser and                      Site survey form, then a test page
+  compatibility                        version meet the minimum Track                     in the browser
+                                       16 sets; enough free disk and
+                                       memory; date, time and time
+                                       zone correct (Asia/Dhaka)
+
+  Shared use                           Whether the computer is also                       Survey; separate staff logins and
+                                       used for IMS, accounts or                          a locked screen policy if shared
+                                       personal use
+
+
+
+
+                                                                                                                     Page 22 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  Area                                 Requirement                                        How it is checked
+
+  Scanner installation                 Scanner works in USB keyboard-                     Scan a test sheet into a text box,
+                                       emulation (HID) mode, a                            then into the app
+                                       common mode on retail
+                                       scanners (confirm per model);
+                                       configured to send an Enter
+                                       after each code so the app
+                                       knows a scan has finished.
+                                       Zebra's manuals, for example,
+                                       document the Enter-key suffix
+                                       setting
+
+  Symbology match                      Scanner reads the exact code                       Scan 20+ real worksheets,
+                                       type on BKL worksheets (1D                         including worn and folded ones
+                                       barcode or 2D such as QR) at
+                                       the size and print quality used
+
+  Worksheet scan                       Each student's code maps to                        Test with the real roster and with
+  validation                           exactly one student; codes from                    seeded unknown codes
+                                       other centres or unknown codes
+                                       are rejected
+
+  Workstation                          Scan point within staff sight,                     Walk-through with the instructor
+  placement                            reachable by the smallest child,
+                                       not blocking the entrance,
+                                       screen angled away from
+                                       waiting guardians
+
+  Power protection                     UPS sized to let the computer                      Pull-the-plug drill at
+                                       finish saving and shut down                        commissioning
+                                       safely during a cut; scanner on
+                                       the same protected supply
+
+  Internet                             Type and provider recorded;                        Disconnect drill at
+  connectivity                         behaviour of the app with no                       commissioning
+                                       connection tested (depends on
+                                       architecture)
+
+  Staff accounts                       One account per person, no                         Each person logs in during
+                                       shared passwords; roles                            training
+                                       assigned
+
+  Student records                      Roster imported and checked                        Instructor signs the roster check
+                                       against the paper book; guardian
+                                       consent recorded
+
+
+
+
+                                                                                                                       Page 23 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  Area                                 Requirement                                        How it is checked
+
+  Device labelling                     Asset label on scanner, UPS and                    Visual check
+                                       computer with centre name and
+                                       Nimikh support number
+
+  Cable safety                         Cables routed away from where                      Visual check
+                                       children walk and sit; no trailing
+                                       cords at child height; strain relief
+                                       so a pulled cable does not drop
+                                       the scanner
+
+  Accessibility                        Scan point usable from a seated                    Test with a small child or seated
+                                       position; hand-held option for                     adult
+                                       children who cannot reach
+
+  Privacy                              Live attendance screen visible                     Walk-through
+                                       to staff only; screen locks when
+                                       unattended; no student list
+                                       printed and left out
+
+  Fallback kit                         Printed fallback sheets, pen, the                  Visual check
+                                       quick-reference card and
+                                       support number at the desk
+
+  Spare parts                          Spare scanner or spare cable on                    Agreed with BKL
+                                       site, or a same-day replacement
+                                       route
+
+
+
+Equipment variation
+Centres are separately owned and set up, with costs covering furniture, renovation and
+branding chosen by each franchisee, so computers, desks and connections will vary. Each
+centre therefore gets a short site survey before its wave, and the result decides whether
+it needs only a scanner and UPS, or also a computer or network fix. Who pays for any
+upgrade is a BKL decision (Section 25).
+
+
+Operational readiness
+       Staff signed off (Section 9).
+       Guardians informed and consent recorded.
+       Fallback sheet printed and drilled.
+       Support contacts on the desk card.
+       Baseline data collected (pilot centre only).
+
+
+
+
+                                                                                                                      Page 24 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+12. Installation and Commissioning Checklist
+No centre goes live until every item below is ticked and the commissioning record is
+signed by the centre owner and the Nimikh installer.
+
+
+A. Pre-installation (remote, before the visit)
+       Site survey returned: computer model, operating system, browser version, free USB
+       ports, internet type, power situation, who else uses the computer
+       Class days and hours confirmed; installation visit booked outside class time
+       Worksheet code type and sample sheets received; scanner model confirmed to read
+       them
+       Scanner pre-configured (keyboard mode, Enter suffix, beep on) and tested in the
+       office with the centre's sample sheets
+       UPS, cables, labels, fallback sheets, quick-reference card and poster packed
+       Student roster received from the centre and imported to a staging copy; mismatches
+       sent back for correction
+       Staff list received; accounts created with roles; temporary passwords ready to hand
+       over in person
+       Guardian consent status confirmed by BKL for every student to be enrolled
+       Support contacts and escalation path agreed and printed
+
+
+B. Installation (on site)
+       Computer clock and time zone set and verified
+       Browser updated to the supported version; app opened and pinned; shortcut on
+       desktop
+       UPS installed; computer and scanner plugged into it; UPS self-test passed
+       Scanner connected; scans appear in a text box with the Enter suffix
+       Scanner position agreed with the instructor; cables routed and secured away from
+       children
+       Asset labels fixed to scanner, UPS and computer
+       Poster and floor/desk marker placed at child eye level
+       Live attendance screen positioned so only staff can see it; screen lock set
+
+
+C. Commissioning tests (all must pass)
+       Readiness indicator: the app shows the scanner as ready (where the architecture
+       supports it)
+
+
+
+
+                                                                                          Page 25 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+       Known code: a real student's worksheet checks the student in, shows their first name
+       and a success tick and sound
+       Second scan: the same sheet later checks the student out and shows the stay
+       duration
+       Duplicate: an immediate repeat scan is blocked or ignored without creating a second
+       record
+       Unknown code: a code not in the roster is rejected with a child-friendly message and
+       logged
+       Worn sheets: at least a sample of folded, creased and lightly marked real worksheets
+       scan correctly
+       Restart: after a full computer restart, the day's records are all still present
+       Power cut: with the mains unplugged, the UPS keeps the computer up long enough to
+       save and shut down; records intact after restart
+       Internet loss: with the network disconnected, the app behaves as designed (queues
+       locally, or clearly tells staff to use the fallback sheet); nothing is silently lost
+       Correction: an instructor corrects a record with a reason; the original stays visible in
+       history
+       Role limits: an assistant cannot do what the role does not allow
+       Backup: today's data appears in the backup; restore has been tested at least once for
+       the pilot
+       Fallback drill: staff record three test arrivals on the paper fallback sheet and back-
+       enter them without creating duplicates
+
+
+D. Handover
+       Staff training and sign-off completed (Section 9)
+       Test records cleared or clearly marked as test
+       Commissioning record signed by centre owner and Nimikh installer; copy to BKL
+       operations
+       Go-live date agreed; on-site support booked for the first live sessions
+
+
+13. Manual Fallback Strategy
+Whatever fails, attendance is still captured: staff move to the next method down the
+ladder within a minute, note when the incident started, and back-enter the records later
+under rules that make duplicates impossible.
+
+
+
+
+                                                                                              Page 26 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+The fallback ladder
+   1. Scan (normal).
+   2. Staff manual check-in in the app: search the student, tap check-in or check-out,
+       reason "scanner unavailable".
+   3. Paper fallback sheet: when the app itself cannot be used.
+
+Staff never invent times later from memory; the sheet records the actual time as it
+happens.
+
+
+What to do in each failure
+
+  Failure                               Immediate action                         Record method           Recovery
+
+  Scanner fails (no                     Check cable and UPS                      Staff manual check-     Report to support;
+  beep, no light,                       socket once; swap to                     in in the app, reason   replace scanner;
+  nothing typed)                        the spare scanner if                     "scanner                note in incident log
+                                        on site                                  unavailable"
+
+  Computer fails                        Restart once. If not                     Paper fallback sheet    Back-enter from
+  (won't start,                         back within a few                                                the sheet when the
+  freezes, crashes)                     minutes, switch to                                               computer works;
+                                        paper                                                            support ticket
+
+  Internet fails                        Depends on the Track                     Normal scan (offline-   Confirm the offline
+                                        16 architecture. If the                  capable design) or      queue synced, or
+                                        app is designed to                       paper sheet (cloud-     back-enter from
+                                        work offline and sync                    only design)            the sheet
+                                        later, continue
+                                        normally and watch
+                                        the "offline" indicator.
+                                        If the app needs the
+                                        internet, switch to
+                                        paper
+
+  Application                           Do not retry                             Paper fallback sheet    Nimikh fixes; staff
+  unavailable (server                   repeatedly; switch to                                            back-enter
+  or software fault)                    paper
+
+  Power cut                             UPS keeps the                            Paper fallback sheet    Back-enter after
+                                        computer running;                        from the moment the     power returns;
+                                        save and shut down if                    computer is shut        check that records
+                                        the cut lasts beyond                     down                    before the cut
+                                        what the UPS can                                                 survived
+                                        cover
+
+
+
+
+                                                                                                                       Page 27 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+The paper fallback sheet
+A pre-printed sheet kept at the desk, one per incident, with:
+
+       Centre name, date, incident start time, incident end time, cause (tick box: scanner,
+       computer, internet, app, power), name of staff member in charge.
+       Rows: student name or student ID, arrival time, departure time, initials of staff who
+       wrote the row.
+       A footer for the person who later back-enters it: name, date entered, and "entered in
+       system" tick per row.
+
+Each sheet gets an incident number from the incident log, so every back-entered record
+can point to its sheet.
+
+
+Reconciliation rules (no duplicates)
+These become PRD rules; they are proposals until Track 9 and Track 10 confirm them.
+
+   1. Source is always recorded. Every attendance record carries its source: scan, staff
+       manual, or back-entry from paper (with incident number).
+   2. One open visit per student at a time. The system refuses a new check-in for a student
+       who already has an open check-in that day; staff must close or correct the existing
+       one instead.
+   3. Back-entry checks before saving. When back-entering a paper row, the system
+       shows any existing record for that student on that date and time window. If one
+       exists, staff choose: keep the existing record, or correct it using the paper time with
+       reason "paper fallback". It never silently adds a second record.
+   4. Times come from the sheet, not the clock. The back-entered record uses the time
+       written on paper; the entry time and the person entering are stored separately as
+       audit data.
+   5. Offline queue first. In an offline-capable design, queued scans sync before any back-
+       entry starts, so staff reconcile against complete data.
+   6. Original preserved. Back-entries and corrections never overwrite the original; the
+       history shows both, as the brief requires.
+   7. Two-step for large incidents. If a sheet has many rows (threshold set by BKL), one
+       person enters and another reviews the end-of-day list before the day is closed.
+   8. Close the incident. The incident is closed in the log only when every row is ticked as
+       entered and the sheet is filed (paper or photo) for the month-end reconciliation.
+   9. Deadline. Back-entry is completed within a short window BKL sets (for example,
+       before the next class day), so the live view and month-end data are not left
+       incomplete.
+
+
+
+
+                                                                                          Page 28 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+Drills
+Each failure type is drilled at commissioning and at least once during the pilot, so the first
+real outage is not the first time staff use the sheet.
+
+
+14. Digital/Manual Transition Model Comparison
+Recommended policy, subject to BKL approval: run a limited parallel period during the
+pilot (paper stays the official record), then move to digital-first with paper only during
+incidents; never a complete switch without a fallback.
+
+The three models match the standard changeover methods in systems practice: direct,
+parallel, pilot and phased. Parallel running protects against data loss but costs time and
+effort to enter data twice; direct changeover is quickest and the riskiest.
+
+
+  Criterion                      A. Complete switch                        B. Parallel (temporary)   C. Digital-first, paper
+                                                                                                     only in incidents
+
+  Staff workload                 Lowest once running;                      Highest: two records      Low; paper only
+                                 high stress if it fails                   for every visit           during outages
+
+  Duplicate entry                None                                      Every visit, by design    Only during
+                                                                                                     incidents
+
+  Reconciliation                 None possible; nothing                    Daily spot checks and     Per incident, using
+                                 to compare with                           a full month-end          the fallback sheet
+                                                                           comparison                rules
+
+  Data                           Unknown until                             Best evidence: every      Good, if back-entry
+  consistency                    problems surface                          difference is visible     rules are followed
+                                                                           and explained
+
+  Adoption                       Forced; resistance                        Slower: staff may keep    Strong once trust is
+                                 shows as workarounds                      trusting paper            earned
+
+  Operational                    Poor if the system fails                  Strong: paper is always   Strong if fallback is
+  continuity                     with no fallback                          there                     drilled
+
+  Duration                       —                                         Must be time-boxed or     Ongoing policy
+                                                                           it never ends
+
+  Fit for this                   Not recommended:                          Recommended for the       Recommended after
+  project                        contradicts "do not                       pilot only                the pilot gate
+                                 remove fallback before
+                                 reliability is shown"
+
+
+
+
+                                                                                                                     Page 29 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+Recommended transition policy
+   1. Pilot, parallel phase. The paper book stays the official record. Staff record attendance
+      on paper and the system captures scans. To keep the workload bearable, BKL may
+       simplify the paper book to presence only (no times), if that is all the AB Report needs.
+       The digital record is compared daily (spot check) and monthly (full).
+   2. Parallel ends when the gate is passed, not on a date: at minimum one full AB Report
+       month reconciled with every difference explained, plus the reliability and usability
+       exit criteria in Section 16. BKL operations signs the switch.
+   3. Digital-first. The system becomes the official record. The paper book is retired; the
+       fallback sheet stays at the desk permanently.
+   4. Later centres. Waves after the pilot use a much shorter parallel period, or go straight
+       to digital-first with fallback, if BKL is satisfied by the pilot evidence. A common
+       pattern in multi-site businesses is to pilot at one site, then train and switch the others
+       directly; here "directly" always keeps the fallback sheet.
+   5. Rollback rule. If a centre's system becomes unreliable after the switch, BKL may
+       return it to paper-official until the cause is fixed. This is a decision, not a default.
+
+
+Which record feeds the AB Report?
+During the parallel phase, the AB Report is prepared from paper, as today. After the
+switch, it is prepared from the system's monthly summary. The first month after switching
+should have the instructor confirm the summary before entry into IMS.
+
+
+15. Rollout Strategy Comparison
+Recommended: a one-centre pilot, an optional small varied cohort, then waves grouped by
+city and readiness; a simultaneous launch across the network carries more risk than
+Nimikh's and BKL's support capacity can absorb.
+
+Ratings are relative between the four options (Low / Medium / High), not measured
+values. Cost is described qualitatively because no cost data is available.
+
+
+
+
+                                                                                              Page 30 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  Criterion                             1. One-centre               2. Multiple-          3. Phased         4. Simultaneous
+                                        pilot, then                 centre pilot          geographical      multi-centre
+                                        gradual                                           rollout           launch
+                                        expansion
+
+  Risk                                  Low: a fault                Medium:               Medium:           High: one defect
+                                        touches one                 faults                depends on        hits every
+                                        centre                      appear in             pilot quality     centre on the
+                                                                    several               before it         same day
+                                                                    places at
+                                                                    once
+
+  Support capacity                      Low: one                    Medium:               Medium per        High: on-site
+  needed                                team can be                 several sites         wave, repeated    help needed
+                                        on site                     in week one                             everywhere at
+                                                                                                            once
+
+  Training effort                       Low per                     Medium                Medium per        High,
+                                        stage;                                            wave; BKL         compressed into
+                                        repeated                                          trainers can      a short window
+                                        across stages                                     take over
+
+  Operational                           High for that               Higher:               High per wave;    Low: too many
+  visibility                            centre, low                 compares              lessons carried   issues to
+                                        for variation               centres               forward           observe
+                                        across                                                              properly
+                                        centres
+
+  Cost (qualitative)                    Lowest                      Moderate              Spread over       Highest peak
+                                        upfront;                                          waves; travel     spend on
+                                        longest                                           grouped by        hardware, travel
+                                        calendar time                                     area              and support
+
+  Representativeness                    Weak unless                 Stronger              Strong once       —
+                                        the centre is                                     several areas
+                                        chosen                                            are covered
+                                        carefully
+
+  Main failure mode                     Optimistic                  Thin support          Waves pushed      Network-wide
+                                        results from                across sites          ahead of          disruption, loss
+                                        one atypical                                      readiness         of staff trust
+                                        centre
+
+
+
+
+                                                                                                                       Page 31 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+Recommended path
+   1. One-centre pilot to prove the product, the fallback and the training approach
+       (Sections 3–7).
+   2. Optional cohort extension: add a few centres that differ from the first on the criteria
+       in Section 4 (for example, a Chattogram centre or a busier one). BKL decides whether
+       this is needed and how many.
+   3. Waves by geography and readiness: group centres that are near each other and have
+       passed their site survey, so installation and support travel is efficient. Dhaka and
+       Chattogram are the two known areas; the order is BKL's call.
+   4. New centres: once the system is standard, a centre opening under the franchise
+       model is set up as part of its opening checklist rather than in a later wave. BKL notes
+       centres usually open within 3 months of signing, which leaves time to include setup.
+
+Wave size is set by how many centres Nimikh and BKL can support on site in the first live
+week without delaying any centre's response time. That capacity is not known yet and
+should be measured in the pilot.
+
+
+
+16. Staged Implementation Roadmap
+The roadmap has ten stages and four decision gates, and it is driven by exit criteria rather
+than dates; dates are set by BKL and Nimikh once the unknowns in Section 25 are
+answered and technical validation is complete.
+
+
+
+
+                                                                                          Page 32 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+staged roadmap · 10 stages, 4 gates, no dates
+
+Production approval is the only stage that turns the pilot into the standard; issue
+resolution loops back into pilot operation until every fix has been re-tested in live use.
+
+
+
+
+                                                                                          Page 33 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  Stage                     Main activities                    Depends on                 Exit criteria          Lead
+
+  1. Discovery              Confirm                            Signed                     Gate 1: sponsor        BKL sponsor
+  and                       worksheet code,                    engagement;                and operations         with Nimikh
+  readiness                 scope, roles,                      BKL sponsor                owner named;           project lead
+                            transition policy;                 named                      worksheet code
+                            candidate centres                                             type and
+                            scored (Section                                               uniqueness
+                            4); legal check on                                            confirmed; pilot
+                            consent                                                       centre owner
+                                                                                          agrees; consent
+                                                                                          approach
+                                                                                          approved by
+                                                                                          BKL's legal
+                                                                                          adviser
+
+  2. Pilot                  Baseline                           Stage 1; pilot             Baseline               Nimikh
+  preparation               collection; site                   build ready for            recorded; roster       deployment,
+                            survey; roster and                 staging                    checked against        centre owner
+                            staff lists;                                                  paper; consent
+                            scanner and UPS                                               recorded for
+                            procurement and                                               every enrolled
+                            configuration;                                                student; kit
+                            training materials                                            configured and
+                            in Bangla                                                     tested in the
+                                                                                          office
+
+  3.                        On-site                            Stage 2; QA                Every                  Nimikh
+  Installation              installation and                   sign-off of the            commissioning          deployment
+                            commissioning                      pilot build                test passed;
+                            (Section 12)                                                  record signed by
+                                                                                          centre owner and
+                                                                                          installer
+
+  4. Training               In-person                          Stage 3                    Gate 2: all staff on   Nimikh, BKL
+                            training, practical                (training on the           duty signed off;       trainer
+                            drills, sign-off;                  installed                  fallback drilled;
+                            quick-reference                    system)                    go-live date
+                            card and videos                                               agreed; on-site
+                            delivered                                                     support booked
+
+
+
+
+                                                                                                                         Page 34 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  Stage                     Main activities                    Depends on                 Exit criteria        Lead
+
+  5. Pilot                  Live use with                      Gate 2                     At least one full    Centre owner,
+  operation                 parallel paper;                                               calendar month       BKL
+                            daily checks;                                                 captured and         operations
+                            weekly reviews;                                               reconciled; every
+                            usability sessions;                                           failure type
+                            failure drills                                                drilled or
+                                                                                          experienced;
+                                                                                          usability
+                                                                                          observed in each
+                                                                                          age band
+
+  6. Evaluation             Metrics against                    Stage 5 data               Exit report          Nimikh project
+                            baseline; month-                                              shared; every        lead and QA,
+                            end                                                           digital/paper        BKL
+                            reconciliation;                                               difference           operations
+                            staff and student                                             explained or
+                            feedback; exit                                                logged as a
+                            report                                                        defect
+
+  7. Issue                  Fix defects;                       Stage 6                    Gate 3: no open      Nimikh
+  resolution                adjust training                    findings                   defects that         engineering
+                            and posters; re-                                              block attendance     and QA
+                            test fixes in live                                            capture or lose
+                            use                                                           data; agreed
+                                                                                          lower-severity
+                                                                                          items scheduled;
+                                                                                          fixes re-tested in
+                                                                                          live use
+
+  8.                        Formal go/no-go;                   Gate 3                     BKL signs            BKL sponsor
+  Production                transition to                                                 operational
+  approval                  digital-first at the                                          acceptance (staff
+                            pilot centre;                                                 and usability) and
+                            rollout plan and                                              technical
+                            wave list                                                     acceptance (QA,
+                            approved                                                      reliability);
+                                                                                          support model
+                                                                                          and costs agreed
+
+
+
+
+                                                                                                                       Page 35 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  Stage                       Main activities                   Depends on                    Exit criteria                Lead
+
+  9. Centre                   Waves: site                       Stage 8;                      Gate 4, per wave:            Nimikh
+  expansion                   survey,                           capacity                      every centre in              deployment,
+                              procurement,                      measured in                   the wave                     BKL
+                              installation,                     pilot                         commissioned                 operations
+                              training, short                                                 and signed off;
+                              parallel or direct                                              support booked
+                              digital-first per                                               for its first live
+                              BKL policy                                                      week
+
+  10. Post-                   Watch adoption                    Each wave live                Metrics stable               BKL
+  rollout                     metrics (Section                                                over a review                operations,
+  monitoring                  18); refresher                                                  period BKL sets;             Nimikh
+                              training; issue                                                 handover from                support
+                              trends; quarterly                                               project team to
+                              review                                                          routine support
+
+
+Severity levels for "blocking" defects are defined in the QA plan (Track 21). Until then,
+treat as blocking any defect that loses, duplicates or misattributes an attendance record,
+or that stops a centre recording attendance by any method.
+
+
+17. Governance and RACI Matrix
+BKL owns the decisions (pilot centre, consent, acceptance, rollout) and the centres own
+daily attendance; Nimikh owns the product, its installation, training delivery and support.
+This is a proposal: no named BKL owners have been assigned, and roles are written as
+positions, not people.
+
+Key: R = does the work, A = accountable (one per row), C = consulted, I = informed, — =
+not involved. In franchise centres the owner is usually the instructor (BKL franchise
+page); where there is no separate centre manager, the instructor holds both columns.
+
+ Activity                 Nimikh      Nimikh           Nimikh     Nimikh                  BKL        BKL          BKL IT    Center    Instructor
+                          project     engineering      QA         deployment/support      sponsor    operations             manager
+                          lead
+
+ Approve pilot            R           —                C          C                       A          R            C         C         C
+ objectives and
+ success criteria
+
+ Select pilot centre      C           —                —          C                       I          A/R          C         C         C
+                                                                                                                                      (agrees)
+
+ Confirm worksheet        I           C                C          C                       I          A/R          C         I         C
+ code type,
+ uniqueness and
+ printing
+
+ Guardian notice and      C           —                —          —                       A          R            C         R         R
+ consent
+
+
+
+
+                                                                                                                                      Page 36 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+ Activity                 Nimikh      Nimikh           Nimikh     Nimikh                  BKL       BKL          BKL IT   Center    Instructor
+                          project     engineering      QA         deployment/support      sponsor   operations            manager
+                          lead
+
+ Baseline data            R           —                —          R                       I         A            —        R         C
+ collection
+
+ Build and configure      A           R                C          C                       —         C            C        —         —
+ pilot release
+
+ QA testing and           A           C                R          C                       I         I            C        —         —
+ technical evidence
+
+ Hardware                 C           —                —          C                       A         R            C        I         I
+ procurement (payer
+ per BKL decision)
+
+ Installation and         A           C                C          R                       —         I            C        C         C (signs)
+ commissioning
+
+ Staff training and       A           —                —          R                       —         C            —        R         R
+ sign-off
+
+ Student onboarding       I           —                —          C                       —         I            —        A         R
+ at the centre
+
+ Daily attendance         —           —                —          I                       —         I            —        A         R
+ and end-of-day
+ check
+
+ Manual corrections       —           —                —          —                       —         I            —        A         R
+
+ Fallback operation       —           —                —          C                       —         I            —        A         R
+ and reconciliation
+
+ First-line support to    I           —                —          A/R                     —         I            C        C         C
+ the centre
+
+ Defect fixing and re-    A           R                R          C                       —         I            —        I         I
+ test
+
+ Backup and restore       A           R                C          C                       —         I            C        —         —
+ verification
+
+ Weekly pilot review      R           C                C          R                       I         A            C        C         C
+
+ Pilot evaluation         A/R         C                R          C                       I         C            C        C         C
+ report
+
+ Go/no-go and             C           —                C          —                       A         R            C        C         C
+ production approval
+
+ Wave planning and        R           —                —          R                       I         A            C        I         I
+ scheduling
+
+ Change                   C           —                —          —                       A         R            —        R         R
+ communication
+ (instructors,
+ guardians)
+
+ Post-rollout             C           C                —          R                       I         A            C        I         I
+ monitoring
+
+
+
+
+Governance forums
+
+  Forum                       Members                                            Frequency                 Decides
+
+  Steering                    BKL sponsor, BKL operations                        At each gate,             Gates, scope changes,
+                              lead, Nimikh project lead                          and monthly               rollout order, budget
+
+
+
+
+                                                                                                                                    Page 37 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  Forum                     Members                                              Frequency            Decides
+
+  Pilot                     BKL operations, centre                               Weekly during        Issues, fixes, training
+  working                   owner/instructor, Nimikh                             the pilot            changes, metric review
+  group                     project lead, deployment and
+                            QA
+
+  Change                    Nimikh project lead, BKL                             As requests          Whether a request
+  control                   operations                                           arise                enters the pilot (rare) or
+                                                                                                      the backlog
+
+
+BKL may already have a project governance practice; if so, these forums fit inside it.
+
+
+18. Adoption Metrics
+Twelve measures track whether centres are ready, whether the system is actually used,
+and whether it is working; none has a target here, because targets must come from the
+pilot baseline and BKL's judgement.
+
+
+ Metric                   Measurement                  Purpose                    Owner        Collection             Reporting
+                                                                                               method                 frequency
+
+ Students                 Enrolled students            Shows whether              Centre       System student         Weekly during
+ onboarded                with an active,              the system                 instructor   list vs. centre roll   onboarding,
+                          tested code ÷                covers the whole                                               then monthly
+                          students on the              centre
+                          centre roll
+
+ Trained staff            Staff signed off ÷           No centre goes             Nimikh       Sign-off register      Per centre at
+                          staff who work               live with                  deployment                          go-live;
+                          attendance                   untrained staff                                                monthly after
+                          sessions                     on duty
+
+ Daily digital            Student-sessions             The core                   BKL          System records         Daily in pilot;
+ attendance               recorded in the              adoption                   operations   vs. instructor's       weekly per
+ coverage                 system (any                  measure: is the                         confirmation of        centre after
+                          method) ÷                    system the                              who attended
+                          student-sessions             record?
+                          that took place
+
+ Successful               Accepted scans ÷             Detects                    Nimikh       System scan log        Weekly
+ scanning rate            scan attempts by             hardware, code-            support
+                          enrolled students            print or usability
+                                                       problems
+
+
+
+
+                                                                                                                               Page 38 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+ Metric                   Measurement                  Purpose                    Owner         Collection           Reporting
+                                                                                                method               frequency
+
+ Manual                   Incidents using              Shows reliability          Nimikh        Incident log and     Weekly; per
+ fallback                 the paper sheet,             as staff                   support       back-entry           incident
+ frequency                and student-                 experience it                            source field
+                          sessions recorded
+                          on paper ÷ all
+                          student-sessions
+
+ Staff                    Scans needing                Shows whether              Centre        Observation          Weekly in pilot;
+ assistance               staff help ÷ all             children are               instructor    sample (pilot);      monthly
+ frequency                scans, by age                becoming                                 optional             sample after
+                          band                         independent                              "assisted" flag in
+                                                                                                app
+
+ Correction               Corrections ÷                High or rising             BKL           Correction audit     Monthly
+ rate                     student-sessions,            rates point to a           operations    trail
+                          by reason                    process or
+                                                       product fault
+
+ System                   Class-hour                   Reliability                Nimikh        Monitoring and       Monthly; per
+ availability             minutes the                  against the                engineering   incident log         incident
+                          attendance                   support
+                          function was                 agreement
+                          usable ÷
+                          scheduled class-
+                          hour minutes
+
+ Outstanding              Open defects by              Shows whether              Nimikh QA     Issue tracker        Weekly
+ defects                  severity and age             problems are
+                                                       being fixed
+
+ User feedback            Staff satisfaction           Early warning of           BKL           Short staff          Monthly; at
+                          score and top                resistance or              operations    survey;              each gate
+                          complaints;                  trust problems                           complaint log
+                          guardian
+                          complaints
+                          received
+
+ Center                   Readiness                    Decides wave               Nimikh        Site survey and      Per wave
+ readiness                checklist items              membership                 deployment    Section 11
+                          passed ÷ total,                                                       checklist
+                          per centre
+                          awaiting rollout
+
+ Support                  Tickets by type              Sizes support              Nimikh        Support ticket       Weekly in pilot;
+ incidents                and severity; time           capacity for               support       log                  monthly after
+                          to first response            waves
+                          and to resolution
+
+
+A dashboard is not needed to start: during the pilot these can live in one shared sheet,
+updated weekly from system exports and the logs above.
+
+
+
+
+                                                                                                                              Page 39 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+19. Risks and Mitigation
+The two risks most likely to derail the rollout are a worksheet code that does not identify
+students reliably and staff who never stop trusting paper; both are tested early in the
+pilot by design.
+
+Likelihood and impact are qualitative judgements to prioritise discussion, not measured
+probabilities.
+
+
+ #          Risk                               Likelihood            Impact                 Mitigation             Owner
+
+ 1          Worksheet code is not              Unknown               High: the core flow    Confirm in Stage 1;    BKL operations,
+            unique per student,                until                 fails                  scan-test real worn    Nimikh
+            changes with each                  confirmed                                    sheets; if needed, a   engineering
+            worksheet set, or                                                               student-specific
+            prints poorly                                                                   label or card as a
+                                                                                            backup identifier
+                                                                                            (BKL decision)
+
+ 2          Young children cannot              Medium                Medium: more           Staff-assisted scan    Centre, Nimikh
+            scan unaided                                             staff time per         is an accepted
+                                                                     arrival                path; hand-held
+                                                                                            scanner; observe
+                                                                                            by age band before
+                                                                                            deciding policy
+
+ 3          Students forget to                 High                  Medium: wrong          Departure              Centre
+            scan out                                                 stay duration and      reminder at the
+                                                                     missing departures     door; end-of-day
+                                                                                            open-visit list;
+                                                                                            correction with
+                                                                                            reason
+
+ 4          Wrong child scans a                Medium                Medium:                Show first name on     Centre
+            sibling's or friend's                                    misattributed          screen; staff glance
+            worksheet                                                attendance             at confirmation;
+                                                                                            correction path
+
+ 5          Staff keep the paper               Medium                Medium: double         Time-boxed             BKL sponsor
+            book after the switch                                    work, low data         parallel; visible
+                                                                     value                  month-end
+                                                                                            reconciliation; BKL
+                                                                                            message that the
+                                                                                            system is the
+                                                                                            record
+
+ 6          Power cuts, especially             High in               High if data is lost   UPS on computer        Nimikh
+            outside Dhaka city                 some areas                                   and scanner; save-     deployment,
+                                                                                            and-shutdown           centre
+                                                                                            routine; paper
+                                                                                            fallback
+
+
+
+
+                                                                                                                            Page 40 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+ #          Risk                               Likelihood            Impact               Mitigation             Owner
+
+ 7          Internet outage or                 Medium                High for a cloud-    Offline-capable        Nimikh
+            national shutdown                                        only design          design if Track 16     engineering
+                                                                                          chooses it;
+                                                                                          otherwise paper
+                                                                                          fallback and back-
+                                                                                          entry
+
+ 8          Shared centre                      Medium                Medium               Separate logins;       Centre, BKL IT
+            computer: other                                                               browser profile for
+            software, users or                                                            the app; basic
+            malware interfere                                                             security training
+
+ 9          Child-data obligations             Unknown               High: legal and      BKL legal review       BKL sponsor
+            under the Personal                 until legal           reputational         before enrolment;
+            Data Protection                    review                                     guardian consent;
+            Ordinance 2025 not                                                            minimal data; staff-
+            met                                                                           only live screen
+
+ 10         Franchise owners                   Unknown               High for rollout     BKL decides            BKL sponsor
+            decline to take part or                                  pace                 funding and
+            to pay for hardware                                                           whether
+                                                                                          participation is
+                                                                                          required; pilot
+                                                                                          results shared with
+                                                                                          owners
+
+ 11         Support capacity too               Medium                Medium               Measure support        Nimikh project
+            thin for waves                                                                load in the pilot;     lead
+                                                                                          size waves to
+                                                                                          capacity; BKL
+                                                                                          internal trainer
+
+ 12         Scope creep during                 Medium                Medium               Change control;        Steering
+            the pilot                                                                     log, don't build
+
+ 13         Pilot centre                       Medium                Medium               Selection criteria     BKL operations
+            unrepresentative                                                              (Section 4); cohort
+                                                                                          extension before
+                                                                                          waves
+
+ 14         Hawthorne-style                    Medium                Low-medium           Judge adoption         Nimikh QA
+            effect: staff behave                                                          over the full month,
+            differently while                                                             not week one; mix
+            observed                                                                      observed and
+                                                                                          unobserved data
+
+ 15         Monthly AB Report                  Medium                High                 Month-end              BKL operations
+            differs from digital                                                          reconciliation with
+            summary and erodes                                                            every difference
+            trust                                                                         explained before
+                                                                                          the switch
+
+
+
+
+                                                                                                                         Page 41 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+ #          Risk                               Likelihood            Impact               Mitigation            Owner
+
+ 16         Timeline promised                  Medium                Medium               Dates only after      Nimikh project
+            before technical                                                              Stage 1 unknowns      lead
+            validation                                                                    are resolved; exit-
+                                                                                          criteria-based plan
+
+ 17         Hardware not locally               Unknown               Medium               Hardware-agnostic     Nimikh
+            available or varies by             (Track 5                                   requirements (HID     deployment
+            supplier                           missing)                                   keyboard mode,
+                                                                                          symbology);
+                                                                                          approved model list
+                                                                                          from Track 5
+
+
+
+
+20. Bangladesh-Specific Considerations
+The plan assumes power and internet will fail at some point, travel across Dhaka and to
+Chattogram costs real time, and staff will want Bangla-first material; none of BKL's actual
+schedules, locations or staffing are assumed.
+
+
+  Topic                                   What is known                                   What it means for rollout
+
+  Power                                   In April 2026, DESCO areas                      Exposure depends on the
+                                          reported full supply and DPDC                   centre's distribution area.
+                                          only minor deficits while rural                 Record each centre's distributor
+                                          Dhaka areas averaged 4.5–4.8                    in the site survey; UPS is
+                                          hours of load-shedding                          standard kit; Chattogram
+                                          (bdnews24). Dhaka city was                      centres test the power fallback
+                                          deliberately kept largely free of               hardest
+                                          outages; Chattogram reported
+                                          6–7 hours a day
+
+  Internet                                A nationwide broadband and                      Architecture must state what
+                                          mobile blackout ran 18–23 July                  happens with no internet for
+                                          2024, with mobile internet still                days, not minutes. A local-first
+                                          down after broadband returned                   design keeps scanning; a cloud-
+                                                                                          only design depends on paper
+                                                                                          for the whole outage
+
+  Week and schedules                      Friday and Saturday are the                     Do not assume BKL centres
+                                          country's weekly holidays;                      follow either pattern. Installation
+                                          Kumon centres abroad often                      and training visits must be
+                                          run class days in the afternoon                 outside each centre's class
+                                          and early evening (example:                     hours, which BKL must supply
+                                          15:30–18:30)
+
+
+
+
+                                                                                                                        Page 42 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  Topic                                   What is known                                   What it means for rollout
+
+  Travel and                              Centres are spread across                       Group waves geographically;
+  installation                            Dhaka and Chattogram (The                       plan Chattogram as a separate
+                                          Daily Star)                                     trip with spares carried; same-
+                                                                                          day on-site support in week one
+                                                                                          is realistic only for nearby
+                                                                                          centres
+
+  Local hardware                          Not verified (Track 5 missing)                  Specify by function (USB
+                                                                                          keyboard mode, symbology,
+                                                                                          stand or hand-held) so local
+                                                                                          substitutes can be used; keep a
+                                                                                          tested-model list
+
+  Staff digital literacy                  Not known for BKL. Franchisees                  Run a short needs check per
+                                          must be graduates and                           centre; design training for the
+                                          complete a 10-day New                           least experienced assistant, not
+                                          Instructor Training; assistants'                the owner
+                                          backgrounds are not published
+
+  Language                                BKL's public site is in English;                Bangla-first posters, videos and
+                                          staff and children's comfort is                 quick-reference card with
+                                          not known                                       English alongside; app interface
+                                                                                          in both languages; names stored
+                                                                                          and shown in the script entered
+
+  Remote                                  No data on BKL's IT support                     Phone and WhatsApp first;
+  troubleshooting                                                                         remote-desktop access only
+                                                                                          with the centre's consent and
+                                                                                          BKL's approval; a guide for staff
+                                                                                          to read the scanner-ready
+                                                                                          indicator and app status aloud
+
+  Centre-to-centre                        Centres are separately set up                   Site survey per centre; no single
+  variation                               by owners who choose                            installation template assumed;
+                                          premises, furniture and                         exceptions logged per centre
+                                          assistants
+
+  Privacy law                             The Personal Data Protection                    Whether attendance records
+                                          Ordinance 2025 requires                         count as "behavioural tracking"
+                                          parent or guardian consent for                  is a legal question. This report
+                                          children's data and bars                        gives no legal opinion; BKL's
+                                          profiling, behavioural tracking                 legal adviser must confirm the
+                                          and targeted advertising aimed                  consent and data-handling
+                                          at minors; an amendment                         approach before enrolment
+                                          followed in 2026 (TBS News)
+
+
+
+                                                                                                                      Page 43 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  Topic                                   What is known                                      What it means for rollout
+
+  Domestic                                Bangladesh has a domestic                          Relevant to the hosting choice
+  connectivity                            internet exchange, BDIX, which                     (Track 16); not a guarantee of
+                                          helped some users during the                       availability during a shutdown
+                                          2024 shutdown
+
+
+
+
+21. Verified Facts
+Every fact below was checked against the linked source on 1 December 2026; items from
+the Track 23 brief are marked as such because the brief PDF itself was not available to
+check.
+
+
+  #          Fact                                                                         Source
+
+  F1         Attendance is recorded in physical books                                     Track 23 brief (as supplied in the
+             during the month and entered via the AB                                      prompt)
+             Report in IMS the following month; BKL lacks
+             live visibility
+
+  F2         Phase one is standalone, with no IMS                                         Track 23 brief
+             integration, and must be API-ready
+
+  F3         BRAC Kumon Limited is an initiative of the                                   BKL home page
+             Kumon Institute of Education with BRAC and
+             established the first Kumon centres in
+             Bangladesh
+
+  F4         BKL lists programmes for ages 4–5, 6–12 and                                  BKL home page
+             12+; study is individualised, worksheet-based,
+             about 30 minutes per subject per day, at home
+             or at the centre
+
+  F5         BKL operates 35 centres across Dhaka and                                     The Daily Star
+             Chattogram serving nearly 10,000 students
+             (press release; date not shown on page)
+
+  F6         An earlier release cited over 10,000 students                                The Daily Star
+             across 32 centres
+
+  F7         Franchise owners must be involved day to day,                                BKL franchise page
+             cannot be absentee owners, and decide how
+             many assistants to hire
+
+
+
+
+                                                                                                                         Page 44 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  #          Fact                                                                         Source
+
+  F8         Franchise instructors need a bachelor's                                      BKL franchise page
+             degree and complete a 10-day New Instructor
+             Training; centres typically open within 3
+             months of signing
+
+  F9         Globally, Kumon students typically visit their                               Kumon
+             centre twice a week so the instructor can
+             observe them
+
+  F10        BRAC Bank facilitates QR-code fee payments                                   TBS News
+             for Kumon centres
+
+  F11        In April 2026 DESCO areas had full supply,                                   bdnews24
+             DPDC minor deficits, and rural Dhaka areas
+             averaged 4.5–4.8 hours of load-shedding
+
+  F12        Dhaka city has been deliberately kept largely                                Prothom Alo
+             free of outages
+
+  F13        Chattogram reported 6–7 hours of daily load-                                 Dhaka Tribune
+             shedding
+
+  F14        Bangladesh had a complete broadband and                                      JURIST
+             mobile internet blackout from 18 to 23 July
+             2024
+
+  F15        The Personal Data Protection Ordinance 2025                                  TBS News
+             was gazetted in November 2025; it requires
+             parent or guardian consent to process
+             children's data and prohibits profiling,
+             behavioural tracking or targeted advertising
+             aimed at minors
+
+  F16        A 2026 amendment ordinance to the PDPO                                       TBS News
+             followed
+
+  F17        WCAG 2.2 (W3C Recommendation, 5 October                                      W3C, Deque
+             2023) sets a minimum pointer target of 24 ×
+             24 CSS pixels at Level AA
+
+  F18        Scanner manufacturers document keyboard-                                     Zebra DS4678 guide
+             emulation (HID) modes and a configurable
+             Enter key after each scan
+
+  F19        UX research with minors requires consent                                     Nielsen Norman Group
+             from a parent or guardian and assent from the
+             child
+
+
+
+                                                                                                                 Page 45 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+Not found
+
+  Item                                                                                    Status
+
+  BKL centre class days and hours                                                         Not found
+
+  Students per centre, staff per centre                                                   Not found
+
+  What code is printed on worksheets and by whom                                          Not found
+
+  BKL centre computers, internet and power set-up                                         Not found
+
+  BKL policy on children's data or safeguarding                                           Not found
+
+  Local scanner availability and prices                                                   Not found (Track 5 not supplied)
+
+  AB Report fields and IMS deadlines                                                      Not found
+
+
+
+
+22. Industry Best Practices
+These are established practices from change management, edtech piloting, systems
+changeover, accessibility and child UX research that the plan applies; they are general
+guidance, not BKL-specific evidence.
+
+
+  #          Practice                                                Source                                    Where applied
+
+  P1         Manage adoption person by                               Prosci ADKAR                              Sections 9, 10
+             person through Awareness,
+             Desire, Knowledge, Ability and
+             Reinforcement
+
+  P2         Agree what success looks like,                          Digital Promise                           Sections 6, 7
+             and which data will show it,
+             before a tool enters
+             classrooms; match pilot rigour
+             to the cost and risk of adoption
+
+  P3         Settle data-privacy                                     Digital Promise                           Sections 3, 16
+             agreements, teacher training                                                                      (Gate 1, Gate 2)
+             and success metrics before
+             the pilot starts
+
+
+
+
+                                                                                                                             Page 46 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  #          Practice                                                Source                          Where applied
+
+  P4         Choose a changeover method                              Wikipedia: parallel running,    Section 14
+             (direct, parallel, pilot, phased)                       Chron
+             by weighing risk against the
+             cost of double entry
+
+  P5         Multi-site businesses such as                           Chron                           Section 15
+             franchises often pilot at one
+             site, then train and switch
+             other sites
+
+  P6         Design for children's cognitive                         NN/g cognition, NN/g physical   Section 8
+             and motor development stage,                            development, UserTesting
+             and segment by age band
+
+  P7         Get parental consent and child                          NN/g                            Sections 6, 8
+             assent for usability research
+             with minors
+
+  P8         Meet WCAG 2.2 Level AA,                                 W3C                             Section 8
+             including minimum target size,
+             for interactive controls
+
+  P9         Configure scanners in a                                 Zebra                           Sections 11, 12
+             documented keyboard mode
+             with a known terminator, and
+             test with real media
+
+  P10        Gate each stage on exit                                 Common stage-gate project       Section 16
+             criteria, with a named decision                         practice (no single source
+             owner, rather than on dates                             cited)
+
+  P11        Use a RACI with one                                     Common project-                 Section 17
+             accountable role per activity                           management practice (no
+                                                                     single source cited)
+
+  P12        Provide intensified support                             Common IT service practice      Sections 9, 16
+             immediately after go-live                               (no single source cited)
+             (often called hypercare), then
+             hand over to routine support
+
+  P13        Collect a baseline before                               Common evaluation practice;     Section 7
+             changing a process, so                                  consistent with P2
+             improvement can be shown
+
+
+
+
+                                                                                                                  Page 47 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+23. Informed Recommendations
+These are Nimikh's proposals, built from the facts and practices above; each needs BKL
+approval before it becomes a requirement or a plan commitment.
+
+
+  #          Recommendation                                                     Based on         Decision owner
+
+  R1         Run a gated pilot at one centre first,                             F5, F7, P2, P5   BKL sponsor
+             chosen for willingness and typical
+             conditions, not convenience
+
+  R2         Before waves, extend the evidence to                               F5, F12, F13     BKL operations
+             centres unlike the first (for example
+             Chattogram, a busier centre); BKL
+             sets the number
+
+  R3         Keep the paper book as the official                                F1, P4           BKL sponsor
+             record through at least one full AB
+             Report month; then switch to digital-
+             first with a permanent paper fallback
+             sheet
+
+  R4         Make the pilot duration evidence-                                  F1, F9           Steering
+             based; illustrative planning range of
+             about 6–10 weeks of live use, to be
+             replaced once schedules are known
+
+  R5         Collect a baseline from paper books                                P13              BKL operations, Nimikh
+             and observation before go-live
+
+  R6         Treat staff-assisted scanning as an                                F4, P6           BKL operations
+             accepted path, and measure unaided
+             scanning by age band before setting
+             any policy
+
+  R7         Bilingual, picture-led student                                     P6, P8, F15      Nimikh (design), BKL
+             instruction; success shown by sound,                                                (approval)
+             colour and symbol together; child sees
+             only their own first name
+
+  R8         Standard kit per centre: scanner in                                F11–F14, F18     BKL (funding), Nimikh
+             keyboard mode with Enter suffix, UPS
+             for computer and scanner, printed
+             fallback sheets, spare scanner or
+             same-day replacement
+
+
+
+
+                                                                                                                  Page 48 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  #          Recommendation                                                     Based on         Decision owner
+
+  R9         Architecture (Track 16) must state                                 F14              Nimikh engineering,
+             behaviour during multi-day internet                                                 BKL
+             loss; offline capture is strongly
+             preferred
+
+  R10        Reconciliation rules in Section 13                                 Brief controls   Nimikh product, BKL
+             become PRD requirements: source on                                 (F1, F2)         operations
+             every record, one open visit per
+             student, check before back-entry,
+             paper time kept, originals never
+             overwritten
+
+  R11        Competence sign-off per staff                                      P1, F8           BKL operations
+             member before go-live; BKL trains an
+             internal trainer from the pilot for later
+             waves
+
+  R12        Legal review of consent and data                                   F15, F16         BKL sponsor
+             handling under the PDPO before any
+             student is enrolled
+
+  R13        Waves grouped by geography and                                     P5               Steering
+             readiness; wave size set by support
+             capacity measured in the pilot
+
+  R14        No dates promised until Stage 1                                    P10              Nimikh project lead
+             unknowns are answered and the pilot
+             build passes QA
+
+  R15        New centres include system setup in                                F8               BKL operations
+             their opening checklist once the
+             system is standard
+
+
+
+
+24. Assumptions
+The plan rests on the assumptions below; each one should be confirmed or replaced
+before the PRD and project plan are finalised.
+
+
+
+
+                                                                                                                   Page 49 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  #          Assumption                                         Why it was needed         If wrong
+
+  A1         BKL centres follow Kumon's                         Pilot duration and        Recalculate duration
+             usual pattern of about two                         onboarding estimates      (Section 6)
+             centre visits per student
+             per week
+
+  A2         The code printed on the                            The brief's scan flow     Core flow redesign;
+             worksheet can identify an                          depends on it             possible student card or
+             individual student                                                           label
+
+  A3         Each centre has at least one                       Hardware readiness        Add a computer or tablet to
+             computer with a modern                                                       the kit; cost decision for
+             browser and a free USB port                                                  BKL
+             that staff can use during
+             sessions
+
+  A4         Paper attendance books                             Parallel phase design     If paper stops early, the
+             continue to be kept until                                                    pilot loses its comparison
+             BKL approves the switch
+
+  A5         The AB Report needs at                             Month-end                 Summary format changes
+             least per-student presence                         comparison and switch     once AB Report fields are
+             per month, which the                                                         known
+             system's monthly summary
+             can provide
+
+  A6         BKL can reach guardians                            Onboarding Step 1         Consent process needs its
+             through an existing channel                                                  own plan
+             for notices and consent
+
+  A7         Franchise owners can be                            Rollout waves             Rollout becomes opt-in and
+             asked by BKL to take part                                                    slower
+             and to follow BKL's rollout
+             policy
+
+  A8         Nimikh staff can travel to                         Support model             Longer response times;
+             Dhaka centres for same-day                                                   more remote support
+             on-site support in week one
+
+  A9         No IMS integration is                              Brief states phase one    Scope and timeline change
+             needed during the pilot or                         is standalone
+             the first waves
+
+
+
+
+                                                                                                                 Page 50 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+  #          Assumption                                         Why it was needed         If wrong
+
+  A10        One worksheet scan serves                          Simple check-in rule      PRD must define per-
+             both Math and English for a                                                  subject visits
+             student who studies both in
+             the same visit
+
+  A11        Staff can read the app in                          Training design           More time and simpler UI
+             Bangla or English and use a                                                  needed
+             mouse and keyboard
+
+  A12        The illustrative 6–10 week                         Section 6                 —
+             range is used only for
+             planning, not as a
+             commitment
+
+
+
+
+25. Unknowns BKL Must Confirm
+Twenty-four questions, grouped by when the answer is needed; the first group blocks the
+pilot from starting.
+
+
+Needed before Gate 1 (blocking)
+       U1. What code is printed on each worksheet (barcode type or QR), who prints it, is it
+       unique per student, and does it change when the student moves to a new worksheet
+       set or level?
+       U2. Who is the BKL project sponsor, and who is the operations owner for the pilot?
+       U3. Which centre(s) are candidates for the pilot, and has the owner-instructor
+       agreed?
+       U4. What consent from guardians does BKL's legal adviser require under the Personal
+       Data Protection Ordinance 2025, and who collects it?
+       U5. Which transition policy does BKL approve (Section 14)?
+       U6. Who pays for scanners, UPS and any computer upgrades: BKL, the franchisee, or
+       shared?
+
+
+Needed before the pilot build is final
+       U7. Class days, opening hours and typical arrival peaks for the pilot centre (and later,
+       for every centre).
+       U8. Do students study Math and English in the same visit, and should attendance be
+       recorded per visit or per subject?
+
+
+
+
+                                                                                                                 Page 51 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+       U9. What does the AB Report need from attendance: presence only, number of visits,
+       or times?
+       U10. Does the paper book record departure times today?
+       U11. Who may correct attendance: instructor only, or assistants too?
+       U12. Should siblings, make-up classes, trial or assessment visits and walk-ins be
+       recorded, and how?
+       U13. Track 16 decision: local-first (works offline) or cloud-only?
+       U14. What data may be shown on the student-facing screen (first name only, or
+       none)?
+
+
+Needed before installation
+       U15. The pilot centre's computer, operating system, browser, internet provider and
+       power situation (site survey).
+       U16. Is the centre computer shared with other work or people?
+       U17. Does BKL have IT staff who can support centres, or is all support from Nimikh?
+       U18. Any students with access needs at the pilot centre that the scan point must
+       accommodate.
+
+
+Needed before production approval and waves
+       U19. Who signs operational acceptance, and who signs technical acceptance?
+       U20. BKL's thresholds for each success metric, set after the baseline.
+       U21. Required support hours and response times after go-live, and how support is
+       paid for.
+       U22. Can franchise owners opt out of the rollout?
+       U23. Current centre list with locations, for wave planning.
+       U24. Known busy periods (intakes, exams, holidays) to avoid for go-live dates.
+
+
+Decisions and Open Questions for the PRD/SDD
+This handoff turns the report into inputs for the Pilot and Rollout Plan, Project Plan,
+Training Manual and PRD; "Proposed" items need BKL approval, "Open" items point to
+Section 25.
+
+
+A. Pilot objectives and scope
+       Proposed objectives: capture, usability, trust, resilience, operability (Section 3).
+
+
+
+
+                                                                                          Page 52 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+       In scope: enrolment, scanner setup, check-in/out, live view, stay duration, history,
+       corrections with audit, staff roles, minimal monthly summary, backup, restart
+       persistence, fallback and back-entry (Section 5).
+       Out of scope: IMS integration, guardian notifications, fees and progress, multi-centre
+       dashboards, biometrics or cameras, mobile apps (unless Track 16 decides otherwise).
+       Open: U8 (per-visit or per-subject), U9 (AB Report fields).
+
+
+B. Pilot centre selection criteria
+       Willingness of the owner-instructor is a pass/fail gate.
+       Score: size, age mix, programme mix, session pattern, computer, internet, power,
+       complexity, hardware, support access, accessibility (Section 4).
+       Prefer typical over convenient; extend to unlike centres before waves. Open: U3.
+
+
+C. Required hardware and operational readiness
+       PRD: support USB HID keyboard-mode scanners with an Enter terminator; show
+       scanner readiness where technically possible; record the source of every record.
+       Kit: scanner (stand or hand-held per centre), UPS for computer and scanner, labels,
+       fallback sheets, poster, quick-reference card, spare or same-day replacement.
+       Readiness checklist and commissioning tests (Sections 11, 12). Open: U1, U6, U13, U15–
+       U17.
+
+
+D. Student onboarding requirements
+       PRD: success feedback by sound, colour and symbol together; child's first name only
+       on the student-facing screen, then clear; child-friendly rejection wording in Bangla
+       and English; staff manual check-in with reason "not yet enrolled" or "scanner
+       unavailable"; an optional "assisted scan" flag.
+       Process: guardian notice and consent, record and code check, demonstration,
+       practice scan, departure reminder, reinforcement, independence check (Section 8).
+       Open: U4, U14, U18.
+
+
+E. Staff training requirements
+       Role-based topics (Section 9 table); in-person plus on-site coaching plus short Bangla
+       videos plus desk card plus manual plus scenario drills.
+       Competence sign-off per person before go-live; BKL internal trainer from the pilot.
+       Training Manual chapters: start the day, scan and monitor, end-of-day check,
+       corrections, history and monthly summary, fallback and back-entry, basic privacy,
+       escalation.
+
+
+
+                                                                                          Page 53 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+F. Child usability validation
+       Method: structured observation with guardian consent and child assent, in week one
+       and near pilot end.
+       Tasks: find code, scan in, read confirmation, scan out, recover from a rejected scan.
+       Measures by age band (4–5, 6–12, 12+): first-attempt success, assists per scan, time to
+       scan, errors.
+       Decision after the pilot: which age bands may scan unaided by default. No
+       independence claim before then.
+
+
+G. Manual fallback and reconciliation rules
+       Fallback ladder: scan, staff manual check-in, paper sheet (Section 13).
+       PRD rules: record source; one open visit per student; check for existing records
+       before back-entry and force a keep-or-correct choice; paper time stored as event
+       time with entry time and user as audit; offline queue syncs before back-entry;
+       originals never overwritten; incident number on back-entries; end-of-day open-visit
+       list.
+       Open: back-entry deadline and review threshold (BKL), U13.
+
+
+H. Pilot success metrics
+       Metrics and definitions in Section 7; adoption metrics in Section 18.
+       Baseline method: paper audit, time-and-motion observation, staff interview, outage
+       log.
+       Targets: none set here. Open: U20.
+
+
+I. Rollout stages and exit criteria
+       Ten stages, four gates (Section 16): Gate 1 BKL go-ahead, Gate 2 go-live readiness,
+       Gate 3 pilot exit criteria, Gate 4 wave readiness.
+       Transition: parallel in the pilot until one full AB Report month reconciles; then digital-
+       first with permanent fallback; shorter or no parallel for later waves at BKL's discretion.
+       Rollout: one centre, optional varied cohort, geographic waves sized to support
+       capacity.
+
+
+J. BKL/Nimikh responsibilities
+       RACI in Section 17. Summary: BKL decides and owns daily use; Nimikh builds, installs,
+       trains, supports.
+       Open: U2, U17, U19, U22.
+
+
+
+
+                                                                                          Page 54 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+K. Support requirements during the pilot
+       Named Nimikh contact; phone and WhatsApp; on-site presence for the first live
+       sessions; weekly review.
+       Severity definitions: blocking = loses, duplicates or misattributes attendance, or stops
+       all recording; others by QA plan.
+       Response and resolution times to be agreed per severity; logged for the support
+       metric. Open: U21.
+
+
+L. Operational acceptance criteria
+BKL operations accepts when all of these hold, alongside Nimikh QA's technical
+acceptance:
+
+   1. At least one full calendar month captured and reconciled against paper, every
+      difference explained.
+   2. Success metrics meet the thresholds BKL set after the baseline.
+   3. Every failure type drilled or experienced, with fallback records reconciled and no
+      duplicates in history.
+   4. All staff on duty signed off; staff feedback shows they can run sessions without
+       Nimikh present.
+   5. Child usability observed in every age band, with BKL's policy on assisted scanning
+      decided.
+   6. No open blocking defects; agreed lower-severity items scheduled.
+   7. Data persistence shown through restart, power-cut and restore tests.
+
+
+M. Risks requiring client decisions
+
+  Decision                                                           Risk it addresses                       Section
+
+  Worksheet code and backup identifier                               Risk 1: core flow fails                 19, 25 (U1)
+
+  Consent approach under PDPO                                        Risk 9: legal and reputational          20, 25 (U4)
+
+  Hardware funding                                                   Risk 10: rollout pace                   11, 25 (U6)
+
+  Transition policy and parallel length                              Risks 5 and 15: trust and double work   14
+
+  Assisted-scan policy by age                                        Risk 2: staff time                      8
+
+  Offline-capable architecture                                       Risk 7: internet shutdowns              13, 20
+
+  Participation rules for franchisees                                Risk 10: rollout pace                   15, 25 (U22)
+
+
+
+
+                                                                                                                      Page 55 of 56
+Track 23: Pilot, Rollout and Change-Management Research — BKL Student Attendance System
+
+
+
+
+N. Inputs needed for the project timeline and implementation plan
+       Answers to U1–U6 (Gate 1), then U7–U18.
+       Track 16 architecture decision and Track 21 QA plan, to fix build and test durations.
+       Track 5 hardware list and lead times from local suppliers.
+       Pilot centre's class calendar and busy periods (U7, U24).
+       Training-needs check results, to fix session lengths.
+       Support capacity measured in the pilot, to size waves.
+       Centre list with locations (U23), to group waves.
+
+Only after these are in hand should dates be placed on the roadmap.
+
+
+
+
+                                                                                          Page 56 of 56
+

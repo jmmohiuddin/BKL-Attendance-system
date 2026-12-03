@@ -1,0 +1,2326 @@
+<!-- SOURCE: 03-Child-Centric-UX-Accessibility-and-Safeguarding.pdf | Drive ID: 1LFufmRHSQpPYl8GwI9fEV0KCW14dJtFz | Link: https://drive.google.com/file/d/1LFufmRHSQpPYl8GwI9fEV0KCW14dJtFz/view | Converted: mechanical (pdftotext -layout) -->
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+BKL Attendance — Track 3: Child-Centric
+UX, Accessibility & Safeguarding Research
+  ​Dec 1, 2026 · ​Nimikh · Nimikh
+
+
+
+How to read this report
+Every finding carries one evidence tag. Legal findings carry a second, legal-status tag.
+
+
+  Tag                                        Meaning
+
+  [A] Verified                               Fact checked against a linked source (standard,
+                                             law, paper, official page)
+
+  [B] Best practice                          Widely accepted industry or standards-body
+                                             practice; not a legal duty
+
+  [C] Recommendation                         Nimikh's informed design recommendation,
+                                             reasoned from A and B
+
+  [D] Assumption                             Working assumption, stated so it can be
+                                             challenged
+
+  [E] BKL to confirm                         Unknown that only BKL (or a pilot) can answer
+
+
+
+  Legal tag                         Meaning
+
+  Binding                           Enacted Bangladesh law currently in force
+
+  Draft / deferred                  Proposed, or enacted but not yet commenced
+
+  Reg. guidance                     Regulator or government guidance
+
+  Voluntary                         Standard or code with no legal force here
+
+  Intl. comparison                  Foreign law used only as a benchmark; not binding
+                                    in Bangladesh
+
+  Counsel review                    Applicability needs a Bangladesh lawyer's opinion
+
+
+No BKL brief PDF and no Gemini reports for Tracks 1–6 were attached, so this report rests
+on web research. Anything unverified is marked "Not found" or [E]. Nothing here is legal
+advice.
+
+
+
+
+                                                                                               Page 1 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+1. Executive Summary
+The safest, simplest station is scan-only: the child presents a code, the screen and a
+sound confirm arrival or departure in under a glance, and nothing else is asked of them.
+No buttons, no typing, no names or histories on the shared screen. Everything else
+(corrections, lists, durations) lives on a separate, locked staff interface.
+
+Ten findings that shape the product
+
+   1. The worksheet-code premise needs checking first [E]. Kumon students usually
+      attend twice a week, hand in worksheets for grading and take new ones home (Kumon
+      Parent's Guide) [A]. A child may not hold "the same worksheet" at departure. Where
+       the code physically lives (each worksheet, a folder, a card) is the most important open
+       question.
+   2. Children span pre-readers to teens [A]. BKL markets programmes for "Ages 4–5", "6–
+      12" and "12+" (BKL). Its real age mix is unknown [E]. The station must work for a child
+       who cannot read.
+   3. Reading cannot be assumed [A]. Nationally, only 50.2% of 7–14-year-olds met the
+       MICS 2025 foundational reading benchmark (Dhaka Tribune). BKL's fee-paying
+       students may differ [D], but icons plus sound plus short words is the safe design.
+   4. Colour alone must never carry status [A]. WCAG 2.2 SC 1.4.1 and 1.3.3 require another
+       cue (W3C).
+   5. Arrival and departure must look and sound different [C]. A toggle system silently
+      turns a nervous double-scan into a check-out unless a duplicate window and distinct
+       feedback prevent it.
+   6. The shared screen is a privacy surface [C]. It should never show a list of present
+      students, surnames, IDs, durations or history. Privacy-preserving confirmation is
+       possible (Section 11).
+   7. Bangladesh now has a binding data law. The Personal Data Protection Act 2026 (Act
+      No. 63 of 2026) defines a child as under 18 and requires parent or guardian consent for
+       children's data (BD Advocacy; DataGuidance) [A, Binding, Counsel review]. Fines are
+       deferred until notified.
+   8. Physical reach matters as much as the screen [A]. US ADA advisory reach ranges for
+       ages 3–4 top out at 36 in (915 mm) (2010 ADA Standards, Advisory 308.1) [Intl.
+       comparison]. A station set at adult desk height may exclude the youngest.
+   9. Power is unreliable in 2026 [A]. Load shedding reached Dhaka in August 2026 (Dhaka
+       Tribune). The station needs a UPS and an offline-safe scan queue, or children meet a
+       dead screen.
+
+
+
+
+                                                                                        Page 2 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+ 10. A recorded departure is not a safe handover [C]. The system records that a code was
+       scanned, not that a guardian collected the child. It must not be presented to parents
+       as pickup confirmation.
+
+What we recommend now: a hands-free 2D presentation scanner (to be validated), a
+child-facing status screen with six states (Section 5), an opaque random code that
+encodes no personal data, a staff-assist path that is equal to self-scan, and a pilot in two
+or more real centres before the PRD is frozen.
+
+
+2. Research Methodology and Scope
+This is desk research completed on 1 December 2026, without access to BKL centres,
+staff, children or worksheets.
+
+Sources consulted, in priority order: W3C WCAG 2.2 and the COGA cognitive-
+accessibility note; the UN CRC and General Comment No. 25; UNICEF's data-governance
+manifesto; peer-reviewed child–computer interaction studies; Nielsen Norman Group
+field studies; US ADA reach-range advisories; IEC laser-safety scope; Bangladesh statute
+summaries, gazette reporting and BBS/UNICEF survey data; BKL and Kumon public
+pages.
+
+In scope: the child-facing scanning experience as one physical–digital system; staff
+support at the station; privacy of what the station reveals; Bangladesh legal context for
+children's attendance data.
+
+Out of scope: the staff dashboard's detailed design (Track 12), hosting and database
+choice, pricing, wireframes, PRD and SDD text.
+
+Limits that matter
+
+       The Bangladesh Act's official text is published in Bangla. Section numbers here come
+       from secondary legal summaries and must be checked against the gazette by counsel.
+       No study found tests children using barcode attendance stations specifically.
+       Findings are transferred from touchscreen, web and kiosk research, which is flagged
+       where it applies.
+       Most child-HCI studies come from the US, Europe or China. Not found: peer-reviewed
+       Bangladesh studies of children's kiosk or scanner use.
+       No BKL brief or earlier track reports were attached; BKL policies are not assumed.
+
+
+
+3. Child Development and Interaction Findings
+A scan-only station removes most of the developmental barriers the research identifies;
+what remains is reading, feedback interpretation and physical reach.
+
+
+
+                                                                                       Page 3 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+Key evidence base
+
+
+  Source                         Population and                         Method             Date          Limitations
+                                 place
+
+  NN/g,                          125 children aged                      Three rounds of    2001, 2010,   Websites and
+  Children's UX                  3–12; US, plus                         lab, home and      2018          apps, not kiosks;
+                                 Beijing in 2018                        school usability                 commercial
+                                                                        tests                            research, not
+                                                                                                         peer-reviewed
+
+  NN/g, Physical                 Children 3–12; US                      Usability          2019          Same as above
+  development                    and China                              testing on
+                                                                        laptops and
+                                                                        mobiles
+
+  Anthony et al.                 Children 7–11 and                      Lab touch and      2012          Small samples;
+  2012 (MTAGIC)                  adults; US                             gesture tasks                    touch, not
+                                                                        on Android                       scanning
+
+  Woodward et                    Children 5–10 and                      Replication plus   2016          Touchscreen only
+  al., CHI 2016                  adults; US                             interface-
+                                                                        complexity
+                                                                        study
+
+  Anthony 2019,                  Synthesis of 5                         Multi-study        2019          US populations
+  IJHCS                          years, 55,000+                         synthesis
+                                 touches
+
+  MICS 2025 via                  Children 7–14;                         BBS–UNICEF         2025          National average,
+  Dhaka Tribune                  nationally                             household          (reported     not BKL's
+                                 representative                         survey with        Sept 2026)    population; read
+                                 Bangladesh                             reading test                     via press report
+
+
+Answers to the eight questions
+
+   1. Suitable complexity by stage. NN/g frames ages 2–7 as able to think in symbols with
+       language still developing, and 7–11 as starting to use logic (NN/g) [A]. These are broad
+       developmental stages, not design thresholds. For a single-purpose station, one action
+       and one response per screen suits every stage [C].
+   2. What pre-readers understand without reading. Familiar pictures, a consistent place
+       where things happen, and sound. NN/g observed that skeuomorphic, everyday
+       imagery helped very young children (NN/g) [A]. A tick, a waving hand, or the child's
+       own symbol is likelier to work than an abstract icon [C, to test].
+
+
+
+
+                                                                                                                       Page 4 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+   3. Icons versus written instructions. Icons work when they depict a familiar object or
+       action and are paired with a word. W3C COGA recommends familiar icons and terms
+       so users need not learn new ones (W3C COGA) [B]. Abstract icons (a generic "!" or
+       "∅") need testing with real children [E].
+   4. Visual hierarchy. One dominant element per state: a large symbol, then one short line
+       of text, then nothing else [C]. Remove clocks, logos and ticker text from the child's
+       line of sight during feedback [C].
+   5. One interface for all ages? Yes, if it is scan-only. Age segmentation matters most
+       when children must navigate content (UserTesting summary of segment practice)
+       [B]. A single status display has no navigation to segment [C].
+   6. When alternative assistance is needed. Whenever a child cannot reach, hold or aim
+       the code, does not understand feedback, or the station fails. Staff-assisted scanning
+       should be a normal, unremarkable path [C].
+   7. Interactions to avoid. Small touch targets, drag gestures, typing, PINs, timed choices
+       and confirmations. NN/g found dragging hard for young children and recommends at
+       least 2 cm × 2 cm touch targets for them (NN/g) [A]. Younger children miss small
+       targets more often (Woodward et al.) [A].
+   8. Evidence strength. Strong for touch and reading limits; moderate for icon
+       comprehension; weak for barcode-scanning behaviour specifically (Not found in
+       peer-reviewed literature). Pilot data must fill that gap.
+
+Reading. Nationally, 49.8% of 7–14-year-olds did not meet the MICS 2025 reading-and-
+comprehension benchmark (Dhaka Tribune) [A]. BKL's age range, reading levels and
+language mix are unknown [E]. Design for non-readers by default [C].
+
+Error understanding. Children are less likely than adults to persist through confusing
+feedback; NN/g reports children leave quickly when a site gives them trouble (summary
+of NN/g study) [B]. At a station, "leaving" means walking away unscanned, so every error
+state must say who helps next [C].
+
+
+4. Child-Centred UX Principles
+Ten principles, each traceable to evidence, form the standard the station should be
+judged against.
+
+
+  #           Principle                            What it means at the station     Basis
+
+  P1          One action                           Present the code. Nothing        [C] from COGA "do not rely on
+                                                   else is required of the child.   memory" (W3C) [B]
+
+
+
+
+                                                                                                            Page 5 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+  #           Principle                            What it means at the station     Basis
+
+  P2          Redundant                            Every state uses symbol +        WCAG 1.4.1, 1.3.3 (W3C) [A]
+              feedback                             word + sound; never colour
+                                                   alone.
+
+  P3          Arrival ≠                            The two success states differ    [C]
+              departure                            in symbol, word and sound.
+
+  P4          Calm, not                            No confetti, mascots, points     [C]; no evidence found that
+              celebratory                          or streaks. Attendance is not    gamifying attendance helps
+                                                   a game.                          children
+
+  P5          Private by default                   The shared screen reveals        CRC GC25 ¶67–70 (UN) [A]
+                                                   nothing a bystander should
+                                                   not know.
+
+  P6          Errors point to a                    Every non-success state ends     COGA "make it easy to get
+              person                               in "Ask your teacher" with an    human help" (W3C) [B]
+                                                   icon.
+
+  P7          Nothing to undo                      A child cannot change or         [C]; matches brief's
+                                                   delete a record; staff correct   correction-history
+                                                   it later.                        requirement
+
+  P8          Predictable                          Same position, same timing,      COGA predictable patterns
+              rhythm                               same return-to-ready screen      (W3C) [B]
+                                                   every time.
+
+  P9          Assisted is                          A teacher scanning for a child   [C]
+              normal                               is a first-class path, not an
+                                                   exception.
+
+  P10         Works when                           Power, network or scanner        [C]; Bangladesh load
+              things break                         failure never shows a            shedding 2026 [A]
+                                                   frightening screen.
+
+
+Things this standard deliberately rejects
+
+       Bright multicolour themes chosen because "children like colour". Colour should signal
+       state, not decorate [C].
+       Character mascots and praise animations. They add load and may embarrass older
+       children [C, to test].
+       Biometrics or face recognition. No justified need exists when a code works; biometric
+       data is a sensitive category under the PDPA 2026 (BD Advocacy) [A].
+
+
+
+
+                                                                                                             Page 6 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+5. Visual Communication and Instruction Design
+Each state should be recognisable from its symbol alone at a glance, confirmed by one
+short bilingual line and a sound.
+
+How a child recognises each state [C, to validate in testing]
+
+
+ State                   Primary symbol                   Bangla line               English line        Sound         Colour
+                                                          (draft)                   (draft)                           (secondary
+                                                                                                                      only)
+
+ Ready                   Hand holding a                   কোড এখানে দেখাও           Show your code      None          Neutral
+                         sheet toward an                                            here
+                         arrow
+
+ Arrival                 Large tick inside a              স্বাগতম!                  Welcome! You're     Short         Green accent
+ recorded                door-in arrow                                              checked in          rising tone
+
+ Departure               Large tick with a                আবার দেখা হবে!            See you next        Short         Blue accent
+ recorded                waving hand                                                time!               falling
+                                                                                                        tone
+
+ Already                 Tick in a circle,                তু মি আগেই স্ক্যান        You already         Single soft   Neutral
+ scanned                 "already" clock                  করেছ                      scanned             tone
+                         badge
+
+ Needs help              Teacher figure with              শিক্ষককে বলো              Please ask your     Two soft      Amber accent
+                         a hand raised                                              teacher             low tones
+
+ Station                 Scanner with                     একটু অপেক্ষা করো,         Please wait and     None          Neutral grey
+ resting                 "pause" symbol                   শিক্ষককে জানাও            tell your teacher
+
+
+The Bangla drafts use the tumi register common when adults address children. The right
+register, wording and script order are [E] for BKL staff and a native-speaking child-UX
+reviewer.
+
+Typography
+
+       Bangla script legibility is under-researched compared with Latin; conjuncts and
+       matras complicate letter recognition (Kumar, ICoRD 2017) [A]. Choose a well-hinted
+       Unicode Bangla font, test conjunct rendering on the exact display, and avoid thin
+       weights [B].
+       Keep each line to a few words. Do not set English in all capitals [B].
+       Text must resize to 200% without loss (WCAG 1.4.4, AA) for the staff UI; on the child
+       screen, set text large from the start [A]/[C].
+       Specific point sizes and viewing distances: Not found for this setting. Set them in the
+       pilot by watching children read at the real distance [E].
+
+Contrast and colour
+
+
+
+
+                                                                                                                                Page 7 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+       Text contrast at least 4.5:1, and 3:1 for symbols and state indicators (WCAG 1.4.3, 1.4.11,
+       AA) (W3C) [A].
+       Why colour alone fails: colour-vision deficiency is common, especially in boys [B];
+       glare and cheap panels wash out hue [B]; red and green carry different meanings
+       across children [D]; and WCAG 1.4.1 forbids colour as the sole signal [A]. So shape,
+       word and sound must each carry the state on their own.
+
+Placement and density
+
+       Put the instruction at the scanner itself: a printed pictogram label beside the scan
+       window, not only on the screen [C]. Children look where their hands are.
+       Show only the current state. No clock, logo carousel, news ticker or list in the child's
+       view during feedback [C].
+       The screen should sit directly above or beside the scan point, so feedback appears
+       where the child is already looking [C].
+
+Language
+
+       Bangla and English together on one screen avoids a language toggle the child must
+       operate [C]. Which comes first, and whether some centres need English-first, is [E].
+       BKL's public site is English-only (BKL) [A], which says nothing about centre practice.
+
+
+
+6. Feedback and Error Communication
+The child needs only four outcomes (in, out, already done, get help); every technical fault
+collapses into "get help" on the child's side and a specific alert on the staff side.
+
+
+  Situation                        Child sees and                    Staff side        Record effect     Privacy note
+                                   hears
+
+  Successful                       Arrival state                     Child appears     Arrival created   No surname, ID
+  arrival                          (symbol,                          in present list                     or time on child
+                                   "Welcome",                                                            screen
+                                   rising tone)
+
+  Successful                       Departure state                   Removed from      Departure         No duration or
+  departure                        (wave, "See you",                 present list;     added             history shown
+                                   falling tone)                     duration
+                                                                     computed
+
+  Unknown code                     "Please ask your                  Alert: unknown    None (brief       Never say "not a
+                                   teacher"                          code, with raw    requires          student" aloud;
+                                                                     value             rejection)        never hint
+                                                                                                         whose code it is
+
+
+
+
+                                                                                                                    Page 8 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+  Situation                        Child sees and                    Staff side        Record effect     Privacy note
+                                   hears
+
+  Duplicate scan                   "You already                      Optional log      None              Avoid naming
+  (inside window)                  scanned"                          entry                               the state
+                                                                                                         ("already in") if
+                                                                                                         bystanders
+                                                                                                         could infer
+                                                                                                         presence [C]
+
+  Invalid /                        Nothing, or "Try                  Silent count of   None              —
+  unreadable                       again" if partial                 misreads
+  scan                             read detected
+
+  Scanner                          "Station resting                  Prominent         Scans not         —
+  disconnected                     – tell your                       alert and         possible; staff
+                                   teacher"                          readiness         use manual
+                                                                     indicator         entry
+
+  Scanner not                      Same "resting"                    Readiness         None              —
+  ready                            state                             indicator
+                                                                     amber
+
+  Processing                       Ready screen                      Latency           Queued scan       —
+  delay                            shows a small                     logged            completes
+                                   "working"                                           when possible
+                                   spinner after a                                     [C]
+                                   short delay, then
+                                   outcome
+
+  System                           If scans can be                   Offline banner;   Saved locally,    Local queue
+  unavailable /                    queued locally:                   queue count       synced later      must be
+  offline                          normal success                                      [C]               protected
+                                   feedback;                                                             (Section 12)
+                                   otherwise
+                                   "resting" state
+
+  Staff assistance                 "Please ask your                  Alert naming      Depends on        Alert visible only
+  required                         teacher"                          the reason        cause             on staff UI
+
+
+Sound [C unless noted]
+
+       Use short, distinct tones under 3 seconds; WCAG 1.4.2 requires a control for auto-
+       playing audio longer than that (W3C) [A].
+       Staff must control volume per centre. Noise levels at peak times are [E].
+
+
+
+
+                                                                                                                      Page 9 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+       Avoid buzzers and alarm sounds for errors. A harsh error tone draws the room's
+       attention to one child.
+       Do not speak names aloud. Spoken "Welcome, Ayaan" announces presence to the
+       whole room.
+       Pair sound with visuals for deaf and hard-of-hearing children (WCAG 1.3.3) [A].
+
+Animation [C unless noted]
+
+       A brief scale-in of the symbol is enough. No flashing: WCAG 2.3.1 forbids more than
+       three flashes a second [A].
+       Feedback should not loop or move for more than 5 seconds without a way to stop it
+       (WCAG 2.2.2) [A]. The screen should return to Ready automatically.
+       Offer a reduced-motion setting, mirroring WCAG 2.3.3 (AAA) [A].
+
+Embarrassment and exposure [C]
+
+       Errors should look calm and identical whatever the cause. A child whose code fails
+       should not be visibly "wrong" in front of peers.
+       The same neutral "ask your teacher" state covers unknown code, suspended
+       enrolment, or any administrative reason. The child screen never reveals why.
+       Retry advice is limited to "Try again" for partial reads. After a second failure, route to a
+       teacher rather than inviting endless retries.
+
+
+
+7. Minimal-Interaction Scanning Design
+The recommended experience is one physical step for the child (present the code) and
+zero screen interactions; the system decides arrival or departure itself.
+
+
+  Dimension                           Recommendation                                Why
+
+  Steps                               One: present code.                            Every extra step is a place for a
+                                                                                    young child to stall [C].
+
+  Buttons on child                    None.                                         No targets to miss; younger
+  side                                                                              children miss small targets more
+                                                                                    (Woodward et al.) [A].
+
+  Screen vs scan                      Screen is output-only; a non-touch            A touch screen invites tapping
+  only                                display is preferable.                        and accidental input [C].
+
+
+
+
+                                                                                                                Page 10 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+  Dimension                           Recommendation                                Why
+
+  Confirmation                        None from the child.                          "Are you arriving?" asks a choice
+                                                                                    young children may answer
+                                                                                    wrongly; WCAG 3.3 aims to
+                                                                                    prevent errors, and removing
+                                                                                    the choice removes the error
+                                                                                    [C].
+
+  Automatic                           Yes: first valid scan of the day =            Matches the brief's flow [A].
+  recognition                         arrival; next valid scan after the
+                                      duplicate window = departure.
+
+  Duplicate window                    A configurable period after each              Stops a nervous double-scan
+                                      scan in which repeat scans are                from becoming a check-out [C].
+                                      ignored and shown as "already                 Length is [E]; set from pilot data.
+                                      scanned".
+
+  Retry                               Automatic: scanner stays armed.               Limits frustration loops [C].
+                                      Offer "Try again" once, then "Ask
+                                      your teacher".
+
+  Interaction                         Feedback visible long enough to               Exact seconds are [E]; observe
+  duration                            read, then auto-return to Ready.              in pilot. WCAG 2.2.1 discourages
+                                                                                    time limits on users, but here the
+                                                                                    child has nothing to do, so no
+                                                                                    limit applies [A]/[C].
+
+  Accidental                          Child cannot cancel, undo or edit;            Matches brief: original records
+  actions                             staff correct with history                    kept in correction history [A].
+                                      preserved.
+
+
+Open design risk: the toggle model. Inferring direction from "in or not" is simple, but it
+fails in known ways [C]:
+
+       A child who forgets to scan out leaves an open session. The next visit's first scan
+       would then look like a departure. A daily close-out (end-of-session auto-close flagged
+       for staff review) avoids this [C].
+       A child who leaves briefly (bathroom, parent at door) and re-scans may be checked
+       out by mistake. Staff guidance is needed: "you do not scan for short trips" [E].
+       Siblings sharing a folder or sheet could scan each other's code [E].
+
+The diagram below shows the decision logic for every scan.
+
+
+
+
+                                                                                                                Page 11 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+scan decision logic · 4 checks, 5 outcomes
+
+Only a readable, known code outside the duplicate window writes to attendance; whether
+it becomes an arrival or a departure depends on whether an arrival is already open today.
+
+
+8. Shared Scanner and Queue Experience
+Queues are short if each scan is fast and unambiguous; the real queue risk is a slow or
+confusing failure that holds the line while a child hesitates.
+
+Turn-taking and readiness [C]
+
+       Ready state must be unmistakable from a few steps back, so the next child knows
+       when to step up.
+       Feedback should clear quickly enough that the next child's result is never confused
+       with the previous one. Each result should replace, not stack on, the last.
+       A floor marker ("wait here") a short distance behind the station gives the scanning
+       child personal space and keeps the screen out of the next child's direct view.
+
+
+
+
+                                                                                        Page 12 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+Multiple simultaneous arrivals [E]
+
+       Peak load is unknown: arrival patterns, class-slot structure and centre sizes are not
+       published. Kumon students typically attend about twice a week (Kumon FAQ) [A], but
+       BKL's timetables are [E].
+       If peaks are sharp, a second station (or a staff-held handheld as overflow) is cheaper
+       than a faster single scanner [C]. Decide from observed counts, not guesses.
+
+Waiting behaviour [C]
+
+       Children will copy what the child in front did. The first weeks set the habit, so staff
+       modelling at launch matters more than on-screen instructions.
+       Do not put a list of names, a "who's here" board or a running count on the child screen.
+       It slows the queue (children stop to read) and exposes others.
+
+Physical placement [C]
+
+       Inside the centre, near the entrance but past the threshold, in view of a staff
+       member's normal position.
+       Not in a corridor where visitors and parents can read the screen over a child's
+       shoulder.
+       Screen angled toward the scanning child, away from the waiting line and doorway.
+
+Peak-period interactions [C]
+
+       Children may arrive with parents and siblings. Parents scanning for children, or older
+       siblings scanning for younger ones, should be allowed and observed in the pilot [E].
+       Departure peaks may coincide with parents waiting. Any pick-up process is separate
+       from attendance (see Section 11).
+
+Privacy in a shared environment [C]: the only thing a bystander should learn is "someone
+just scanned successfully". Section 11 sets out how.
+
+
+9. Accessibility and Inclusive Design
+Target WCAG 2.2 Level AA for both the child screen and the staff interface, add selected
+AAA and COGA patterns for the child screen, and treat the physical station as a separate
+accessibility problem that WCAG does not cover.
+
+Standards and their status
+
+
+
+
+                                                                                          Page 13 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+  Instrument                                                Status here                    Use
+
+  WCAG 2.2 (W3C                                             Voluntary                      Conformance target AA for
+  Recommendation, current                                                                  all screens [A]
+  edition dated 12 Dec 2024)
+
+  W3C COGA, Making Content                                  Voluntary (W3C Note,           Cognitive and learning
+  Usable                                                    supplements WCAG)              patterns for the child
+                                                                                           screen [A]
+
+  Rights and Protection of                                  Binding law; duties on         Counsel review
+  Persons with Disabilities Act                             private education software
+  2013, s.16 (accessibility among                           unclear
+  listed rights) (Daily Star;
+  Dhaka Law Review)
+
+  US ADA 2010 Standards, reach                              Intl. comparison               Physical dimensions
+  ranges and operable parts                                                                benchmark [A]
+  (Access Board)
+
+  Bangladesh government                                     Not found (a2i states          —
+  digital-accessibility guideline                           accessibility is a priority,
+                                                            but no named standard was
+                                                            located)
+
+
+Digital interface: requirements by need
+
+
+  Need                                                    Requirement                      Reference
+
+  Low vision                                              Large symbols; 4.5:1 text, 3:1   WCAG 1.4.3, 1.4.11, 1.4.4 [A]
+                                                          non-text contrast; staff UI
+                                                          resizes to 200%
+
+  Colour-vision deficiency                                Shape + word + sound per         WCAG 1.4.1 [A]
+                                                          state
+
+  Blind child                                             Distinct sounds per              WCAG 1.3.3 [A]; tactile cue
+                                                          outcome; tactile guide to        [C]
+                                                          scan point; staff assist
+
+  Deaf / hard of hearing                                  Every sound has a visual         WCAG 1.3.3 [A]
+                                                          equivalent
+
+  Motor difficulty                                        No touch, no timing, no grip;    [C]; ADA operable parts
+                                                          hands-free scanner; staff-       [A]
+                                                          held option
+
+
+
+
+                                                                                                                  Page 14 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+  Need                                                    Requirement                   Reference
+
+  Reading difficulty                                      Symbol-first; few words; no   WCAG 3.1.5 (AAA) [A];
+                                                          instructions that need        COGA [B]
+                                                          reading to succeed
+
+  Language difference                                     Bangla + English on one       [C]
+                                                          screen; no toggle
+
+  Cognitive / learning                                    One action; consistent        COGA objectives 1, 7 and
+                                                          layout; no memory demands;    help pattern (W3C) [A]
+                                                          easy human help
+
+  Neurodevelopmental (e.g.                                Predictable sounds at         WCAG 2.3.1, 2.3.3 [A];
+  autism, ADHD)                                           moderate volume; no           sensory points [C, needs
+                                                          flashing; reduced-motion      expert review]
+                                                          setting; avoid sudden loud
+                                                          error tones
+
+  Keyboard / alternative input                            All functions by keyboard     WCAG 2.1.1, 2.4.7 [A]
+  (staff UI)                                              with visible focus
+
+  Status messages (staff UI)                              Alerts announced to           WCAG 4.1.3 [A]
+                                                          assistive tech without
+                                                          moving focus
+
+
+Touch targets on the staff UI should meet at least 24 × 24 CSS px (WCAG 2.5.8, AA), with
+44 × 44 px (2.5.5, AAA) preferred (W3C) [A].
+
+Physical station: separate requirements. Meeting WCAG does not make the station
+accessible.
+
+
+  Factor                                           Finding or recommendation
+
+  Scanner height and reach                         US advisory child reach ranges: ages 3–4 = 20–36 in
+                                                   (510–915 mm); 5–8 = 18–40 in (455–1015 mm); 9–12 =
+                                                   16–44 in (405–1120 mm) (ADA Advisory 308.1) [A,
+                                                   Intl. comparison]. A scan point between 510 and 915
+                                                   mm sits inside all three bands [C, derived].
+                                                   Adjustable mounting is safer than one fixed height
+                                                   [C].
+
+  Wheelchair access                                ADA guide: clear floor space 30 × 48 in,
+                                                   unobstructed forward reach 15–48 in for adults
+                                                   (Access Board) [A, Intl. comparison]. Keep the
+                                                   approach clear [C].
+
+
+
+
+                                                                                                                Page 15 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+  Factor                                           Finding or recommendation
+
+  Worksheet placement                              A ledge or tray below the scan window lets a child
+                                                   rest the sheet rather than hold it in the air [C].
+
+  Physical stability                               Base fixed or weighted; screen mount cannot tip if
+                                                   pulled [C].
+
+  Required force                                   Presentation scanning needs none. Avoid trigger-
+                                                   only handheld scanners for children [C].
+
+  Glare                                            Screen and scan window away from windows and
+                                                   overhead spotlights; matte screen [C]; glare is a
+                                                   known cause of poor presentation-scanner reads
+                                                   (Racklify) [B].
+
+  Screen angle                                     Tilted toward a short child's eye line; tested from
+                                                   the lowest and highest likely heights [C].
+
+  Cable management                                 All cables routed inside the mount or under covers
+                                                   (Section 10).
+
+  Lighting                                         Even lighting on the scan area; validate reads in the
+                                                   darkest centre at evening sessions [E].
+
+  Audio volume                                     Staff-adjustable; tested at peak noise [E].
+
+  Device positioning                               Screen directly above the scan point so feedback
+                                                   is in the child's line of sight [C].
+
+
+
+
+10. Physical Scanner Safety
+The largest physical hazards are a tipping screen, a trailing cable at child foot level, and
+light from the scanner aimed at eye height; all three are designed out by mounting, cable
+covers and choosing an eye-safe scanner class.
+
+
+  Hazard                                            Control                                         Tag
+
+  Device or screen tipping                          Wall or desk mount with fixings; no free-       [C]
+                                                    standing monitor on a child-reachable
+                                                    edge; stand cannot be pulled over by a
+                                                    hanging child
+
+  Cable and trip hazards                            No cables crossing the approach or queue        [C]
+                                                    path; cables enclosed in trunking or inside
+                                                    the mount
+
+
+
+
+                                                                                                           Page 16 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+  Hazard                                            Control                                        Tag
+
+  Exposed connectors                                USB and power ports out of reach or            [C]
+                                                    behind a cover; no loose adapters at child
+                                                    height
+
+  Electrical safety                                 Use manufacturer-certified power               [B]
+                                                    supplies; earthed sockets; surge
+                                                    protection; installation checked by a
+                                                    qualified electrician
+
+  Voltage and outages                               UPS sized to keep computer, scanner and        [A] fact; [C]
+                                                    screen up through short outages and allow      control
+                                                    clean shutdown; load shedding hit Dhaka in
+                                                    Aug 2026 (Dhaka Tribune)
+
+  Sharp edges and pinch                             Rounded enclosures; no exposed bracket         [C]
+  points                                            edges at child head or hand height
+
+  Overheating                                       Ventilated enclosures; no device housing       [C]; centre AC is
+                                                    hot to touch; check in summer heat             [E]
+                                                    without AC
+
+  Scanner light in eyes                             Prefer Class 1 devices. IEC 60825-1            [C]
+                                                    classifies laser and LED emitters (IEC) [A].
+                                                    Class 1 is eye-safe in all operating
+                                                    conditions; Class 2 is safe only for brief
+                                                    accidental exposure (Lasermet summary)
+                                                    [A]. Mount so the scan window does not
+                                                    face a child's eyes
+
+  Hygiene                                           Shared surface wiped on a schedule; no         [C]
+                                                    touch screen reduces contact points
+
+  Small detachable parts                            No removable caps or small parts within        [C]
+                                                    child reach
+
+
+Bangladesh electrical standards: Not found. No Bangladesh-specific standard for public-
+facing IT stations in children's settings was located. Ask a licensed Bangladesh electrician
+to confirm sockets, earthing and wiring for each centre [E].
+
+Supervision. The station should sit within a staff member's routine line of sight [C].
+Whether staff are present at the door at all times is [E].
+
+
+
+
+                                                                                                               Page 17 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+11. Child Safeguarding
+As designed in the brief, the station could reveal who is present, when they come and go,
+and their names to anyone standing nearby; a few design choices close almost all of that
+exposure.
+
+What could leak, and to whom [C]
+
+
+  Exposure                  How it happens                                    Who could see       Control
+
+  Presence                  Name shown or spoken on                           Other children,     No surname; no spoken
+                            scan                                              parents, visitors   names; symbol-based
+                                                                                                  confirmation
+
+  Identity                  Full name, photo or ID on                         Anyone in line of   Never on child screen
+                            screen                                            sight
+
+  Routine                   Repeated observation of                           An adult            Screen faces away from
+                            when a child arrives and                          watching the        door; no on-screen time
+                            leaves                                            entrance
+
+  History                   "You've attended 12                               Peers               No history or counts on
+                            times" or streak displays                                             child screen
+
+  Who is here               Present list on a shared or                       Visitors, other     Present list only on staff
+  now                       unlocked screen                                   parents             UI, locked when
+                                                                                                  unattended
+
+  The code                  Code encodes name or                              Anyone who          Opaque random token, no
+  itself                    student number                                    scans or reads it   personal data inside [C]
+
+
+This matters because routine and location data can enable harm beyond the centre, for
+example in family custody disputes [D]. CRC General Comment 25 says digital
+surveillance of children should not be routine or indiscriminate and that the least intrusive
+means should be used (¶75) (UN) [A].
+
+Privacy-preserving confirmation methods
+
+
+  Method                 What child sees                      Privacy                    Helps child   Verdict
+                                                                                         spot a
+                                                                                         wrong
+                                                                                         code?
+
+  Generic                "Welcome!" + tick                    Highest                    No            Acceptable fallback
+  only
+
+
+
+
+                                                                                                                        Page 18 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+  Method                 What child sees                      Privacy               Helps child   Verdict
+                                                                                    spot a
+                                                                                    wrong
+                                                                                    code?
+
+  Personal               Their own                            High: bystanders      Yes, even     Recommended to
+  symbol                 assigned picture                     learn a picture,      for pre-      test first [C]
+                         (e.g. a mango, a                     not a name            readers
+                         boat) + tick
+
+  First                  "Welcome, Ayaan"                     Medium                Yes, for      Option per centre,
+  name                                                                              readers       only if BKL accepts
+  only                                                                                            the exposure [E]
+
+  Full name              Name or face                         Low                   Yes           Not recommended
+  / photo
+
+
+A personal symbol is a pseudonymous cue: it lets a child confirm "that's me" without
+telling others who they are. Symbol sets should be culturally familiar and neutral (no
+religious, political or brand imagery) [C]; the set itself needs review by Bangladeshi
+educators [E].
+
+A departure record is not a safe handover [C]. The scan proves a code was presented,
+not that a child left with an authorised adult. Product copy, parent communications and
+staff training must not describe it as pick-up confirmation. If BKL wants guardian pick-up
+control, that is a separate process needing its own safeguarding design [E].
+
+Lost, shared or misused codes [C]
+
+       Codes should be re-issuable: staff can revoke a lost code and issue a new one,
+       keeping history linked.
+       A sibling or friend scanning another child's code creates a false record. Staff
+       reconciliation against who is actually in the room is the control; the station cannot
+       detect it without biometrics, which are not justified [C].
+
+Preventing unauthorised access [C]
+
+       Child station runs in a locked kiosk mode: no browser bar, desktop, keyboard
+       shortcuts or exposed USB ports.
+       Staff interface on a separate device or a separate, password-protected session that
+       auto-locks.
+       Role-based access: only authorised staff can correct records; every correction is
+       logged with who, when and why (brief requirement [A]).
+
+Staff assistance norms [B]
+
+
+
+
+                                                                                                                 Page 19 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+       Help happens at the station, in view, not by taking a child aside.
+       Staff look up a child on the staff UI rather than asking for full names out loud in the
+       queue.
+       BKL's existing child-protection policy should govern staff conduct; whether one
+       exists is [E].
+
+
+12. Bangladesh Child Data Privacy and Legal Findings
+The Personal Data Protection Act 2026 (Act No. 63 of 2026) is binding, treats everyone
+under 18 as a child, and requires parent or guardian consent to process a child's data;
+BKL's attendance data falls within it, while its fines await a government start notice.
+
+How the law got here [A]
+
+
+  Date                       Event                                                  Source
+
+  9 Oct 2025                 Advisory Council approves the Personal Data            Jagonews24
+                             Protection Ordinance 2025
+
+  6 Nov 2025                 Ordinance gazetted as Ordinance No. 61 of              BD-SCL
+                             2025
+
+  5 Feb 2026                 Amendment Ordinance gazetted: in-country               Daily Sun
+                             real-time copy required for Critical
+                             Information Infrastructure and restricted
+                             personal data; some offences changed to fine-
+                             only
+
+  9–10 Apr                   Parliament passes the Personal Data                    BD Advocacy;
+  2026                       Protection Act 2026, repealing both                    DataGuidance
+                             ordinances; deemed in force from 6 Nov 2025
+                             except s.23 and ss.31–35
+
+
+Sources differ on 9 versus 10 April; counsel should confirm from the gazette.
+
+Provisions relevant to the attendance system
+
+
+
+
+                                                                                                   Page 20 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+  Topic                                 What the Act says (per                      Legal status              Evidence
+                                        secondary summaries)
+
+  Scope                                 Covers every organisation                   Binding                   [A]
+                                        processing personal data of
+                                        people in Bangladesh;
+                                        schools fall within scope as
+                                        data fiduciaries (BD
+                                        Advocacy)
+
+  Child definition                      Under 18; Government may                    Binding                   [A]
+                                        prescribe a different age
+                                        (Securiti)
+
+  Children's data                       Processing needs consent                    Binding; counsel review   [A]
+                                        of a parent, legal guardian or              on other lawful grounds
+                                        person legally empowered;
+                                        valid until the child turns 18
+                                        (Securiti)
+
+  Profiling and                         Reported as prohibited in                   Draft-stage report;       [A] for
+  targeted ads at                       the 2025 draft (Daily Star);                counsel review            draft only
+  minors                                not confirmed in the final
+                                        Act
+
+  Consent                               Free, specific, unambiguous,                Binding                   [A]
+                                        withdrawable; new purpose
+                                        needs fresh consent
+
+  Notice                                At or before collection:                    Binding                   [A]
+                                        what, why, retention,
+                                        recipients, transfers, rights,
+                                        contact
+
+  Access and                            Written access requests;                    Binding                   [A]
+  correction                            corrections notified within
+                                        30 days, refusal with written
+                                        reasons
+
+  Erasure                               When no longer needed,                      Binding                   [A]
+                                        consent withdrawn, or
+                                        unlawful; exceptions for
+                                        legal duties
+
+
+
+
+                                                                                                                    Page 21 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+  Topic                                 What the Act says (per                      Legal status                 Evidence
+                                        secondary summaries)
+
+  Security                              Measures matched to                         Binding                      [A]
+                                        sensitivity, e.g. encryption,
+                                        pseudonymisation, regularly
+                                        tested
+
+  Retention                             No longer than purpose                      Binding; periods             [A]
+                                        requires; periods may be set                pending
+                                        by regulation (s.18)
+
+  Records                               Processing register kept at                 Binding                      [A]
+                                        least 5 years
+
+  Breach                                Breach likely to cause                      Binding duty; timing         [A]
+  notification                          significant harm notified to                pending
+                                        the Authority in prescribed
+                                        form and time (s.20); rules
+                                        not yet issued
+
+  Processors                            Written contract; controller                Binding                      [A]
+                                        stays liable for processor's
+                                        processing
+
+  Cross-border /                        Ordinary data may go                        Binding; classification of   [A]
+  hosting                               abroad if recorded and                      attendance data needs
+                                        safeguarded; restricted and                 counsel review
+                                        sensitive identifiers face
+                                        limits
+
+  Sensitive data                        Government IDs (NID,                        Binding                      [A]
+                                        passport, TIN), biometric
+                                        and genetic data, criminal
+                                        records
+
+  Penalties                             Up to Tk 25 lakh; Tk 50 lakh                Deferred until notified      [A]
+                                        for significant fiduciaries
+                                        (ss.31–35)
+
+  Regulator                             National Data Management                    Binding; not yet             [A]
+                                        Authority under the                         operational
+                                        National Data Management
+                                        Act 2026, still being set up
+
+  Educational                           No education-specific                       Not found                    —
+  records                               provision found
+
+
+
+
+                                                                                                                       Page 22 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+The Act's official text is in Bangla and was not read directly for this report. Every section
+number above comes from secondary summaries and needs counsel review.
+
+Other Bangladesh instruments
+
+
+  Instrument                                             Relevance                       Status
+
+  Children Act 2013, s.4:                                Confirms the child threshold;   Binding; limited direct
+  everyone up to 18 is a child                           Act is mainly about child       relevance
+  (Supreme Court                                         justice and welfare
+  commentary)
+
+  National Children Policy 2011                          Policy context                  Reg. guidance
+  (children = under 18)
+
+  Rights and Protection of                               Accessibility rights (Section   Binding; scope for private
+  Persons with Disabilities Act                          9)                              centres needs counsel
+  2013                                                                                   review
+
+  Cyber Security Ordinance                               Targets cybercrime and          Current status after the
+  2025                                                   Critical Information            2026 Parliament not
+                                                         Infrastructure (Mondaq)         verified; counsel review
+
+
+Open legal questions for counsel [E]
+
+   1. Is BKL, each franchisee centre, or both the data fiduciary? BKL's franchise model
+       suggests centres are separately owned (BKL franchise page) [A].
+   2. Is guardian consent the right lawful basis, or does contract necessity apply to
+       attendance kept for the service the parent paid for?
+   3. Does attendance data count as confidential or restricted, affecting where it may be
+       hosted?
+   4. What retention period applies, pending regulations under s.18?
+   5. What does BKL's enrolment form already tell parents and obtain from them?
+
+
+13. International Privacy and Design Frameworks
+None of these foreign instruments binds BKL; they are useful because they agree on the
+same few practices: collect the minimum, default to privacy, write a retention policy, and
+design for the child's best interests.
+
+
+
+
+                                                                                                               Page 23 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+  Framework                            Key points for this                          Status in               Takeaway
+                                       system                                       Bangladesh
+
+  UN Convention on                     Bangladesh is a State                        Binds the State; not    Best interests as
+  the Rights of the                    party (in force for                          directly binding on     design test [A]
+  Child                                Bangladesh since 2 Sep                       BKL
+                                       1990); best interests;
+                                       privacy
+
+  CRC General                          Data minimisation and                        Authoritative           Attendance data
+  Comment No. 25                       privacy-by-design (¶69–                      interpretation; Intl.   only for
+  (2021)                               70); access and                              comparison              attendance [A]
+                                       correction (¶72);
+                                       education data kept to
+                                       purpose (¶73); no
+                                       routine surveillance
+                                       (¶75); evolving
+                                       capacities (¶19–20)
+
+  UNICEF Manifesto                     Ten action points incl.                      Voluntary               Staff, not children,
+  on children's data                   minimising surveillance                                              carry data duties
+  (2021)                               and shifting                                                         [A]
+                                       responsibility from
+                                       children to
+                                       organisations
+
+  OECD Privacy                         Eight principles:                            Voluntary               A checklist for the
+  Guidelines (1980,                    collection limitation,                                               PRD [A]
+  revised 2013)                        data quality, purpose
+                                       specification, use
+                                       limitation, security,
+                                       openness, individual
+                                       participation,
+                                       accountability
+
+  GDPR Recital 38,                     Children merit specific                      Intl. comparison        By-default
+  Art. 8, Art. 25                      protection; parental                                                 minimisation [A]
+                                       consent for online
+                                       services to under-16s
+                                       (states may lower to 13)
+                                       (Bird & Bird); data
+                                       protection by design
+                                       and default
+                                       (legislation.gov.uk)
+
+
+
+
+                                                                                                                          Page 24 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+  Framework                            Key points for this                          Status in           Takeaway
+                                       system                                       Bangladesh
+
+  UK ICO Age                           15 standards; child =                        Intl. comparison    Default to highest
+  Appropriate                          under 18; high-privacy                                           privacy on the
+  Design Code                          defaults; data                                                   child screen [A]
+                                       minimisation; no nudges
+
+  US COPPA Rule,                       Effective 23 Jun 2025;                       Intl. comparison;   Write a retention
+  2025 amendments                      compliance by 22 Apr                         applies to online   policy before
+                                       2026; written retention                      services for US     launch [A]
+                                       policy with deletion                         children under 13
+                                       timeline, no indefinite
+                                       retention (Lowenstein)
+
+
+Where they agree, and what that means here [C]
+
+       Minimise: student code, display name or symbol, enrolment status, centre,
+       timestamps. Nothing else is needed for attendance.
+       Default to privacy: the child screen's default shows the least; any extra (first names)
+       is opt-in by the centre.
+       Limit purpose: attendance data should not be reused for behaviour scoring,
+       marketing or ranking without a fresh legal basis.
+       Retain and delete on a schedule: a written policy, set once BKL and counsel confirm
+       periods.
+       Assess first: a data protection impact assessment, which the ICO recommends for
+       children's data (ICO) [B], is good practice even where Bangladesh does not mandate
+       one [C].
+
+
+14. Physical Environment Recommendations
+A hands-free 2D presentation imager, mounted at child height with a non-touch screen
+above it, is the leading candidate; it must still win a side-by-side pilot against a staff-held
+handheld using real BKL worksheets.
+
+Scanner options compared (no model selected) [B unless noted]
+
+
+
+
+                                                                                                                     Page 25 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+ Option                Ease for       Positioning        Worksheet           Accessibility    Queue fit   Privacy    Safety      Maintenance
+                       children                          handling
+
+ Presentation /        High:          Fixed;             Sheet must          Good for         Good: no    Good:      Mount       Low; keep
+ fixed hands-          hold           needs              enter read          motor needs;     handover    reads      securely;   window
+ free imager           sheet in       child-             zone; flat          height must                  codes      check       clean
+                       front, no      height             sheets              suit                         only       light
+                       trigger        mount              easiest             wheelchair                              class
+                                                                             users
+
+ Handheld USB          Low–           Flexible           Sheet on any        Hard for small   Slower:     Good       Cable       Cables and
+ scanner               medium:                           surface             hands and        device                 and drop    cradles wear
+ (corded)              trigger,                                              motor needs      passed                 risk
+                       aim, grip                                                              hand to
+                                                                                              hand
+
+ Handheld in           Medium         Flexible;          As                  Good: staff      Good        Good       Stand       Medium
+ stand                                can lift out       presentation        can take it to                          stability
+ (presentation                        for assisted                           a child
+ mode)                                scans
+
+ In-counter /          High if at     Requires           Lay sheet on        Depends on       Good        Good       Low         Low
+ embedded              right          furniture          top                 counter
+ fixed                 height         work                                   height
+
+ Camera-               Medium:        Flexible           Sensitive to        Mixed            Slower      Weak: a    Low         Software-
+ based                 framing a                         light and                                        camera                 dependent
+ (webcam,              code is                           angle                                            sees
+ tablet                harder                                                                             faces
+ camera)               for                                                                                and the
+                       children                                                                           room;
+                       [C]                                                                                must
+                                                                                                          never
+                                                                                                          record
+                                                                                                          or store
+                                                                                                          images
+                                                                                                          [C]
+
+ Touchscreen           Medium:        Fixed              As scanner          Touch adds       Slower if   Shared     Hygiene     Higher
+ kiosk with            invites                                               targets and      taps        touch
+ scanner               tapping                                               timing to get    needed      surface
+                                                                             wrong                        shows
+                                                                                                          more
+
+
+
+On symbology: 2D codes (QR, Data Matrix) read in any orientation with an area imager,
+while 1D barcodes need alignment along the line [B]. Children holding a sheet at an angle
+favour 2D [C, test]. A code should encode only an opaque random token (Section 11) [C].
+
+Presentation scanners need the code inside a depth-of-field and field-of-view; poor
+mounting height, wrong angle and glare are known failure causes (Racklify) [B]. Keep a
+spare or handheld fallback for failure at peak times [B].
+
+Must be validated with real BKL worksheets and a physical pilot [E]
+
+   1. Where the code is printed: each worksheet, the folder/pouch, or a card; and whether
+       the child holds it at departure.
+
+
+
+
+                                                                                                                                       Page 26 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+   2. Print method and quality (pre-printed, sticker, in-house printer), paper finish and code
+       size.
+   3. Read rates with folded, creased, pencil-marked, damp or partly covered codes.
+   4. Read rates at the lowest and highest mounting heights, under each centre's lighting.
+   5. Time from presenting the sheet to visible feedback.
+   6. Whether children understand where to hold the sheet without instruction.
+   7. Behaviour of the fallback path (staff-held scanner, manual staff entry).
+
+Station layout [C]
+
+       Placed just inside the entrance, past the door swing, in staff line of sight.
+       Screen faces the scanning child, away from the door and the queue.
+       Floor marker for the next child; clear approach for a wheelchair.
+       Pictogram label at the scan window; no other signage competing.
+       UPS and cabling enclosed in the mount or a locked base.
+
+Bangladesh-first considerations
+
+
+  Factor                                    Evidence                                Implication
+
+  Language                                  Bangla is the national language;        Bilingual screen; register and
+                                            BKL's website is English-only           order [E]
+                                            (BKL) [A]
+
+  Children's device                         9.2% of households owned a              Do not assume familiarity with
+  familiarity                               computer in 2024–25 (TBS,               scanners or computers; BKL
+                                            from BBS) [A]; BBS reports              families may differ [D]
+                                            phone use among children as
+                                            young as five (Dhaka Tribune)
+                                            [A]
+
+  Reading                                   50.2% of 7–14s met MICS 2025            Symbol-first design
+                                            reading benchmark nationally
+                                            [A]
+
+  Power                                     Repeated load shedding in               UPS, offline queue, graceful
+                                            2026, including Dhaka [A]               "resting" state
+
+  Staff familiarity                         Not found                               Interview instructors (Section
+                                                                                    18) [E]
+
+  Local servicing                           Not found (no study of                  Prefer models with a local
+                                            barcode-hardware service                distributor and keep a spare [C]
+                                            networks in Bangladesh)
+
+
+
+
+                                                                                                                Page 27 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+  Factor                                    Evidence                                      Implication
+
+  Parent expectations                       Not found                                     Interview parents in the pilot [E]
+
+  Cultural                                  Not found for this interaction                Neutral symbols; staff-assist
+  considerations                                                                          norms agreed with BKL [E]; no
+                                                                                          generalisations about
+                                                                                          Bangladeshi children
+
+
+
+
+15. Detailed Interaction Scenarios
+Seventeen scenarios cover the normal path, foreseeable mistakes and failures; each
+states the behaviour the system should show and the risk it guards against. All are [C]
+unless marked.
+
+
+  #           Scenario                                              Expected behaviour                  Risk guarded
+
+  S1          First visit, young child                              Staff or parent shows where         Confusion; first
+              arrives with a parent; cannot                         to hold the code; arrival           impression
+              read                                                  symbol and rising tone; child
+                                                                    sees own symbol
+
+  S2          Routine arrival, older child,                         Presents code without               Queue delay
+              alone                                                 stopping; arrival state; auto-
+                                                                    return to Ready
+
+  S3          Child scans, does not notice                          Second scan inside duplicate        False check-out
+              feedback, scans again                                 window shows "already
+                                                                    scanned"; no departure
+                                                                    created
+
+  S4          Child leaves after class                              Departure state (wave, falling      Exposure of
+                                                                    tone); duration computed            duration
+                                                                    only on staff side
+
+  S5          Child forgot to scan out last                         Session auto-closed at day          Toggle error
+              visit                                                 end and flagged; next visit's
+                                                                    first scan is an arrival
+
+  S6          Worksheet handed in for                               Staff scan on child's behalf or     Missing departure
+              grading; child has no code at                         record manually; product            records
+              departure [E]                                         must support this as normal
+
+  S7          Old, revoked or foreign code                          "Please ask your teacher";          Fake attendance
+                                                                    staff alert; no record
+
+
+
+
+                                                                                                                       Page 28 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+  #           Scenario                                              Expected behaviour                 Risk guarded
+
+  S8          Crumpled or smudged code                              One "Try again" prompt, then       Frustration loop
+                                                                    "ask your teacher"; staff can
+                                                                    enter manually
+
+  S9          Scanner unplugged at peak                             Child screen "resting"; staff      Silent missed scans
+              time                                                  alert; staff switch to handheld
+                                                                    or manual entry
+
+  S10         Power cut                                             UPS keeps station running for      Data loss; dead
+                                                                    a period [E]; local queue          screen
+                                                                    preserves scans; recovers on
+                                                                    restart (brief requirement)
+                                                                    [A]
+
+  S11         Older sibling scans younger                           Allowed; recorded as normal;       False presence
+              sibling's code                                        staff reconcile if both codes
+                                                                    used by one child
+
+  S12         Child using a wheelchair                              Scan point within reach; or        Exclusion
+                                                                    staff lift handheld to child
+
+  S13         Blind or low-vision child                             Tactile guide or staff assist;     Exclusion
+                                                                    distinct outcome sounds
+
+  S14         Child's code fails repeatedly                         Calm, identical help screen;       Embarrassment
+              and they look upset                                   staff resolve quietly at the
+                                                                    station
+
+  S15         Visitor at the door watches                           Sees only a symbol and             Exposure of
+              the screen                                            "Welcome"; no names, list or       presence
+                                                                    times
+
+  S16         Child steps out briefly and                           Staff guidance says no scan        False check-out
+              returns                                               for short trips [E]; if scanned,
+                                                                    staff correct
+
+  S17         Staff correct a missed                                Correction recorded with           Audit gap
+              departure                                             original preserved, editor,
+                                                                    time and reason (brief
+                                                                    requirement) [A]
+
+
+
+
+                                                                                                                      Page 29 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+16. UX and Safeguarding Risk Register
+The two highest-rated risks are a code that is not with the child at departure and personal
+data shown on the shared screen; both are design decisions, not technical problems.
+Ratings are Nimikh's qualitative judgement [C], to be revised after the pilot.
+
+
+ ID          Risk                                 Likelihood                  Impact               Mitigation                Owner
+
+ R1          Code not with child at               High until                  High: missing        Confirm code location;    BKL +
+             departure                            confirmed                   departures,          staff-scan path; folder   Nimikh
+             (worksheets handed                                               unusable durations   or card code
+             in)
+
+ R2          Names, lists or                      Medium if not               High: exposes        Symbol confirmation;      Nimikh
+             durations shown on                   designed out                children's           staff-only lists; kiosk
+             shared screen                                                    presence and         lock
+                                                                              routine
+
+ R3          Double-scan turns                    High without                Medium               Duplicate window;         Nimikh
+             arrival into departure               duplicate                                        distinct feedback
+                                                  window
+
+ R4          Departure read by                    Medium                      High: false          Product copy; parent      BKL
+             parents as safe                                                  reassurance          communication;
+             handover                                                                              separate pick-up
+                                                                                                   process
+
+ R5          Station unreachable                  Medium                      Medium: exclusion,   Height in 510–915 mm      Nimikh +
+             for youngest or                                                  dependence           band; adjustable          centre
+             wheelchair users                                                                      mount; staff assist
+
+ R6          Non-readers                          Medium                      Medium               Symbol + sound; pilot     Nimikh
+             misunderstand                                                                         with youngest children
+             feedback
+
+ R7          Power cut causes data                High in 2026                Medium               UPS; local queue;         Nimikh +
+             loss or blank screen                 conditions                                       restart persistence       centre
+
+ R8          Scanner failure at                   Medium                      Medium               Readiness indicator;      Centre
+             peak time                                                                             spare or handheld;
+                                                                                                   manual entry
+
+ R9          Trip, tip or electrical              Low with proper             High                 Mounting; enclosed        Centre
+             hazard                               install                                          cabling; electrician
+                                                                                                   check
+
+ R10         Scanner light into                   Low with Class 1            Medium               Class 1 device; mount     Nimikh
+             child's eyes                         device                                           angle                     (spec)
+
+ R11         Unauthorised staff-UI                Medium                      High                 Separate device; auto-    Nimikh
+             access by a child or                                                                  lock; role-based access
+             visitor
+
+ R12         Code shared or                       Medium                      Low–medium           Opaque re-issuable        Centre
+             reused by another                                                                     codes; staff
+             child                                                                                 reconciliation
+
+
+
+
+                                                                                                                              Page 30 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+ ID          Risk                                 Likelihood                  Impact            Mitigation                Owner
+
+ R13         Children's data                      Medium until                High: breach of   Counsel review;           BKL
+             processed without                    enrolment                   PDPA 2026         consent and notice at
+             valid guardian consent               forms reviewed                                enrolment
+
+ R14         Data kept indefinitely               Medium                      Medium            Written retention         BKL +
+                                                                                                schedule; deletion jobs   Nimikh
+
+ R15         Error tone or screen                 Medium                      Low–medium        Calm, uniform help        Nimikh
+             embarrasses a child                                                                state; quiet tones
+
+ R16         Camera-based                         Low if not                  High              Do not use camera         Nimikh
+             scanning captures                    chosen                                        scanning, or never
+             faces                                                                              store frames
+
+ R17         Bangla text renders                  Medium                      Low–medium        Font and device           Nimikh
+             badly (broken                                                                      testing
+             conjuncts)
+
+ R18         Attendance data                      Low                         Medium            Purpose limitation in     BKL
+             reused for ranking or                                                              contract and policy
+             marketing
+
+
+
+
+17. Child Usability Research Plan
+Run six stages, each gated on the one before, and involve children only after observation,
+staff interviews and expert review have removed avoidable problems. Durations depend
+on BKL access and are [E].
+
+   1. Ethics and permissions. Agree a research protocol with BKL; prepare Bangla and
+       English guardian information and permission forms and a child assent script; agree
+       safeguarding rules for researchers. Gate: BKL sign-off.
+   2. Centre observation (no child data collected). Watch arrivals and departures in at
+       least two centres of different size [C]. Record counts, flows, where worksheets go,
+       and staff actions, never names. Gate: code-location question (R1) answered.
+   3. Staff interviews. Instructors, assistants and centre managers (Section 18). Gate: staff
+       workflows mapped.
+   4. Expert review. A child-UX specialist, an accessibility reviewer (WCAG 2.2 AA plus
+       physical audit) and a native Bangla reviewer for wording and symbols. Gate: critical
+       issues fixed in prototype.
+   5. Prototype evaluation with children. First a low-fidelity mock station (cardboard
+       mount, printed screens swapped by a researcher), then a working prototype with real
+       scanner and real worksheets. Gate: no task failure that a design change can fix.
+   6. Live pilot. Real stations in a small number of centres, with staff fallback, for long
+       enough to see repeated use and queue peaks [E]. Gate: BKL acceptance against
+       Section 19 criteria.
+
+
+                                                                                                                           Page 31 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+What to test (mapped to scenarios in Section 15)
+
+
+  Area                                                                Scenarios
+
+  First-time scanning                                                 S1
+
+  Successful feedback comprehension                                   S1, S2, S4
+
+  Invalid scan recovery                                               S7, S8, S14
+
+  Repeated scanning                                                   S3, S16
+
+  Queue situations                                                    Observed peaks; S9
+
+  Assistance requirements                                             S6, S12, S13
+
+  Physical scanner positions                                          Two or more heights and angles, plus handheld
+
+  Bangla/English instructions                                         Bangla-first vs English-first vs symbol-only
+                                                                      screens
+
+  Privacy in a shared environment                                     S15; ask children what they think others can see
+
+
+Ethical requirements
+
+       Guardian permission in writing, in the guardian's language, before any child takes
+       part. Required for research with minors (NN/g) [B]; PDPA 2026 requires guardian
+       consent to process a child's data [A, Binding].
+       Child assent in simple words, every session; a child can stop at any time without
+       explanation [B].
+       Data minimisation: participant codes, not names; age band, not birth date; no photos
+       or video of faces unless essential and specifically permitted. Recording hands and
+       screen is usually enough (Bentley UX Center) [B].
+       Respectful observation: short sessions, in the familiar centre, with a known staff
+       member present; researchers never alone with a child [B].
+       No coercive incentives; thank-you tokens, if any, agreed with BKL [C].
+       Think-aloud limits: younger children often forget to think aloud (Hanna, Risden &
+       Alexander 1997; UCLan chapter) [A]. Rely on observation and a short follow-up
+       question instead.
+       Retention: research data deleted at a stated date after the study [C].
+
+
+18. Interview and Observation Instruments
+These are ready-to-adapt drafts [C]; translate and pilot them with one instructor before
+use.
+
+
+                                                                                                                     Page 32 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+A. Instructor and centre-manager interview (30–45 min)
+
+   1. Walk me through a typical class day from the first child arriving to the last leaving.
+   2. Where are worksheets, folders and pouches at arrival? At departure?
+   3. How do you record attendance today, and what goes wrong?
+   4. When do most children arrive? What happens at the door when several arrive
+       together?
+   5. Who brings the youngest children, and who collects them? Does anyone check who
+       collects?
+   6. Which children would struggle to use a scanner on their own, and why? (No names.)
+   7. What language do you use with children at the centre? Does it differ by age?
+   8. Where could a station go in your centre? What is near the entrance?
+   9. How often does the power go? What do you do now when it does?
+ 10. Which devices do you use at work today? Who fixes them when they break?
+ 11. What should other children or parents never be able to see about a child?
+ 12. If a child forgets to scan out, how would you want to fix it?
+
+B. Parent questions (5 min, optional, at pick-up)
+
+   1. What would you expect a scan-in system to tell you, if anything?
+   2. Would you be comfortable with your child's first name showing on a screen others can
+       see?
+   3. Who else should be allowed to scan for your child?
+
+C. Child post-task questions (1–2 min, after assent)
+
+   1. What happened when you showed your sheet? (Point to the screen.)
+   2. Were you coming in or going home? How did you know?
+   3. If it didn't work, what would you do?
+   4. Show me on these faces how easy it was (a smiley-face rating, as in the Fun Toolkit
+       used in child-computer interaction research [B]).
+
+D. Station observation sheet (one row per scan, no names)
+
+
+  Field                                                                             Record
+
+  Time                                                                              Clock time
+
+  Age band (staff estimate)                                                         Under 6 / 6–9 / 10–12 / 13+ [D: bands for
+                                                                                    analysis only]
+
+  Direction                                                                         Arrival / departure
+
+
+
+
+                                                                                                                                Page 33 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+  Field                                                                             Record
+
+  Came alone / with adult / with sibling                                            Tick one
+
+  Hesitated before scanning                                                         Yes / no
+
+  Attempts before success                                                           Count
+
+  Looked at screen after scan                                                       Yes / no
+
+  Behaviour matched outcome (walked in vs                                           Yes / no
+  left)
+
+  Asked for help / was helped                                                       Who helped
+
+  Visible upset or embarrassment                                                    Yes / no
+
+  Queue length when they arrived                                                    Count
+
+  Environmental issue (glare, noise, power)                                         Note
+
+
+E. Centre environment checklist
+
+       Entrance layout sketched, including door swing and staff position
+       Lighting at scan point noted at the earliest and latest sessions
+       Nearest earthed socket and cable route identified
+       Lines of sight from street door and waiting area to proposed screen noted
+       Noise level at peak noted (subjective scale)
+       Wheelchair approach checked
+       Backup power present? Type noted
+
+F. Sample test-session script (prototype stage)
+
+   1. Researcher (with known staff member): "We are trying a new way to say 'I'm here'.
+       You are helping us test the machine, not being tested. You can stop any time."
+   2. Give the child a sheet with a test code. Say nothing about how to scan. Observe.
+   3. After the result: Section C questions 1–2.
+   4. Swap in an unreadable code. Observe recovery. Question 3.
+   5. Swap to a departure. Observe whether the child notices the difference.
+
+
+
+19. Prototype Testing and Metrics
+Measure effectiveness, efficiency and satisfaction, the three parts of usability in ISO
+9241-11 [B], plus privacy and safety checks; set numeric thresholds only after the pilot
+gives a baseline, and have BKL agree them.
+
+
+
+                                                                                                 Page 34 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+Recommended metrics (no targets set here)
+
+
+  Metric                                     Definition                             How measured
+
+  Unassisted success                         Share of scan attempts recorded        Observation sheet + system
+  rate                                       correctly without adult help           log
+
+  First-attempt read                         Share of scans read on the first       System log (attempts per
+  rate                                       presentation                           success)
+
+  Time to feedback                           Seconds from code entering read        Video of hands/screen or log
+                                             zone to visible feedback               timestamps
+
+  Station dwell time                         Seconds a child spends at the          Observation
+                                             station per scan
+
+  Outcome                                    Share of children who correctly        Child question C2; behaviour
+  comprehension                              say or act on "in" vs "out"            match
+
+  Error recovery                             Share of failed scans that end in a    Log + observation
+                                             correct record within the visit
+
+  False departures                           Departures created by a repeat         Log review
+                                             scan on arrival
+
+  Missing departures                         Arrivals with no departure at day      Log
+                                             end
+
+  Staff interventions                        Assisted scans and manual              Log + staff tally
+                                             corrections per session
+
+  Queue length at peak                       Children waiting when a child          Observation
+                                             reaches the station
+
+  Perceived ease                             Child smiley-face rating; staff        Questionnaire
+                                             rating
+
+  Privacy exposure                           Personal data visible from the         Expert walkthrough: pass or
+                                             queue or doorway                       fail
+
+  Accessibility                              WCAG 2.2 AA checks on both             Audit: pass or fail by criterion
+  conformance                                screens
+
+  Physical reach                             Scan point and screen usable from      Physical audit
+                                             smallest child height and seated
+                                             position
+
+
+UX acceptance criteria that can be set now (pass/fail, no numbers needed) [C]
+
+       No state relies on colour alone (WCAG 1.4.1).
+
+
+
+                                                                                                             Page 35 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+       Arrival and departure differ in symbol, word and sound.
+       Child screen never shows surname, ID, photo, time, duration, history or a list of others.
+       No touch, button or confirmation is required of the child.
+       A repeat scan inside the duplicate window never creates a departure.
+       Unknown codes create no attendance record (brief requirement).
+       Every non-success state directs the child to a teacher.
+       No content flashes more than three times per second (WCAG 2.3.1).
+       Staff UI is not reachable from the child station without authentication.
+       Scans made during a power or network loss are preserved and recovered.
+       Bangla text renders correctly on the deployed display.
+       A staff-assisted scan path exists and records identically to self-scan.
+
+Analysis approach [C]
+
+       Break every metric down by age band, alone vs accompanied, and centre, so the
+       youngest children's results are not averaged away.
+       Treat any repeatable task failure by a child as a design defect, not a user error.
+       Do not report invented benchmarks. Where BKL wants targets, set them from the
+       pilot baseline.
+
+
+20. Product Implications
+Track 3 adds twelve requirements areas to the PRD and SDD; most cost little to build if
+designed in from the start and a lot to retrofit. All are [C].
+
+
+  Area                                          Implication for the product
+
+  Child station mode                            Separate full-screen, output-only kiosk app with
+                                                six states (Section 5); no navigation; auto-return to
+                                                Ready.
+
+  Code design                                   Opaque random token per student, no personal
+                                                data encoded; revoke and re-issue; support for
+                                                codes on worksheet, folder or card until R1 is
+                                                resolved.
+
+  Direction logic                               Toggle with configurable duplicate window; end-
+                                                of-day auto-close flagged for review; staff
+                                                override.
+
+
+
+
+                                                                                                        Page 36 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+  Area                                          Implication for the product
+
+  Staff-assisted scanning                       Staff can scan or select a student on the staff UI;
+                                                recorded with an "assisted" flag but otherwise
+                                                identical.
+
+  Confirmation display                          Per-centre setting: generic, personal symbol
+                                                (default) or first name; never surname, ID, time or
+                                                history.
+
+  Personal symbols                              Symbol library, assignment and change workflow;
+                                                reviewed by Bangladeshi educators.
+
+  Localisation                                  Bangla and English strings on one screen; font
+                                                tested for conjunct rendering; per-centre language
+                                                order.
+
+  Audio                                         Distinct short tones per state; per-centre volume
+                                                and mute; no speech of names.
+
+  Accessibility                                 WCAG 2.2 AA on both UIs; reduced-motion option;
+                                                keyboard-operable staff UI; status messages
+                                                announced.
+
+  Resilience                                    Local scan queue that survives restarts; UPS
+                                                integration or clean-shutdown handling; scanner
+                                                readiness indicator and alerts.
+
+  Data minimisation                             Student record limited to what attendance needs
+                                                (Section 13); no photos or biometrics; retention
+                                                schedule configurable and enforced by deletion
+                                                jobs.
+
+  Security and access                           Staff UI on separate device or session; auto-lock;
+                                                role-based permissions; immutable correction
+                                                history with who, when, why.
+
+
+Hardware constraints to hand to the scanner-selection track
+
+       Hands-free 2D area imager preferred, with a handheld or stand-mount fallback.
+       Eye-safety class stated by the maker; Class 1 preferred.
+       Mountable so the scan point can sit 510–915 mm from the floor.
+       USB HID or equivalent that works without drivers the station cannot install offline [B].
+       Locally purchasable with service and spares [E].
+
+Items to leave out of phase one
+
+       Face recognition, fingerprints or photos.
+
+
+
+                                                                                                      Page 37 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+       Gamification, streaks or leaderboards.
+       Parent notifications that imply safe pick-up.
+       A "who's here" display visible to children or visitors.
+
+
+21. Source List
+All sources accessed 1 December 2026. Grouped by the brief's source priorities.
+
+Standards and W3C
+
+       W3C, Web Content Accessibility Guidelines (WCAG) 2.2, W3C Recommendation,
+       edition 12 Dec 2024
+       W3C, Making Content Usable for People with Cognitive and Learning Disabilities,
+       Working Group Note, 2021 (summary)
+       W3C, Bengali Gap Analysis, 2021
+       IEC 60825-1:2014, Safety of laser products (abstract); Lasermet class summary
+       2010 ADA Standards, Advisory 308.1 children's reach ranges; US Access Board,
+       Operable Parts guide
+
+UN and UNICEF
+
+       UN CRC, General Comment No. 25 (2021)
+       UNICEF, The Case for Better Governance of Children's Data: A Manifesto (2021)
+       UNICEF Bangladesh, Data on the situation of children
+
+Child–computer interaction and HCI research
+
+       Nielsen Norman Group, Children's UX usability studies; cognitive considerations;
+       physical development; young users hub
+       Brown & Anthony, CHI 2012 extended abstract
+       Woodward et al., CHI 2016
+       Anthony, IJHCS 2019 (MTAGIC synthesis)
+       Hanna, Risden & Alexander 1997, Guidelines for usability testing with children
+       UCLan, Practical and Ethical Concerns in Usability Testing with Children
+       Bentley UX Center, Ten Tenets for Usability Testing with Minors
+       Kumar, Legibility: same for all scripts? (ICoRD 2017)
+       UserTesting, UX for kids' products; WebDesignerDepot summary of NN/g
+
+Privacy regulators and foreign law (comparison only)
+
+       ICO, Age Appropriate Design Code v2.1; ICO children and UK GDPR
+       GDPR Recital 38; Article 25 (UK version); Bird & Bird on Article 8
+
+
+
+                                                                                        Page 38 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+       FTC COPPA Rule amendments, Federal Register 22 Apr 2025; Lowenstein summary
+       OECD Privacy Principles
+
+Bangladesh law and government data
+
+       BD Advocacy, PDPA 2026 compliance guide; DataGuidance, Bangladesh; Securiti,
+       PDPA 2026 overview
+       BD-SCL, PDPO 2025 compliance; Daily Sun, Amendment Ordinance 2026;
+       Jagonews24, cabinet approval; Daily Star, PDPO key takeaways
+       Children Act 2013, Supreme Court commentary
+       Daily Star on RPPDA 2013; Dhaka Law Review on RPPDA s.16
+       Mondaq, Cyber Security Ordinance 2025
+       Dhaka Tribune, MICS 2025 learning results; TBS, BBS computer ownership 2024–25;
+       Dhaka Tribune, BBS ICT survey 2025–26
+       Dhaka Tribune, load shedding reaches Dhaka (Aug 2026)
+
+BKL and Kumon
+
+       BRAC Kumon Limited home page; BKL franchise details
+       Kumon Parent's Guide (US); Kumon FAQ
+
+Industry (hardware)
+
+       Zebra, handheld vs hands-free scanners; Racklify, presentation scanner pitfalls
+
+
+22. Research Confidence Assessment
+Confidence is high on accessibility standards and on what the station should not show,
+moderate on Bangladesh law details, and low on anything that depends on how BKL
+centres actually run.
+
+
+  Area                                            Confidence                 Why                         What would raise
+                                                                                                         it
+
+  WCAG and COGA                                   High                       Read from W3C directly      —
+  requirements
+
+  Children's touch and                            High                       Multiple peer-reviewed      —
+  reading limits                                                             and field studies agree
+
+  Privacy-preserving                              High                       UN, UNICEF, ICO and         —
+  display principles                                                         OECD agree
+
+  PDPA 2026 existence,                            Moderate–                  Several independent legal   Read the Bangla
+  status and child rules                          high                       trackers agree              gazette text
+
+
+
+                                                                                                                    Page 39 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+  Area                                            Confidence                 Why                            What would raise
+                                                                                                            it
+
+  PDPA section numbers                            Moderate                   Secondary summaries;           Counsel review of
+  and details                                                                some disagree on dates         the Act
+
+  Icon and symbol                                 Moderate                   General evidence; none         Prototype testing
+  comprehension                                                              tested with BKL children
+
+  Scanner-type trade-offs                         Moderate                   Industry sources, not          Side-by-side pilot
+                                                                             independent research
+
+  Physical dimensions                             Moderate                   US advisory figures, not       Measure at pilot
+                                                                             Bangladeshi child              centres
+                                                                             anthropometry
+
+  Bangla wording and                              Low–                       Drafted, not reviewed by       Native reviewer +
+  register                                        moderate                   native child-UX experts        child testing
+
+  Where the code lives;                           Low                        Kumon practice suggests a      Centre
+  departure flow                                                             problem; BKL practice          observation
+                                                                             unknown
+
+  Peak queues, centre                             Low                        Not published                  Observation
+  layouts, lighting
+
+  Staff skills, parent                            Low                        Not found                      Interviews
+  expectations, servicing
+
+
+No test results, prices or numeric targets are claimed anywhere in this report.
+
+
+Decisions and Open Questions for the PRD/SDD
+Ten decisions can go into the PRD now; fifteen questions need BKL, an expert or counsel
+before they are fixed. The first question to resolve is where the code lives (row 3),
+because the departure flow depends on it.
+
+
+  #           Area                               Decision or question                     Type          Evidence status
+
+  1           Student-facing                     Scan-only: no buttons,                   Decision      ​ Sufficient evidence
+              interaction                        touch, typing or
+                                                 confirmation for the child
+
+
+
+
+                                                                                                                          Page 40 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+  #           Area                               Decision or question               Type       Evidence status
+
+  2           Student-facing                     System infers                      Decision   ​ Sufficient evidence
+              interaction                        arrival/departure with a
+                                                 configurable duplicate
+                                                 window; window length
+                                                 set from pilot
+
+  3           Student-facing                     Where is the code                  Question   ​ Needs BKL validation
+              interaction                        (worksheet, folder, card),
+                                                 and do children hold it at
+                                                 departure?
+
+  4           Accessibility                      WCAG 2.2 AA for both               Decision   ​ Sufficient evidence
+                                                 UIs, plus reduced-motion
+                                                 option and COGA
+                                                 patterns on child screen
+
+  5           Accessibility                      Scan point 510–915 mm              Question   ​ Needs expert review
+                                                 from floor on an
+                                                 adjustable mount; confirm
+                                                 with physical audit and
+                                                 measurements
+
+  6           Visual and audio                   Every state uses symbol +          Decision   ​ Sufficient evidence
+              feedback                           word + sound; colour
+                                                 never carries status alone
+
+  7           Visual and audio                   Final Bangla/English               Question   ​ Needs expert review
+              feedback                           wording, register, script
+                                                 order and symbol set
+
+  8           Visual and audio                   Tone design and default            Question   ​ Needs BKL validation
+              feedback                           volume per centre
+
+  9           Privacy-safe                       Child screen never shows           Decision   ​ Sufficient evidence
+              confirmation                       surname, ID, photo, time,
+                                                 duration, history or other
+                                                 children
+
+  10          Privacy-safe                       Default display: personal          Question   ​ Needs BKL validation
+              confirmation                       symbol, generic, or first
+                                                 name? Test symbol first
+
+  11          Physical scanner                   Inside entrance, in staff          Question   ​ Needs BKL validation
+              placement                          line of sight, screen facing
+                                                 away from door and
+                                                 queue; per-centre siting
+
+
+
+
+                                                                                                                 Page 41 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+  #           Area                               Decision or question               Type       Evidence status
+
+  12          Physical scanner                   Scanner type:                      Question   ​ Needs BKL validation
+              placement                          presentation imager vs
+                                                 handheld-in-stand,
+                                                 decided by pilot
+
+  13          Child                              A departure record is              Decision   ​ Sufficient evidence
+              safeguarding                       never presented as safe
+                                                 hand-over
+
+  14          Child                              Does BKL want a separate           Question   ​ Needs BKL validation
+              safeguarding                       guardian pick-up
+                                                 process?
+
+  15          Child                              BKL's child-protection             Question   ​ Needs BKL validation
+              safeguarding                       policy and staff
+                                                 assistance norms
+
+  16          Student                            Codes are opaque random            Decision   ​ Sufficient evidence
+              information                        tokens with no personal
+              exposure                           data; revocable and re-
+                                                 issuable
+
+  17          Student                            No biometrics, face                Decision   ​ Sufficient evidence
+              information                        recognition or photos in
+              exposure                           phase one
+
+  18          Staff intervention                 Staff-assisted scanning            Decision   ​ Sufficient evidence
+                                                 equals self-scan; all
+                                                 corrections keep the
+                                                 original with who, when,
+                                                 why
+
+  19          Staff intervention                 End-of-day auto-close              Question   ​ Needs BKL validation
+                                                 rule and who reviews
+                                                 flagged sessions
+
+  20          UX acceptance                      Adopt the Section 19               Decision   ​ Sufficient evidence
+              criteria                           pass/fail criteria now; set
+                                                 numeric targets only after
+                                                 pilot baseline
+
+  21          Required                           Run the six-stage plan in          Question   ​ Needs BKL validation
+              usability testing                  at least two centres
+                                                 before PRD freeze; BKL to
+                                                 grant access
+
+
+
+
+                                                                                                                 Page 42 of 43
+BKL Attendance — Track 3: Child-Centric UX, Accessibility & Safeguarding Research
+
+
+
+
+  #           Area                               Decision or question               Type       Evidence status
+
+  22          Bangladesh                         Who is the data fiduciary          Question   ​ Needs counsel review
+              compliance                         (BKL, franchisee, or
+                                                 both)? Nimikh's
+                                                 processor contract terms
+
+  23          Bangladesh                         Lawful basis (guardian             Question   ​ Needs counsel review
+              compliance                         consent or contract) and
+                                                 enrolment notice wording
+
+  24          Bangladesh                         Classification of                  Question   ​ Needs counsel review
+              compliance                         attendance data,
+                                                 permitted hosting
+                                                 location, retention period
+
+  25          Bangladesh                         Duties under the                   Question   ​ Needs counsel review
+              compliance                         Disabilities Act 2013;
+                                                 current status of the
+                                                 Cyber Security Ordinance
+                                                 2025
+
+
+This report does not include wireframes, UI code, a PRD or an SDD.
+
+
+
+
+                                                                                                                 Page 43 of 43
+

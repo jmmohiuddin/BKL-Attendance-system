@@ -1,0 +1,2062 @@
+<!-- SOURCE: 16-System-Architecture-and-Deployment.pdf | Drive ID: 1lbqtJlC5-jlB7UG1rn8Ah2X-34DBED9D | Link: https://drive.google.com/file/d/1lbqtJlC5-jlB7UG1rn8Ah2X-34DBED9D/view | Converted: mechanical (pdftotext -layout) -->
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+Track 16: System Architecture and
+Deployment Research
+BKL Student Attendance System · Nimikh technical architecture discovery · ​Dec 1, 2026 ·
+  ​Nimikh
+
+
+
+1. Executive summary
+Recommendation: build one centrally hosted modular monolith (API plus PostgreSQL),
+with centers modelled as scoped units in a single deployment, and give each center an
+offline-tolerant scan station that queues scans locally and syncs when the connection
+returns. This keeps one source of truth for history, corrections and future IMS integration.
+It also stops a broadband drop or a router power cut from halting check-in at the door.
+
+Why not cloud-only. Bangladesh's 2026 conditions make an always-online design a
+gamble. Fixed broadband reached 15.40 million subscriptions in August 2026, against
+122.26 million mobile internet subscriptions (BSS, 24 Sep 2026). Load shedding passed
+3,500 MW at the peak of the July–August 2026 shortage (ISAS) and reached parts of
+Dhaka by mid-August (Dhaka Tribune). In July 2024, broadband and mobile internet were
+cut nationwide from 18 to 23 July (Business Standard).
+
+Why not fully local. A database on each center PC makes backup, updates, head-office
+visibility and IMS readiness BKL's and Nimikh's problem at every site. Section 6 covers
+this.
+
+The three architectures to put before BKL
+
+
+  Option                                               What it is                       Choose it when
+
+  Recommended: central                                 Cloud modular monolith;          Connectivity is usually
+  system + offline-tolerant                            browser admin; scan              available but short outages
+  scan station                                         station queues scans             are expected; BKL wants
+                                                       durably and syncs                central history and live
+                                                                                        visibility
+
+  Lower-complexity: central,                           Same backend; scan               BKL confirms reliable
+  online-only                                          station needs a live             broadband with mobile
+                                                       connection; paper register       backup and UPS at every
+                                                       plus back-entry during           center, and accepts paper
+                                                       outages                          fallback
+
+
+
+
+                                                                                                               Page 1 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Option                                               What it is                               Choose it when
+
+  More resilient: center edge                          A local app and database at              Outages are long or
+  node + central sync                                  each center is the system                frequent, several
+                                                       of record for capture and                workstations need a shared
+                                                       the live list; it syncs an               live list offline, or BKL
+                                                       event log to the centre                  requires full offline
+                                                                                                administration
+
+
+Decisions only BKL can make (section 28 and the handoff list them in full):
+
+   1. Whether offline capture is required, and for how long a center must run without
+      internet.
+   2. Where child data may be hosted, after legal review against the Personal Data
+      Protection Ordinance 2025. Its child-data and localization rules are summarized in
+      section 15.
+   3. What the worksheet identifier is, who prints it, and whether children take those
+      worksheets home.
+   4. Center count, workstations per center, operating systems and availability targets.
+       None has been supplied.
+
+Evidence limits. The BKL brief PDF, the Gemini reports for tracks 1–6 and the Claude
+reports for tracks 7–15 were not attached, and none of them turned up in past
+conversations. This report therefore rests on the requirements restated in the Track 16
+prompt plus public sources. Where a later track decided something differently, that track
+wins. No part of this architecture has been validated through physical testing.
+
+
+2. Project scope and architectural constraints
+Phase one is a standalone attendance system. Nothing in it may depend on IMS or any
+other BKL system, yet its data and interfaces must allow integration later without a
+rebuild.
+
+Confirmed by BKL (as restated in the Track 16 prompt)
+
+
+  #          Requirement                                                            Architectural consequence
+
+  1          Standalone initial system                                              Own identity store, student registry and
+                                                                                    attendance store
+
+  2          No IMS or other BKL integration in phase                               No runtime calls to IMS; no shared
+             one                                                                    database
+
+
+
+
+                                                                                                                         Page 2 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  #          Requirement                                                            Architectural consequence
+
+  3          Independent student and attendance                                     Student CRUD, identifier issuance and
+             data management                                                        lifecycle live in this system
+
+  4          API-ready for future integration                                       Versioned API, stable internal IDs, an
+                                                                                    external-ID mapping table
+
+  5          Scanner connection or readiness visible                                Readiness model that states what it can
+             where applicable                                                       and cannot detect (section 10)
+
+  6          Duplicate scans must not create                                        Idempotent ingestion plus a duplicate-
+             incorrect records                                                      scan business rule
+
+  7          Unknown codes create no attendance                                     Ingestion rejects before any session
+             and give clear feedback                                                write; feedback on the scan screen
+
+  8          Authorized staff can correct attendance                                Correction workflow with role checks
+
+  9          Original records remain visible in                                     Append-only events plus correction
+             correction history                                                     records; nothing overwritten
+
+  10         Saved data survives a center-computer                                  Durable storage server-side, and durable
+             restart                                                                local queueing if scans are held at the
+                                                                                    center
+
+
+Process constraints. Children operate the scanning device; instructors and authorized
+staff operate the administrative application. Today, attendance is kept in paper record
+books, and instructors later update the previous month's AB Report in IMS.
+
+Not supplied, and not assumed here: center count, students per center, workstations per
+center, computer specifications, operating systems, network type, availability target,
+recovery objectives, and the identifier format on worksheets.
+
+Out of scope for this track: final SQL, application code, vendor pricing, and any claim of
+physical validation.
+
+
+3. Research input review and evidence gaps
+None of the expected primary inputs was available. Every requirement below therefore
+comes from the Track 16 prompt, and every external fact comes from public sources
+linked in place.
+
+
+
+
+                                                                                                                         Page 3 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Input                                             Status                              Effect on this report
+
+  BKL brief PDF                                     Not attached; not found in          Requirements taken from the
+                                                    past conversations                  prompt's restatement
+
+  Gemini reports, tracks 1–6                        Not attached                        Bangladesh context
+                                                                                        researched afresh and cited
+
+  Track 7 (confirmed and                            Not attached                        Section 28 lists the unknowns
+  missing requirements)                                                                 independently
+
+  Track 8 (student-data                             Not attached                        Data boundaries proposed in
+  lifecycle)                                                                            section 14; to be reconciled
+
+  Track 9 (attendance states                        Not attached                        Duplicate window, toggle rule
+  and rules)                                                                            and auto-close treated as
+                                                                                        open rules
+
+  Track 10 (failure and                             Not attached                        Failure handling derived in
+  recovery)                                                                             sections 12 and 17
+
+  Track 11 (MVP scope)                              Not attached                        Offline capture marked as
+                                                                                        awaiting approval, not
+                                                                                        assumed in or out
+
+  Track 12 (reporting)                              Not attached                        Reporting kept as a read
+                                                                                        model over sessions
+
+  Track 13 (student                                 Not attached                        Child-facing constraints
+  interaction)                                                                          stated generally
+
+  Track 14 (admin UX)                               Not attached                        No screen-level assumptions
+                                                                                        made
+
+  Track 15 (device                                  Not attached                        Scanner options assessed
+  integration)                                                                          from vendor and browser
+                                                                                        documentation
+
+
+Public facts about BKL used only as context. BRAC partnered with Kumon in 2014
+(BRAC). Centers run under franchise agreements signed with instructors (TBS). A 2025
+press release cites 32 centers in Dhaka and Chattogram (Daily Star), and centers have
+since opened in Savar and Uttara. These figures are not BKL's supplied project data, so no
+capacity decision rests on them.
+
+One fact that changes the data model. Centers are franchises, so the instructor running
+a center may be a separate legal party from BKL. Who controls student data, and who may
+see which center's records, is a question for BKL (section 28).
+
+
+
+
+                                                                                                                   Page 4 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+4. Architectural quality attributes
+Capture reliability and data integrity outrank everything else, because a missed or
+duplicated scan is the failure staff will notice first. The order below is proposed, not
+supplied by BKL.
+
+
+  Rank         Attribute                         What it means here                     How it is checked
+
+  1            Capture                           A child can check in even when         Outage drills at a pilot
+               availability                      the internet or the server is          center
+                                                 briefly unavailable (if BKL
+                                                 approves offline capture)
+
+  2            Data integrity                    One scan produces at most one          Idempotency and replay
+                                                 event; retries never duplicate;        tests
+                                                 unknown codes never create
+                                                 attendance
+
+  3            Durability                        No accepted scan is lost to a          Kill-and-restart tests during
+                                                 restart, power cut or browser          queued scans
+                                                 crash
+
+  4            Auditability                      Every correction keeps the             Audit review
+                                                 original, the change, who made
+                                                 it and why
+
+  5            Privacy and                       A user sees only the centers           Authorization tests per
+               isolation                         they are assigned to; child data       endpoint
+                                                 is minimized
+
+  6            Usability for                     Instant, unambiguous                   Observed sessions with
+               children                          feedback; nothing a child can          children
+                                                 break on the scan screen
+
+  7            Live visibility                   Staff see arrivals and                 Timed end-to-end checks
+                                                 departures without refreshing          against BKL's target
+
+  8            Operability                       Nimikh can deploy, monitor and         Runbooks and device
+                                                 support all centers remotely           heartbeats
+
+  9            Evolvability                      IMS integration added without          API versioning and an
+                                                 rebuilding the core                    external-ID map
+
+  10           Cost                              Infrastructure sized to a              Monthly cost review once
+               proportionality                   focused system                         volumes are known
+
+
+Latency, uptime and recovery targets are deliberately left blank. They must come from
+BKL (section 28).
+
+
+                                                                                                                   Page 5 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+5. Centralized cloud architecture
+A central web application, API and relational database serve every center over the
+internet. It gives the simplest operations and the best central visibility, but on its own it
+stops scanning whenever a center loses connectivity.
+
+      Center (any number)                                                                   Central hosting
+  +---------------------------+                                                         +---------------------------------
+  -+
+  | Scan station (browser)                              |---HTTPS----->| Reverse proxy / TLS
+  |
+  |     + USB scanner (HID)                             |                               |    |
+  |
+  | Admin PC / phone (browser)|<--SSE/HTTPS--| App server (modular monolith)
+  |
+  +---------------------------+                                                         |    |-- auth, students, attendance
+  |
+                                                                                        |    |-- corrections, audit,
+  reports|
+      Head office (browser) ------HTTPS-------->|                                            |-- background jobs
+  |
+                                                                                        | PostgreSQL (managed, PITR)
+  |
+                                                                                        | Object storage (backups/exports)
+  |
+                                                                                        +---------------------------------
+  -+
+
+
+
+  Aspect                                 Assessment
+
+  Benefits                               One database and one deployment; head-office
+                                         views come for free; backups, updates and
+                                         security are handled in one place; easiest path to
+                                         IMS integration
+
+  Internet dependency                    Total: no connection means no scanning, no
+                                         present list and no corrections
+
+  Operational risks                      Broadband outages, router power loss during load
+                                         shedding, ISP or national disruption, a cloud-region
+                                         incident
+
+  Cost drivers                           One app host, one managed database with
+                                         backups, storage, monitoring, domain and TLS;
+                                         scales with centers and history, not with scan
+                                         bursts
+
+
+
+                                                                                                                       Page 6 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Aspect                                 Assessment
+
+  Maintenance                            Lowest: one release reaches every center; nothing
+                                         installed on center PCs beyond a browser
+
+
+This is the lower-complexity alternative in section 20. It is acceptable only if BKL confirms
+each center has a dependable connection plus a backup link and UPS, and accepts a paper
+fallback.
+
+
+6. Center-local architecture
+Each center runs its own application and database on a local PC or small server, reachable
+over the center's LAN. It keeps working without internet, but it multiplies operational
+burden by the number of centers and gives head office no live view.
+
+      Center A                                                                           Center B ... Center N
+  +------------------------------------+                                                (same, independent)
+  | Local server / workstation         |
+  |     app + database (SQLite/Postgres)                                 |              Head office: no live view;
+  |     scan UI   <- USB scanner                                         |              receives periodic exports,
+  |     admin UI <- LAN browsers                                         |              if any
+  | local backup (USB disk?)           |
+  +------------------------------------+
+
+
+
+  Aspect                                           Assessment
+
+  Local server or workstation                      Needs a machine that is always on during center
+                                                   hours, on UPS; it may double as the scan station
+
+  Local data storage                               The center PC's disk is the only copy until a backup
+                                                   runs; disk failure, theft or ransomware can lose
+                                                   history
+
+  Local network                                    Admin devices must be on the same LAN; staff
+                                                   phones on mobile data cannot see the list
+
+  Central visibility                               None in real time; head office relies on exports or a
+                                                   later sync, which turns this into option C
+
+  Updates                                          One install per center; version drift across centers
+                                                   is likely
+
+  Backup                                           Must be automated off-site, which needs internet
+                                                   anyway; local USB backups depend on staff
+                                                   discipline
+
+
+
+
+                                                                                                                     Page 7 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Aspect                                           Assessment
+
+  Support                                          Remote access into each center PC; local hardware
+                                                   faults need a technician visit
+
+  Hardware                                         Unknown: BKL has not supplied center PC
+                                                   specifications or operating systems
+
+
+Not recommended. Its only strong case is a BKL decision that student data must not leave
+the center, and section 15 shows that the law does not require that by default.
+
+
+7. Hybrid / offline-capable architecture
+Scans are written to durable storage at the center first and synced to the central system
+when connectivity allows. The central database remains the system of record for history,
+corrections and reporting. Two variants differ in how much runs at the center.
+
+
+
+
+                                                                                                       Page 8 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+   Variant C1: offline-tolerant scan station (recommended)
+  +------------------------------------------+         +-----------------------
+  --+
+  | Scan station                                                                        |           | Central system
+  |
+  |     scan UI -> local outbox (durable)                                               |--sync-->| POST /v1/scan-events
+  |
+  |                        |     event_id (UUID),                                  |        (retry, | idempotent on event_id
+  |
+  |                        |     code, device_time                                 |        backoff)| -> scan_event
+  (immutable)|
+  | local present list (own scans only)                                                 |<--ack---| -> attendance_session
+  |
+  +------------------------------------------+                                                      | -> SSE to admin
+  clients |
+   Admin devices: online only (read central)                                                        +-----------------------
+  --+
+
+
+      Variant C2: center edge node (more resilient)
+  +------------------------------------------+                                                      +-----------------------
+  --+
+  | Edge node (local app + DB)                                                          |           | Central system
+  |
+  | system of record while offline                                                      |--event->| merges events by
+  |
+  |     serves scan UI + admin UI on LAN                                                |    log    | event_id; resolves
+  |
+  |     local present list for all stations                                             |<-master-| conflicts; owns
+  history |
+  +------------------------------------------+                                               data   +-----------------------
+  --+
+
+
+
+  Concern                            C1: offline-tolerant scan station                         C2: center edge node
+
+  Local persistence                  Browser IndexedDB with                                    Local relational database on an
+                                     persistent storage, or a desktop                          always-on machine
+                                     shell's local database
+
+  Central database                   System of record                                          System of record for history;
+                                                                                               edge is temporary authority while
+                                                                                               offline
+
+  Synchronization                    One direction for scans (station                          Two directions: events up, master
+                                     to centre); student and identifier                        data down
+                                     lists pulled down
+
+
+
+
+                                                                                                                           Page 9 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Concern                            C1: offline-tolerant scan station                    C2: center edge node
+
+  Event queue                        Client outbox, drained in order                      Edge outbox plus central inbox
+                                     with retry and backoff
+
+  Conflict resolution                Rare: events are append-only                         Needed for corrections made
+                                     facts; the server derives sessions                   offline at the edge while head
+                                                                                          office also edits
+
+  Duplicate                          Client-generated event ID,                           Same, plus edge-level de-
+  prevention                         unique at the server                                 duplication
+
+  Central reporting                  Complete once queues drain;                          Same
+                                     reports flag centers with
+                                     pending sync
+
+  Monitoring                         Queue depth, oldest unsynced                         Same, plus edge disk, database
+                                     scan, last heartbeat per station                     and version health
+
+  Recovery                           Restart resumes the drain;                           Edge restore procedure; resync
+                                     nothing to restore locally                           from central
+
+
+C1 is proportionate if outages are mostly minutes to hours and only the scan station
+needs to work offline. C2 is warranted only if BKL requires the full admin experience,
+including corrections and a shared multi-station present list, to work without internet.
+
+
+8. Multi-tenant and multi-center architecture
+Model BKL as one tenant and each center as a scoped organizational unit inside a single
+deployment and database. Use separate tenants only if franchisees must be legally and
+technically isolated from BKL.
+
+
+  Model                                     How isolation works                   Fits BKL when          Costs
+
+  Scoped units in one                       Every center-owned                    BKL is the data        Lowest; one
+  database                                  row carries                           controller and head    schema, one
+  (recommended)                              center_id ; the app                  office needs cross-    migration path
+                                            checks role-to-                       center views
+                                            center assignments;
+                                            PostgreSQL row-
+                                            level security as a
+                                            second line
+
+
+
+
+                                                                                                                      Page 10 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Model                                     How isolation works                   Fits BKL when          Costs
+
+  Schema per center                         Each center has its                   Strong separation      Migrations
+                                            own schema in one                     wanted, but one        repeated per
+                                            database                              operator               center; cross-
+                                                                                                         center reports
+                                                                                                         need unions
+
+  Database or                               Fully separate                        Franchisees are        Highest; behaves
+  deployment per                            stacks                                separate controllers   like section 6
+  center                                                                          who must not share     hosted centrally
+                                                                                  infrastructure
+
+
+PostgreSQL row-level security is default-deny once enabled: with no policy, no rows are
+visible or can be modified. Table owners bypass it unless it is forced, and superusers
+always bypass it (PostgreSQL docs). The application connection should therefore use a
+non-owner role.
+
+Multi-center rules the data model must support
+
+       Center-scoped access: instructors and assistants see only their assigned centers.
+       Head-office roles: read across centers, with export controls; correction rights only if
+       BKL wants them.
+       Student-center relationship: a dated assignment (from, to), not a fixed field, so a
+       transfer keeps history at both centers.
+       Multiple workstations: each scan station is a registered device belonging to one
+       center; nothing assumes one computer per center.
+       Cross-center transfers: close the old assignment and open a new one; past sessions
+       stay with the center where they happened; identifiers may be reissued.
+       Expansion: adding a center is data, not a deployment.
+
+
+9. Application architecture comparison
+Use a modular monolith: one deployable application with strict internal module
+boundaries and one database. Microservices would add network failure modes,
+distributed data consistency and per-service operations to a focused system with a small
+team, for no benefit phase one needs.
+
+
+
+
+                                                                                                                     Page 11 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Criterion                        Modular monolith                          Microservices             Service-oriented
+                                                                                                       (a few coarse
+                                                                                                       services)
+
+  Development                      Low: in-process calls,                    High: contracts,          Medium
+  complexity                       one codebase                              versioning and failure
+                                                                             handling between
+                                                                             services
+
+  Hosting cost                     One app process (two                      Many processes, often     Several processes
+                                   for redundancy) plus                      a broker and a gateway
+                                   one database
+
+  Maintainability                  Good if module                            Good boundaries, but      Medium
+                                   boundaries are                            cross-service changes
+                                   enforced in code                          are slow
+                                   review and by tooling
+
+  Observability                    One log stream and                        Needs distributed         Medium
+                                   one trace per request                     tracing from day one
+
+  Scalability                      Ample for attendance                      Independent scaling       Partial
+                                   volumes; scale by                         that this workload does
+                                   adding identical                          not need
+                                   instances
+
+  Failure isolation                A bad release affects                     A failing service is      Partial
+                                   everything; mitigated                     isolated, but partial
+                                   by staged rollout                         failure must be handled
+                                                                             everywhere
+
+  Deployment                       One pipeline                              One pipeline per          Several
+                                                                             service
+
+  Team size fit                    Fits a small team such                    Assumes several teams     Middling
+                                   as Nimikh's
+
+  Operational                      One thing to run                          Many things to run        Several
+  support
+
+
+Fowler observes that almost all successful microservice stories began as a monolith that
+was later split, and that service boundaries are hard to get right up front (MonolithFirst).
+The modules below give the future seams if one part, such as reporting or an IMS adapter,
+ever needs to run separately.
+
+
+
+
+                                                                                                                  Page 12 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+Proposed modules: identity and access; centers and staff; student registry and
+identifiers; device management; scan ingestion; attendance sessions; corrections and
+audit; live feed; reporting; integration (dormant in phase one). Each module owns its
+tables, and other modules use its service interface rather than its tables.
+
+
+10. Client application and scanner integration options
+Recommendation for phase one: a browser-based admin application, plus a scan station
+that is an installable web app (PWA) in a Chromium-based browser running in kiosk mode,
+with the scanner configured as a USB HID keyboard. If Track 15 or BKL require hardware-
+level connection status, or stronger local durability than a browser offers, move the scan
+station to a thin desktop shell.
+
+Client options
+
+
+ Option                Scanner             Device                Offline                Deployment        Security       OS
+                       access              monitoring                                   and                              compatibility
+                                                                                        maintenance
+
+ Browser web Keyboard-                     Heartbeat             Possible with          Easiest: a URL;   Browser        Any modern
+ app         wedge input                   and focus             service                updates are       sandbox;       browser
+             only, into a                  only; cannot          worker plus            instant           device
+             focused                       see the               IndexedDB;                               token
+             field                         scanner               subject to                               stored in
+                                                                 browser                                  the browser
+                                                                 storage rules
+
+ Desktop               Keyboard,           Can report            Strong: local          Installer per     Larger         Must build per
+ application           serial              scanner               database on            PC, auto-         attack         OS; BKL's OS
+ (Electron,            (COM) and           attach and            disk                   update            surface;       mix is
+ Tauri or              HID through         detach                                       channel, code     must be        unknown
+ native)               native APIs         where the                                    signing           patched
+                                           device mode
+                                           allows
+
+ Hybrid (web           Best of both        Station-level         Only where it          Two delivery      Separates      Admin
+ admin +               at the door         detail where          is needed              channels          child-facing   anywhere;
+ desktop or                                it matters                                                     and admin      station on a
+ PWA scan                                                                                                 surfaces       known OS
+ station)
+
+ Local                 Agent reads         Agent                 Agent can              Installer plus    Local port     Agent per OS
+ companion             serial or HID       reports               queue                  browser; two      must be
+ service               and passes          device                                       moving parts      locked to
+ (browser UI           it to the           status                                                         the app's
+ + small local         page                                                                               origin
+ agent)
+
+
+Scanner modes and what each can honestly report
+
+
+
+                                                                                                                                Page 13 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+Most USB scanners can be set either as a USB HID keyboard or as a USB virtual COM
+(serial) port (Opticon). In keyboard mode the operating system cannot distinguish
+scanner data from keyboard data (L-Tron). The host also cannot tell several such scanners
+apart, and a focused field must be present to receive data (Industrial Monitor Direct).
+
+WebHID would let a Chromium page see connect and disconnect events, but it needs
+HTTPS, ships only in desktop Chromium browsers, and is not available in Firefox, Safari or
+Chrome for Android (MDN, Chrome developers). It also needs a scanner whose HID
+reports are readable, which Track 15 must confirm per model.
+
+Readiness states the scan screen should show
+
+
+  State                                    What the system actually                     Shown to staff
+                                           knows
+
+  Scanner confirmed                        WebHID, serial or companion                  "Scanner connected"
+                                           reports the device attached
+
+  Input ready, scanner                     Keyboard-wedge mode; the                     "Ready to scan; last scan 09:42".
+  not verifiable                           scan field has focus; the page               Never "connected"
+                                           is alive
+
+  Input not ready                          Scan field lost focus, or the                Full-screen prompt: "Tap here to
+                                           page is in the background                    resume scanning"
+
+  Scanner lost                             Confirmed device detached                    "Scanner disconnected" plus a
+                                                                                        sound
+
+  Online / queued                          Sync state and queue depth                   "Online" or "Offline: 7 scans
+                                                                                        saved, will send automatically"
+
+
+A "test scan" card at each center lets staff prove readiness in keyboard mode. The scan
+station should hold no staff session, so a child cannot reach admin screens from it.
+
+
+11. Backend and communication architecture
+Expose one versioned REST API that both the first-party clients and future integrations
+use; add server-sent events for live updates and a database-backed job runner for
+background work.
+
+
+  Concern                                              Proposal
+
+  API style                                            REST over HTTPS, JSON, under /api/v1 ; OpenAPI
+                                                       contract published from the start
+
+
+
+
+                                                                                                                   Page 14 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Concern                                              Proposal
+
+  Staff authentication                                 Session or OIDC-based login; multi-factor
+                                                       authentication for head-office and administrator
+                                                       roles
+
+  Device authentication                                Each scan station is enrolled once by an
+                                                       administrator and receives a revocable device
+                                                       credential scoped to one center and to "submit
+                                                       scans, read own center's present list"
+
+  Authorization                                        Role plus center assignment checked on every
+                                                       object access, the top API risk in OWASP's 2023 list
+                                                       (OWASP API Security)
+
+  Attendance event processing                           POST /api/v1/scan-events accepts one or a
+                                                       batch; idempotent on client-generated event_id
+                                                       (section 12)
+
+  Real-time updates                                    SSE stream per center for the present list; polling
+                                                       fallback
+
+  Background jobs                                      Database-backed queue: outbox relay, end-of-day
+                                                       session auto-close (if BKL approves), report builds,
+                                                       backup verification, retention purges
+
+  Logging                                              Structured logs with request ID, center ID and
+                                                       device ID; no student names in logs
+
+  Error handling                                       Problem-details JSON errors; client retries only on
+                                                       network and 5xx errors with backoff; 4xx stops
+                                                       and surfaces
+
+  Monitoring                                           Uptime probe, error tracking, database health, plus
+                                                       a fleet view of each scan station's heartbeat, queue
+                                                       depth and app version
+
+
+
+
+12. Attendance event processing
+Treat every scan as an immutable event and derive sessions from events. Corrections
+become new records, never edits to the original.
+
+  Scan at station                                                     Central ingestion (one DB transaction)
+  ----------------                                                    ---------------------------------------
+  1 read code
+  2 create event_id (UUID),
+      device_time, device_id
+
+
+
+                                                                                                              Page 15 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  3 write to local outbox ------->                                    4 event_id already stored?
+    (durable before feedback)                                           yes -> return original outcome (no new
+  write)
+                                                                         no      -> 5 resolve code -> identifier ->
+  student
+                                                                                           unknown/revoked -> store
+  event,
+                                                                                           outcome=UNKNOWN, no session
+  change
+                                                                                        6 student assigned to this
+  center?
+                                                                                           no -> outcome=WRONG_CENTER
+  (rule TBD)
+                                                                                        7 apply attendance rule (Track
+  9):
+                                                                                           no open session -> open
+  (CHECK_IN)
+                                                                                           open, within duplicate window
+  ->
+                                                                                             outcome=DUPLICATE, no change
+                                                                                           open, past window -> close
+  (CHECK_OUT),
+                                                                                             duration = out - in
+                                                                                        8 write outbox row (live feed,
+  future IMS)
+                                                                         <---- 9 return outcome + display name
+  10 show feedback; mark synced                                                          10b relay pushes SSE to admins
+
+
+Rules that need BKL's decision before build (Track 9 owns them):
+
+   1. Duplicate window: how soon a second scan of the same identifier is ignored rather
+       than treated as departure. Without it, a child who scans twice at arrival is checked out
+       at once.
+   2. Toggle or explicit mode: whether the same scan means "in" then "out", or the station
+       has arrive and leave modes.
+   3. Forgotten check-out: auto-close at day end with a flag, or leave open for staff review.
+   4. Scan at the wrong center: reject, accept with a flag, or accept.
+   5. Same student, several stations: the server serializes per student, so two stations
+       cannot open two sessions.
+
+For offline-queued scans, the server records both device_time and received_at .
+Sessions use device time only after a clock check: each station reports its clock at sync,
+and events from a station with a large offset are flagged for staff review. The acceptable
+offset is a BKL decision.
+
+
+
+
+                                                                                                                      Page 16 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+13. Live attendance update architecture
+Use server-sent events (SSE) for the live present list, with a short-interval poll as fallback.
+Updates flow only from server to staff screens, so WebSockets' two-way channel adds
+nothing.
+
+
+  Mechanism                        Latency                 Infrastructure               Complexity   Network behaviour
+
+  Polling                          Up to one               Plain HTTP; more             Lowest       Robust through
+                                   interval                requests as                               proxies; wasteful
+                                                           screens grow                              when idle
+
+  SSE                              Near-                   One long-lived               Low          Browser
+  (recommended)                    immediate               HTTP response per                         reconnects
+                                                           open screen                               automatically and
+                                                                                                     resends Last-
+                                                                                                     Event-ID , so
+                                                                                                     missed events can
+                                                                                                     be replayed (MDN,
+                                                                                                     WHATWG)
+
+  WebSockets                       Near-                   Separate protocol,           Medium       Two-way channel
+                                   immediate               sticky connections                        not needed here
+
+  Push                             Seconds                 Push service                 Medium       Suited to alerts, not
+  notifications                                                                                      to a list
+
+
+Two cautions. Over HTTP/1.1, browsers cap connections per host, so serve SSE over
+HTTP/2 (WHATWG). Proxies that downgrade connections can still interfere
+(textslashplain). On reconnect, the client re-fetches the full present list, so the screen is
+always correct even if events were lost.
+
+The update latency target is not set here; BKL must state it.
+
+
+
+14. Database and data boundary considerations
+Use one relational database (PostgreSQL proposed) and keep four kinds of data distinct:
+immutable events, derived current state, calculated values and audit history. Most
+attendance-system errors come from blurring these.
+
+
+
+
+                                                                                                                   Page 17 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Entity                          Kind                           Holds                        Notes
+
+  Center                          Master data                    Name, code, status,          A franchise relationship
+                                                                 time zone                    may need its own fields
+                                                                                              (section 3)
+
+  Staff user                      Master data                    Login, name, status          No password if OIDC is
+                                                                                              used
+
+  Role assignment                 Master data                    User, role, center (or all   Drives every
+                                                                 centers), valid from and     authorization check
+                                                                 to
+
+  Student                         Master data                    Internal UUID, display       Collect the minimum;
+                                                                 name, status                 date of birth and
+                                                                                              guardian details only if
+                                                                                              BKL needs them in phase
+                                                                                              one
+
+  Student-center                  Master data,                   Student, center, from, to    Supports transfers
+  assignment                      dated                                                       without rewriting history
+
+  Identifier                      Master data                    Opaque code, student,        Many per student over
+                                                                 issued, revoked, reason      time; revoking a code
+                                                                                              never deletes it
+
+  Device                          Master data                    Center, label, credential    One row per scan station
+                                                                 fingerprint, enrolled,
+                                                                 revoked, last heartbeat,
+                                                                 app version
+
+  Scan event                      Immutable                       event_id , device, raw      Never updated or
+                                  event                          code, device time,           deleted in normal
+                                                                 received time, outcome       operation
+                                                                 (accepted, duplicate,
+                                                                 unknown, wrong
+                                                                 center)
+
+  Attendance                      Derived state                  Student, center, check-      Present list = open
+  session                                                        in event, check-out          sessions for a center
+                                                                 event, status (open,         today
+                                                                 closed, auto-closed,
+                                                                 corrected)
+
+  Duration                        Calculated                     Check-out time minus         Recomputed after a
+                                                                 check-in time of the         correction, never typed
+                                                                 effective session            in
+
+
+
+
+                                                                                                                  Page 18 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Entity                          Kind                           Holds                      Notes
+
+  Correction                      Audit record,                  Session, field changed,    The original values stay
+                                  append-only                    old and new values,        readable
+                                                                 reason, user, time
+
+  Audit log                       Audit record,                  Who did what to which      Covers student edits,
+                                  append-only                    object, and when           identifier changes, role
+                                                                                            grants and exports
+
+  Outbox                          Technical                      Events awaiting delivery   Written in the same
+                                                                 to the live feed and,      transaction as the
+                                                                 later, to IMS              change
+
+
+Boundary rules
+
+       Identifiers printed on worksheets carry no personal information: a random code, not a
+       name or roll number. A lost worksheet then reveals nothing.
+       Students have an internal UUID that never changes, and a separate table maps future
+       external IDs such as an IMS student number (section 22).
+       Reports read from sessions and corrections, never from raw scans alone.
+       If Kumon worksheets go home as homework, a sibling could scan another child's
+       worksheet. Staff visibility of the live list is the main control; BKL should confirm how
+       identifiers circulate.
+
+
+
+15. Security and privacy architecture
+Treat the system as processing children's personal data under Bangladesh's Personal Data
+Protection Ordinance 2025. Under that Ordinance, verifiable parental consent is required,
+and tracking, profiling and monitoring of children are barred (Jural Acuity summary).
+BKL's counsel should confirm how attendance recording fits within that prohibition
+before launch.
+
+Relevant legal facts found (not legal advice)
+
+       The Ordinance and the National Data Governance Ordinance were gazetted in
+       November 2025; the former requires parental or guardian consent for minors' data
+       (TBS).
+       Children are defined as under 18; controllers must keep security safeguards including
+       encryption and pseudonymization; breaches must be reported to the Authority (Jural
+       Acuity).
+
+
+
+
+                                                                                                                  Page 19 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+       A 2026 amendment limits the in-country copy rule to restricted personal data and
+       critical information infrastructure, which must keep a synchronized real-time copy in
+       Bangladesh (Jural Acuity). One analysis says the relevant sections take effect around
+       May 2027 (Analytics Insight). Commencement dates could not be verified from the
+       official gazette.
+       A later amendment and its effect on the child-age threshold have been reported but
+       not verified here (TBS).
+
+Controls
+
+
+  Area                                       Control
+
+  Authentication                             Staff log in individually; no shared center accounts;
+                                             MFA for head-office and admin roles; session
+                                             timeout on shared PCs
+
+  Authorization                              Role plus center check on every object; tests for
+                                             cross-center access on each endpoint
+
+  Center isolation                            center_id on center-owned rows; application
+                                             checks plus row-level security as defense in depth
+
+  Encryption                                 TLS for all traffic; encryption at rest for the
+                                             database, backups and exports
+
+  API security                               Rate limits per device and user; input validation; no
+                                             internal IDs that reveal sequence; OpenAPI-
+                                             reviewed changes
+
+  Device security                            Device credential revocable from admin; kiosk
+                                             mode on the scan station; no staff session on it; the
+                                             local queue holds codes and times, not names
+
+  Auditability                               Append-only audit log of corrections, student
+                                             changes, identifier changes, role grants and
+                                             exports
+
+  Backup security                            Encrypted backups in a separate account or
+                                             region; restore access limited to named operators
+
+  Child-data minimization                    Display a first name and initial on the scan screen;
+                                             avoid photos unless BKL needs them; no
+                                             behavioural analytics on children
+
+  Administrative access                      Nimikh production access through named
+                                             accounts, logged; no direct database access in
+                                             routine support
+
+
+
+
+                                                                                                     Page 20 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Area                                       Control
+
+  Retention                                  A defined retention period and purge job, set by
+                                             BKL
+
+
+
+
+16. Hosting and deployment model
+Host the central system with a managed cloud provider in the region closest to
+Bangladesh, unless BKL's legal review requires in-country hosting. In that case, use a
+Bangladeshi data center.
+
+Hosting facts. Major public clouds do not run a region in Bangladesh, and deployments
+typically pair a Dhaka edge with a region abroad (Zenlayer). In January 2026 the country
+had no direct cloud on-ramps; traffic to major clouds rides submarine links to Singapore or
+India (Inflect). In-country options include the government National Data Centre and
+Meghna Cloud (DCD), plus telco and private data centers.
+
+
+  Element                                          Proposal
+
+  Environments                                     Development, staging (production-like, synthetic
+                                                   data only) and production
+
+  Compute                                          Containerized app on a managed platform or VMs;
+                                                   two instances for rolling deploys
+
+  Database                                         Managed PostgreSQL with automated backups
+                                                   and point-in-time recovery
+
+  Object storage                                   Backup copies and exports, in a second region or
+                                                   account
+
+  Local components                                 Scan station PWA or desktop shell; UPS for the
+                                                   scan PC and the router (BKL to confirm)
+
+  Deployment process                               CI pipeline: tests, build, staging, production;
+                                                   database migrations backward-compatible; staged
+                                                   rollout by center if possible
+
+  Monitoring                                       Uptime, errors, database health, and a station fleet
+                                                   board (heartbeat, queue depth, version)
+
+  Updates                                          Server: continuous; PWA: service-worker update at
+                                                   a quiet time; desktop shell: signed auto-update
+
+  Disaster recovery                                Restore runbook; quarterly restore test; targets
+                                                   set by BKL
+
+
+
+
+                                                                                                          Page 21 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Element                                          Proposal
+
+  Remote support                                   Fleet board first; remote desktop to a center PC
+                                                   only with staff consent
+
+  Infrastructure maintenance                       Managed services to avoid patching databases and
+                                                   operating systems by hand
+
+
+No prices are given. Cost drivers are compute instances, managed database size and
+backup retention, storage, data transfer, monitoring and any in-country hosting premium.
+
+
+17. Offline synchronization and recovery
+Offline capability is architecturally cheap to prepare and expensive to add later, so the
+data contracts should support it from day one. Whether phase one ships offline capture is
+a BKL decision.
+
+Built in regardless: client-generated event_id , device time and received time on every
+event, idempotent ingestion, and a station outbox.
+
+If BKL approves offline capture (variant C1):
+
+    Station state                              Action
+    -------------                              ------
+    Online                                     scan -> outbox -> send now -> ack -> mark sent
+    Offline                                    scan -> outbox -> local feedback ("saved") -> keep
+    Reconnect                                  drain outbox oldest first, batches, backoff on errors
+    Restart mid-queue                          outbox survives; drain resumes on launch
+    Server says DUPLICATE mark sent; no new record (idempotent)
+    Server says UNKNOWN                        show in station's sync log for staff
+    Clock offset too big                       server flags events for staff review
+
+
+
+  Question                                  Proposal
+
+  Local storage                             IndexedDB with persistent storage requested.
+                                            Best-effort storage can be evicted under storage
+                                            pressure; persistent origins are skipped, and
+                                            Chromium grants persistence automatically based
+                                            on site engagement (MDN). A desktop shell with a
+                                            local database removes that uncertainty
+
+  Unknown codes offline                     The station holds a recent copy of its center's
+                                            active identifiers so it can say "not recognised"
+                                            offline; the server decides finally
+
+
+
+
+                                                                                                      Page 22 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Question                                  Proposal
+
+  Ordering                                  Per-station order preserved; the server orders by
+                                            device time within a student after the clock check
+
+  Timestamp authority                       Server time when online; device time, corrected
+                                            and flagged, for offline events
+
+  Conflict resolution                       Events never conflict (append-only); session
+                                            derivation is deterministic; staff corrections made
+                                            centrally win over later-arriving offline scans only
+                                            through a flagged review
+
+  Monitoring                                Alert when a station's oldest unsent scan exceeds
+                                            a BKL-set age
+
+  Recovery                                  Server outage: stations queue. Station loss: unsent
+                                            scans on it are lost, which bounds the exposure to
+                                            the outage length
+
+
+
+
+18. Conceptual component architecture
+Fourteen components inside the modular monolith and at the edge. Each owns its data
+and is reached only through its interface.
+
+
+ Component              Responsibility           Inputs              Outputs            Dependencies      Failure            Security
+                                                                                                          considerations     boundary
+
+ Authentication         Staff login, MFA,        Credentials,        Sessions,          Staff, device     Lockout must not   Edge of
+ and                    device                   device tokens       decisions          registries        block scanning     every
+ authorization          credentials, role                                                                 devices            request
+                        and center
+                        checks
+
+ Staff                  Users, roles,            Admin               Role               Auth, audit       Mis-grant          Admin roles
+ administration         center                   actions             assignments                          exposes other      only
+                        assignments                                                                       centers
+
+ Student                Create, edit,            Staff input,        Student            Audit             Bad import         Center-
+ administration         transfer,                imports             records                              creates            scoped
+                        deactivate                                                                        duplicates
+                        students
+
+ Identifier             Issue, print,            Student, staff      Code list, print   Student admin,    Revoked code       Center-
+ management             revoke codes             action              sheets             audit             must stop          scoped
+                                                                                                          working offline
+                                                                                                          too
+
+ Scanner and            Capture input,           Key or HID          Scan events,       Device registry   Focus loss,        Device
+ device                 readiness,               input               status                               unplugged          credential
+ integration            enrolment,                                                                        scanner            only
+                        heartbeat
+
+
+
+
+                                                                                                                                 Page 23 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+ Component              Responsibility           Inputs              Outputs            Dependencies      Failure                Security
+                                                                                                          considerations         boundary
+
+ Attendance             Validate and             Scan events         Stored events,     Identifiers,      Retry storms;          Device and
+ processing             record scan                                  outcomes           sessions          must stay              staff
+                        events                                                                            idempotent
+                        idempotently
+
+ Session                Derive open and          Accepted            Sessions           Attendance        Wrong rule             Internal
+ management             closed sessions,         events,                                processing        config misreads
+                        durations                corrections                                              departures
+
+ Live dashboard         Present list and         Outbox              SSE stream, list   Sessions, auth    Dropped                Center-
+                        recent activity          events              API                                  streams; full          scoped
+                                                                                                          refresh on
+                                                                                                          reconnect
+
+ Correction             Fix missed or            Staff edits         Correction         Sessions, audit   Concurrent edits;      Authorized
+ management             wrong records                                records,                             optimistic locking     roles
+                        with reason                                  recomputed
+                                                                     sessions
+
+ Audit logging          Record sensitive         Domain              Append-only        All modules       Must not fail          Read by
+                        actions                  events              log                                  silently               auditors only
+
+ Reporting              Daily, monthly           Sessions,           Screens, CSV       Sessions          Heavy queries off      Center-
+                        and per-student          corrections                                              the hot path           scoped;
+                        summaries;                                                                                               exports
+                        exports                                                                                                  logged
+
+ Data                   Store and protect        All writes          Durable state      Database          Single primary;        Network-
+ persistence            data                                                                              managed failover       isolated
+
+ Backup and             Backups, restore         Database,           Alerts, restore    Hosting           Unverified             Operators
+ monitoring             tests, alerts            metrics,            points                               backups are not        only
+                                                 heartbeats                                               backups
+
+ Future                 Versioned API            API calls,          Data contracts     All read models   Dormant in phase       Machine
+ integration            and event feed           outbox                                                   one                    clients,
+ interface              for IMS                                                                                                  scoped
+
+
+
+
+19. Architecture decision matrix
+The central system with an offline-tolerant scan station (C1) is the only option with no
+weak rating on a criterion BKL stated. The others are weak on internet dependency (A),
+central visibility and maintenance (B), or complexity (C2). Ratings are qualitative and rest
+on the reasoning in sections 5–18, not on measurement.
+
+
+  Criterion                        A. Central,                 B. Center-               C1. Central + offline-            C2. Central +
+                                   online-only                 local                    tolerant station                  center edge
+                                                                                        (recommended)                     node
+
+  Functional fit                   Full, while                 Full per                 Full                              Full
+                                   online                      center; no
+                                                               cross-center
+                                                               views
+
+
+
+                                                                                                                                     Page 24 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Criterion                        A. Central,                 B. Center-               C1. Central + offline-   C2. Central +
+                                   online-only                 local                    tolerant station         center edge
+                                                                                        (recommended)            node
+
+  Offline                          None                        Full                     Scanning continues;      Scanning and
+  operation                                                                             admin needs              admin
+                                                                                        connection               continue
+
+  Internet                         High                        None for daily           Low for capture,         Low
+  dependency                                                   use; needed              high for admin
+                                                               for backup
+                                                               and support
+
+  Reliability                      Bounded by                  Bounded by               Good: capture            Good, but
+                                   the center's                one local PC             survives outages         adds a local
+                                   connection                                           and restarts             server that
+                                                                                                                 can fail
+
+  Data integrity                   Strong: one                 Risky: local             Strong: idempotent       Strong if
+                                   database                    disks, version           events, one system       sync is right;
+                                                               drift                    of record                sync is the
+                                                                                                                 hardest part
+
+  Security                         Strong central              Weak: data on            Strong; the station      Medium: full
+                                   control                     many PCs                 holds only codes         data on each
+                                                                                        and times                edge node
+
+  Child interaction                Fails visibly               Fine                     Consistent               Fine
+                                   during                                               feedback online or
+                                   outages                                              offline
+
+  Scanner                          Keyboard                    Any, through             Keyboard wedge, or       Any, through
+  compatibility                    wedge;                      native app               desktop shell for        native app
+                                   WebHID on                                            HID or serial
+                                   Chromium
+
+  Multi-center                     Native                      Poor                     Native                   Native, with
+  support                                                                                                        per-center
+                                                                                                                 nodes
+
+  Live visibility                  Native, online              LAN only                 Native; delayed          Native; local
+                                                                                        during a center          list during an
+                                                                                        outage                   outage
+
+  Implementation                   Lowest                      Medium per               Medium: outbox,          High: two-
+  complexity                                                   site                     sync, clock check        way sync,
+                                                                                                                 edge ops
+
+
+
+
+                                                                                                                         Page 25 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Criterion                        A. Central,                 B. Center-               C1. Central + offline-   C2. Central +
+                                   online-only                 local                    tolerant station         center edge
+                                                                                        (recommended)            node
+
+  Hosting cost                     Central only                Hardware per             Central only, plus       Central plus
+  drivers                                                      center                   optional UPS             an edge
+                                                                                                                 machine per
+                                                                                                                 center
+
+  Maintenance                      Lowest                      Highest                  Low: one server          High: edge
+                                                                                        release, auto-           fleet updates
+                                                                                        updating client          and repairs
+
+  Scalability                      Good                        Per-site                 Good                     Good, with
+                                                                                                                 fleet cost per
+                                                                                                                 center
+
+  Future API                       Ready                       Poor: data               Ready                    Ready, once
+  integration                                                  scattered                                         sync is
+                                                                                                                 settled
+
+
+
+
+20. Recommended architecture and alternatives
+Recommend C1 for phase one. Hold A as the fallback if BKL rejects offline capture, and C2
+for the case where BKL needs full administration offline.
+
+    CENTER (one or more scan stations, any number of admin devices)
+    +---------------------------------------------------------------+
+    | Scan station (kiosk, Chromium PWA or desktop shell)           |
+    |   USB scanner (HID keyboard; HID/serial if Track 15 allows)   |
+    |       scan UI -> local outbox (durable) -> sync worker                                                     |
+    |       readiness: focus, scanner (if detectable), online, queue                                             |
+    |                                                                                                            |
+    | Admin devices: browser (PC, tablet, phone)                     |
+    +------------------|-------------------------------|------------+
+                       | HTTPS /api/v1/scan-events     | HTTPS + SSE
+                       v                               v
+    CENTRAL (managed cloud region, or in-country DC if required)
+    +---------------------------------------------------------------+
+    | TLS proxy / WAF / rate limits                                 |
+    | Modular monolith (2 instances)                                |
+    |       identity+access | centers+staff | students+identifiers                                               |
+    |       devices | scan ingestion | sessions | corrections+audit                                              |
+    |       live feed (SSE) | reporting | integration (dormant)                                                  |
+    |     Job runner: outbox relay, auto-close, reports, purges                                                  |
+
+
+
+
+                                                                                                                        Page 26 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+    |     PostgreSQL (managed, PITR, row-level security)                                                   |
+    |     Object storage: encrypted backups + exports (2nd region)                                         |
+    | Monitoring: uptime, errors, DB, station fleet board           |
+    +---------------------------------------------------------------+
+                       |
+                                  v (phase 2+, not built now)
+                           Versioned API / event feed -> IMS adapter
+
+
+
+  Architecture                       Appropriate when                                   Main trade-off
+
+  C1                                 Connections exist but drop; load                   Sync logic and a clock check to
+  (recommended)                      shedding hits routers; BKL wants                   build and test; corrections wait
+                                     central history, live view and IMS                 for connectivity
+                                     readiness
+
+  A, lower                           BKL confirms dependable                            Any outage stops scanning; back-
+  complexity                         broadband plus backup link and                     entry relies on staff
+                                     UPS at every center, and accepts
+                                     a paper register plus back-entry
+                                     when offline
+
+  C2, more resilient                 Long or frequent outages; several                  Edge machine per center to buy,
+                                     stations need a shared live list                   power, update and support; two-
+                                     offline; BKL wants corrections                     way sync conflicts
+                                     offline
+
+
+The step from A to C1 needs no rebuild if event_id , device time and idempotent
+ingestion exist from the first release. That is the main reason to put them in phase one
+even if offline capture is deferred.
+
+
+21. Bangladesh deployment considerations
+National conditions in 2026 argue for offline tolerance and UPS at the door. Nothing found
+describes BKL's own centers, so each center needs a short site survey before rollout.
+
+
+  Factor                                     National fact (sourced)                      Assumption or open question
+                                                                                          for BKL centers
+
+  Local broadband                            Fixed broadband subscriptions                Whether every center has
+                                             rose to 15.40 million in August              fixed broadband is unknown
+                                             2026; mobile internet reached
+                                             122.26 million (BSS). Fixed
+                                             broadband penetration was
+                                             8.63% in July 2026 (BSS)
+
+
+
+                                                                                                                    Page 27 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Factor                                     National fact (sourced)                    Assumption or open question
+                                                                                        for BKL centers
+
+  Mobile backup                              4G subscriptions grew 8.43                 A 4G router or hotspot as
+                                             million from January to July               backup is plausible but
+                                             2026 (BSS)                                 unconfirmed
+
+  Power interruptions                        Load shedding passed 3,500                 Whether centers have UPS or
+                                             MW in July–August 2026, with               generator backup for PC and
+                                             rural areas hit hardest (ISAS); it         router is unknown
+                                             reached parts of Dhaka by 14
+                                             August 2026 (Dhaka Tribune);
+                                             Chattogram reported severe
+                                             cuts in April 2026 (bdnews24)
+
+  Network disruption                         Broadband and mobile internet              Rare but real; argues against
+                                             were cut nationwide 18–23 July             designs that cannot record
+                                             2024, and mobile stayed down               anything offline
+                                             until 28 July (Business
+                                             Standard). Cyclone Remal
+                                             knocked 15,000 cell towers
+                                             offline for 36 hours in May 2024
+                                             (Freedom House via ecoi.net)
+
+  Computer                                   Not found                                  Must be surveyed: OS,
+  configurations and OS                                                                 browser, age, USB ports,
+                                                                                        shared or dedicated use
+
+  Scanner procurement                        Not found for Bangladesh                   Track 15 should confirm local
+                                             specifically                               availability, warranty and HID
+                                                                                        or serial support
+
+  Local technical support                    Not found                                  Who swaps a failed scanner or
+                                                                                        PC at a center: BKL, the
+                                                                                        franchisee or Nimikh?
+
+  Remote maintenance                         Not applicable                             Fleet board plus consent-
+                                                                                        based remote desktop
+                                                                                        (section 16)
+
+  Hosting accessibility                      No hyperscaler region in                   Latency from Dhaka to a
+                                             Bangladesh; nearest on-ramps               Singapore or Mumbai region is
+                                             in Singapore or India (Inflect)            fine for this workload in
+                                                                                        principle, but not measured
+                                                                                        here
+
+  Hosting and database                       Not found as verified prices               Quote after volumes and
+  cost                                                                                  hosting location are known
+
+
+
+                                                                                                                   Page 28 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Factor                                     National fact (sourced)                      Assumption or open question
+                                                                                          for BKL centers
+
+  Child-data privacy                         PDPO 2025 child-data rules                   Consent capture and legal
+                                             (section 15)                                 review are BKL's to own
+
+
+Public reports place BKL centers in Dhaka and Chattogram, plus Savar. These are urban
+sites, where outages have historically been shorter than in rural areas. That lowers, but
+does not remove, the case for offline capture.
+
+
+22. Future IMS integration readiness
+Phase one builds the seams for integration, not the integration. API readiness here means
+stable identifiers, a versioned contract and an event feed. Nothing calls IMS, and nothing
+is assumed about IMS's API, stack or database.
+
+
+  Readiness element                      Phase one                                      Later, once IMS is known
+
+  Stable internal                        UUID per student, never reused                 Unchanged
+  student IDs
+
+  External identifiers                    external_ref table (system,                   Filled by matching or import;
+                                         external ID, student, verified by,             matching rules agreed with BKL
+                                         date), empty in phase one
+
+  Versioned API                           /api/v1 with an OpenAPI                       Integration endpoints added as
+                                         contract                                       v1 additions or v2
+
+  Secure                                 Staff and device auth only                     Machine clients with OAuth 2.0
+  authentication                                                                        client credentials, scoped per
+                                                                                        integration
+
+  Data contracts                         Documented session and                         Mapped to the AB Report fields
+                                         monthly-summary shapes                         once BKL shares them
+
+  Event                                  Outbox rows for session                        Relayed to IMS or pulled by it;
+  synchronization                        opened, closed and corrected                   consumers idempotent on event
+                                                                                        ID (microservices.io)
+
+  Integration                            A dormant integration module;                  An adapter per external system
+  boundary                               no IMS code elsewhere
+
+  Auditability                           Every export and API read by                   Same
+                                         machine clients logged
+
+
+
+
+                                                                                                                   Page 29 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Readiness element                      Phase one                                           Later, once IMS is known
+
+  Future mapping                         Center codes and student                            Mapping tables, not schema
+                                         identifiers kept separate from                      changes
+                                         IMS codes
+
+
+A monthly attendance export that staff use to fill the AB Report by hand would be useful
+in phase one. It is still a manual export, not integration, and needs BKL approval (Track 12).
+
+
+23. Architecture risks and trade-offs
+The largest risks are rule ambiguity at the scan and dependency on unconfirmed center
+conditions, not technology choice.
+
+
+  Risk                                        Effect                                    Mitigation                   Owner
+
+  Duplicate-scan and                          Children checked out                      Decide Track 9 rules         BKL +
+  toggle rules undefined                      on arrival, or                            before build;                Nimikh
+                                              departures missed                         configurable window
+
+  Keyboard-wedge                              "Ready" shown while                       Honest readiness             Nimikh
+  scanner cannot report                       the scanner is                            states; test-scan card;
+  connection                                  unplugged                                 WebHID or desktop
+                                                                                        shell if required
+
+  Browser storage                             Queued offline scans                      Request persistent           Nimikh
+  eviction or cleared data                    lost                                      storage; drain
+                                                                                        promptly; desktop shell
+                                                                                        if BKL needs stronger
+                                                                                        guarantees
+
+  Station clock wrong                         Offline scans at the                      Clock check at sync;         Nimikh
+                                              wrong time                                flag large offsets
+
+  Center outage longer                        Corrections and admin                     Paper fallback               BKL
+  than expected                               views unavailable                         procedure; C2 if this is
+                                                                                        common
+
+  Power cut takes down                        No capture, even                          UPS for PC and router        BKL /
+  router and PC                               offline                                                                franchisee
+
+  Worksheets with                             One child scans                           Live-list review by staff;   BKL
+  identifiers go home                         another's worksheet                       identifier policy
+
+
+
+
+                                                                                                                           Page 30 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Risk                                        Effect                                    Mitigation                Owner
+
+  PDPO interpretation of                      Legal exposure                            Counsel review;           BKL
+  "monitoring" children                                                                 consent; data
+                                                                                        minimization; no
+                                                                                        profiling
+
+  Hosting location ruled                      Cloud choice changes                      Keep the app portable     Nimikh
+  in-country                                                                            (containers, standard
+                                                                                        PostgreSQL)
+
+  Franchise data-                             Wrong access model                        Confirm controller        BKL
+  controller question                                                                   roles before finalizing
+                                                                                        tenancy
+
+  Over-building C2 before                     Cost and support load                     Start with C1; collect    Nimikh
+  evidence                                                                              outage data from the
+                                                                                        fleet board
+
+  Unknown scale                               Under- or over-sized                      Size after BKL supplies   BKL
+                                              hosting                                   centers, students and
+                                                                                        peak arrivals
+
+
+
+
+24. Verified facts
+Each fact below was read on the linked page. Requirements restated from the Track 16
+prompt are listed separately, because the BKL brief itself was not available.
+
+From the Track 16 prompt (BKL requirements as restated)
+
+       The ten required system behaviours listed in section 2.
+       Children use the scanning device; instructors and staff use the admin application.
+       Attendance is currently kept in paper books, and the previous month is entered into
+       the AB Report in IMS.
+
+From public sources
+
+
+  Fact                                                                                  Source
+
+  BRAC partnered with Kumon in 2014 to bring the                                        BRAC
+  method to Bangladesh
+
+  BKL centers open under franchise agreements                                           TBS
+  with instructors
+
+
+
+
+                                                                                                                        Page 31 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Fact                                                                                  Source
+
+  A press release cites 32 centers in Dhaka and                                         Daily Star
+  Chattogram and over 10,000 students helped
+
+  PDPO 2025 and the National Data Governance                                            TBS
+  Ordinance were gazetted in November 2025;
+  minors' data needs parental or guardian consent
+
+  PDPO: children are under 18; tracking, profiling,                                     Jural Acuity
+  monitoring and targeted ads aimed at children are
+  barred; encryption and pseudonymization
+  expected; breaches reported to the Authority
+
+  Amended section 29(7)(b): restricted data and                                         Jural Acuity
+  critical infrastructure need a synchronized in-
+  country copy
+
+  Fixed broadband 15.40 million and mobile internet                                     BSS
+  122.26 million subscriptions in August 2026
+
+  Load shedding exceeded 3,500 MW in July–August                                        ISAS
+  2026
+
+  Nationwide broadband and mobile shutdown from                                         Business Standard
+  18 to 23 July 2024
+
+  No major public-cloud region in Bangladesh                                            Zenlayer
+
+  USB scanners typically offer HID keyboard or                                          Opticon
+  virtual COM modes
+
+  In keyboard mode, scanner input is                                                    L-Tron
+  indistinguishable from keyboard input
+
+  WebHID requires a secure context and is limited to                                    MDN, Chrome developers
+  desktop Chromium browsers
+
+  Persistent browser storage is exempt from                                             MDN
+  storage-pressure eviction
+
+  SSE reconnects automatically and supports Last-                                       MDN
+  Event-ID
+
+  PostgreSQL point-in-time recovery uses a base                                         PostgreSQL docs
+  backup plus continuous WAL archive
+
+  PostgreSQL row-level security is default-deny                                         PostgreSQL docs
+  once enabled; owners bypass unless forced
+
+
+
+
+                                                                                                                 Page 32 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Fact                                                                                  Source
+
+  The Idempotency-Key header draft makes POST                                           IETF draft
+  and PATCH fault-tolerant
+
+  Broken object level authorization is API1 in                                          OWASP
+  OWASP's 2023 list
+
+
+
+
+25. Industry best practices
+   1. Start with a modular monolith; split services only when a boundary proves itself
+       (Fowler).
+   2. Write a change and its outgoing event in one transaction (transactional outbox); make
+       consumers idempotent (microservices.io).
+   3. Make retried writes safe with client-generated idempotency keys (IETF draft).
+   4. Keep events immutable; derive state; record corrections as new rows.
+   5. Check object-level authorization on every request (OWASP).
+   6. Use continuous archiving and test restores; logical dumps alone do not give point-in-
+       time recovery (PostgreSQL docs).
+   7. Prefer one-way server push (SSE) for one-way updates; resync full state on
+       reconnect.
+   8. Minimize children's data and keep identifiers on paper free of personal information.
+   9. Separate child-facing kiosks from staff sessions.
+10. Monitor the edge: heartbeats, queue depth and version per device.
+
+
+26. Informed recommendations
+   1. Adopt C1: a central modular monolith plus an offline-tolerant scan station, subject to
+       BKL's offline decision.
+   2. Build idempotent ingestion, client event IDs and device time into release one, even if
+       offline capture is deferred.
+   3. Model centers as scoped units in one database, with row-level security as a second
+       line, unless franchisees must be isolated.
+   4. Use a browser PWA in Chromium kiosk mode for the scan station; move to a desktop
+       shell if Track 15 or BKL need hardware status or stronger local durability.
+   5. Show readiness honestly: never say "scanner connected" when the system cannot
+       know.
+   6. Use SSE for the live list with full refresh on reconnect.
+
+
+
+                                                                                                     Page 33 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+   7. Host in the nearest managed region unless legal review requires in-country hosting;
+       keep the stack portable.
+   8. Use opaque, revocable worksheet codes.
+   9. Ask BKL to provide UPS for the scan PC and router at each center.
+10. Pilot at one or two centers, with the fleet board collecting real outage and queue data
+       before a wider rollout or any move to C2.
+
+
+27. Assumptions
+Each assumption below shaped a recommendation and must be confirmed.
+
+   1. Centers have some internet connection on most operating days.
+   2. At least one Windows or Linux PC that can run a current Chromium-based browser is
+       available as the scan station. The OS is not assumed beyond that.
+   3. A USB scanner configurable as a HID keyboard is acceptable to BKL.
+   4. BKL (not each franchisee) is the data controller and head office may view all centers.
+   5. Worksheet identifiers can be generated by this system, or mapped to it if Kumon
+       already prints them.
+   6. Phase-one data: student name, center, identifiers, attendance; no guardian contact or
+       photos unless BKL asks.
+   7. Attendance volumes are small for a single PostgreSQL instance; to be checked
+       against BKL's figures.
+   8. Center time is Bangladesh Standard Time for all centers.
+
+
+
+28. Unknowns BKL must confirm
+       Number of centers now and planned, students per center, and peak arrivals per
+       minute
+       Scan stations and admin devices per center; computer OS, browser and age
+       Internet type at each center, any backup link, and UPS or generator coverage
+       Required behaviour during an outage: stop, paper fallback, offline capture, or full
+       offline admin; and the longest outage to tolerate
+       Availability, live-update latency, recovery point and recovery time targets
+       Worksheet identifier: format, who prints it, whether Kumon already prints one, and
+       whether worksheets go home
+       Duplicate window, toggle or explicit mode, forgotten check-out handling, wrong-
+       center scans (Track 9)
+       Data controller roles between BKL and franchisees; who may see which centers
+
+
+
+                                                                                        Page 34 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+       Legal view on PDPO consent, "monitoring" of children, hosting location and retention
+       Hosting preference: managed cloud region abroad or a Bangladeshi data center
+       Who provides on-site hardware support
+       Student fields required in phase one; whether photos are wanted on the scan screen
+       AB Report fields, if a monthly export is wanted
+       Whether head office may correct attendance or only view it
+
+
+Decisions and open questions for the PRD/SDD
+This is the architecture handoff. "Proposed" items are Nimikh's recommendation, pending
+BKL approval; "Open" items block the SDD.
+
+
+  Ref        Topic                                       Handoff                         Status
+
+  A          Deployment approach                         Central managed hosting for     Proposed
+                                                         the system of record; scan
+                                                         stations at each center
+
+  B          Centralized, local or                       Hybrid C1: central system       Proposed; depends on C
+             hybrid                                      plus offline-tolerant scan
+                                                         station; A as fallback, C2 if
+                                                         outages prove long
+
+  C          Offline capability                          Scan capture continues          Open: BKL approval
+                                                         offline, queued durably and
+                                                         synced; admin and
+                                                         corrections need a
+                                                         connection. Maximum
+                                                         offline duration to be set by
+                                                         BKL
+
+  D          Client and scanner                          Browser admin; scan station     Proposed; Track 15 to
+             model                                       as Chromium PWA in kiosk        confirm models
+                                                         mode with a HID-keyboard
+                                                         scanner; desktop shell if
+                                                         hardware status or stronger
+                                                         durability is required
+
+  E          Application style                           Modular monolith with           Proposed
+                                                         module-owned tables
+
+
+
+
+                                                                                                              Page 35 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Ref        Topic                                       Handoff                         Status
+
+  F          Backend                                     REST /api/v1 with               Proposed
+             communication                               OpenAPI; idempotent scan
+                                                         ingestion on event_id ;
+                                                         database-backed jobs and
+                                                         transactional outbox
+
+  G          Multi-center and                            One tenant (BKL), centers       Proposed; depends on
+             access boundaries                           as scoped units; role plus      franchise controller
+                                                         center checks; row-level        answer
+                                                         security as defense in depth;
+                                                         dated student-center
+                                                         assignments
+
+  H          Live dashboard updates                      SSE per center over HTTP/2,     Proposed; latency target
+                                                         full refresh on reconnect,      open
+                                                         polling fallback
+
+  I          Data and event                              Immutable scan events;          Proposed; Track 8 and 9 to
+             boundaries                                  derived sessions; calculated    reconcile
+                                                         duration; append-only
+                                                         corrections and audit;
+                                                         opaque identifiers; external-
+                                                         ID map
+
+  J          Hosting and                                 Dev, staging, production;       Proposed; location open
+             infrastructure                              two app instances; managed
+                                                         PostgreSQL with PITR;
+                                                         encrypted backups in a
+                                                         second region; fleet
+                                                         monitoring
+
+  K          Security and privacy                        Individual staff logins, MFA    Proposed; PDPO review
+                                                         for admins, device              open
+                                                         credentials, TLS, encryption
+                                                         at rest, data minimization,
+                                                         retention job, audit log
+
+  L          Backup and resilience                       PITR plus off-site copies and   Proposed; RPO and RTO
+             dependencies                                quarterly restore tests; UPS    open
+                                                         for scan PC and router;
+                                                         paper fallback procedure
+
+
+
+
+                                                                                                             Page 36 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+  Ref        Topic                                       Handoff                        Status
+
+  M          Future IMS boundaries                       Stable UUIDs, external-ID      Proposed
+                                                         table, versioned API, outbox
+                                                         event feed, dormant
+                                                         integration module; no IMS
+                                                         calls in phase one
+
+
+N. Critical unresolved assumptions
+
+   1. Centers have usable internet on most days and can add a backup link and UPS.
+   2. A Chromium-capable PC is available for each scan station.
+   3. BKL is the single data controller.
+   4. Worksheet codes can be issued or mapped by this system.
+   5. Attendance volumes fit one PostgreSQL primary.
+
+O. Required client approvals
+
+       Offline capture: yes or no, scope and maximum duration
+       Hosting location after legal review
+       Tenancy model given the franchise structure
+       Scan rules: duplicate window, toggle or explicit mode, auto-close, wrong-center
+       handling
+       Scanner model and mode (after Track 15)
+       Identifier format and printing responsibility
+       Phase-one student fields, consent process and retention period
+       Availability, latency, RPO and RTO targets
+       UPS and backup-link provision at centers
+
+P. Architecture decisions to record as ADRs
+
+   1. ADR-001 Modular monolith over microservices.
+   2. ADR-002 Hybrid C1 deployment (central system of record, offline-tolerant station).
+   3. ADR-003 Single tenant with center-scoped units and row-level security.
+   4. ADR-004 Immutable scan events with derived sessions and append-only corrections.
+   5. ADR-005 Client-generated event IDs and idempotent ingestion.
+   6. ADR-006 Timestamp authority and clock-offset handling.
+   7. ADR-007 Scan station client: PWA versus desktop shell.
+   8. ADR-008 Scanner interface mode and readiness semantics.
+   9. ADR-009 SSE for live updates.
+10. ADR-010 Hosting region and data residency.
+
+
+                                                                                                   Page 37 of 38
+Track 16: System Architecture and Deployment Research — BKL Student Attendance System
+
+
+
+
+11. ADR-011 Backup, PITR and restore-test policy.
+12. ADR-012 Worksheet identifier design (opaque, revocable).
+13. ADR-013 External-ID mapping and API versioning for IMS readiness.
+
+Q. Inputs required before the SDD is finalized
+
+       BKL brief PDF and the track 1–15 reports, to reconcile this report with them
+       Track 9 rule decisions and Track 15 scanner findings
+       Site survey from at least two centers: PC, OS, browser, network, power backup, desk
+       layout
+       BKL scale figures and service targets (section 28)
+       BKL legal opinion on PDPO obligations and hosting location
+       Sample worksheets showing where and how the identifier appears
+       A pilot plan with outage and restart test cases
+
+Nothing in this architecture has been validated by physical testing; the pilot is where that
+happens.
+
+
+
+
+                                                                                        Page 38 of 38
+

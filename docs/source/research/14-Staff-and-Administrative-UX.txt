@@ -1,0 +1,2438 @@
+<!-- SOURCE: 14-Staff-and-Administrative-UX.pdf | Drive ID: 18O0PEEVOD7n_sBwrZ3MaHUZ2Jc9F_YVK | Link: https://drive.google.com/file/d/18O0PEEVOD7n_sBwrZ3MaHUZ2Jc9F_YVK/view | Converted: mechanical (pdftotext -layout) -->
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+Track 14: Staff and Administrative UX
+Research — BKL Student Attendance System
+  ​Dec 1, 2026 · ​Nimikh · Nimikh product discovery
+
+
+
+1. Executive Summary
+Staff need one live "Today" screen, not an analytics dashboard: who is in the center now,
+what needs a human, and whether the scanner works. Everything else in the admin
+interface exists to fix exceptions fast and leave a trail.
+
+What the evidence says about the work context
+
+       BKL centers are small, owner-run study rooms. Franchise owners must run the center
+       themselves and are the main contact for parents; the owner decides how many
+       assistants to hire (BKL franchise page).
+       Kumon students attend the center two days a week and do the other five
+       assignments at home (Kumon). Attendance volume per center-day is therefore
+       bounded and bursty, not continuous.
+       Kumon students already write down their start and finish times on their worksheets
+       (Kumon Parent's Guide). Scan-in and scan-out digitises a habit that already exists.
+       Center assistants grade, sit with early learners and help at the front desk (Kumon).
+       Their attention belongs to children, so admin tasks must take seconds.
+       Only 11.3% of people in Bangladesh use a computer (BSS, Apr 2026), and Dhaka has
+       had 2 to 5 hours of daily load shedding in parts of 2026 (Observer). Design for low
+       computer confidence and interrupted power.
+       The Personal Data Protection Ordinance 2025 requires guardian consent for
+       children's data and bars tracking or profiling of minors (TBS). Whether presence
+       logging counts as "tracking" needs legal review before launch.
+
+Top recommendations (all provisional until BKL confirms)
+
+   1. Make "Today" the home screen. Four zones in fixed order: system and scanner status
+       strip, "Needs attention" queue, "In the center now" table, recent activity. No charts in
+       the MVP.
+   2. Run exceptions through one queue. Missing check-outs, unknown codes and long
+       stays land in one list with a one-click fix for each.
+   3. Correct through a side panel, never by overwriting. Every correction is a new record
+      holding the original value, new value, reason, staff member and time. Approval is
+      required only for edits to closed periods.
+
+
+
+
+                                                                                         Page 1 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+   4. Start with a center-scoped role model. Center Staff, Instructor (center lead), Head
+      Office Viewer and System Administrator, with deny-by-default access and strict
+      center isolation. Configurable roles wait for phase two.
+   5. Keep the student record thin. Name, student ID, center, program(s), status and linked
+      identifiers. No guardian phone, address or date of birth unless BKL shows an
+      attendance need for them.
+   6. Bangla and English UI from day one, with unambiguous times ("4:35 PM, 1 Dec 2026")
+       in Bangladesh time.
+   7. Show offline state honestly. When the connection or server is down, the screen says
+      so, keeps scanning locally if the architecture allows, and shows how many records
+       wait to sync.
+
+Biggest unknowns: BKL's real staff roles, whether a center manager differs from the
+Instructor, whether head office may see student-level data, the correction approval policy,
+and the legal reading of PDPO for attendance logging. Section 25 lists all of them.
+
+
+2. Project Scope and Document Review
+This track covers the staff-facing admin interface only. The child-facing scanning station,
+hosting, database and scanner hardware belong to other tracks and appear here only
+where staff must see their state.
+
+In scope: dashboard, live attendance, student search and profile, manual correction,
+attendance-relevant student maintenance, center and user administration, notifications,
+history and audit views, roles and permissions, navigation, Bangladesh-specific usability.
+
+Out of scope: scanner-station screens for children, code (software), pixel-level
+wireframes, IMS integration (phase one is standalone), fees, grading or study-plan
+features.
+
+
+Inputs reviewed
+
+  Input                                                Status                     How it was used
+
+  Track 14 brief (BKL                                  Read in full               Primary source for the 7-
+  requirements as restated by                                                     step flow, staff capabilities
+  Nimikh)                                                                         and system behaviour
+
+  BKL brief PDF                                        Not found (not attached)   Brief requirements treated
+                                                                                  as "client brief, as restated"
+
+  Gemini research reports,                             Not found (not attached)   Not used
+  tracks 1 to 6
+
+
+
+
+                                                                                                           Page 2 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+  Input                                                Status                         How it was used
+
+  Claude reports, tracks 7 to 13                       Not found: searched past       Role, rule and failure-
+                                                       chats for "BKL", "Kumon"       scenario findings from
+                                                       and "attendance"; no           those tracks could not be
+                                                       matching reports               cross-checked
+
+  brac-kumon.com.bd and                                Opened                         Programs, ages, owner
+  franchise page                                                                      involvement, assistant
+                                                                                      hiring, training
+
+  BRAC: BRAC Kumon Ltd                                 Opened                         Center and learner counts
+
+  Kumon global and country                             Search results and pages       Center study flow, assistant
+  pages, press                                                                        role, class frequency
+
+  NN/g, OWASP, W3C WCAG                                Opened                         Best practices for tables,
+  2.2                                                                                 dialogs, notifications,
+                                                                                      access control, logging,
+                                                                                      accessibility
+
+  Bangladesh PDPO 2025                                 Search results and one legal   Privacy, digital-literacy and
+  coverage, BBS ICT survey,                            summary opened                 connectivity context
+  power-supply news
+
+
+
+Consequences of the missing inputs
+       Any role structure in this report is a proposal, not a confirmation. The brief itself says
+       the five user groups are "potential roles".
+       Business rules such as the duplicate-scan window, maximum stay and session cutoff
+       are owned by the attendance-rules track. This report names them as dependencies
+       and uses placeholder values only to make acceptance criteria testable.
+       If tracks 7 to 13 exist elsewhere, sections 13, 20 and 25 should be reconciled against
+       them before the PRD.
+
+
+3. Stakeholder and Staff Persona Analysis
+Two groups use the system every class day: the Instructor and the center's assistants.
+Head office and technical administrators use it occasionally and should never shape the
+daily screens.
+
+
+
+
+                                                                                                               Page 3 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+What is verified about BKL roles
+       Instructor = center owner (franchise centers). The owner must stay involved day to
+       day and be the main contact for students and parents (franchise page). Press
+       releases name an "Instructor" per center, for example the Baridhara DOHS center
+       (Daily Star).
+       Assistants: the owner decides how many to hire; no roles or ratios are published.
+       Company-run centers: BRAC opened the first center itself in 2017 (Kumon UK).
+       Whether company-run centers have a separate "center manager" is not published.
+       Head office structure, IT staff and reporting lines: Not found.
+
+In Kumon centers elsewhere, assistants grade work, sit with early learners and help at the
+front desk (Kumon, job listing). This is industry context, not BKL fact.
+
+
+Persona matrix (provisional)
+
+ Attribute              A. Instructor              B. Assistant /                C. Center         D. Head-office       E. Technical
+                                                   admin staff                   manager           admin                admin
+
+ Existence at           Verified (owner-           Verified that                 Not found;        Not found            Not found;
+ BKL                    instructor)                assistants may                may be the                             may be
+                                                   exist                         Instructor                             Nimikh
+                                                                                                                        support
+
+ Goals                  Know who is in,            Keep the queue                Supervise         Consistent           Scanner and
+                        fix gaps, trust            moving, fix a scan            staff and         records across       system
+                        the record for             without leaving               corrections       centers              working, data
+                        the AB Report              the children                                                         safe
+
+ Core tasks             Watch presence,            Help scans, find a            Review            View summaries,      Pair devices,
+                        resolve                    student, add a                correction log,   export, compare      check status,
+                        exceptions,                missed check-out              manage users      centers              users,
+                        review history,                                                                                 backups
+                        approve late
+                        edits
+
+ Context                Center floor,              Moving between                Desk, end of      Office, desktop      Remote or on
+                        also teaching;             tables and the                day                                    site
+                        desk PC or                 desk
+                        laptop
+
+ Information            Present now,               Name or ID                    Who changed       Per-center totals,   Device
+ needs                  stay length,               search, today's               what, why         completeness         heartbeat,
+                        exceptions,                status of one child                                                  sync, errors
+                        monthly totals
+
+ Pain points            Typing records             Interruptions;                Silent edits      No visibility        Remote
+ (expected)             twice (book                unfamiliar                                      today                diagnosis
+                        then IMS)                  software                                                             without logs
+
+
+
+
+                                                                                                                                Page 4 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+ Attribute              A. Instructor              B. Assistant /                C. Center         D. Head-office        E. Technical
+                                                   admin staff                   manager           admin                 admin
+
+ Permissions            Center-scoped,             Center-scoped,                Center-           Multi-center          System
+                        full attendance            limited                       scoped, audit     read; write only if   config, no
+                        control                    corrections                   + users           approved              routine data
+                                                                                                                         edits
+
+ Frequency              Every class day,           Every class day,              Daily or          Weekly or             On incident
+                        many glances               short tasks                   weekly            monthly
+
+
+
+Roles BKL must confirm
+   1. Who in a franchise center operates the computer during class: the Instructor, an
+       assistant or both?
+   2. Do company-run centers have a center manager separate from the Instructor?
+   3. Is there a head-office role that should see attendance, and at what detail?
+   4. Who will provide technical support: BKL IT, the franchisee or Nimikh?
+   5. Do assistants share one center login today (likely in small centers) or does each have
+       a personal account?
+
+
+
+4. Staff Tasks and Operational Information Needs
+Staff work comes in four moments of a class day plus one monthly job, and each moment
+needs a different slice of the same data.
+
+   1. Before class: confirm the scanner is ready and the system is online. One glance.
+   2. Arrival peak: children scan in quickly; staff watch for rejected scans and help.
+       Unknown codes must surface at once.
+   3. During class: check who is present and how long they have stayed; find one child.
+   4. Closing: every child still "in" must be checked out or explained before the day closes.
+   5. Monthly: export the previous month's attendance to update the AB Report in IMS
+       (the current manual job named in the brief).
+
+
+Task inventory
+
+  Task                              Main role                  When                   Expected           Effort target
+                                                                                      frequency          (recommendation)
+
+  Check scanner                     Instructor,                Before class           Each class         0 clicks: always visible
+  and system                        staff                                             day
+  status
+
+
+
+
+                                                                                                                                 Page 5 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+  Task                              Main role                  When              Expected       Effort target
+                                                                                 frequency      (recommendation)
+
+  See who is in the                 Instructor,                During            Many times     0 clicks: home screen
+  center now                        staff                      class             a day
+
+  Find one student                  Staff                      Any time          Several        1 keystroke to focus
+                                                                                 times a day    search, result in under 1
+                                                                                                s
+
+  Resolve an                        Staff                      Arrival peak      Occasional     2 to 3 clicks
+  unknown-code
+  scan
+
+  Add a missed                      Staff,                     Closing           Likely daily   3 clicks + reason
+  check-out                         Instructor
+
+  Fix a wrong time                  Instructor                 Closing or        Occasional     Under 1 minute
+  or wrong                                                     next day
+  student
+
+  Review one                        Instructor                 On parent         Weekly         2 clicks from search
+  student's history                                            query
+
+  Add a student                     Instructor,                Enrolment         Weekly         Under 2 minutes
+  and link a                        staff
+  worksheet code
+
+  Replace a lost or                 Staff                      Any time          Occasional     Under 1 minute
+  damaged
+  identifier
+
+  Export a month's                  Instructor                 Start of          Monthly        3 clicks
+  attendance                                                   month
+
+  Review the                        Instructor or              End of day        Weekly         1 click
+  correction log                    manager                    or week
+
+  Manage users                      Instructor or              Setup, staff      Rare           No target; safety over
+  and devices                       system                     change                           speed
+                                    admin
+
+
+Frequencies are estimates for testing, not BKL data. Class frequency of twice a week per
+student is Kumon's published model (Kumon); a 2017 report said the first BKL center held
+classes twice a week in two batches (Daily Star). Current BKL class days, hours and
+students per day are Not found.
+
+
+
+
+                                                                                                                    Page 6 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+Information needs, by priority
+
+  Priority          Information                                                      Why it is needed
+
+  1                 Scanner ready / not ready; system                                If scanning fails silently, every record
+                    online / offline                                                 that day is wrong
+
+  1                 Items needing action (open sessions                              These are the only things staff must do
+                    near close, unknown codes, long stays)
+
+  2                 Students in the center now, with time                            The brief's core "live presence" need
+                    in and duration
+
+  2                 Recent arrivals and departures                                   Confirms scans are landing
+
+  3                 Today's counts (arrived, present, left)                          Orientation, not action
+
+  4                 History, reports, corrections log                                Needed on demand, not on the home
+                                                                                     screen
+
+
+
+
+5. Dashboard UX Requirements
+The home screen is an operational dashboard: it supports time-sensitive decisions now,
+not analysis. NN/g separates operational dashboards, built for quick decisions during live
+tasks, from analytical ones (NN/g). The MVP needs only the first kind.
+
+
+First-screen content, in order
+
+  Zone                              Answers                                      Content                       Requirement
+
+  1. Status strip                   Is the scanner ready? Is                     Scanner: Ready / Not          UX-DSH-01
+  (top, always                      the app working?                             connected / Last scan 2
+  visible)                                                                       min ago; Connection:
+                                                                                 Online / Offline, N
+                                                                                 records waiting to sync;
+                                                                                 current date and time
+
+  2. Needs                          Which events need                            Count badge + list:           UX-DSH-02
+  attention                         staff? Which sessions                        unknown codes, open
+                                    are incomplete?                              sessions after class end,
+                                                                                 long stays, sync failures;
+                                                                                 each row has one
+                                                                                 primary fix button
+
+
+
+
+                                                                                                                          Page 7 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+  Zone                              Answers                                      Content                      Requirement
+
+  3. In the center                  Who is present? How                          Live table: name, student    UX-DSH-03,
+  now                               long has each stayed?                        ID, program, time in,        section 6
+                                                                                 duration; sorted by time
+                                                                                 in, newest first
+
+  4. Recent                         Who recently arrived or                      Last 10 events: time,        UX-DSH-04
+  activity                          departed?                                    name, Arrived / Left /
+                                                                                 Rejected; link to the full
+                                                                                 day log
+
+  5. Today counts                   Orientation                                  Arrived today, In now,       UX-DSH-05
+  (small, top right)                                                             Left today
+
+
+
+
+Today screen · 5 zones in priority order (illustrative data, not a wireframe)
+
+Zones are numbered in priority order; only zone 2 carries colour, because it is the one
+place staff must act.
+
+No charts, trends or cross-center figures on this screen. Those belong to Reports, if BKL
+wants them at all.
+
+
+
+
+                                                                                                                      Page 8 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+Rules for the home screen
+       Glance test. A staff member walking past should read scanner state, the attention
+       count and the present count from 2 metres. These three use the largest type;
+       everything else is ordinary table text.
+       Colour carries one meaning each. Red only for "scanner or system not working";
+       amber only for "needs attention"; neutral for everything else. Every colour has a word
+       and an icon next to it, so it is never the only signal.
+       Live updates without jumps. New arrivals slide into the table; the row under the
+       pointer never moves while someone is about to click it.
+       Empty states say what is normal. "No one is in the center yet. Scans will appear here."
+       and "Nothing needs attention."
+       Time display. Times in Bangladesh Standard Time (UTC+6, no daylight saving), as
+       "4:35 PM"; durations as "1 h 05 min"; dates as "1 Dec 2026" or the Bangla equivalent.
+       Never a bare "01/12".
+       Search is on this screen. A search box sits in the header; pressing / focuses it
+       (section 7).
+
+
+Dashboard questions answered
+
+  Question from the brief                                                        Where it is answered
+
+  Which students are currently present?                                          Zone 3
+
+  Who recently arrived / departed?                                               Zone 4, filtered
+
+  How long has each present student stayed?                                      Zone 3, Duration column, ticking each minute
+
+  Which sessions are incomplete?                                                 Zone 2 after class end; History for past days
+
+  Which events need attention?                                                   Zone 2
+
+  Is the scanner ready?                                                          Zone 1
+
+  Is the application operating normally?                                         Zone 1
+
+
+
+Tables, search, sort, filter on the dashboard
+The dashboard has one table (present now). It supports sort by time in, name and
+duration, and one filter: program (Math, English). Every other filter lives in History.
+Keeping filters off the home screen prevents a staff member from leaving it filtered and
+missing a child.
+
+
+
+
+                                                                                                                          Page 9 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+6. Live Attendance Table Requirements
+The live table shows every open session in the center, one row per student per subject
+session, and it must never hide a present child. NN/g's guidance for workplace tables
+shapes the columns: a readable identifier first, columns in order of importance, related
+columns together, and a visible sign when a filter is on (NN/g).
+
+
+Columns (default order)
+
+  #           Column               Content and format                            Notes
+
+  1           Student              Full name as BKL records it                   Readable identifier first, not an
+                                   (Bangla or English script)                    internal ID
+
+  2           Student              BKL student number                            For disambiguation of same names
+              ID
+
+  3           Program              Math, English, or both as two                 Whether one scan covers both
+                                   chips                                         subjects is a rules-track decision
+
+  4           Time in              "4:35 PM"                                     Corrected values show a small
+                                                                                 "edited" mark
+
+  5           Duration             "1 h 05 min", updates each minute             Turns amber past the long-stay
+                                                                                 threshold (rules track)
+
+  6           Status               In center / Long stay / Edited                Word + icon, never colour alone
+
+  7           Action               One button: Check out                         A second action (Edit) sits in the
+                                                                                 row menu
+
+
+Optional columns hidden by default: identifier used, scanning device, entry source (scan
+or manual).
+
+
+Behaviour
+       Default sort: time in, newest first, so a child who just scanned is at the top where staff
+       look. Staff can sort by name or duration; the chosen sort is kept for the session only.
+       Filter: program only; when active, a chip reads "Showing Math only (12 of 19) · Clear".
+       Row click: opens the student's side panel (profile summary, today's events, actions)
+       without leaving the table, which NN/g favours over modal popups because users keep
+       the list in view.
+       Header stays fixed when the list scrolls; row height at least 40 px with zebra striping
+       or row dividers.
+
+
+
+
+                                                                                                                 Page 10 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+       Check out from the table: the time defaults to now, the reason defaults to "Missed
+       check-out scan", and the record is labelled as a manual entry. Undo is offered for 10
+       seconds (placeholder; see section 8).
+       No bulk check-out in the MVP. A "Check out everyone" button at closing would hide
+       real missed scans and create bad stay durations. If BKL wants a closing routine, it is
+       the guided "Close the day" flow in section 8.
+       Large lists: at 30+ rows, the table pages at 50 rows or virtualises; the search box
+       filters the table as you type.
+       Refresh: live push or polling every 5 to 10 s; the status strip shows "Updated 4:36 PM"
+       and, if updates stop, "Live updates paused, reconnecting".
+
+
+Small screens
+On a narrow window (below about 900 px wide) the table keeps Student, Time in, Duration
+and the action; the other columns move into the side panel. NN/g's mobile-table guidance
+is to keep headers locked and let users choose a subset of data (NN/g tables topic).
+
+
+7. Student Search and Profile UX
+One search box in the header finds a student by name, student ID or worksheet code,
+from any screen, inside the staff member's own center. Center and program are filters on
+the Students list, not search keys.
+
+
+Search keys evaluated
+
+  Key                             Recommendation                                 Reason
+
+  Student name                    Yes, partial and case-insensitive;             Staff think in names; Bangla
+                                  Bangla and English script                      names may be stored in either
+                                                                                 script (rule to confirm)
+
+  Student ID                      Yes, exact and prefix                          Unambiguous when names repeat
+
+  Worksheet                       Yes, by typing or by scanning into             Fastest route from a rejected or
+  identifier                      the search box                                 unknown code to the right record
+
+  Center                          Filter, not search                             Staff see only their center; head
+                                                                                 office picks a center first
+
+  Program                         Filter, not search                             Narrows lists; rarely what staff
+                                                                                 remember
+
+
+
+
+                                                                                                              Page 11 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+Result rows show name, student ID, programs, status (Active / Inactive) and today's state
+(In since 4:35 PM / Left 6:10 PM / Not in today). Typing three characters or one scanned
+code returns results; an exact ID or code match opens the profile directly.
+
+No result: "No student found for 'Rahim A'. Check spelling or search by student ID."
+Instructors also see "Add a new student".
+
+
+Profile content
+
+  Block                           Fields                                         Shown to
+
+  Identity                        Full name, student ID, photo (only if          All center roles
+                                  BKL approves photos)
+
+  Enrolment                       Center, program(s), status,                    All center roles
+                                  enrolment date
+
+  Today                           Current presence, time in,                     All center roles
+                                  duration, today's events
+
+  Identifiers                     Linked worksheet codes: masked                 Instructor; staff see status only
+                                  value (last 4 characters), status
+                                  (Active / Replaced / Lost), linked
+                                  date
+
+  Attendance                      Sessions table, month filter, totals           All center roles
+  history                         (days attended, average stay)
+
+  Corrections                     Every change to this student's                 All center roles see them per
+                                  attendance: original, new, reason,             session; the full log is for
+                                  who, when                                      Instructor, manager and head
+                                                                                 office (if approved)
+
+  Record changes                  Edits to the student record itself             Instructor, manager
+
+
+
+What stays off the profile
+The MVP keeps no guardian name, phone, address, date of birth, school or fee data. None
+is needed to record attendance, and the Personal Data Protection Ordinance 2025 adds
+guardian-consent and anti-profiling duties for children's data (TBS; legal summary). If BKL
+needs a guardian phone later (for example for absence follow-up), add it as a separate,
+permission-gated field with a stated purpose.
+
+The profile never shows the full worksheet code to Center Staff, so a code cannot be
+copied onto a new sheet. Whether codes are secret at all depends on the scanner-design
+track (Unknown).
+
+
+
+                                                                                                               Page 12 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+8. Manual Correction UX
+Recommend one correction side panel, opened from wherever the problem is seen, that
+writes a new correction record and never overwrites the original scan. Approval is added
+only for edits to closed periods and for voiding records.
+
+
+Interface alternatives compared
+
+ Option                       Speed                 Usability            Audit integrity       Error risk         Verdict
+
+ 1. Inline                    Fastest               Good for             Weak: easy to skip    High:              Use only as an
+ correction (edit                                   one field            the reason; edits     accidental         entry point that
+ the cell in the                                                         feel like             edits in a live,   opens option 2
+ table)                                                                  overwriting           moving table
+
+ 2. Dedicated                 Fast: 3 to 4          Good: table          Strong: reason is a   Low to medium      Default for all
+ correction form              inputs                stays visible        required field                           corrections
+ (side panel)                                       beside it
+
+ 3. Form +                    Slower by             Good when            Strong                Lowest             Use only for high-
+ confirmation                 one click             the change                                                    impact changes
+ summary                                            is large                                                      (wrong student,
+                                                                                                                  void, time shift
+                                                                                                                  over 60 min)
+
+ 4. Approval-                 Slowest:              Poor in a            Strongest             Low, but adds      Use only for
+ based correction             waits for a           one-person                                 stale open         closed periods
+                              second                center                                     items              and voids, if BKL
+                              person                                                                              wants it
+
+
+NN/g advises confirmations only for actions with serious consequences, because
+frequent prompts get clicked through, and prefers undo where possible (NN/g). Hence:
+routine corrections get a 10-second undo, and only high-impact ones get a specific
+confirmation.
+
+
+Correction types
+
+  Situation                               Entry point                            What staff enter           Result
+
+  Missing arrival (child                  Search, then "Add                      Arrival time (default      New session marked
+  is present, never                       arrival"                               now), reason               "manual arrival"
+  scanned)
+
+  Missing departure                       "Check out" on the                     Departure time             Session closed,
+                                          live row, or the                       (default now, or           marked "manual
+                                          Needs-attention                        class end for past         departure"
+                                          item                                   days), reason
+
+
+
+
+                                                                                                                              Page 13 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+  Situation                               Entry point                            What staff enter       Result
+
+  Wrong student                           Session row menu,                      Correct student,       Original session
+  (scan attached to                       "Move to another                       reason                 voided with link; new
+  the wrong child, e.g.                   student"                                                      session on the right
+  borrowed sheet)                                                                                       student; confirmation
+                                                                                                        shown
+
+  Wrong timestamp                         Session row menu,                      New time, reason       Correction record;
+                                          "Change time"                                                 display shows new
+                                                                                                        time with "edited"
+                                                                                                        mark
+
+  Duplicate                               History, session row                   Which session to       Duplicate voided, still
+  attendance (two                         menu, "Void                            keep, reason           visible in audit;
+  sessions for one                        duplicate"                                                    confirmation shown
+  visit)
+
+  Incorrect state                         Profile or history                     Target state and       Same as the matching
+  (shows "in" but child                                                          times, reason          type above
+  left; shows absent
+  but attended)
+
+  Other approved                          "Other" reason with                    Free text, 10 to 200   Flagged for
+  exceptions                              a note (required)                      characters             Instructor review
+
+
+
+Required data on every correction
+       Original value (copied automatically; never typed)
+       Corrected value
+       Reason: a pick list (Missed scan, Forgot sheet, Scanner down, Wrong sheet used,
+       Duplicate scan, Staff error, Other) plus an optional note; the note is required for Other
+       Staff identity (the signed-in person, never a shared account if BKL agrees to personal
+       logins)
+       Correction timestamp (server time) and the device used
+       Approval status where relevant: Not required / Pending / Approved / Rejected, with
+       approver and time
+
+The original scan event is never edited or deleted. A session shown to staff is the result of
+the original events plus corrections, and "View history" on any session opens the full
+chain.
+
+
+
+
+                                                                                                                         Page 14 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+Time windows (placeholders for BKL to set)
+
+  Period                                                Who can correct          Approval
+
+  Today, before the day is                              Center Staff and         None; undo for 10 s
+  closed                                                Instructor
+
+  Closed day, current month                             Instructor               None; flagged in the correction log
+
+  Month already exported for                            Instructor               Second approver if the center has
+  the AB Report                                                                  one; otherwise the export shows
+                                                                                 "changed after export"
+
+  Void of any session                                   Instructor               Confirmation; approval if BKL
+                                                                                 requires
+
+
+
+"Close the day" flow
+At class end, the Needs-attention zone shows "3 students are still checked in". "Close the
+day" opens a short list: each open session gets Check out at a chosen time, or "Still here".
+The day cannot close while sessions remain open, but staff may leave it open and come
+back; the next morning the item reappears at the top. This replaces bulk check-out with a
+guided, auditable step.
+
+
+Error handling
+       Departure before arrival, a time in the future, or an overlap with another session for
+       the same student: inline validation that names the fix ("Departure must be after 4:35
+       PM").
+       A correction made while offline is stored locally and labelled "Saved on this computer,
+       not yet synced".
+       If two people correct the same session, the second save shows "This session was
+       changed by Rumana at 6:12 PM. Review the new values before saving." No silent
+       overwrite.
+       A failed save keeps the form filled and says why; it never discards what was typed.
+
+
+9. Student Management UX
+Student management is limited to what attendance needs: who the student is, where and
+what they study, whether they are active, and which codes identify them. Everything else
+stays in IMS.
+
+
+
+
+                                                                                                                 Page 15 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+  Function                               Recommended interaction                 Who                    MVP?
+
+  Create student                         Side-panel form: full name,             Instructor; staff if   Yes
+                                         student ID, program(s), center          BKL allows
+                                         (pre-filled, locked for center
+                                         roles), status Active; then "Link a
+                                         worksheet code" as step 2
+
+  Edit student                           Same form; changes logged with          Instructor             Yes
+                                         old and new values
+
+  Deactivate /                           "Mark inactive" with reason             Instructor             Yes
+  reactivate                             (Left, Paused, Moved center)
+                                         and effective date; history kept;
+                                         scans of an inactive student are
+                                         rejected with a clear message
+
+  Delete                                 Not offered. Records with               Instructor             Void only
+                                         attendance are never deleted; a
+                                         record created by mistake with
+                                         no attendance can be voided by
+                                         the Instructor
+
+  Identifier                             Scan the worksheet into the field       Instructor, staff      Yes
+  association                            or type it; the system checks the
+                                         code is unused; one or more
+                                         active codes per student per
+                                         program (rule to confirm)
+
+  Replace identifier                     "Replace code": mark old as Lost        Instructor, staff      Yes
+                                         / Damaged / Replaced, scan new;
+                                         old code stops working
+                                         immediately and stays in history
+
+  Center assignment                      Head office or system admin             Head office (if        Later
+  / transfer                             moves a student; history stays          approved)
+                                         with the old center
+
+  Program enrolment                      Tick Math, English; ending a            Instructor             Yes
+                                         program keeps its history
+
+  Duplicate detection                    While typing the name or ID,            System                 Yes
+                                         show "Possible match: Ayesha
+                                         Rahman, ID 10234, Math"; exact
+                                         ID match blocks saving
+
+
+
+
+                                                                                                              Page 16 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+  Function                               Recommended interaction                          Who                 MVP?
+
+  Data import                            CSV upload with a template, a                    Instructor or       Yes, for
+                                         preview showing new / duplicate                  system admin        go-live
+                                         / error rows, then "Import 42
+                                         students"; nothing saved until
+                                         confirmed
+
+
+
+Rules that keep it light
+       Student ID is the join key for IMS later. The form should use BKL's existing student
+       number, not a new one, so phase-two integration maps one-to-one. Whether every
+       student already has an IMS number is Unknown.
+       Codes come from worksheets. What the code encodes (student, worksheet, both)
+       and who prints it is decided in the scanner track; this UI only needs "scan to link" and
+       "scan to look up".
+       Errors name the fix: "This code is already linked to Tanvir Hasan (ID 10087). Replace
+       his code first, or scan a different sheet."
+       Import errors are row-level: "Row 14: program 'Mathematics' not recognised. Use
+       Math or English."
+
+
+10. Center and Staff Administration UX
+Center administration is a small Settings area used at setup and when staff change; it
+trades speed for safety, and every change is logged.
+
+
+  Area                             What it holds                                 Who                         MVP?
+
+  Center                           Center name (Bangla and                       System admin creates;       Yes
+  configuration                    English), center code, class                  Instructor edits hours
+                                   days and hours, time zone
+                                   (fixed to Asia/Dhaka),
+                                   default language
+
+  Center-level                     Long-stay threshold, auto-                    Instructor within limits;   Yes, with
+  settings                         close time, duplicate-scan                    head office sets limits     defaults
+                                   window, correction lock
+                                   rules (values from the rules
+                                   track, within limits head
+                                   office sets)
+
+
+
+
+                                                                                                                   Page 17 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+  Area                             What it holds                                 Who                           MVP?
+
+  Staff                            Assign a user to one center                   System admin; Instructor      Yes
+  assignment                       (or several, for a multi-                     for own staff (if approved)
+                                   center Instructor)
+
+  User                             Invite by email or phone, set                 Instructor for own center;    Yes
+  management                       role, deactivate on leaving;                  system admin for all
+                                   no deletion; last sign-in
+                                   shown
+
+  Role                             Fixed roles in MVP (section                   View: all; change: none in    View only
+  permissions                      13); a read-only page shows                   MVP
+                                   what each role can do
+
+  Device                           Pair a scanner station to a                   System admin; Instructor      Yes
+  assignment                       center with a one-time                        can rename and check
+                                   code; name it ("Front
+                                   desk"); see last heartbeat;
+                                   unpair
+
+  Data import                      Students CSV (section 9);                     Instructor, system admin      Yes
+                                   users later
+
+  Report access                    Which roles may export                        Fixed by role in MVP          Fixed
+                                   which reports
+
+
+
+Safety rules
+       Deactivating a user signs them out everywhere at once and keeps everything they
+       did attributed to them.
+       The last Instructor of a center cannot be deactivated without assigning another; the
+       screen explains why.
+       Unpairing the only scanner asks for confirmation that names the effect: "Students at
+       Uttara center will not be able to scan until a new scanner is paired."
+       Every admin action (user, role, device, setting) goes to the audit log; OWASP lists user
+       administration and privilege changes among events to always log (OWASP Logging).
+       Shared logins: if a center insists on one shared staff account, the app still asks "Who
+       is making this change?" (pick a name) on each correction. This keeps attribution
+       without passwords for everyone. Personal accounts are preferred.
+
+
+
+
+                                                                                                                       Page 18 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+11. Notifications and Exception Handling
+Only events that a staff member must act on, now, should interrupt; everything else is a
+passive indicator or a log entry. NN/g distinguishes passive indicators from action-
+required notifications and warns that a brief toast is a poor fit for errors users may miss
+(NN/g).
+
+
+  Event                                           Actionable?                    Treatment                     Where
+
+  Unknown code scanned                            Yes: a child is                Needs-attention item for      Zone 2
+                                                  standing there                 10 min with "Find
+                                                  unrecorded                     student" and "Link this
+                                                                                 code"; short sound on
+                                                                                 the staff PC (optional, off
+                                                                                 by default)
+
+  Repeated scan within the                        No: the system                 Counted in Recent             Zone 4,
+  duplicate window                                already ignored it             activity as "Repeat scan      day log
+                                                                                 ignored"; no alert
+
+  Repeated scan outside                           Maybe                          Recorded per rules track;     Zone 2
+  the window that would                                                          listed in Needs attention
+  close a very short session                                                     only if it creates a
+                                                                                 session shorter than the
+                                                                                 minimum
+
+  Scanner disconnected                            Yes                            Status strip turns red:       Zone 1
+                                                                                 "Scanner not connected
+                                                                                 since 4:41 PM. Check the
+                                                                                 cable or power." Stays
+                                                                                 until fixed
+
+  Incomplete sessions                             Yes, after class end           Needs-attention item "3       Zone 2
+                                                                                 students still checked in"
+                                                                                 from class end time;
+                                                                                 persists to the next day
+
+  Long-running sessions                           Yes, check the child           Amber row + Needs-            Zones 2
+                                                                                 attention item once per       and 3
+                                                                                 session when duration
+                                                                                 passes the threshold
+
+  Failed correction save                          Yes                            Inline error in the panel,    Side
+                                                                                 form kept                     panel
+
+
+
+
+                                                                                                                   Page 19 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+  Event                                           Actionable?                    Treatment                    Where
+
+  Offline / sync backlog                          Yes, if it lasts               Status strip: "Offline. 14   Zone 1
+                                                                                 scans saved on this
+                                                                                 computer, will sync."
+                                                                                 Escalates to red after a
+                                                                                 threshold (e.g. 2 h)
+
+  Database or server error                        Yes                            Full-width banner with       All
+                                                                                 plain words and what still   screens
+                                                                                 works; technical code in
+                                                                                 a "Details" link for
+                                                                                 support
+
+  Successful scan                                 No                             Row appears in the live      Zone 3
+                                                                                 table; no toast
+
+  Correction saved                                No                             Brief confirmation with      Side
+                                                                                 Undo                         panel
+
+
+
+Rules
+       No pop-up modals for live events. A modal during the arrival rush blocks every other
+       task.
+       Each attention item has one owner action and disappears when resolved. Items can
+       be dismissed only with a reason ("Child was not here, test scan").
+       No SMS, email or push to staff phones in the MVP. Staff are in the room. Head-office
+       or parent notifications are out of scope until BKL asks.
+       Sound is optional and per computer. Children are studying; a beep for every scan
+       would distract them.
+       Technical alerts go to the technical admin, not to the center screen: repeated sync
+       failure, backup failure, disk space. Center staff see only "Contact support" when they
+       must act.
+
+
+12. Attendance History and Audit UX
+History shows the current, corrected picture by default and puts the original chain one
+click away on every row. Staff should never need a separate audit screen to answer "was
+this changed, by whom, and why?"
+
+
+
+
+                                                                                                                  Page 20 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+History screen
+       Filters: date range (default: this month), student, program, entry source (scan /
+       manual / corrected), status (complete / incomplete / voided). Active filters show as
+       removable chips.
+       Columns: date, student, program, time in, time out, duration, source, marks (Edited,
+       Manual, Incomplete, Voided).
+       Incomplete sessions (no departure) show "No check-out" in the time-out column and
+       are excluded from duration totals; the total line says "3 sessions without check-out
+       not counted".
+       Voided sessions are hidden by default; a toggle "Show voided" reveals them struck
+       through.
+       Historical status: a student who was inactive on a date shows that state; history is
+       never rewritten when the student record changes later.
+
+
+Session detail (side panel)
+A vertical timeline, oldest first, with each entry as one line:
+
+   1. 4:35 PM · Arrival scanned · Front desk scanner
+   2. 6:52 PM · Departure not recorded
+   3. 7:05 PM · Departure added: 6:50 PM · by Rumana Akter · Reason: Missed scan
+   4. 2 Dec 2026, 10:12 AM · Departure changed: 6:50 PM to 6:40 PM · by Nasrin Sultana
+       (Instructor) · Reason: Staff error · Note: "left with mother at 6:40"
+
+The current values sit above the timeline in bold; each superseded value is shown, not
+hidden.
+
+
+Audit log (Instructor, manager, head office if approved, system admin)
+
+  Column                                Example
+
+  When (server time)                    1 Dec 2026, 7:05 PM
+
+  Who                                   Rumana Akter (Center Staff)
+
+  What                                  Attendance correction / Student edited / User
+                                        deactivated / Device paired
+
+  Object                                Session of Ayesha Rahman, 1 Dec
+
+  Before → after                        Departure: none → 6:50 PM
+
+  Reason                                Missed scan
+
+
+
+
+                                                                                        Page 21 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+  Column                                Example
+
+  Approval                              Not required
+
+
+Filter by type, person and date; export to CSV for head office. The log is read-only for
+everyone, including system admins.
+
+OWASP's logging guidance asks for when, where, who and what on each event, tamper
+detection, read-only storage and restricted, monitored access to logs (OWASP Logging).
+The UX implication: no screen offers edit or delete on audit entries, and the SDD must
+store them append-only.
+
+
+13. Role and Permission Matrix
+Recommend the multi-level center and head-office model with fixed roles in phase one,
+every permission scoped to a center, and access denied unless a role grants it. OWASP's
+authorization guidance is to deny by default, apply least privilege and enforce checks on
+every request on the server (OWASP).
+
+
+Models compared
+
+ Model                 Complexity        Ease of         Data exposure           Center            Audit     Scalability   Verdict
+                                         admin                                   isolation
+
+ Simple                Lowest            Easiest         High:                   Weak              Coarse    Poor past a   Too blunt for
+ instructor /                                            "administrator"                                     few centers   about 29 centers
+ administrator                                           sees all centers
+
+ Center-based          Low               Easy            Low                     Strong            Good      Good per      Base layer
+ roles (staff,                                                                                               center; no
+ instructor)                                                                                                 head-office
+                                                                                                             view
+
+ Multi-level           Medium            Moderate        Controlled by           Strong, with      Good      Good          Recommended
+ center + head                                           role                    explicit cross-                           for phase one
+ office                                                                          center roles
+
+ Configurable          High              Needs a         Depends on              Easy to           Good if   Best          Phase two, if BKL
+ role-based                              trained         configuration           misconfigure      logged                  needs custom
+ access                                  admin                                                                             roles
+
+
+
+BRAC reports 29 BKL centers and more than 7,000 learners (BRAC), while a 2024 release
+counted 19 (Daily Star). Either way, a head-office layer is needed if BKL wants oversight.
+
+
+Provisional matrix
+Key: Yes = allowed · Own = own center only · Ltd = limited (see note) · No = denied · [BKL]
+= needs BKL approval before it is built.
+
+
+
+
+                                                                                                                                     Page 22 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+ Capability                     Center             Instructor            Head Office   Head          System        Scanner
+                                Staff              (center lead)         Viewer        Office        Admin         station
+                                                                         [BKL]         Admin                       (device)
+                                                                                       [BKL]
+
+ View live                      Own                Own                   Ltd: counts   All centers   No (support   No
+ attendance                                                              only, or      [BKL]         view on
+                                                                         names [BKL]                 request)
+
+ Record scans                   No                 No                    No            No            No            Own
+
+ Add missing arrival            Own                Own                   No            No            No            No
+ / departure (today)
+
+ Change time, move              Ltd: today         Own                   No            No            No            No
+ to another                     only, no
+ student, void                  void
+
+ Correct closed                 No                 Own                   No            Ltd [BKL]     No            No
+ days
+
+ Approve                        No                 Own (not              No            Yes [BKL]     No            No
+ corrections (if                                   own edits)
+ approval on)
+
+ View history and               Own                Own                   Ltd [BKL]     Yes [BKL]     No            No
+ student profile
+
+ View full                      No                 Own                   No            No            Yes           No
+ worksheet code
+
+ Create / edit                  Ltd [BKL]          Own                   No            Yes [BKL]     No            No
+ students, link
+ codes
+
+ Deactivate                     No                 Own                   No            Yes [BKL]     No            No
+ students
+
+ Import students                No                 Own                   No            Yes [BKL]     Yes           No
+
+ Export reports                 No                 Own                   Yes [BKL]     Yes [BKL]     No            No
+
+ View audit log                 No                 Own                   Ltd [BKL]     Yes [BKL]     Yes           No
+
+ Manage users                   No                 Own staff             No            Yes [BKL]     Yes           No
+                                                   [BKL]
+
+ Center settings                No                 Own, within           No            Yes [BKL]     Yes           No
+                                                   limits
+
+ Pair / unpair                  No                 Ltd: rename,          No            No            Yes           No
+ devices                                           view
+
+ System status,                 No                 Ltd: status           No            No            Yes           No
+ backups                                           only
+
+
+
+
+                                                                                                                        Page 23 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+Principles behind the matrix
+       Center isolation is enforced on the server, not by hiding menu items. A Center Staff
+       user who edits a URL to another center's student gets "Not found".
+       No role edits its own corrections into approval. An Instructor's own closed-period
+       edit needs a different approver if approval is on.
+       System Admin does not routinely touch attendance. Support access to a center's
+       data is time-limited and logged.
+       The scanner station is a device identity, not a person: it can only create scan events
+       for its own center.
+       Multi-center Instructors (one person running two centers) get one account assigned
+       to both, with a center switcher.
+       Head-office permissions are not assumed. Every head-office cell is marked [BKL];
+       the default if BKL says nothing is no head-office access in phase one.
+
+
+14. Information Architecture
+Five top-level sections cover the MVP: Today, Students, History, Reports and Settings.
+Corrections and audit live inside History and the student profile rather than as separate
+modules, and Centers appears only for head-office roles.
+
+
+
+
+Admin information architecture · 5 sidebar items + 1 conditional
+
+
+
+
+                                                                                       Page 24 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+The dashed row exists only if BKL approves head-office access; everything else is phase-
+one scope.
+
+
+Candidate sections assessed
+
+  Candidate                         Decision                                     Where it lives
+  section
+
+  Dashboard                         MVP, merged with Live                        "Today" (home)
+                                    attendance
+
+  Live attendance                   MVP                                          "Today" zone 3
+
+  Students                          MVP                                          Top level
+
+  Attendance                        MVP                                          "History" top level
+  history
+
+  Corrections                       MVP as a filtered view, not a                History → "Corrections" tab; also in each
+                                    module                                       session panel
+
+  Reports                           MVP: two exports only                        Top level, Instructor and head office
+
+  Centers                           Only if head office approved                 Top level for head-office roles; center
+                                                                                 switcher for multi-center users
+
+  Staff and users                   MVP                                          Settings → Users
+
+  Devices                           MVP                                          Settings → Scanner; status always in the
+                                                                                 status strip
+
+  Settings                          MVP                                          Top level, role-filtered
+
+  Audit logs                        MVP for Instructor and                       History → "Activity log" tab
+                                    above
+
+
+
+Screen inventory
+
+  ID          Screen                               Purpose                                        Roles
+
+  S-01        Sign in                              Email or phone + password;                     All
+                                                   language choice
+
+  S-          Today                                Status strip, Needs attention, In              Staff, Instructor
+  02                                               the center now, Recent activity
+
+  S-          Close the day                        Resolve open sessions                          Staff, Instructor
+  03
+
+
+
+                                                                                                                      Page 25 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+  ID          Screen                               Purpose                                  Roles
+
+  S-          Students list                        Search, filter by program and            Staff, Instructor
+  04                                               status
+
+  S-          Student profile                      Identity, today, identifiers, history,   Staff, Instructor
+  05                                               corrections
+
+  S-          Student form                         Create, edit, deactivate                 Instructor (staff if
+  06          (panel)                                                                       approved)
+
+  S-          Link / replace code                  Scan to link; mark old code              Staff, Instructor
+  07          (panel)
+
+  S-          Import students                      Upload, preview, confirm                 Instructor, System
+  08                                                                                        Admin
+
+  S-          History                              Sessions with filters; tabs:             Instructor; staff see
+  09                                               Sessions, Corrections, Activity log      Sessions
+
+  S-10        Session detail                       Current values + event timeline +        Staff, Instructor
+              (panel)                              correction actions
+
+  S-11        Correction panel                     All correction types                     Staff (limited), Instructor
+
+  S-12        Approvals                            Pending closed-period                    Instructor, Head Office
+                                                   corrections (only if approval on)        Admin
+
+  S-13        Reports                              Monthly attendance export; daily         Instructor, head office
+                                                   log export
+
+  S-14        Centers overview                     Per-center counts and                    Head office [BKL]
+                                                   completeness
+
+  S-15        Settings: Center                     Hours, thresholds, language              Instructor, System
+                                                                                            Admin
+
+  S-16        Settings: Users                      Invite, role, deactivate                 Instructor (own staff),
+                                                                                            System Admin
+
+  S-17        Settings: Scanner                    Pair, rename, status, last scan          Instructor (view),
+                                                                                            System Admin
+
+  S-18        System status                        Sync, backups, versions, errors          System Admin
+
+  S-19        Help                                 Short how-tos in Bangla and              All
+                                                   English; support contact
+
+
+
+
+                                                                                                                   Page 26 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+15. Navigation Model
+A left sidebar with at most five items, a global header with search and status, and side
+panels for every record task, so staff rarely leave the Today screen.
+
+
+  Element                                         Recommendation
+
+  Primary navigation                              Left sidebar: Today, Students, History, Reports,
+                                                  Settings. Head-office roles add Centers. Icons with
+                                                  text labels, never icons alone
+
+  Secondary navigation                            Tabs inside a page (History: Sessions, Corrections,
+                                                  Activity log; Settings: Center, Users, Scanner). One
+                                                  level only, no fly-out menus
+
+  Global header                                   Center name (and switcher for multi-center users),
+                                                  search box, status strip, language toggle, user
+                                                  menu
+
+  Search placement                                Header, every screen; / focuses it; a scanned code
+                                                  typed by the scanner into the box opens the
+                                                  student
+
+  Context-sensitive actions                       On the row (one primary button) and in the side
+                                                  panel (all others). No right-click menus
+
+  Side panels                                     Open from the right, keep the table visible, close
+                                                  with Esc or the X; a panel with unsaved changes
+                                                  asks before closing
+
+  Role-dependent visibility                       Items a role cannot use are hidden from the menu,
+                                                  and the server also refuses them. Center Staff see
+                                                  Today, Students, History only
+
+  Return path                                     After any correction or student edit, the user lands
+                                                  back where they started, with the changed row
+                                                  highlighted for 3 s
+
+  Small windows                                   Sidebar collapses to icons with tooltips below
+                                                  about 1100 px; to a top menu below about 700 px
+
+
+The target is that the four daily tasks (check presence, find a student, check someone
+out, resolve an unknown code) need no sidebar click at all.
+
+
+
+
+                                                                                                         Page 27 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+16. Core Administrative User Flows
+Each of the eight flows starts from the Today screen and ends there; the step count is the
+target for usability testing.
+
+
+F1. Find a currently present student (target: 2 steps)
+   1. Glance at "In the center now", or type the first letters of the name in search.
+   2. The matching row shows time in and duration; click it for the side panel.
+
+If not found: the panel says "Not checked in today" with "Add arrival", so a missed scan is
+fixed from the same place.
+
+
+F2. Review a student's history (target: 3 steps)
+   1. Search by name or ID; open the profile.
+   2. Open the History block (this month by default).
+   3. Change the month or click a session for its event timeline.
+
+
+F3. Correct a missing check-out (target: 3 steps + reason)
+   1. At class end, Needs attention shows "2 students still checked in"; click it, or click
+       "Check out" on the row.
+   2. The panel shows time in 4:35 PM, departure time defaulted to now (or class end for
+       past days); adjust if needed.
+   3. Reason defaults to "Missed check-out scan"; Save. Undo is available for 10 s; the row
+       leaves the live table.
+
+Error: a time before arrival is refused with "Departure must be after 4:35 PM".
+
+
+F4. Add a student (target: under 2 minutes)
+   1. Students → "Add student".
+   2. Enter name and student ID; the system checks for duplicates as you type.
+   3. Tick program(s); center is pre-filled; Save.
+   4. "Link a worksheet code now?" → scan the worksheet; the code is checked and linked.
+   5. Confirmation: "Ayesha Rahman added. Code ending 7F3K linked for Math."
+
+
+F5. Replace an identifier (target: 4 steps)
+   1. Search the student; open the profile → Identifiers.
+   2. "Replace code" on the old code; choose Lost, Damaged or Replaced.
+   3. Scan the new worksheet.
+
+
+
+                                                                                         Page 28 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+   4. Save; the old code is blocked at once and kept in history.
+
+Error: the new code already belongs to another student; the message names the student
+and offers to open that record.
+
+
+F6. Investigate an unknown-code scan (target: 3 steps)
+   1. Needs attention shows "Unknown code scanned at 4:41 PM (code ending 9Q2L)".
+   2. Choose: "Find student" (search, then link this code to them) or "Dismiss" with a
+       reason (test scan, not a BKL sheet).
+   3. If linked, the system asks "Record arrival at 4:41 PM for Tanvir Hasan?"; confirm to
+       create the arrival from the original scan time.
+
+The raw scan stays in the activity log either way.
+
+
+F7. Check scanner readiness (target: 0 to 2 steps)
+   1. Read the status strip: "Scanner ready · last scan 4:52 PM".
+   2. If it shows "Not connected", click it for a three-item checklist (power, cable or pairing,
+       test scan) and "Run test scan". A successful test scan is recorded as a test, not as
+       attendance.
+
+
+F8. Export an attendance report (target: 3 steps)
+   1. Reports → "Monthly attendance".
+   2. Choose month (default: last month) and program; the preview shows totals and a
+       warning if any session is incomplete or changed after a previous export.
+   3. "Download CSV" (and PDF if BKL wants it). The export is logged with who and when.
+
+The export columns should mirror what the AB Report needs; the AB Report's fields are
+Not found and must come from BKL.
+
+
+17. Accessibility and Language Considerations
+Target WCAG 2.2 level AA, a full Bangla and English interface, and plain words for staff
+who may rarely use a computer.
+
+
+Accessibility (WCAG 2.2 AA)
+W3C's WCAG 2.2 added criteria that matter directly here (W3C):
+
+
+
+
+                                                                                         Page 29 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+  Criterion                                                          Level       Application in this product
+
+  2.5.8 Target Size (Minimum): 24 × 24                               AA          Recommend 40 px row actions anyway, for
+  CSS px                                                                         hurried clicks on a busy floor
+
+  2.4.11 Focus Not Obscured                                          AA          The status strip and side panels must not
+                                                                                 cover the focused row
+
+  2.5.7 Dragging Movements                                           AA          No drag-only actions (column reordering
+                                                                                 has a menu alternative)
+
+  3.3.7 Redundant Entry                                              A           Correction panels pre-fill known values;
+                                                                                 never ask for time in again
+
+  3.3.8 Accessible Authentication                                    AA          Allow password managers and paste; no
+                                                                                 puzzles at sign-in
+
+  3.2.6 Consistent Help                                              A           Help link in the same place on every screen
+
+
+Also: status never by colour alone, contrast 4.5:1 for text, keyboard paths for every task,
+live-table updates announced politely to screen readers (count changes, not every row).
+
+
+Bangla and English
+       Two complete UI languages, switchable at sign-in and in the header, remembered per
+       user. Default per center (BKL to choose).
+       Names in either script. Search should match whatever the record holds;
+       transliteration matching (আয়েশা ↔ Ayesha) is a phase-two nice-to-have.
+       Numerals: Bangla digits in the Bangla UI, Latin digits in English; exports always Latin
+       digits so IMS and spreadsheets read them. BKL to confirm.
+       Fonts: a Unicode Bangla font with correct conjunct shaping, tested in tables, buttons
+       and PDF exports; Bangla text runs longer, so labels need room.
+       Terminology chosen with staff, not translated literally: for example "চেক-ইন" may read
+       more naturally than a formal Bangla term. A glossary is part of the PRD.
+       Dates and times: Bangladesh Standard Time; 12-hour clock with AM/PM (or সকাল/
+       বিকাল) on screen, ISO 8601 in exports.
+
+
+Digital literacy
+BBS's 2024 to 2025 survey found 11.3% of people use a computer (BSS). BKL Instructors
+are graduates with 10 days of training (franchise page), but assistants' backgrounds are
+Not found. Design implications:
+
+
+
+
+                                                                                                                      Page 30 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+       One primary button per screen or panel, labelled with a verb ("Check out", "Save
+       correction").
+       No jargon: "session", "sync" and "identifier" are avoided in the UI; use "visit", "saved
+       online" and "worksheet code".
+       Error messages say what happened and what to do, in one sentence.
+       A 20-minute training plus a one-page laminated quick guide per center should be
+       enough to run a class day; usability testing (section 19) checks this.
+
+
+18. Usability and Operational Risks
+The largest risks are silent failure (scanning stops and nobody notices), unattributed
+edits, and power or internet loss in the middle of a class.
+
+
+  Risk                                      Likelihood                           Impact            Mitigation in the UX
+
+  Scanner stops and                         Medium                               High: a day of    Status strip with last-
+  staff do not notice                                                            missing records   scan time; red state
+                                                                                                   after disconnect; "No
+                                                                                                   scans for 20 min
+                                                                                                   during class hours"
+                                                                                                   attention item
+
+  Power cut or internet                     High in 2026: Dhaka                  High              Offline state shown;
+  loss during class                         saw 2 to 5 hours of                                    local queue count;
+                                            load shedding a day in                                 recovery screen after
+                                            August (Observer)                                      restart ("Last saved
+                                                                                                   scan 4:52 PM"); a UPS
+                                                                                                   for the center PC and
+                                                                                                   scanner (architecture
+                                                                                                   track)
+
+  Staff fix everything at                   Medium                               Medium: fake      No bulk check-out;
+  closing with bulk                                                              durations         guided Close the day
+  check-out
+
+  Shared login hides                        High in small centers                Medium            Personal logins
+  who changed records                                                                              preferred; "Who is
+                                                                                                   making this change?"
+                                                                                                   picker as fallback
+
+
+
+
+                                                                                                                     Page 31 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+  Risk                                      Likelihood                           Impact             Mitigation in the UX
+
+  Wrong student linked                      Low to medium                        High: one          Code check on linking;
+  to a code                                                                      child's record     confirmation shows
+                                                                                 on another         name and ID; "Move to
+                                                                                                    another student"
+                                                                                                    correction
+
+  Staff attention pulled                    High                                 Medium             Zero-click status; side
+  from children                                                                                     panels; no modal
+                                                                                                    alerts; sound off by
+                                                                                                    default
+
+  Duplicate students                        Medium                               Medium             Duplicate warning
+  created                                                                                           while typing; import
+                                                                                                    preview
+
+  Head office sees                          Medium if                            Medium             Counts-only default
+  more student data                         unspecified                          (privacy)          for Head Office Viewer
+  than needed                                                                                       until BKL approves
+                                                                                                    more
+
+  Attendance logging                        Unknown                              High (legal)       Legal review; purpose
+  read as "tracking"                                                                                statement; guardian
+  children under PDPO                                                                               consent at enrolment
+                                                                                                    (TBS)
+
+  Times read wrongly                        Medium                               Medium             Month names, AM/PM,
+  (12/1 vs 1/12; AM/PM)                                                                             single time zone
+
+  Too many alerts,                          Medium                               Medium             Only actionable items
+  ignored                                                                                           in Needs attention;
+                                                                                                    NN/g warns that
+                                                                                                    indicators add noise
+                                                                                                    (NN/g)
+
+
+
+Bangladesh-first operating assumptions to test
+
+  Topic                             Working assumption                                    Evidence status
+
+  Hardware                          One desktop or laptop per center                      Assumption
+                                    at the front desk; screens from
+                                    1366 × 768 upward
+
+  Connectivity                      Broadband with outages; mobile                        Assumption; Dhaka power cuts
+                                    hotspot as backup                                     verified for 2026
+
+
+
+
+                                                                                                                     Page 32 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+  Topic                             Working assumption                               Evidence status
+
+  Staff training                    Instructor attends BKL training;                 Instructor training verified (10
+                                    assistants trained by the                        days); assistant training Not found
+                                    Instructor
+
+  Privacy                           Parents expect attendance to                     Assumption; legal duties per
+  expectations                      stay inside the center and BKL                   PDPO verified at summary level
+
+  Accessibility                     Few staff use assistive                          Assumption
+                                    technology; low vision and small
+                                    screens are the common needs
+
+  Operating hours                   After-school classes, likely                     Not found for current BKL centers
+                                    afternoon and evening
+
+
+
+
+19. Staff Usability Testing Plan
+Test a clickable prototype with real BKL staff in two rounds before the build is fixed: first
+at one or two centers, then a pilot week with the working system.
+
+
+Participants
+
+  Group                                                                   Number   Where
+
+  Instructors (franchise)                                                 3        Their own center, outside class hours
+
+  Assistants / admin staff                                                4 to 5   Same centers
+
+  Company-run center lead (if one exists)                                 1        Center
+
+  Head-office user (if the role is approved)                              1 to 2   Head office
+
+
+Five to eight people across roles is enough to find most problems in each round; include at
+least two staff who rarely use a computer.
+
+
+Round 1: prototype tasks (45 min each)
+
+  #                         Task                                                   Success measure
+
+  T1                        "Is the scanner working right now?"                    Correct answer in under 5 s, no
+                                                                                   clicks
+
+  T2                        "Is Ayesha in the center? Since                        Under 15 s
+                            when?"
+
+
+
+                                                                                                                  Page 33 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+  #                         Task                                                 Success measure
+
+  T3                        "Tanvir left without scanning at about               Done in under 45 s with a reason;
+                            6:40. Fix it."                                       correct time
+
+  T4                        "A child scanned and the screen said                 Code linked to the right child or
+                            unknown code. Sort it out."                          dismissed with a reason
+
+  T5                        "Add this new student and link her                   Under 2 min, no duplicate
+                            worksheet."
+
+  T6                        "Rafi lost his worksheet. Give him a                 Old code blocked, new code linked
+                            new one."
+
+  T7                        "A parent says their child was here on               Finds the session and its correction
+                            14 Nov. Check, and show who                          trail
+                            changed anything."
+
+  T8                        "Download last month's attendance."                  Correct month exported
+
+  T9                        Class is over: close the day                         All open sessions resolved; no bulk
+                                                                                 shortcut sought
+
+  T10 (Bangla               Repeat T2 and T3 in Bangla                           Same success rate as English
+  UI)
+
+
+Record time on task, errors, help requests and comments; ask a single ease rating (1 to 7)
+after each task.
+
+
+Round 2: pilot week
+       Run the system beside the paper record book at 1 to 2 centers for at least two class
+       weeks.
+       Compare the system's month with the book: target zero unexplained differences.
+       Count corrections per day by type, unknown-code scans, time to resolve open
+       sessions, and staff-reported interruptions.
+       Simulate a power cut and an internet drop once each, with staff, to test the recovery
+       screens.
+
+
+Exit criteria for the PRD
+       90% task success on T1 to T9 without help; T3 median under 45 s.
+       No critical errors (wrong child corrected, record lost).
+       Staff can explain what "edited" on a row means.
+
+
+
+
+                                                                                                                 Page 34 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+20. UX Requirements Register
+Thirty-two requirements carry the full field set; earlier sections give the detail behind
+each.
+
+Roles: CS = Center Staff, INS = Instructor, HOV / HOA = Head Office Viewer / Admin, SYS =
+System Admin. Evidence: CB = client brief (as restated), BP = industry best practice, R =
+recommendation, A = assumption, [BKL] = needs approval.
+
+ ID          Role       User need        Proposed            Data needed     Permission   Error            Acceptance       Evidence   Dependencies
+                                         interaction                                      handling         criteria
+
+ UX-         CS, INS    Know the         Status strip on     Device          View: all    No heartbeat     Disconnect       CB + R     Scanner and
+ DSH-01                 scanner and      every screen:       heartbeat,      center       60 s → red       shown within                architecture
+                        system work      scanner state,      last scan       roles        "Not             60 s; word +                tracks
+                                         last scan,          time,                        connected" +     icon, not
+                                         online/offline,     connection                   checklist        colour alone
+                                         unsynced            state, queue
+                                         count               size
+
+ UX-         CS, INS    See only         "Needs              Open            Own          Item persists    Resolved         R; BP      Rules track
+ DSH-02                 what needs       attention"          sessions,       center       until resolved   items leave      (NN/g)     thresholds
+                        action           queue, one fix      unknown                      or dismissed     within 5 s;
+                                         button per          codes, long                  with reason      dismissal
+                                         item                stays, sync                                   needs a
+                                                             failures                                      reason
+
+ UX-         CS, INS    Know who is      Live table,         Session,        Own          Live feed lost   New scan         CB         Real-time
+ DSH-03                 present and      newest arrival      name,           center       → "Live          visible within              updates
+                        for how long     first, duration     student ID,                  updates          5 s online; no
+                                         ticking             program,                     paused"          default filter
+                                                             time in                                       hides a child
+
+ UX-         CS, INS    Confirm          Recent              Scan events,    Own          Empty state      Rejected         CB         Scan event
+ DSH-04                 scans are        activity: last 10   outcome         center       text             scans show                  model
+                        landing          arrivals,                                                         reason
+                                         departures,                                                       (unknown,
+                                         rejections                                                        repeat)
+
+ UX-         CS, INS    Orientation      Counts:             Aggregates      Own          Shows "–"        Counts equal     R          –
+ DSH-05                                  arrived, in now,    of today        center       while loading    table rows
+                                         left today
+
+ UX-LIV-     CS, INS    Close a          Row "Check          Session,        Own          Time before      ≤ 3 clicks +     CB + R     UX-COR-01
+ 01                     missed           out" → panel        time, reason    center,      arrival          reason;
+                        departure        with time =         list            today        refused with     marked
+                        fast             now, reason =                                    fix text         manual; 10 s
+                                         Missed scan                                                       undo
+
+ UX-LIV-     CS, INS    Not lose         Fixed header,       –               Own          –                Row under        BP         Front-end
+ 02                     place in a       stable rows                         center                        pointer never    (NN/g)
+                        live list        under pointer,                                                    moves on
+                                         side panel on                                                     update
+                                         click
+
+ UX-         CS, INS    Find a           Header search       Student         Own          No match:        Results under    R          Search index
+ SRC-01                 student in       by name, ID or      index           center       message +        1 s at 5,000
+                        seconds          scanned code;                       (HO:         "Add             students;
+                                          / shortcut                         chosen       student" for     exact ID or
+                                                                             center       INS              code opens
+                                                                             [BKL])                        profile
+
+ UX-         CS, INS    See one          Profile:            Student         Own          Inactive         No guardian,     R; PDPO    Privacy review
+ PRF-01                 student's        identity, today,    record,         center;      student          address or
+                        attendance       identifiers,        sessions,       codes        shows            DOB fields in
+                        picture          history,            codes           masked for   banner           MVP
+                                         corrections                         CS
+
+
+
+
+                                                                                                                                           Page 35 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+ ID          Role       User need        Proposed            Data needed      Permission    Error           Acceptance       Evidence   Dependencies
+                                         interaction                                        handling        criteria
+
+ UX-         CS, INS    Fix a record     Correction          Original         CS: today,    Validation      Reason           CB + R     Correction
+ COR-01                 quickly and      side panel for      value, new       limited;      names the       mandatory;                  data model
+                        accountably      all types           value, reason,   INS: own      fix; failed     original auto-
+                                                             user, time,      center        save keeps      copied; saved
+                                                             device                         input           in ≤ 4 inputs
+
+ UX-         INS,       Trust that       Corrections         Event chain      Read: per     Attempt to      Original scan    CB         SDD append-
+ COR-        HOA        history is       append;                              matrix        delete          retrievable                 only store
+ 02                     real             originals never                                    returns "not    for every
+                                         edited or                                          allowed"        corrected
+                                         deleted                                                            session
+
+ UX-         INS        Fix a scan on    "Move to            Session, both    INS own       Target          Original         R          UX-COR-02
+ COR-                   the wrong        another             students         center        already         voided with
+ 03                     child            student" with                                      present at      link; new
+                                         confirmation                                       that time →     session on
+                                         naming both                                        warn            target
+
+ UX-         INS        Remove a         "Void               Two sessions     INS           Cannot void     Voided           CB + R     Rules track
+ COR-                   duplicate        duplicate": pick                                   the only        session                     duplicate rule
+ 04                     visit            one to keep                                        session of a    hidden by
+                                                                                            day without     default,
+                                                                                            confirming      visible in
+                                                                                                            audit
+
+ UX-         CS, INS    End the day      "Close the day"     Open             Own           Day stays       Day closes       R          Rules track
+ COR-                   with             list of open        sessions,        center        open if any     only with 0                 cutoff
+ 05                     complete         sessions            class end                      unresolved      open
+                        records                              time                                           sessions;
+                                                                                                            reminder next
+                                                                                                            morning
+
+ UX-         INS,       Control late     Approval for        Approval         Approver ≠    No second       Pending          R [BKL]    Policy decision
+ COR-        HOA        changes          closed-period       status,          editor        approver →      items visible
+ 06                                      edits and voids     approver                       "changed        in Approvals;
+                                         (if enabled)                                       after export"   export shows
+                                                                                            flag            flag
+
+ UX-         CS, INS    Not              Conflict notice     Record           Own           Shows who       No silent        BP         Optimistic
+ COR-07                 overwrite a      on concurrent       version          center        changed         overwrite in a              locking
+                        colleague        edit                                               what and        two-browser
+                                                                                            when            test
+
+ UX-         INS (CS    Add              Side-panel          Name,            Own           Exact ID        Under 2 min      CB + R     ID rules
+ STU-01      [BKL])     students         form; live          student ID,      center        match blocks    in testing;
+                        without          duplicate           programs,                      save            duplicate
+                        duplicates       check               center                                         warning on
+                                                                                                            similar name
+
+ UX-         CS, INS    Link or          Scan to link;       Code, status,    Own           Code in use     Old code         CB         Scanner track
+ STU-02                 replace a        "Replace code"      dates            center        → names         rejected                    code format
+                        worksheet        with                                               owner           immediately
+                        code             Lost/Damaged                                                       after
+                                                                                                            replacement
+
+ UX-         INS        Stop scans       Mark inactive       Status           INS           Scan of         History kept;    R          –
+ STU-03                 for leavers      with reason         history                        inactive        reactivation
+                                         and date                                           student         restores
+                                                                                            rejected with   scanning
+                                                                                            clear text
+
+ UX-         INS,       Load             CSV import          Template         INS own       Row-level       500-row file     R          Data from BKL
+ STU-04      SYS        existing         with preview        columns          center; SYS   errors;         previews in
+                        students at      and confirm                          all           nothing         under 10 s
+                        go-live                                                             saved until
+                                                                                            confirm
+
+ UX-         INS,       Control who      Invite, set role,   User, role,      INS own       Last            Deactivation     BP         Auth design
+ ADM-01      SYS        can sign in      deactivate; no      center           staff         Instructor      ends sessions    (OWASP)
+                                         delete                               [BKL]; SYS    cannot be       at once;
+                                                                              all           removed         logged
+
+ UX-         SYS        Pair and         One-time            Device ID,       SYS           Unpairing the   Paired device    CB + R     Scanner track
+ ADM-        (INS       watch            pairing code;       center,                        only scanner    scans only for
+ 02          view)      scanners         name;               heartbeat                      needs           its center
+                                         heartbeat                                          confirmation
+
+
+
+
+                                                                                                                                            Page 36 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+ ID          Role       User need        Proposed           Data needed      Permission   Error            Acceptance        Evidence   Dependencies
+                                         interaction                                      handling         criteria
+
+ UX-         INS,       Tune center      Center             Thresholds,      INS within   Out-of-range     Change            R [BKL]    Rules track
+ ADM-        HOA        rules safely     settings within    hours            limits       value refused    logged with
+ 03                                      head-office                                      with range       old and new
+                                         limits                                                            value
+
+ UX-         CS, INS    Handle an        Attention item     Raw scan,        Own          Dismiss          Appears           CB         Scan pipeline
+ NTF-01                 unknown          with "Find         time, device     center       needs reason     within 5 s of
+                        code while       student" /                                                        scan; raw
+                        the child is     "Link code" /                                                     scan kept in
+                        there            "Dismiss"                                                         log
+
+ UX-         All        Not be           No modals for      Alert rules      –            –                Zero modal        BP         –
+ NTF-02                 distracted       live events;                                                      pop-ups           (NN/g)
+                        by noise         tech alerts go                                                    during a test
+                                         to SYS only                                                       class day
+
+ UX-         CS, INS    Understand       Session            Event chain      Per matrix   –                Every             CB         UX-COR-02
+ AUD-01                 a session's      timeline:                                                         superseded
+                        story            originals,                                                        value visible
+                                         corrections,                                                      with author
+                                         who, why                                                          and time
+
+ UX-         INS,       Review all       Read-only          Audit events     Per matrix   No edit or       Log entry for     BP         Append-only
+ AUD-02      HOA,       changes          activity log                                     delete           every             (OWASP)    log
+             SYS                         with filters and                                 controls exist   correction,
+                                         CSV export                                                        user, device
+                                                                                                           and setting
+                                                                                                           change
+
+ UX-         All        Data stays       Deny by            Role, center     –            Out-of-scope     Penetration       BP         SDD access
+ RBAC-                  within the       default; center    assignments                   URL returns      test: no cross-   (OWASP)    control
+ 01                     center           scope checked                                    "Not found"      center read or
+                                         on the server                                                     write
+
+ UX-         HOV        Oversight        Counts-only        Aggregates       HOV [BKL]    –                No student        R [BKL]    BKL decision
+ RBAC-                  without          centers                                                           names visible
+ 02                     excess data      overview by                                                       to HOV
+                                         default                                                           unless
+                                                                                                           approved
+
+ UX-         INS, HO    Prepare the      Monthly            Sessions,        INS own;     Incomplete       Export totals     CB + R     AB Report
+ RPT-01                 AB Report        export with        corrections      HO per       sessions         match History                fields from
+                                         incomplete and                      approval     listed before    for the same                 BKL
+                                         changed-after-                                   download         filters
+                                         export
+                                         warnings
+
+ UX-         All        Use the app      Full UI in both;   Translations,    –            Missing          100% of UI        R          Copy and
+ I18N-01                in Bangla or     toggle in          glossary                      string falls     strings in                   glossary
+                        English          header                                           back to          both
+                                                                                          English,         languages at
+                                                                                          logged           launch
+
+ UX-         CS, INS    Keep             Offline banner,    Local queue,     Own          Sync failure     After a PC        CB         Architecture
+ OPS-01                 working          local queue        sync state       center       → attention      restart, all                 track
+                        through          count, "last                                     item; SYS        saved records
+                        outages and      saved scan"                                      alerted          present (brief
+                        restarts         after restart                                                     requirement)
+
+
+
+
+21. Verified Facts
+
+  #           Fact                                                                                   Source
+
+  V1          BKL is BRAC's partnership with the Kumon                                               BRAC
+              Institute of Education, started in 2014
+
+
+
+
+                                                                                                                                            Page 37 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+  #           Fact                                                               Source
+
+  V2          BRAC reports 29 BKL centres and 7,000+ learners;                   BRAC; Daily Star
+              an Aug 2024 release said 19 centers (figures
+              conflict by date)
+
+  V3          Programs are Math and English; the site targets                    brac-kumon.com.bd
+              ages 4 to 5, 6 to 12 and 12+
+
+  V4          Franchise owners must be directly involved day to                  Franchise page
+              day and be the main contact for students and
+              parents
+
+  V5          The owner decides how many assistants to hire;                     Franchise page
+              New Instructor Training lasts 10 days
+
+  V6          Kumon students attend a center two days a week                     Kumon
+              and work at home the other five
+
+  V7          Kumon students record start and finish times on                    Kumon Parent's Guide
+              assignments
+
+  V8          Kumon center assistants grade, support early                       Kumon
+              learners and help at the front desk (outside
+              Bangladesh)
+
+  V9          Bangladesh's PDPO 2025 was gazetted in Nov                         TBS
+              2025; it requires guardian consent for children's
+              data and prohibits profiling, behavioural tracking or
+              targeted ads aimed at minors
+
+  V10         PDPO gives rights of access and rectification and                  Jural Acuity
+              requires security safeguards and limited retention
+              (summary source)
+
+  V11         11.3% of people in Bangladesh use a computer                       BSS
+              (BBS 2024 to 2025)
+
+  V12         Dhaka had 2 to 5 hours of daily load shedding in                   Observer
+              late Aug 2026, depending on area
+
+  V13         Client brief: standalone phase one, API-ready,                     Track 14 brief
+              preserve originals in correction history, keep data
+              after restart, reject unknown codes, prevent
+              incorrect duplicates
+
+
+
+
+                                                                                                        Page 38 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+22. Industry Best Practices
+
+  Practice                                                                       Source
+
+  Operational dashboards serve time-sensitive                                    NN/g
+  decisions; keep analysis elsewhere
+
+  Tables: readable identifier first, columns by                                  NN/g
+  importance, visible filter state, fixed headers, side
+  panels over modals for row editing
+
+  Confirm only serious actions, label buttons with                               NN/g
+  the action, prefer undo
+
+  Match indicators, validations and notifications to                             NN/g
+  urgency; avoid noise
+
+  Deny by default, least privilege, server-side checks                           OWASP
+  on every request
+
+  Log who, what, when, where; protect logs from                                  OWASP
+  tampering; restrict log access
+
+  WCAG 2.2 AA, including target size, focus not                                  W3C
+  obscured and accessible authentication
+
+
+
+
+23. Informed Recommendations
+   1. Today screen with four fixed zones as home (section 5).
+   2. One Needs-attention queue for all actionable exceptions (section 11).
+   3. Side-panel corrections with mandatory reasons, append-only history, undo for routine
+       fixes, confirmation only for high-impact ones (section 8).
+   4. Guided Close the day instead of bulk check-out.
+   5. Multi-level fixed roles, center isolation, head office counts-only until approved
+       (section 13).
+   6. Thin student record; no guardian or contact data in the MVP (section 7).
+   7. Five-item navigation; corrections and audit inside History (sections 14 and 15).
+   8. Bangla and English, WCAG 2.2 AA, unambiguous times (section 17).
+   9. Honest offline and restart states (UX-OPS-01).
+ 10. Two-round usability testing with a paper-book parallel run (section 19).
+
+
+
+
+                                                                                          Page 39 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+24. Assumptions
+
+  #           Assumption                                                         Risk if wrong
+
+  A1          One staff PC or laptop per center runs the                         Layout and pairing change
+              admin interface; the scanner station is
+              separate or on the same PC
+
+  A2          The Instructor is the center lead in franchise                     Role matrix changes
+              centers
+
+  A3          Students already have a BKL student ID                             New ID scheme needed
+              usable as the key
+
+  A4          A center has up to a few hundred active                            Table paging and search sizing
+              students and up to a few dozen present at
+              once
+
+  A5          Staff can be given personal logins                                 Fallback picker becomes primary
+
+  A6          The AB Report needs monthly per-student                            Export columns change
+              attendance (days present)
+
+  A7          Bulk check-out is not part of current practice                     Close-the-day flow may be resisted
+
+  A8          Classes run in the afternoon and evening                           Long-stay and auto-close defaults
+                                                                                 change
+
+
+
+
+25. Unknowns BKL Must Confirm
+
+  #           Question                                                                Affects
+
+  U1          Who operates the staff computer during class? Do                        Roles, sign-in
+              assistants have their own accounts?
+
+  U2          Is there a center manager distinct from the                             Role matrix
+              Instructor (company-run centers)?
+
+  U3          Which head-office roles exist, and may they see                         Multi-center access
+              student names or only counts?
+
+  U4          Who may correct closed days, and is a second                            UX-COR-06
+              approver required?
+
+  U5          Correction reasons BKL wants to standardise                             Reason list
+
+  U6          AB Report fields and format                                             UX-RPT-01
+
+
+
+                                                                                                                  Page 40 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+  #           Question                                                                Affects
+
+  U7          Class days and hours per center; students per                           Thresholds, testing
+              class day
+
+  U8          Duplicate-scan window, maximum stay, session                            Attention rules
+              cutoff (rules track)
+
+  U9          Whether a student scans once per visit or once per                      Table rows, export
+              subject
+
+  U10         Languages: default per center; Bangla digits in UI?                     i18n
+
+  U11         Photos on profiles: allowed or not?                                     Privacy, profile
+
+  U12         Legal view: is attendance logging allowed under                         Launch go/no-go
+              PDPO, on what basis, with what consent and
+              retention?
+
+  U13         Who provides technical support and holds the                            Admin model
+              System Admin role?
+
+  U14         Hardware at centers (screens, OS, UPS)                                  Layout, offline design
+
+
+
+
+Decisions and Open Questions for the PRD/SDD
+These are the proposed decisions to carry into the PRD and SDD; anything marked [BKL]
+stays open until BKL answers.
+
+
+  Topic                                                   Proposed decision
+
+  Recommended admin modules                               Today, Students, History (Sessions, Corrections,
+                                                          Activity log), Reports (2 exports), Settings (Center,
+                                                          Users, Scanner); Centers overview only for
+                                                          approved head-office roles; System status for
+                                                          System Admin
+
+  Dashboard hierarchy                                     Status strip → Needs attention → In the center now
+                                                          → Recent activity → small counts
+
+  Essential staff workflows                               F1 to F8 in section 16, plus Close the day
+
+  Correction interaction                                  Side panel for all corrections; reason required;
+                                                          originals never altered; 10 s undo for routine fixes;
+                                                          confirmation for move, void and shifts over 60 min;
+                                                          approval for closed periods only if [BKL]
+
+
+
+
+                                                                                                                  Page 41 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+  Topic                                                   Proposed decision
+
+  Student-profile information                             Name, student ID, center, program(s), status,
+                                                          masked codes, today, history, corrections; no
+                                                          contact, DOB or photo unless [BKL]
+
+  Roles and permissions                                   Center Staff, Instructor, Head Office Viewer [BKL],
+                                                          Head Office Admin [BKL], System Admin, Scanner
+                                                          device; fixed in phase one
+
+  Multi-center access                                     Default: none for head office until approved; then
+                                                          counts-only for Viewer; multi-center Instructors
+                                                          via center switcher
+
+  Device-status visibility                                Scanner state and last-scan time on every screen
+                                                          for center roles; pairing and diagnostics for System
+                                                          Admin
+
+  Privacy constraints                                     Minimum fields; masked codes; no SMS or tracking
+                                                          features; legal review of PDPO basis, consent and
+                                                          retention before launch
+
+  Navigation and IA                                       Five-item sidebar, header search with / , side
+                                                          panels, one level of tabs (sections 14 and 15)
+
+  UX acceptance criteria                                  Register in section 20; testing exit criteria in
+                                                          section 19
+
+
+
+Functional requirements for the PRD
+       FR-01 Show live presence with time in and duration, updated within 5 s of a scan.
+       FR-02 Show scanner and connection status, last scan time and unsynced count on
+       every staff screen.
+       FR-03 Maintain a Needs-attention queue for unknown codes, open sessions after
+       class end, long stays and sync failures.
+       FR-04 Search students by name, student ID or scanned code within the user's center.
+       FR-05 Record manual arrivals and departures with time, reason and author.
+       FR-06 Support corrections: change time, move to another student, void duplicate,
+       change state; each stored as a new record.
+       FR-07 Close the day only when no sessions are open.
+       FR-08 Create, edit, deactivate and import students; link, replace and block worksheet
+       codes.
+       FR-09 Show history per student and per center with filters, incomplete-session
+       handling and voided toggle.
+
+
+                                                                                                                 Page 42 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+       FR-10 Show a session timeline and a read-only activity log with CSV export.
+       FR-11 Export monthly attendance for the AB Report, warning on incomplete or
+       changed-after-export data.
+       FR-12 Manage users, roles (fixed set), devices and center settings with full logging.
+       FR-13 Provide the full UI in Bangla and English.
+       FR-14 Display offline state and recover all saved records after a computer restart.
+
+
+Access-control and data requirements for the SDD
+       SD-01 Authorisation checked on the server on every request; deny by default; role +
+       center scope on every query.
+       SD-02 Scan events, sessions and corrections stored append-only; current session
+       values derived from the chain; no hard delete of attendance.
+       SD-03 Each correction stores original value, new value, reason code, note, user ID,
+       device ID, server timestamp, approval status and approver.
+       SD-04 Audit log for authentication, user, role, device, setting, export and correction
+       events, with tamper evidence and restricted read access.
+       SD-05 Optimistic locking on sessions and student records to surface concurrent
+       edits.
+       SD-06 Worksheet codes stored so that non-privileged roles receive only a masked
+       value from the API.
+       SD-07 All timestamps stored in UTC with the center time zone (Asia/Dhaka) for
+       display; event time and record time kept separately for offline sync.
+       SD-08 Device identities limited to creating scan events for their paired center.
+       SD-09 Student ID designed as the external key for future IMS integration; API
+       endpoints for students, sessions and corrections versioned from the start.
+       SD-10 Retention, backup and data-residency settings follow the legal review of PDPO
+       [BKL].
+
+
+Questions requiring BKL approval
+   1. Confirm the real staff roles per center and whether each person gets a login (U1, U2).
+   2. Approve or reject head-office access, and at what detail (U3).
+   3. Set the correction policy: who corrects closed days, and whether approval is required
+       (U4, U5).
+   4. Provide the AB Report fields (U6).
+   5. Provide class schedules and the attendance rules thresholds (U7 to U9).
+   6. Choose language defaults and numeral style (U10); decide on photos (U11).
+
+
+
+
+                                                                                          Page 43 of 44
+Track 14: Staff and Administrative UX Research — BKL Student Attendance System
+
+
+
+
+   7. Commission a legal review of PDPO obligations for attendance data (U12).
+   8. Name the technical support owner and confirm center hardware (U13, U14).
+
+
+Sources
+Pages opened or read through search results for this report:
+
+       BRAC Kumon Limited home page
+       BRAC Kumon franchise details
+       BRAC: BRAC Kumon Ltd
+       Daily Star: BRAC Kumon launches a new center in Purana Paltan (2024)
+       Daily Star: BRAC Kumon opens new center at Baridhara DOHS
+       Daily Star: BRAC opens math learning centre (2017)
+       Kumon UK: Expansion in Bangladesh
+       Kumon: How Kumon works
+       Kumon Parent's Guide (PDF)
+       Kumon: The role of the Center Assistant
+       Kumon North America Center Assistant listing
+       TBS: Govt issues gazettes of 2 landmark ordinances on data protection
+       Jural Acuity: Personal Data Protection Ordinance summary
+       BSS: BBS ICT survey, Apr 2026
+       Observer: Power cuts in the capital, Aug 2026
+       NN/g: Data tables, four major user tasks
+       NN/g: Tables topic
+       NN/g: Confirmation dialogs
+       NN/g: Indicators, validations and notifications
+       NN/g: Dashboards and preattentive processing
+       OWASP Authorization Cheat Sheet
+       OWASP Logging Cheat Sheet
+       W3C: What's new in WCAG 2.2
+
+The PDPO summary is a secondary legal source; the gazetted text and a Bangladeshi
+lawyer should be consulted before any decision rests on it.
+
+
+
+
+                                                                                 Page 44 of 44
+

@@ -1,0 +1,25 @@
+Work package (Package B),Person-days,Main role (Nimikh mapping)
+Discovery,6,"Project manager, technical lead"
+"Design: PRD, SDD, data, API",8,Technical lead
+UX/UI and prototype,10,UX designer
+Scan app,12,Developers
+Staff app,18,Developers
+Backend,25,"Technical lead, developers"
+Database,4,Technical lead
+Scanner integration,8,Developer
+Reporting,6,Developer
+Security and privacy,6,Technical lead
+API readiness,6,Technical lead
+Offline buffer,8,Developer
+QA,15,QA
+DevOps,7,Technical lead
+Pilot deployment,8,"Developer, project manager"
+Pilot improvements,8,Developers
+"Production rollout first wave, training, docs",8,"Project manager, trainer"
+Build subtotal B,,
+Project management B,,Project manager
+Total B,,
+Build subtotal A (Track 24),103,
+Total A,,
+Build subtotal C (Track 24),204,
+Total C,,

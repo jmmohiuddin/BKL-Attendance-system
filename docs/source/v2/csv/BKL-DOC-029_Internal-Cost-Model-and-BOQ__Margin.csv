@@ -1,0 +1,5 @@
+Package,Client price with contingency (BDT),Person-days with contingency,Internal cost of delivery (BDT),Margin (BDT),Margin %
+A,,,,,
+B,,,,,
+C,,,,,
+Note,No margin is stated until Nimikh enters its internal cost per person-day on the Inputs sheet (Track 25 B9; OQ-038). Overheads and tools are not yet included in the formula.,,,,

@@ -1,0 +1,781 @@
+<!-- SOURCE: BKL Meeting Pack - Student Attendance System Script, Questions and Cheat Sheet.pdf | Drive ID: 1Vhbpw8CC6kc2Dg-kEcMoiab-RwlQQ3sr | Link: https://drive.google.com/file/d/1Vhbpw8CC6kc2Dg-kEcMoiab-RwlQQ3sr/view | Converted: mechanical (pdftotext -layout) -->
+
+BKL Meeting Pack - Student Attendance
+System
+ Dec 3, 2026 · ​Nimikh
+
+
+
+Meeting at a glance
+The goal of this meeting is to close, or give an owner and date to, the eight BKL decisions
+that block a fixed scope and price (B1 to B8). You lead as Head of Product. You listen more
+than you present: about 10 minutes of our story, about 35 minutes of their answers.
+
+Who should be in the room
+
+    Nimikh: you (lead and decisions), plus your co-founder or tech lead (technical
+    answers and notes).
+    BKL: their technical team or product manager. If possible, also an operations lead and
+    one instructor. Only an instructor can answer the worksheet questions with certainty.
+
+Agenda (60 minutes)
+
+
+ Time      Block                        Who leads         What you want from it
+
+ 0-5 min   Introductions and purpose    You               Names, roles, who decides for
+                                                          BKL
+
+ 5-12      Our understanding of the     You               BKL confirms or corrects it
+ min       need
+
+ 12-22     Our proposed approach in     You, tech lead    No surprises; early objections
+ min       five points                  for detail        surface
+
+ 22-50     Clarification questions      You ask, tech     Answers, or an owner and date
+ min       (must-ask list)              lead notes        per question
+
+ 50-55     How to close the rest        You               Agree to answer the decision
+ min                                                      pack (DOC-032) by email or in
+                                                          short follow-up meetings
+
+ 55-60     Next steps and close         You               Dates, owners, one BKL point of
+ min                                                      contact
+
+
+
+
+                                                                                        Page 1 of 18
+Bring: the 16-slide executive deck (DOC-033, on your laptop, used only if they ask to see
+it), a printed copy of the must-ask questions below, and a notebook for the answers.
+
+Ask BKL to bring, if you can send a note before: 20 to 50 real worksheets, a blank AB
+Report, the center list, and one class timetable.
+
+Leave the room with
+
+    What code is printed on the worksheets, and what it identifies (B1), plus a date for
+    sample worksheets
+    Whether children take worksheets home, and what they hold when leaving (B2)
+    Who sends the center list with PCs, internet and power details (B3)
+    How long a center must keep working without internet (B4)
+    The name of BKL's legal or privacy contact for consent and hosting (B5)
+    Who at BKL owns the attendance rules (B6)
+    Whether a live "scanner connected" light is required (B7)
+    Pilot centers, expected support hours, and who approves for BKL (B8)
+    One named BKL point of contact and the date of the next meeting
+
+
+Cheat sheet
+BKL wants a simple, reliable scan-in and scan-out system that replaces the paper record
+book. Our answer: one scanning station at each center entrance, a live staff screen, and a
+central cloud system that keeps working through short internet outages.
+
+BKL today
+
+    38 centers and over 10,000 learners as of July 2026. The learner figure may count
+    subject enrollments, not unique children. We size the system for 50 centers.
+    Children from about age 4, usually twice a week, in afternoon sessions. Many cannot
+    read yet.
+    Centers are franchise-run, each with its own PC, power and internet.
+    Staff write arrivals and departures in a paper record book. The monthly AB Report is
+    typed into IMS the following month.
+
+What BKL asked for (confirmed in their brief)
+
+    Students scan a worksheet code to check in and the same code to check out.
+    A live list of who is present, attendance history, and manual correction that keeps the
+    original record.
+
+
+                                                                                        Page 2 of 18
+   Standalone in phase one: no IMS connection, but ready for an API later.
+   The proposal must cover hosting, database, scanner setup, backup, timeline, cost and
+   support.
+
+Our approach in five points
+
+ 1. Scanning station: a corded 2D scanner on a stand at child height. The system decides
+    arrival or departure, so the child does one thing only.
+ 2. Child-friendly feedback: four results with picture, sound and short Bangla-first
+   words. Amber, never red. A short display name shows for about 3 seconds, never a list
+   of other children.
+ 3. Staff "Today" screen: who is in the center now, exceptions first, three-step correction
+    with a reason, originals always kept.
+ 4. Central cloud system: one app and one managed database. The station keeps a small
+   roster and a queue, so check-in continues during short outages. No database on
+   center PCs.
+ 5. API-ready: a versioned API, stable student IDs with a slot for IMS IDs, and a change log
+    for later sync. IMS work starts only in phase two.
+
+Numbers to remember
+
+
+ Topic                   Figure                                Say it in the meeting?
+
+ Pilot                   2 contrasting centers for at least    Yes
+                         one full calendar month; paper book
+                         stays official in parallel
+
+ Timeline                About 15-22 weeks to production; a    Yes, as a range
+                         full-month pilot adds about 2-7
+                         weeks
+
+ Backup targets          Lose at most 15 minutes of data;      Yes, as a proposal for BKL
+ (proposed)              restore within 4 hours                to approve
+
+ Hosting (provisional)   Managed cloud in Singapore; a         Yes, with "subject to your
+                         Bangladesh-hosted fallback is         legal review"
+                         priced
+
+ Hardware per check-     About BDT 16,300 (scanner + UPS),     Only if asked
+ in point                bought by BKL or the franchisee
+
+
+
+
+                                                                                        Page 3 of 18
+ Topic                     Figure                                 Say it in the meeting?
+
+ Build price (packages     BDT 862,500 / 1,372,500 / 1,710,000    No. A binding quote follows
+ A/B/C)                    before 15% contingency                 discovery
+
+ Support                   Three tiers, no 24/7; 90-day           Only if asked
+                           warranty
+
+ Day rate                  BDT 7,500 per person-day (planning     Never
+                           input)
+
+
+Not in phase one (say this clearly if scope grows)
+
+IMS integration, biometrics, photos, parent notifications, fees or billing, migrating old
+record books, and pickup or safe-handover confirmation. A departure scan records
+attendance only. It does not prove a child was handed to a guardian.
+
+Our working assumptions (each needs BKL to confirm)
+
+The worksheet code identifies one student. Centers have usable internet. Guardian
+consent is collected at enrollment. Hosting outside Bangladesh is acceptable. BKL can
+supply clean student lists. One station per center. Attendance records are kept for 3
+years.
+
+Bangladesh context to show you understand the risk
+
+Load shedding reached parts of Dhaka in 2026. Internet outages happen, including the
+July 2024 nationwide shutdown. The Personal Data Protection Act 2026 may treat child
+data as sensitive, so hosting and consent need BKL's counsel.
+
+
+The meeting script
+Read the lines in plain text aloud in your own words. The lines in italics are notes for you,
+not lines to say.
+
+
+1. Opening (0-5 min)
+"Good afternoon, everyone, and thank you for your time. I'm Mohiuddin, Head of Product
+at Nimikh. With me is [name], who leads our technical work."
+
+"Could each of you share your name and role? And who will make the final decisions on
+this project for BKL?"
+
+
+
+
+                                                                                            Page 4 of 18
+"Our goal today is simple. We want to be sure we understand your attendance process
+exactly, and close a few questions that decide the design. We'll talk for about ten minutes,
+then mostly listen. Is one hour still fine?"
+
+Write down every name, role and who decides. If no decision-maker is present, ask at the
+end who you should confirm decisions with.
+
+
+2. Our understanding of the need (5-12 min)
+"Let me tell you what we understood. Please stop me wherever we're wrong."
+
+"Today, center staff write each child's arrival and departure in a paper record book. Each
+month, instructors type the AB Report into IMS. There is no live view of who is in the
+center, and stay duration isn't reliable."
+
+"You want children to scan a worksheet code when they arrive and the same code when
+they leave. Staff should see who is present, see history, and correct mistakes while the
+original record is kept. Phase one stands alone without IMS, but it must be ready for an
+API later."
+
+"Did we get that right? What did we miss?"
+
+Stay quiet and let them correct you. Write corrections word for word. A correction here is
+worth more than anything you present.
+
+
+3. Our proposed approach (12-22 min)
+"Here is how we propose to do it, in five points."
+
+"First, a scanning station at the entrance. It's a corded scanner on a stand at child height.
+The child holds the code under it, and the system decides whether it's an arrival or a
+departure."
+
+"Second, the station is built for a four-year-old who can't read yet. There are four simple
+results with a picture, a sound and short Bangla words: you're in, goodbye, already done,
+or ask your teacher. Nothing red, nothing that shames a child, and no list of other children
+on screen."
+
+"Third, staff get one 'Today' screen. It shows who is in the center now and puts problems
+first, like a missed check-out or an unknown code. A wrong record is fixed in three steps
+with a reason, and the original is always kept."
+
+
+
+
+                                                                                         Page 5 of 18
+"Fourth, it keeps working when the internet drops. The station holds the scans safely and
+sends them when the connection returns. A scan only shows as done once it is truly
+saved."
+
+"Fifth, it is ready for IMS later. Phase one has a proper API and space for IMS student IDs,
+so phase two doesn't need a rebuild."
+
+"There are three things we deliberately leave out of phase one: biometrics or photos,
+parent notifications, and the IMS connection itself. We want phase one small, reliable and
+easy to train."
+
+"We also recommend proving it in two different centers for one full month before any
+rollout. The paper book stays official during that month, so there is no risk to your
+records."
+
+"Before we go to questions, does anything here worry you?"
+
+If they push back on the scanner or the cloud, don't defend. Ask "What would make you
+comfortable?" and write it down.
+
+
+4. Moving to questions (22 min)
+"Thank you. Now the most important part. We have a short list of questions only you can
+answer. Your answers decide the scanner, the design, and in the end the price."
+
+"If nobody knows an answer today, that's completely fine. We'll just note who can answer
+and by when."
+
+Go to the must-ask list in the next section. Ask in order. Stop at 50 minutes even if you
+haven't finished.
+
+
+5. Closing the remaining questions (50-55 min)
+"We have more detailed questions in a decision pack, grouped by topic: operations,
+student data, IT and hosting, privacy, and support. Can we send it after this meeting? And
+who should answer each part?"
+
+"For privacy and hosting, we'd like a short separate session that includes your legal or
+compliance person. Those answers decide where the data can be hosted."
+
+
+6. Next steps and close (55-60 min)
+"Let me read back what we agreed, so nothing is lost."
+
+Read each answer, owner and date from your notes. Ask them to correct anything.
+
+
+                                                                                        Page 6 of 18
+"Within two working days, we'll send the meeting notes, the decision pack, and the list of
+open items with owners."
+
+"Our suggested next step is a one-week discovery. We test your real worksheets with two
+scanner types and visit one center. After that we can give you a fixed scope and a binding
+quote."
+
+Mention that the discovery week is paid only if a decision-maker is present. Otherwise, say
+you'll share the details by email.
+
+"Who should we send everything to? Thank you all. This was very helpful."
+
+
+Questions for BKL
+Ask the 12 questions below in the meeting, in this order. If time runs short, ask the six
+marked Must first. Send everything else in the decision pack afterwards. The IDs (B1, OQ-
+001) match DOC-032, so answers can go straight into the documents.
+
+
+Ask in the meeting
+
+ #      Question, as you would ask    Why it matters               Priority   Ref
+        it
+
+ 1      "What exactly is printed on   The single biggest           Must       B1, OQ-001
+        the worksheets: a barcode,    unknown. It decides the
+        a QR code, or only            scanner, the identity
+        numbers? Does it identify     design and whether
+        the child or only the         children need cards. Ask
+        worksheet? Who prints it?"    for 20-50 real worksheets.
+
+ 2      "Is that code Kumon's own?    Using Kumon's identifier     Should     B1, OQ-002
+        May BKL use it for            may need permission.
+        attendance, or add its own
+        code or card, without
+        Kumon Institute approval?"
+
+ 3      "Do children take             If sheets are handed in,     Must       B2, OQ-003
+        worksheets home? When a       "scan the same sheet to
+        child leaves, do they still   leave" may not work.
+        hold the same sheet? Can a
+        code be lost, copied or
+        shared?"
+
+
+
+                                                                                       Page 7 of 18
+#   Question, as you would ask    Why it matters                 Priority   Ref
+    it
+
+4   "How many centers do you      Sizes hosting, hardware        Must       OQ-005
+    run now, and in 12-24         and the fixed price.
+    months? About how many
+    active students per center,
+    and how many arrive in the
+    busiest 15 minutes?"
+
+5   "What PC, operating           Decides whether the            Should     B3, OQ-023,
+    system and browser does a     station runs on existing                  OQ-024
+    typical center have? What     PCs and the hardware
+    internet and power            quote.
+    backup? Who can send us
+    the center list?"
+
+6   "If the internet goes down,   Sets how deep the offline      Must       B4, OQ-004
+    how long must a center        design goes, and its cost.
+    keep checking children in:
+    an hour, a full day?"
+
+7   "If a child scans twice       These rules decide when a      Must       B6, OQ-006,
+    within a few minutes, is      scan is an arrival, a repeat              OQ-018, OQ-
+    that a mistake or a           or a departure.                           020
+    departure? Can a child
+    come twice in one day? If a
+    child never scans out, does
+    the day still count?" Then:
+    "Who at BKL owns these
+    rules?"
+
+8   "What fields and deadline     The monthly summary            Should     OQ-014, OQ-
+    does the AB Report have?      must match what                           011
+    Is attendance counted per     instructors type into IMS.
+    visit or per subject?" Ask
+    for a blank copy.
+
+
+
+
+                                                                                     Page 8 of 18
+#    Question, as you would ask     Why it matters                 Priority   Ref
+     it
+
+9    "Who may correct               Defines correction             Should     OQ-015
+     attendance, how far back,      permissions and the
+     and who approves? How          monthly lock.
+     should a center with only
+     one staff member handle
+     approval?"
+
+10   "Do you need a live            A live light needs a special   Should     B7, OQ-007
+     'scanner connected' light?     scanner mode or a small
+     Or is 'last scan received'     helper program on the PC.
+     plus a daily test card
+     enough?"
+
+11   "Do your enrollment forms      Decides the hosting            Must       B5, OQ-010,
+     already cover digital          region, consent screens                   OQ-029, OQ-
+     attendance? Does BKL or        and the contract.                         031
+     BRAC have a rule that data
+     must stay in Bangladesh?
+     Who is your legal or privacy
+     contact?"
+
+12   "Which two centers could       Sets the timeline, support     Should     B8, OQ-009,
+     run the pilot, and from        price and approvals.                      OQ-008, OQ-
+     when? Can one be outside                                                 050
+     Dhaka? What support
+     hours do centers expect?
+     Who signs off for BKL?"
+
+
+
+
+                                                                                       Page 9 of 18
+Send afterwards in the decision pack
+
+ Topic            What to ask                   Best person at     DOC-032 IDs
+                                                BKL
+
+ Operations and   Staff roles at centers and    Operations lead    OQ-012, OQ-017, OQ-
+ roles            head office; operating                           022, OQ-042, OQ-
+                  days and peak times;                             045, OQ-047
+                  screen language; staff
+                  comfort with computers;
+                  when the paper book
+                  stops being official;
+                  children's age range and
+                  accessibility needs
+
+ Student data     Student statuses; where       Head-office data   OQ-013, OQ-026, OQ-
+                  the first student list        owner              027, OQ-028, OQ-048
+                  comes from (plus an
+                  anonymised sample); who
+                  maintains it; required
+                  fields and ID format;
+                  whether old records are
+                  migrated
+
+ Attendance       Visits to another center      Operations or      OQ-019, OQ-021, OQ-
+ details          and transfers; what the       program lead       040
+                  station shows on success;
+                  agreement that a
+                  departure is not a pickup
+                  confirmation
+
+ Privacy and      Who is the data controller;   Legal counsel      OQ-010, OQ-016, OQ-
+ legal            how child data is                                030, OQ-049
+                  classified; how long
+                  records, logs and backups
+                  are kept; incident contacts
+
+ Hosting and      Cloud account in BKL's        IT                 OQ-032, OQ-033,
+ backup           name or ours; approval of                        OQ-034, OQ-054
+                  the 15-minute / 4-hour
+                  backup targets; who holds
+                  the sealed backup key;
+                  maintenance windows
+
+
+
+                                                                                  Page 10 of 18
+ Topic              What to ask                  Best person at       DOC-032 IDs
+                                                 BKL
+
+ Reporting          Whether head office          Management           OQ-037, OQ-053
+                    needs live views in phase
+                    one; reports wanted after
+                    the pilot
+
+ Pilot              Pilot pass thresholds; who   Project sponsor      OQ-043, OQ-044
+ governance         signs each quality and
+                    rollout gate; who tests
+
+ Support and        Who gives first-line         Management and       OQ-035, OQ-025,
+ commercial         support; on-site support     finance              OQ-046, OQ-051, OQ-
+                    outside Dhaka; remote                             055
+                    desktop; who buys
+                    scanners and UPS;
+                    franchise owners' role;
+                    procurement and VAT;
+                    package, budget and
+                    decision date
+
+ Future IMS         Who built IMS; whether it    IT                   OQ-036, OQ-052
+ (phase two)        has an API or import; test
+                    environment; student ID
+                    format; whether
+                    instructors use Kumon's
+                    My Centre app
+
+
+
+
+If they ask
+Answer honestly, keep it short, and send every "it depends" back to one of their
+decisions. Never promise in the room a price, a go-live date, a scanner model or a legal
+conclusion.
+
+
+
+
+                                                                                       Page 11 of 18
+They ask                         Your answer                         Avoid
+
+"How much will it cost?"         "We'll give a binding quote right   Package prices or the
+                                 after the worksheet test and        day rate
+                                 the center details. The price
+                                 depends mainly on center
+                                 count, how long centers must
+                                 work offline, language scope
+                                 and support hours. If it helps
+                                 your budgeting, we can email an
+                                 indicative range."
+
+"How long will it take?"         "About 15 to 22 weeks to            A fixed go-live date
+                                 production for the
+                                 recommended scope. A full
+                                 one-month pilot adds about 2 to
+                                 7 weeks. It starts with a one-
+                                 week discovery."
+
+"Why cloud and not a server at   "Center PCs differ and belong       Saying offline is never
+each center?"                    to franchisees. A database in       a problem
+                                 every center means 38 or more
+                                 separate backups and updates.
+                                 One central system is easier to
+                                 back up and gives head office a
+                                 single view. The station holds
+                                 scans during outages, so check-
+                                 in doesn't stop."
+
+"What if the internet is down    "Short outages are covered by       "It works fully offline"
+all day?"                        design. How long we must cover
+                                 is your decision, and that's one
+                                 of our questions. A longer
+                                 offline design costs more, and
+                                 we'll price it openly."
+
+
+
+
+                                                                                         Page 12 of 18
+They ask                         Your answer                        Avoid
+
+"Can it be hosted in             "Yes, we have priced a             Your own legal opinion
+Bangladesh?"                     Bangladesh-hosted option. Our
+                                 default is a managed cloud in
+                                 Singapore, because there is no
+                                 large cloud region in
+                                 Bangladesh. Your counsel
+                                 should decide under the 2026
+                                 data protection law."
+
+"Which scanner exactly?"         "A corded 2D scanner on a          Naming a brand as
+                                 stand, at child height. We         final
+                                 choose the exact model only
+                                 after testing 20 to 50 of your
+                                 real worksheets, because print
+                                 quality decides it."
+
+"What technology do you          "A standard web application        Debating frameworks
+use?"                            with a managed PostgreSQL
+                                 database and point-in-time
+                                 recovery. The scanning station
+                                 runs in the browser on the
+                                 center PC, and the scanner
+                                 works like a keyboard. Our
+                                 technical documents have the
+                                 full detail."
+
+"How do you protect children's   "We store the minimum: name,       "It's 100% secure"
+data?"                           ID, center and times. No photos
+                                 or biometrics. Data is encrypted
+                                 in transit and at rest. Access
+                                 depends on role, every change
+                                 is logged, backups are
+                                 encrypted, and we plan an
+                                 independent security test
+                                 before go-live."
+
+
+
+
+                                                                                         Page 13 of 18
+They ask                          Your answer                         Avoid
+
+"A child forgets the worksheet,   "The station says 'ask your
+or the code won't scan?"          teacher', and staff check the
+                                  child in from the Today screen
+                                  with a reason. Nothing is lost,
+                                  and every manual entry is
+                                  visible."
+
+"A child scans someone else's     "The station shows a short
+sheet?"                           display name for about 3
+                                  seconds, so staff can notice.
+                                  Any fix keeps the original with a
+                                  reason. Your answer on
+                                  worksheets tells us how big this
+                                  risk really is."
+
+"Can you connect to IMS           "Phase one is built ready for it,   Promising IMS in
+now?"                             so phase two needs no rebuild.      phase one
+                                  To scope phase two, we need
+                                  your IMS documentation. We
+                                  suggest a short discovery for it
+                                  once phase one is stable."
+
+"Can parents get an SMS?"         "It's a good phase-three idea. It   Agreeing to add it now
+                                  needs a privacy review first,
+                                  because it sends child data
+                                  outside the center. We've kept
+                                  it out of phase one to keep risk
+                                  and cost low."
+
+"What support do you give         "Three support levels matched       24/7 for free
+after launch?"                    to your center hours, with
+                                  response-time commitments.
+                                  There's a 90-day warranty after
+                                  acceptance. 24/7 is possible but
+                                  needs its own price."
+
+"Who owns the data and the        "BKL owns all its data, and the     Agreeing IP terms in
+code?"                            cloud account can be in BKL's       the room
+                                  name. Code ownership and
+                                  licence go into the contract, and
+                                  we'll propose clear terms."
+
+
+
+
+                                                                                         Page 14 of 18
+ They ask                         Your answer                         Avoid
+
+ "Have you built something like   Name one Nimikh education           Claiming experience
+ this?"                           project you can show, then say:     you can't show
+                                  "For BKL we researched your
+                                  centers, Bangladesh hardware
+                                  and the law before designing
+                                  anything. That's why we're
+                                  asking these questions first."
+
+
+When you don't know: say "Good question. I'll confirm with our technical team and come
+back by [day]." Then write it down. A clear follow-up builds more trust than a guess.
+
+
+Adjusting for the audience
+The script works for both audiences. Change only where you spend the time.
+
+
+                     Technical team                       Product manager
+
+ Spend less time     The story and the child experience   Architecture and hosting detail
+ on                  (keep part 3 to 5 minutes)
+
+ Spend more time     Questions 5, 6, 10 and 11, plus      Questions 1, 3, 7, 8, 9 and 12, plus
+ on                  hosting, backup and future IMS       the child and staff experience
+
+ Expect them to      Offline queue, data integrity,       Daily routine at the door, the AB
+ probe               scanner setup, security, who runs    Report, training, how the pilot is
+                     the servers                          judged
+
+ Extra question to   "Who built IMS, and does it have     "What would make the pilot a
+ add                 an API or file import?" (OQ-036)     clear success for you?" (OQ-044)
+
+ Who answers on      Your tech lead answers detail; you   You answer; your tech lead adds
+ our side            steer back to decisions              detail only when asked
+
+ Offer to send       The technical documents              The proposal summary and the
+ after               (architecture, database, API)        decision pack
+
+
+Your role in the room as Head of Product: you own scope. When something new comes
+up, say "Good idea. I'll note it for phase two so phase one stays on time." Repeat every
+number back to confirm it: "So, about 300 students per center. Is that right?" Leave
+silences after a question. People fill them with the details you need.
+
+
+
+                                                                                           Page 15 of 18
+Notes table: your tech lead fills this in during the meeting. Each row matches a must-ask
+question.
+
+
+ #       Topic                                      BKL's      Who at BKL        By
+                                                    answer     owns it           when
+
+ 1       Worksheet code and what it identifies
+
+ 2       Permission to use the code
+
+ 3       Worksheets at departure; lost or shared
+         codes
+
+ 4       Centers, students, busiest 15 minutes
+
+ 5       Center PCs, internet, power
+
+ 6       Maximum time without internet
+
+ 7       Repeat scans, multiple visits, no check-
+         out
+
+ 8       AB Report fields and deadline
+
+ 9       Correction rights and approval
+
+ 10      Live scanner-connected light
+
+ 11      Consent, data in Bangladesh, legal
+         contact
+
+ 12      Pilot centers, support hours, approver
+
+
+
+
+After the meeting
+Send the notes within two working days, while the answers are fresh. Settle our own day
+rate before any price leaves Nimikh.
+
+Next steps
+
+      Same day: complete the notes table and mark each question answered, owned or
+      open
+      Within two working days: send the follow-up email below with the notes and the
+      decision pack (DOC-032)
+
+
+
+
+                                                                                       Page 16 of 18
+   Put BKL's answers into the risk and decision register (DOC-030) and the affected
+   documents
+   Book two short follow-up sessions: IT and hosting, then privacy with BKL's legal
+   contact
+   Agree a date to collect 20-50 sample worksheets and plan the one-week discovery
+   Internal: set Nimikh's day rate and margin (B9) before any priced proposal goes out
+
+Follow-up email (edit the brackets)
+
+Subject: BKL Student Attendance System - meeting notes and next steps
+
+Dear [name],
+
+Thank you and your team for your time on [date]. It helped us understand your attendance
+process much better. Attached are our notes and the decision pack with the remaining
+questions, grouped by topic.
+
+What we agreed: [2-4 key answers]. Open items and owners: [list]. Could you confirm the
+notes, or correct anything we got wrong, by [date]?
+
+As a next step, we propose a one-week discovery: testing your real worksheets with two
+scanner types and visiting one center. After that we can share a fixed scope and a binding
+quote. Could we collect sample worksheets on [date]?
+
+Best regards, Mohiuddin Head of Product, Nimikh
+
+What to share and what to keep internal
+
+
+ Document                                     Share with BKL?
+
+ DOC-032 Clarification and Client Decision    Yes, after the meeting
+ Pack
+
+ Technical documents (architecture,           Yes, once the key decisions are answered
+ database, API, scanner)
+
+ DOC-033 Executive Presentation               Only when you're ready to share prices;
+                                              slide 13 shows package prices
+
+ DOC-029 Internal Cost Model, QA-001 and      No, internal only
+ QA-002 reports
+
+ This meeting pack                            No, internal only
+
+
+
+
+                                                                                        Page 17 of 18
+Sources
+Built from the v2 documentation set in Drive: DOC-032 Clarification and Client Decision
+Pack, DOC-033 Client Executive Presentation, and research Tracks 1 and 25. The full
+package is in the Documentation Package v2 folder.
+
+
+
+
+                                                                                   Page 18 of 18
+

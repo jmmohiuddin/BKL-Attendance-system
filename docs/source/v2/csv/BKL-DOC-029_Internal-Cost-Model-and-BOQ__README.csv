@@ -1,0 +1,10 @@
+Document,BKL-DOC-029 Internal Cost Model and Bill of Quantities (BOQ)
+Project,BKL Student Attendance System
+Prepared for,BRAC Kumon Limited (BKL)
+Prepared by,Nimikh
+Version,1.0
+Date,1 December 2026
+Status,Issued for BKL review; Not yet approved by BKL
+Note,INTERNAL NIMIKH WORKBOOK - not for client distribution.
+Note,"Yellow cells are inputs. The planning price of BDT 7,500 per person-day is a Nimikh input (DEC-032), not a market rate. Nimikh's internal cost per person-day and overheads are NOT in the research; they are left blank and the margin sheet shows 'Input required' until Nimikh enters them (OQ-038)."
+Note,"Sources: Track 24 (prices checked 1 December 2026), Track 25 (B9). Figures exclude VAT. Formulas reproduce the DOC-029 tables; small differences (for example cloud per year) come from Track 24's own rounding."

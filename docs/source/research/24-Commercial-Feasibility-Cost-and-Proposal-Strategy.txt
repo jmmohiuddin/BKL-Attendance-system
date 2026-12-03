@@ -1,0 +1,2632 @@
+<!-- SOURCE: 24-Commercial-Feasibility-Cost-and-Proposal-Strategy.pdf | Drive ID: 1jScxeVLgR7pkvQFa1xlTDbLV9HADfm5N | Link: https://drive.google.com/file/d/1jScxeVLgR7pkvQFa1xlTDbLV9HADfm5N/view | Converted: mechanical (pdftotext -layout) -->
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+Track 24: Commercial Feasibility, Cost and
+Proposal Strategy — BKL Student
+Attendance System
+  ​Dec 1, 2026 · ​Nimikh
+
+
+
+1. Executive Summary
+Nimikh should propose a cloud-hosted, browser-based attendance system with an offline
+buffer at each centre, priced as a fixed-scope pilot followed by a production release, with
+all hardware, hosting and support quoted as separate lines. Every price below is indicative.
+None can become a binding quotation until BKL confirms the items in section 28.
+
+What to propose
+
+       Product: a child-facing scan screen, a staff admin web app, and a central API and
+       PostgreSQL database. Phase one stands alone, with no IMS connection. It is "API-
+       ready" in a defined, limited sense (section 10).
+       Architecture: one central cloud deployment for all centres, with a short-outage
+       buffer in the centre browser (cached roster plus queued scans). A fully local server
+       per centre is not recommended (section 5).
+       Hosting: DigitalOcean in Singapore or Bangalore, or AWS Lightsail in Mumbai or
+       Singapore. Both publish simple monthly prices. Local Bangladesh VPS hosting is a
+       valid fallback if BKL requires data to stay in the country.
+       Scanner: a corded USB 2D presentation scanner per check-in point. Zebra DS9308-
+       class units list from about ৳12,000 in Bangladesh. No model is compatible until real
+       Kumon worksheets have been tested.
+       Backup: managed database backups with 7-day point-in-time recovery, plus an
+       encrypted nightly copy at a second provider, plus a quarterly restore test.
+
+Indicative numbers (BDT, before VAT)
+
+
+  Item                                                    Essential                  Recommended       Enhanced multi-
+                                                          pilot (A)                  production (B)    centre (C)
+
+  Build effort, incl. project                             115 person-                183 person-days   228 person-days
+  management                                              days
+
+  Build price at ৳7,500 per                               ৳862,500                   ৳1,372,500        ৳1,710,000
+  person-day (Nimikh input, not
+  a market rate)
+
+
+
+
+                                                                                                                    Page 1 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+  Item                                                    Essential                  Recommended      Enhanced multi-
+                                                          pilot (A)                  production (B)   centre (C)
+
+  Same, with 15% contingency                              ৳990,000                   ৳1,575,000       ৳1,965,000
+
+  Cloud infrastructure per                                about ৳3,500               about ৳15,100    about ৳30,200
+  month, incl. 15% FX/fee buffer
+
+  Hardware per check-in point                             ৳6,500 to                  ৳16,300          ৳28,950
+                                                          ৳16,300
+
+  Indicative calendar time to                             10 to 15                   15 to 22 weeks   20 to 28 weeks
+  production                                              weeks
+
+
+The per-person-day rate is the single biggest driver of price. It must come from Nimikh's
+own cost and margin; no reliable Bangladesh benchmark was found (section 13).
+
+Three commercial guardrails
+
+   1. Quote hardware, hosting and support as separate, itemised lines so BKL sees every
+      recurring cost.
+   2. Cap support with included hours and defined incident levels. Do not offer 24/7 cover:
+      one person on duty around the clock needs about 4.2 full-time staff (168 hours ÷ 40).
+   3. Exclude IMS integration and price it later, after a paid discovery, once BKL shares IMS
+       documentation.
+
+Inputs used. BKL's brief was not attached, and no Track 1 to 23 reports were attached or
+found in past conversations. This report therefore uses the requirements text in the Track
+24 prompt, BKL's public website, and current vendor price pages checked on 1 December
+2026. Where a figure could not be verified, it says so.
+
+
+2. Project and Client Requirement Review
+BKL asked for six things: solution approach, system architecture, implementation
+timeline, technical requirements, indicative cost and support model. It also asked for
+specific recommendations on hosting, database, scanner setup, backup and API-ready
+architecture.
+
+What is known about BKL (verified, public website)
+
+       BRAC Kumon Limited is an initiative of the Kumon Institute of Education in
+       partnership with BRAC, running after-school Math and English programmes (BKL
+       home).
+       Students practise about 30 minutes per day per subject, and programmes cover ages
+       4 to 5, 6 to 12 and 12+ (BKL home).
+
+
+
+                                                                                                                   Page 2 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+       Centres are run by franchisees who must stay directly involved in daily operations
+       (franchise page).
+       The franchise page lists 26 locations under "Open Kumon Centers in New Locations"
+       (17 Dhaka, 5 Chattogram Division, 4 other cities). It does not state how many centres
+       operate today. Treat 26 as BKL's expansion target list, not a centre count (franchise
+       page).
+
+Commercial implications of the franchise model. Centre computers, internet and power
+are likely owned by franchisees, not BKL. Hardware procurement, on-site support and
+who pays for what must therefore be agreed per centre, not assumed.
+
+The ten required behaviours, and what each costs
+
+
+  #           BKL requirement                                        What it means for scope         Cost weight
+
+  1           Standalone in phase one                                Own student master data,        Medium
+                                                                     own login, own reports
+
+  2           No IMS integration initially                           IMS work excluded and           Saves cost now
+                                                                     quoted later
+
+  3           Maintain student and                                   Student CRUD, import,           Medium
+              attendance data                                        deactivation, retention rules
+              independently
+
+  4           API-ready for future IMS                               Versioned API, stable IDs,      Low to medium
+              integration                                            documentation, event outbox
+
+  5           Scanner connection and                                 Needs a scanner mode the        Medium,
+              readiness status                                       browser can detect (section     hardware-
+                                                                     8)                              dependent
+
+  6           Duplicate scans must not                               Server-side debounce window     Low
+              create wrong records                                   and state machine
+
+  7           Unknown codes create                                   Code lookup, child-friendly     Low
+              nothing and show a message                             error screen, logging
+
+  8           Staff can correct missed or                            Correction workflow with        Medium
+              wrong attendance                                       reasons and permissions
+
+  9           Originals stay visible in                              Append-only event log, audit    Medium
+              correction history                                     trail
+
+  10          Saved attendance survives a                            Server-side storage; local      Low to medium
+              computer restart                                       queue in durable browser
+                                                                     storage
+
+
+
+
+                                                                                                                   Page 3 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+Gaps that block a fixed price. The brief gives no centre count, student count, peak arrival
+rate, worksheet code format, computer specification, internet quality, operating hours,
+support hours or retention period. Section 22 turns these into a questionnaire.
+
+Missing inputs from earlier tracks. The Track 1 to 6 Gemini reports and the Track 7 to 23
+Claude reports were not attached, and a search of past conversations found none.
+Findings that would normally come from those tracks (workflow rules, UX, hardware,
+NFRs, test strategy) are reconstructed here at proposal depth only. Where they would
+change the price, they are listed as assumptions.
+
+
+3. Commercial Scope Recommendation
+Scope the first contract as a pilot in one or two centres, followed by an operationally
+complete release, and keep everything else optional. This keeps the first price small
+enough to approve and stops the attendance system from growing into a school ERP.
+
+
+  Capability                                      Pilot                Initial release         Optional,      Excluded
+                                                  MVP                                          priced
+                                                                                               separately
+
+  Student records (add,                           Yes                  Yes
+  edit, deactivate, CSV
+  import)
+
+  Worksheet-code                                  Yes                  Yes
+  mapping to students
+
+  Scan to check in and                            Yes                  Yes
+  check out, stay duration
+
+  Duplicate-scan and                              Yes                  Yes
+  unknown-code handling
+
+  "Present now" live view                         Yes                  Yes
+  per centre
+
+  Attendance history and                          Basic                Full filters
+  search
+
+  Manual correction with                          Yes                  Yes
+  reason and audit history
+
+  Roles: centre staff, centre                     2 roles              3 roles                 Custom roles
+  admin, BKL admin
+
+
+
+
+                                                                                                                 Page 4 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+  Capability                                      Pilot                Initial release         Optional,        Excluded
+                                                  MVP                                          priced
+                                                                                               separately
+
+  Reports: daily, monthly                         Daily +              Daily, monthly, AB-     Custom
+  per student, CSV export                         CSV                  report helper           reports
+                                                                       export
+
+  Scanner readiness                               Basic                Yes
+  indicator
+
+  Offline buffer for short                        No                   Yes                     Full offline
+  internet outages                                                                             mode
+
+  Multi-centre HQ                                 No                   Basic list              Full dashboard
+  dashboard
+
+  Versioned API and                               Internal             v1 documented           Partner API
+  documentation                                   only                                         keys
+
+  IMS integration                                                                              Discovery,       Phase
+                                                                                               then build       one
+
+  SMS or app notifications                                                                     Yes              Phase
+  to guardians                                                                                                  one
+
+  Fees, billing, worksheets                                                                                     Yes
+  grading, timetables
+
+  Native mobile apps                                                                           Later            Phase
+                                                                                                                one
+
+  Biometrics, face                                                                                              Yes
+  recognition, RFID cards
+
+
+"AB-report helper export" means a monthly export shaped to help instructors fill the IMS
+AB Report by hand. It is not an IMS connection, and its exact columns depend on BKL
+sharing the AB Report format.
+
+
+4. Recommended Solution Approach
+Build one web application with two faces, a scan screen and a staff screen, on a central
+API that owns all attendance rules. Putting every rule on the server keeps the result the
+same whichever centre, browser or scanner is used.
+
+How a scan works
+
+   1. A USB scanner reads the worksheet code and sends it to the scan screen.
+
+
+
+                                                                                                                      Page 5 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+   2. The screen sends the code, centre ID, device ID and local timestamp to the API. If the
+       internet is down, it stores the scan in durable browser storage and shows "Saved, will
+       sync".
+   3. The API looks up the code. Unknown code: no record is created, the screen shows a
+      friendly "Please ask your instructor" message, and the event is logged for staff.
+   4. Known code and no open visit today: the API records arrival and the student appears
+       in "Present now".
+   5. Known code inside a duplicate window (for example 2 minutes, to be confirmed by
+       BKL): the API ignores it and the screen shows "Already checked in".
+   6. Known code with an open visit: the API records departure and computes stay
+       duration.
+   7. Every scan, correction and deletion is stored as an append-only event, so the original
+       is always visible.
+
+Key business rules to confirm with BKL (these change effort): the duplicate window
+length; whether a forgotten check-out is closed automatically at centre closing time;
+whether a student can visit twice in one day; who may correct records and how far back;
+and whether one code identifies a student or a single worksheet.
+
+Child-facing design principles. Large icons and the child's first name on success, sound
+plus colour feedback, no typing, no personal data beyond first name and photo-free by
+default, and the scanner fixed at child height with the cable routed out of reach. These
+add a small UX and testing cost (section 13) and reduce support calls later.
+
+
+5. Architecture Options and Recommendation
+Recommend a centralised cloud system with an offline-tolerant scan screen. It gives BKL
+head office live visibility across centres, needs no server in any franchisee's premises, and
+is the cheapest to support.
+
+
+  Criterion                      Centralised cloud                      Centre-local server       Hybrid / offline-capable
+                                                                                                  cloud (recommended)
+
+  How it works                   Browsers talk to one                   A small server or PC in   Cloud API is the source
+                                 cloud API and                          each centre holds that    of truth; each scan
+                                 database                               centre's data             screen caches the
+                                                                                                  roster and queues scans
+                                                                                                  during outages
+
+  Internet                       High: scans fail                       None for scanning;        Low for scanning; sync
+  dependency                     when the link is                       needed for HQ             resumes automatically
+                                 down                                   visibility
+
+
+
+                                                                                                                     Page 6 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+  Criterion                      Centralised cloud                      Centre-local server      Hybrid / offline-capable
+                                                                                                 cloud (recommended)
+
+  Multi-centre                   Live                                   Delayed or none          Live when online,
+  visibility                                                            without sync             catches up after
+                                                                                                 outages
+
+  Data integrity                 Strong (one                            Risk of divergence and   Strong; server de-
+                                 database)                              lost local disks         duplicates replayed
+                                                                                                 scans with idempotency
+                                                                                                 keys
+
+  Survives PC                    Yes (server-side)                      Only if local disk       Yes: server-side, plus
+  restart                                                               survives                 durable browser queue
+
+  Scanner                        Same in all three:                     Same                     Same
+  integration                    USB scanner into
+                                 the centre PC
+
+  Maintenance                    One deployment to                      One server per centre    One deployment plus a
+                                 patch                                  to patch, back up and    tested browser app
+                                                                        visit
+
+  Security                       Central controls,                      Many physical servers    Central controls; local
+                                 TLS, one audit point                   in franchise premises    queue holds minimal
+                                                                                                 data
+
+  Cost to BKL                    Lowest monthly                         Hardware per centre,     Small extra build effort
+                                                                        plus on-site support     (about 8 person-days)
+
+  Verdict                        Good if every centre                   Not recommended          Recommended default
+                                 has reliable internet
+
+
+Components in the recommended design
+
+       Scan app (student-facing): a full-screen progressive web app in Chrome or Edge on
+       the centre PC. It receives scanner input, shows feedback, caches the centre roster,
+       and queues scans in IndexedDB when offline.
+       Staff app: a responsive web app for live view, history, corrections, students, reports
+       and settings.
+       Backend API: one service with clear internal modules (students, codes, attendance,
+       corrections, reporting, identity). All endpoints sit under a versioned path such as
+       /api/v1.
+       Attendance engine: a server-side state machine (no visit, present, departed) with a
+       duplicate window and idempotency keys so replayed offline scans are counted once.
+
+
+
+
+                                                                                                                     Page 7 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+       Database: PostgreSQL, with an append-only attendance event table plus a derived
+       "visits" table for fast reporting.
+       Identity and permissions: staff accounts per person, role-based access, centre
+       scoping, and a device token for each scan screen (no staff password left on a shared
+       kiosk).
+       Reporting: SQL views and CSV export; no separate analytics stack in phase one.
+       Backup and monitoring: provider backups, independent off-site copies, uptime
+       checks and error tracking (sections 9 and 16).
+       Future API boundary: documented v1 endpoints and an outbox of attendance events
+       that a future IMS connector can read (section 10).
+
+Nothing here assumes anything about BKL's own infrastructure. If BKL already has a
+cloud account, a data-residency rule or an IT policy, the hosting choice changes but the
+design does not.
+
+
+
+
+conceptual architecture · centre, cloud, backup, future IMS boundary
+
+Scans and staff actions reach one versioned API over HTTPS; the scan screen queues
+scans locally if the link drops. Uptime and error monitoring watch the API from outside
+and are not drawn. The dashed IMS connector is the future boundary and is not part of
+
+
+
+                                                                                               Page 8 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+phase one.
+
+
+6. Hosting Options and Cost Comparison
+DigitalOcean (Singapore or Bangalore) is the recommended host: flat published prices,
+managed PostgreSQL with point-in-time recovery, and simple operations for a small team.
+AWS Lightsail is an equal alternative; Bangladesh-based VPS is the fallback if data must
+stay in the country. Prices were checked on 1 December 2026, exclude VAT, and are
+converted at ৳124.35 per US dollar (Bangladesh Bank weighted average, 8 November
+2026, source).
+
+
+ Provider and         Region near         Configuration        Price per        Bandwidth      Backup option    Notes and          Source
+ service              Bangladesh                               month            included                        extra charges
+
+ DigitalOcean         Singapore,          2 vCPU, 4 GiB,       US$24            4,000 GiB      Daily backups    Snapshots          DO
+ Basic Droplet        Bangalore           80 GiB SSD           (৳2,984)                        at 30% of        US$0.06/GB-        Droplets
+                                                                                               Droplet price;   month.
+                                                                                               weekly at 20%    Unmanaged:
+                                                                                                                Nimikh patches
+                                                                                                                the OS
+
+ DigitalOcean         Singapore,          1 vCPU, 2 GiB,       US$12            2,000 GiB      As above         Suitable for       DO
+ Basic Droplet        Bangalore           50 GiB SSD           (৳1,492)                                         pilot or staging   Droplets
+
+ AWS Lightsail        Mumbai,             2 vCPU, 4 GB,        US$24            4 TB (half     Snapshots        Mumbai             Lightsail
+ instance             Singapore           80 GB SSD            (৳2,984)         in Mumbai)     US$0.05/GB-      bundles            pricing
+                                                                                               month            include half the
+                                                                                                                transfer
+                                                                                                                allowance
+
+ AWS Lightsail        Mumbai,             2 vCPU, 2 GB,        US$12            3 TB (half     As above         Overage            Lightsail
+ instance             Singapore           60 GB SSD            (৳1,492)         in Mumbai)                      US$0.13/GB         data
+                                                                                                                Mumbai,            transfer
+                                                                                                                US$0.12/GB
+                                                                                                                Singapore
+
+ Hetzner              Singapore           Shared vCPU          €26.49 /         Not            Not checked      Prices rose on     Hetzner
+ Cloud CPX22                              (CPX line)           US$30.99,        checked                         15 June 2026;      price
+                                                               excl. IPv4                                       now dearer         adjustment
+                                                                                                                than
+                                                                                                                DigitalOcean
+                                                                                                                here
+
+ Alpha Net            Bangladesh          2 cores, 4 GB        ৳2,500           Not            Not stated       Self-managed;      Alpha Net
+ KVM                  data centre,                                              checked                         managed
+ Standard VPS         BDIX                                                                                      service extra
+
+ Azure, Google        Central             Comparable           Not priced                                       Viable, but
+ Cloud                India,              VMs                                                                   pricing is
+                      Mumbai                                                                                    calculator-
+                                                                                                                driven and
+                                                                                                                harder to quote
+                                                                                                                simply
+
+
+
+
+                                                                                                                                       Page 9 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+What the providers' SLAs do and do not cover. DigitalOcean states a 99.5% monthly
+uptime SLA for managed databases without a standby node and 99.95% with one (DO
+docs). Droplet and Lightsail SLAs were not checked. A provider SLA gives service credits,
+not compensation to BKL, so Nimikh must not pass it on as its own guarantee.
+
+Support. DigitalOcean and AWS offer free basic support with paid tiers above; Nimikh,
+not the provider, will be BKL's support contact.
+
+Billing practicalities. Foreign cloud services bill in US dollars to an international card. The
+model adds a 15% buffer for exchange movement, card fees and any tax on foreign digital
+services. Treatment of such tax for BKL or Nimikh was not verified and needs an
+accountant.
+
+Recommendation: DigitalOcean Singapore for the pilot (Bangalore if latency tests from
+BKL centres are better). Ask BKL in discovery whether any policy requires Bangladesh-
+hosted data; if so, switch to a Bangladesh VPS and add a managed-backup line.
+
+
+7. Database Options and Cost Comparison
+Use PostgreSQL. Attendance needs strict uniqueness, transactions and an audit trail,
+which PostgreSQL handles well, and every host above offers it. Use a managed service
+from the production release onward so backups and patching are not Nimikh's manual job.
+
+
+ Option                        Setup effort          Price per             Backup              Reliability   Support      Scaling
+                                                     month                                                   complexity
+
+ DigitalOcean                  Low                   US$15.15              Daily full          99.5%         Low          Resize in
+ Managed                                             (৳1,884)              backup, 7-day       SLA                        console
+ PostgreSQL, 1 GiB                                                         point-in-time
+ single node                                                               recovery
+
+ DigitalOcean                  Low                   US$30.45              As above            99.5%         Low          Add a
+ Managed                                             (৳3,786)                                  SLA                        standby
+ PostgreSQL, 2                                                                                                            node later
+ GiB single node
+ (recommended)
+
+ DigitalOcean                  Low                   US$60.90              As above,           99.95%        Low          For the
+ Managed                                             (৳7,573)              automatic           SLA                        enhanced
+ PostgreSQL, 2                                                             failover                                       package
+ GiB with standby
+
+ AWS Lightsail                 Low                   US$30                 Not checked         Not           Low          Fixed
+ managed                                             standard,                                 checked                    bundles
+ database, 2 GB                                      US$60 high
+                                                     availability
+
+
+
+
+                                                                                                                               Page 10 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+ Option                        Setup effort          Price per             Backup              Reliability   Support       Scaling
+                                                     month                                                   complexity
+
+ Amazon RDS                    Medium                About US$15           Configurable        Single- or    Medium:       Wide range
+ PostgreSQL                                          on-demand                                 multi-AZ      more
+ db.t4g.micro                                        in Mumbai                                               settings to
+                                                     (third-party                                            manage
+                                                     tracker)
+
+ Self-hosted                   Medium                Included in           Nimikh must         Depends       High          Manual
+ PostgreSQL on                                       server cost           script and test     on Nimikh
+ the app server                                                            backups
+
+ MySQL                         Similar to            Similar               Similar             Similar       Similar       No
+                               PostgreSQL                                                                                  advantage
+                                                                                                                           here; only if
+                                                                                                                           Nimikh's
+                                                                                                                           stack
+                                                                                                                           requires it
+
+ SQLite                        Low                   None                  File copy           Single        Low           Only for the
+                                                                                               device                      scan
+                                                                                                                           screen's
+                                                                                                                           local cache,
+                                                                                                                           never as the
+                                                                                                                           central store
+
+
+Sources: DO managed databases, DO PostgreSQL features, DO HA pricing, Lightsail
+pricing, RDS tracker. DigitalOcean's docs quote US$30 for each HA node while its pricing
+page shows US$30.45; the model uses the higher figure.
+
+Hybrid local/central. The scan screen keeps a small cache in the browser (IndexedDB),
+not a second database engine. This avoids running and syncing a database in each centre.
+Data volume is not the cost driver: even several thousand students scanning twice a day
+produce only a few million small rows a year, well within the smallest plans. The real
+drivers are the backup and availability levels BKL chooses.
+
+
+8. Scanner and Hardware Procurement Research
+Quote a corded USB 2D presentation (hands-free) scanner per check-in point, and make
+the model choice conditional on a worksheet test. A child should only need to hold the
+worksheet under the scanner; no trigger, no aiming.
+
+Compatibility is unproven. The worksheet code format is unknown (1D barcode, QR, Data
+Matrix or something else), and print quality, size and placement on Kumon worksheets
+have not been tested. All 2D imagers below also read common 1D barcodes, but no model
+is "compatible" until 20 to 50 real worksheets have been scanned in centre lighting.
+
+
+
+
+                                                                                                                                Page 11 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+ Manufacturer            Type                    Interface         Bangladesh            Vendor      Warranty    Fit for      Source
+ and model                                                         price (BDT)                                   children     (checked
+                                                                                                                              1 Dec
+                                                                                                                              2026)
+
+ Zebra DS9308            2D                      Corded            From                  BDStall     Not         Best:        BDStall,
+                         presentation,           USB               ৳12,000 (7            listing;    stated on   fixed, no    DRM
+                         hands-free                                sellers);             Ryans       listing     trigger
+                                                                   ৳13,650 at            lists it
+                                                                   DRM
+
+ Zebra DS2208            2D handheld,            Corded            From                  Ryans       Not         Good;        Ryans
+ with stand              stand for               USB,              ৳11,000                           stated on   handheld
+                         hands-free              RS232,                                              listing     can be
+                                                 keyboard                                                        pulled off
+                                                 wedge                                                           the stand
+
+ Zebra DS2208            2D handheld             Corded            ৳10,000               Star Tech   Not         Needs a      Star Tech
+ (no stand)                                      USB                                                 stated on   stand
+                                                                                                     listing
+
+ Zebra DS4308            2D handheld             USB,              ৳14,200               Star Tech   Not         Needs a      Star Tech
+                                                 RS232,                                              stated on   stand
+                                                 keyboard                                            listing
+                                                 wedge
+
+ Newland NLS-            2D                      Not               ৳13,800               TechLand    1 year      Good         TechLand
+ FR40                    presentation            checked                                 BD
+
+ Sunlux XL-              2D desktop              Not               ৳8,700                TechLand    Not         Good         TechLand
+ 2302                                            checked                                 BD          stated
+
+ Sunmi NS021             2D handheld             Not               ৳6,500                Star Tech   Not         Adequate     Star Tech
+ with stand              with stand              checked                                             stated      for pilot
+
+ Sunlux XL-              2D handheld             Corded            ৳4,599                TechLand    1 year      Adequate     TechLand
+ 3620S with              with stand                                                      BD                      for pilot
+ stand
+
+ Honeywell               2D                      USB               Price to be           BME         Not         Good         BME
+ Genesis                 presentation                              announced                         stated
+ 7580g
+
+
+Retail prices in Bangladesh move often and listings may lag stock; get written quotes from
+two vendors before the proposal is final.
+
+Scanner readiness status (BKL requirement 5). Most USB scanners default to keyboard
+emulation. In that mode the browser cannot tell whether a scanner is plugged in; it only
+sees typed characters. Three ways to meet the requirement, in order of preference:
+
+   1. Configure the scanner in a USB serial (CDC) or HID-POS mode and connect through
+       the browser's Web Serial or WebHID interface in Chrome or Edge. The app then sees
+       connect and disconnect events. Whether each candidate model supports this mode
+
+
+
+                                                                                                                                Page 12 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+       must be checked in the manufacturer's programming guide and tested.
+   2. Keep keyboard mode and show a "last scan received" heartbeat with a daily "scan the
+       test card" check. This is cheaper but only infers readiness.
+   3. Add a small local helper program on the PC that watches the USB device. This works
+       with any scanner but adds installation and support cost.
+
+Price option 1 and fall back to option 2 if the chosen model cannot do it.
+
+Evaluation of the shortlist
+
+
+  Criterion                    Presentation scanner                          Handheld on stand           Budget 2D with
+                               (DS9308 class)                                (DS2208 class)              stand
+
+  Child                        Best: hold the sheet                          Good if it stays on the     Varies; test with
+  usability                    near it                                       stand                       children
+
+  Reliability                  Established brand, wide                       Established brand, widest   Unknown track
+                               local supply                                  local supply                record
+
+  Installation                 Plug in, configure once                       Plug in, configure once     Plug in, configure
+                                                                                                         once
+
+  Device status                Depends on USB mode                           Depends on USB mode         Often keyboard-
+                               support                                       support                     only
+
+  Replacement                  Several local sellers                         Many local sellers          Local, but model
+                                                                                                         churn
+
+  Physical                     Fixed unit, LED imager;                       Cable and handheld can be   Same as
+  safety                       secure cable                                  pulled; tether it           handheld
+
+
+Hardware configurations per check-in point
+
+
+
+
+                                                                                                                     Page 13 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+  Configuration                  Contents                                             Indicative   When to use
+                                                                                      BDT
+
+  Basic                          Sunmi NS021 with stand                               ৳6,500       Pilot only, if budget is tight
+
+  Recommended                    Zebra DS9308 plus Power                              ৳16,300      Default for every centre
+                                 Guard PG 650VA metal-
+                                 body UPS (৳4,300, Star
+                                 Tech)
+
+  More robust                    Zebra DS9308 at the higher                           ৳28,950      Large centres or where a
+                                 listed price, a spare Zebra                                       scanner outage stops the
+                                 DS2208 with stand, and the                                        queue
+                                 UPS
+
+
+Optional items, quote required: scanner wall or desk mount, cable clips and tie-down, USB
+extension or hub if ports are short, surge-protected power strip, and a monitor arm or
+kiosk stand if the PC screen faces the wrong way. A spare scanner per 5 to 10 centres,
+held by BKL head office, is a cheaper alternative to a spare in every centre.
+
+Who supplies what. Recommend BKL or the franchisee buys hardware directly from a
+Bangladesh vendor against Nimikh's specification, so warranty sits with the buyer and
+Nimikh carries no stock risk. Nimikh charges separately for configuration, testing and
+installation (section 14). If BKL wants Nimikh to supply hardware, add a handling margin
+and state that warranty is the manufacturer's, passed through.
+
+
+9. Backup and Disaster Recovery Cost Analysis
+Use three layers: the database provider's own backups, an encrypted nightly copy at a
+different provider, and a restore test every quarter. The recurring cost is small (about US$1
+to US$8 a month); the real cost is Nimikh's time to test restores, which belongs in the
+support fee.
+
+What is backed up
+
+       PostgreSQL database: students, codes, attendance events, visits, corrections, users,
+       audit log, settings.
+       Application configuration and infrastructure definitions (kept in Git, so rebuildable).
+       Uploaded files, if any (student import files, exported reports). Phase one stores no
+       photos by default.
+       Not backed up: the browser's offline queue. It is transient and drains to the server
+       when the link returns.
+
+Proposed policy (to validate with BKL in discovery)
+
+
+                                                                                                                           Page 14 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+ Layer                     Frequency                      Retention             Location       Encryption          Cost
+
+ Managed                   Daily full plus                7-day point-          Same           At rest (LUKS)      Included in
+ PostgreSQL                write-ahead logs               in-time               provider       and in transit      database price
+ backups                                                  window                               (SSL) per
+                                                                                               provider docs
+
+ Independent               Nightly,                       35 daily plus         Backblaze B2   Encrypted by        US$6.95 per TB-
+ off-site dump             encrypted before               12 monthly            (different     Nimikh's job with   month, first 10 GB
+                           upload                         copies                company)       a key BKL also      free (Backblaze)
+                                                                                               holds
+
+ Droplet                   Daily                          Provider              Same           Provider            30% of Droplet
+ backups (app                                             default               provider                           price (DO)
+ server)
+
+ Centre-local              Not needed in the                                                                       None
+ backup                    recommended
+                           design
+
+
+Sources: DO PostgreSQL features for daily backups, 7-day recovery and encryption.
+
+Automated backup is not proven restoration. A backup job that runs every night can still
+produce files that are empty, corrupt or encrypted with a lost key. Only a restore into a
+clean database, followed by row counts and a sample check of last week's attendance,
+proves recovery. Make a quarterly restore drill, with a short written result sent to BKL, a
+contract deliverable.
+
+RPO and RTO. Recovery point objective (how much data can be lost) and recovery time
+objective (how long until service returns) should be proposed as targets, not guaranteed
+until the pilot has measured them.
+
+
+
+
+                                                                                                                             Page 15 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+  Scenario                              Proposed RPO                      Proposed RTO           Basis
+                                        target                            target
+
+  Accidental                            Minutes (point-                   4 business hours       Provider PITR window of
+  deletion or bad                       in-time recovery)                                        7 days
+  data
+
+  Database node                         Minutes                           Provider-              Package B; standby node
+  failure, single node                                                    dependent; hours       shortens this in Package
+                                                                                                 C
+
+  Whole provider or                     Up to 24 hours                    1 to 2 business days   Off-site dump plus
+  region unavailable                    (last nightly                     to rebuild elsewhere   infrastructure code
+                                        dump)
+
+  Internet down at                      None, if scans                    Automatic on           Offline buffer
+  one centre                            queue locally                     reconnect
+
+
+Responsibilities. Nimikh: configure backups, monitor the jobs, alert on failure, run restore
+drills, execute recovery. BKL: approve the retention period, hold a copy of the backup
+encryption key, name an authorised contact who can request a restore. Provider: run its
+own backups under its terms.
+
+One-time setup: about 2 person-days (scripts, encryption, alerts, first restore test),
+counted in section 15.
+
+
+10. API Readiness and Future Integration Cost
+In phase one, "API-ready" should mean five concrete, testable deliverables, and nothing
+that touches IMS. This costs about 6 person-days inside the build.
+
+Included in phase one
+
+   1. Versioned API: all app traffic goes through documented /api/v1 endpoints; the apps
+       use no private shortcut.
+   2. Stable identifiers: every student, centre, code and attendance event has an
+       immutable internal ID (UUID), plus an optional, editable external reference field
+       reserved for an IMS student ID.
+   3. Documentation: an OpenAPI specification and a short integration guide covering
+       auth, pagination, errors and time zones.
+   4. Authentication foundation: staff use sessions; machine clients use scoped service
+       credentials (OAuth 2.0 client credentials or signed API keys) that can be issued and
+       revoked per integration.
+
+
+
+
+                                                                                                                       Page 16 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+   5. Event contract and outbox: each check-in, check-out and correction is written to an
+       outbox table with a documented JSON shape (event ID, type, student ID, centre ID,
+       timestamps, source, version). A future connector can poll it or receive webhooks.
+
+Not included: any call to IMS, any IMS data mapping, any change to the AB Report, and
+any webhook consumer at BKL's side.
+
+
+  Stage                                 What it is                                             Price basis
+
+  1. Phase-one API                      The five items above                                   Included in the build
+  readiness
+
+  2. IMS integration                    Workshop with IMS owners,                              Separate small fixed fee, after
+  discovery                             review IMS docs, map fields,                           IMS documentation is shared
+                                        decide direction and frequency,
+                                        write an integration spec and a
+                                        fixed quote
+
+  3. IMS integration                    Connector, mapping, retries,                           Quoted after stage 2
+  build                                 reconciliation report, testing
+                                        with IMS test environment
+
+  4. Third-party costs                  IMS vendor fees, IMS API                               Paid by BKL, at cost; unknown
+                                        licences, extra hosting                                today
+
+
+Information needed to quote stage 3: who built and runs IMS; whether it has an API
+(REST, SOAP, database view or file import); a test environment and credentials; the AB
+Report's fields and rules; which system owns student identity; direction (push attendance
+to IMS, pull students from IMS, or both); frequency; and IMS vendor charges for
+integration.
+
+
+11. Technical Requirements
+Choose a mainstream web stack Nimikh already knows well; the choice matters less than
+keeping one language across apps and API so a small team can support it for years.
+
+
+  Area                            Recommendation                              Viable alternatives            Trade-off
+
+  Application                     Modular monolith: one                       Microservices                  Microservices add
+  architecture                    deployable API with                                                        hosting and support
+                                  internal modules                                                           cost with no benefit
+                                                                                                             at this size
+
+
+
+
+                                                                                                                           Page 17 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+  Area                            Recommendation                              Viable alternatives     Trade-off
+
+  Frontend /                      One TypeScript web                          Separate apps;          A desktop app
+  client                          app (React or similar)                      Electron desktop app    could read USB
+                                  with a kiosk route for                                              status directly but
+                                  scanning and a staff                                                needs installing and
+                                  route, installable as a                                             updating on every
+                                  PWA                                                                 PC
+
+  Backend                         TypeScript (Node.js) or                     PHP (Laravel), Java,    Pick the stack
+                                  Python                                      .NET                    Nimikh's own team
+                                  (Django/FastAPI),                                                   supports; avoid a
+                                  REST, OpenAPI-first                                                 stack only one
+                                                                                                      person knows
+
+  Database                        PostgreSQL 16 or later,                     MySQL                   See section 7
+                                  managed
+
+  Hosting                         DigitalOcean                                Lightsail; Bangladesh   See section 6
+                                  Singapore or                                VPS
+                                  Bangalore; Docker
+                                  containers on a Droplet
+
+  Storage                         Object storage for                          Server disk             Object storage
+                                  exports and backups                                                 separates backups
+                                                                                                      from the server
+
+  Network                         Any stable broadband;                       Mobile data dongle as   Bandwidth needs
+  (centre)                        HTTPS outbound to                           backup link             are tiny; reliability
+                                  one domain; offline                                                 matters more than
+                                  buffer covers short                                                 speed
+                                  outages
+
+  Network                         TLS everywhere,
+  (server)                        HTTPS only, firewall
+                                  allowing 443 only,
+                                  database on private
+                                  network
+
+  Scanner                         Web Serial or WebHID                        Local helper app        Section 8
+  integration                     where supported;
+                                  keyboard mode
+                                  fallback
+
+
+
+
+                                                                                                                      Page 18 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+  Area                            Recommendation                              Viable alternatives   Trade-off
+
+  Centre PC                       Windows 10/11 or Linux                      Tablet with USB-OTG   Minimum
+                                  with current Chrome                                               specification to be
+                                  or Edge, one free USB                                             set after BKL shares
+                                  port, screen visible to                                           current PCs
+                                  the child
+
+  Security                        Role-based access,                                                Child data raises the
+                                  centre scoping, MFA                                               bar (section 20)
+                                  for BKL admins,
+                                  password policy, rate
+                                  limiting, audit log,
+                                  encrypted backups,
+                                  least-privilege
+                                  database users,
+                                  dependency scanning
+
+  Privacy                         Collect the minimum:                                              Each extra field
+                                  name, student ID,                                                 adds consent and
+                                  centre, code; no                                                  retention work
+                                  photos or guardian
+                                  data unless BKL needs
+                                  them
+
+  Monitoring                      External uptime                             Self-hosted           Hosted tools are
+                                  checks, error tracking,                     Prometheus/Grafana    cheaper to run for
+                                  server metrics,                                                   one system
+                                  backup-job alerts
+
+  Environments                    Local development,                          Separate UAT          A separate UAT
+                                  shared staging (BKL                                               server is optional in
+                                  UAT), production                                                  Package C
+
+  Deployment                      Git-based CI/CD with                        Manual deploys        Manual deploys
+                                  automated tests,                                                  raise outage risk
+                                  database migrations,
+                                  one-click rollback
+
+
+Personal data law. Bangladesh's Personal Data Protection Ordinance 2025 was gazetted
+in November 2025 (Daily Star). Reporting on it says consent for children must come from
+a parent or guardian, profiling and targeted advertising aimed at minors are banned, and
+breaches must be reported to the National Data Governance Authority "promptly" (Daily
+Star key takeaways). Some sections start 18 months after gazetting, and a 2026
+
+
+
+
+                                                                                                                   Page 19 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+amendment changed cloud data-localisation wording. Nimikh is not giving legal advice
+here: BKL's counsel should confirm which provisions apply, whether attendance data may
+be hosted outside Bangladesh, and who acts as controller and processor.
+
+
+12. Implementation Timeline
+Package B reaches production in about 15 weeks in the best case, 18 weeks realistically,
+and 22 weeks with normal risk. The calendar is set by BKL's response times and the four-
+week pilot as much as by development.
+
+Assumed team: one technical lead (full-stack), two developers, a part-time UX designer, a
+part-time QA engineer and a part-time project manager. A smaller team stretches the
+dates roughly in proportion.
+
+ #           Phase               Activities          Deliverables         Dependencies         Nimikh            Key risk       Duration   Approval gate
+                                                                          and BKL input        responsibility
+
+ 1           Discovery and       Workshops,          Confirmed            Answers to           Run               Slow           1 to 2     Signed
+             requirement         centre visit,       requirements,        section 22; 50       workshops,        answers        weeks      requirements
+             confirmation        questionnaire,      assumptions,         sample               test scanners                               baseline
+                                 worksheet scan      rules                worksheets;
+                                 test                                     centre access
+
+ 2           Product and         PRD, SDD, data      Design               Phase 1              Write and         Late policy    1 to 2     Design sign-
+             technical           model, API          documents            approved             present           constraints    weeks,     off
+             design              contract,                                                                       (data          parallel
+                                 hosting                                                                         residency)     with 4
+                                 decision
+
+ 3           Student and         Agree import        Clean import         BKL owns data        Template,         Messy or       1 to 3     Import file
+             data                template; BKL       files per centre     quality              validation tool   missing data   weeks,     accepted
+             preparation         cleans student                                                                                 BKL-led,
+                                 lists; map codes                                                                               parallel
+
+ 4           UI/UX design        Wireframes,         Approved             Access to            Design and        Too few test   2 weeks    Prototype
+             and prototype       clickable           screens              children and         test              sessions                  sign-off
+             validation          prototype, test                          instructors
+                                 with children
+                                 and staff
+
+ 5           Core                Sprints with        Working              Design sign-off      Build, demo       Scope creep    5 to 7     Sprint
+             development         fortnightly         software on                                                                weeks      acceptance
+             (apps, backend,     demos               staging
+             database,
+             reporting,
+             security, API)
+
+ 6           Scanner and         Configure           Scanner              Hardware             Configure,        Code           1 to 2     Hardware test
+             hardware            modes,              configuration        purchased            test              unreadable     weeks,     report
+             integration         readiness           guide                                                       or model       parallel
+                                 detection, test                                                                 lacks          with 5
+                                 in centre                                                                       needed
+                                 lighting                                                                        mode
+
+ 7           QA and              Functional,         Test report          BKL UAT              Test and fix      UAT delays     2 weeks,   UAT sign-off
+             hardware            offline,                                 testers                                               overlaps
+             testing             duplicate,                                                                                     5 by 1
+                                 restore and                                                                                    week
+                                 security tests;
+                                 UAT
+
+ 8           Pilot               Install at 1 to 2   Live pilot           Pilot centres        Deploy, on-       Centre         1 week     Pilot go-live
+             deployment          centres, import                          ready                site support      internet or
+                                 data, train                                                                     PC issues
+
+
+
+
+                                                                                                                                               Page 20 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+ #           Phase               Activities          Deliverables         Dependencies         Nimikh           Key risk       Duration      Approval gate
+                                                                          and BKL input        responsibility
+
+ 9           Pilot run and       Measure,            Pilot report,        Pilot staff          Support, fix     Change         3 to 4        Pilot
+             improvements        collect             fixes                feedback                              requests       weeks         acceptance
+                                 feedback, fix                                                                  beyond         plus 1 to 2
+                                                                                                                scope          weeks
+                                                                                                                               fixes
+
+ 10          Production          Production          Live centres         Centre               Deploy,          Hardware       1 week        Production
+             deployment and      setup, wave-by-                          readiness per        monitor          delivery per   first         acceptance
+             rollout             wave rollout                             wave                                  centre         wave;
+                                                                                                                               more per
+                                                                                                                               wave
+
+ 11          Training and        Staff training,     Training records,    Trainee              Train,           Staff          1 week        Handover
+             handover            admin guide,        documentation        availability         document         turnover       per wave      sign-off
+                                 runbooks
+
+
+
+Parallel work. Phases 2 and 4 run together; phase 3 runs alongside 2 to 5 under BKL's
+control; phase 6 starts with the worksheet test in phase 1 and finishes during phase 5.
+Phases 8 to 10 cannot be compressed much, because the pilot needs real school days.
+
+
+  Scenario                            Weeks to first production                          Assumptions
+  (Package B)                         wave
+
+  Indicative best                     15                                                 BKL answers within 2 working days;
+  case                                                                                   worksheets scan cleanly; no data clean-
+                                                                                         up; pilot runs 3 weeks
+
+  Realistic planning                  18                                                 BKL answers within a week; minor data
+                                                                                         clean-up; 4-week pilot; one hardware
+                                                                                         swap
+
+  Risk-adjusted                       22                                                 Slow approvals at 2 gates; scanner model
+                                                                                         changes; data clean-up takes 3 weeks;
+                                                                                         extra pilot fixes
+
+
+For Package A, use 10, 12 and 15 weeks; for Package C, 20, 24 and 28 weeks. Rollout to all
+centres after the first wave depends on how many centres BKL has and how fast
+hardware arrives; quote it as a per-wave price and schedule, not a fixed date.
+
+
+13. Development Cost Breakdown
+Package B needs about 183 person-days including project management, or 210 with a 15%
+contingency. At an illustrative ৳7,500 per person-day that is ৳1,372,500 to ৳1,575,000
+before VAT.
+
+How to read these numbers. Effort is Nimikh's estimate for this report (confidence:
+medium, because centre count, rules and hardware are unconfirmed). The daily rate is not
+a market benchmark. Payscale's Bangladesh software salary pages show ranges too wide
+
+
+
+
+                                                                                                                                                Page 21 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+to price from (for example, a junior engineer median of ৳192,000 a year with a 90th
+percentile of ৳3 million, Payscale). Nimikh should set its own rate from loaded salary cost,
+overhead, utilisation and margin, then replace the three illustrative rates below.
+
+
+  Work item (Package B)                                                Person-                 Basis
+                                                                       days
+
+  Discovery and business analysis                                      6                       Workshops, centre visit,
+                                                                                               questionnaire, worksheet test
+
+  Product and technical design (PRD,                                   8
+  SDD, data model, API contract)
+
+  UX/UI design and prototype validation                                10                      Includes 2 test sessions
+  with children and staff
+
+  Student scan app (kiosk PWA)                                         12                      Feedback states, sound, offline
+                                                                                               indicator
+
+  Staff admin app                                                      18                      Live view, history, corrections,
+                                                                                               students, import, settings
+
+  Backend: identity, roles, students,                                  25                      Core rules live here
+  codes, attendance engine,
+  corrections and audit
+
+  Database design and migrations                                       4
+
+  Scanner integration and hardware                                     8                       Two candidate models, readiness
+  testing                                                                                      detection
+
+  Reporting and exports                                                6                       Daily, monthly, CSV, AB-report helper
+
+  Security and privacy implementation                                  6                       MFA for admins, audit, hardening,
+                                                                                               privacy notice support
+
+  API readiness (v1, OpenAPI, service                                  6                       Section 10
+  credentials, outbox)
+
+  Offline buffer (cached roster, queued                                8                       Section 5
+  scans, sync, idempotency)
+
+  QA: test plans, automated tests, UAT                                 15
+  support
+
+  DevOps: environments, CI/CD,                                         7                       Detailed in section 15
+  monitoring, backup and restore drill
+
+  Pilot deployment and on-site support                                 8                       1 to 2 centres, Dhaka
+
+
+
+
+                                                                                                                                  Page 22 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+  Work item (Package B)                                                Person-                 Basis
+                                                                       days
+
+  Pilot improvements                                                   8                       Fixes within agreed scope only
+
+  Production rollout (first wave),                                     8
+  training, documentation, handover
+
+  Build subtotal                                                       163
+
+  Project management (12%)                                             20                      Status reports, gates, risk log
+
+  Total                                                                183
+
+
+Package A totals 115 person-days (103 build plus 12 project management) by trimming
+reporting, offline mode, API documentation and rollout. Package C totals 228 person-days
+(204 plus 24) by adding full offline mode (12), an HQ dashboard (10), high-availability
+setup and failover testing (5), extra QA (8) and extra rollout waves (6).
+
+Price sensitivity (BDT, before VAT)
+
+
+ Package                           Person-          At                     At                  At            At ৳7,500 with 15%
+                                   days             ৳5,000/day             ৳7,500/day          ৳10,000/day   contingency (rounded
+                                                                                                             person-days)
+
+ A. Essential                      115              ৳575,000               ৳862,500            ৳1,150,000    ৳990,000 (132 days)
+ implementation
+
+ B. Recommended                    183              ৳915,000               ৳1,372,500          ৳1,830,000    ৳1,575,000 (210 days)
+ production
+
+ C. Enhanced multi-                228              ৳1,140,000             ৳1,710,000          ৳2,280,000    ৳1,965,000 (262 days)
+ centre
+
+
+Contingency. Keep a 10 to 15% contingency inside a fixed price, or quote time-and-
+materials for the uncertain parts (hardware readiness detection, data clean-up support)
+with a cap.
+
+VAT. Bangladesh's standard VAT rate is 15% (PwC tax summaries). The NBR VAT calculator
+lists IT-enabled services (ITES) at a truncated 4.5% rate (NBR), while other summaries
+cite 5%. Whether this project counts as ITES, and what VAT deduction at source BKL will
+apply, was not verified. Quote prices "excluding VAT and applicable taxes" and confirm
+with Nimikh's tax adviser before issuing the proposal. A trade licence, TIN and VAT
+registration are likely prerequisites for invoicing BKL; if any is missing, start it now,
+because procurement teams usually check them before contract award.
+
+
+
+
+                                                                                                                                   Page 23 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+14. Hardware and Installation Budget
+Budget about ৳16,300 of hardware per check-in point (recommended configuration),
+bought by BKL or the franchisee, plus a Nimikh installation charge of half to one person-
+day per centre and travel at cost.
+
+
+ Item                            Billing           Unit cost               One-time or         Who buys     Source      Confidence
+                                 basis             (BDT)                   recurring
+
+ 2D presentation                 Per               12,000 to               One-time            BKL or       BDStall,    Medium
+ scanner (Zebra                  check-in          13,650                                      franchisee   DRM         (retail
+ DS9308 class)                   point                                                                                  listings)
+
+ Budget 2D scanner               Per               4,599 to                One-time            BKL or       TechLand,   Medium
+ with stand (pilot               check-in          6,500                                       franchisee   Star Tech
+ option)                         point
+
+ 650VA offline UPS               Per               4,300                   One-time;           BKL or       Star Tech   Medium
+ (metal body)                    centre                                    battery             franchisee
+                                 PC, if                                    replacement
+                                 none                                      later
+                                 exists
+
+ Spare scanner                   Per 5 to 10       11,000                  One-time            BKL          Ryans       Medium
+ (Zebra DS2208                   centres,
+ with stand)                     held at
+                                 HQ
+
+ Scanner mount,                  Per               Quote                   One-time            BKL or                   Low
+ cable clips, tie-               check-in          required                                    franchisee
+ down                            point
+
+ USB hub or                      Only if           Quote                   One-time            BKL or                   Low
+ extension                       needed            required                                    franchisee
+
+ Centre PC or tablet             Only if a         Not priced:             One-time            BKL or                   Unknown
+                                 centre            depends on                                  franchisee
+                                 has none          BKL's
+                                                   existing PCs
+
+ Network                         Only if a         Not priced              One-time plus       Franchisee               Unknown
+ equipment                       centre                                    ISP fee
+                                 lacks
+                                 internet
+
+ Scanner                         Per               0.1 person-             One-time            Nimikh       Nimikh      Medium
+ configuration and               scanner           day                                         service      estimate
+ test (at Nimikh,
+ before dispatch)
+
+ On-site installation,           Per               0.5 person-             One-time            Nimikh       Nimikh      Medium
+ PC setup, staff                 centre            day in Dhaka;                               service      estimate
+ walk-through                                      1 person-day
+                                                   outside
+                                                   Dhaka
+
+
+
+
+                                                                                                                              Page 24 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+ Item                            Billing           Unit cost               One-time or               Who buys     Source     Confidence
+                                 basis             (BDT)                   recurring
+
+ Travel and                      Per trip          At cost, pre-           One-time                  Billed to
+ accommodation                                     approved                                          BKL
+ outside Dhaka
+
+ Hardware                        Per failure       Unit price at           Recurring,                BKL or
+ replacement                                       the time                irregular                 franchisee
+
+
+At an illustrative ৳7,500 per person-day, on-site installation is about ৳3,750 per Dhaka
+centre and ৳7,500 per centre elsewhere, plus travel. Remote-only setup (BKL staff plug in
+a pre-configured scanner while Nimikh guides on a call) is cheaper and should be the
+default after the pilot.
+
+Budget formula BKL can apply once it knows its numbers:
+
+Hardware = (check-in points × ৳16,300) + (spares × ৳11,000) + mounts and accessories
+(quote)
+
+Installation = (Dhaka centres × 0.5 + other centres × 1.0) × Nimikh day rate + travel at cost
+
+No centre or check-in point count is assumed here; BKL must supply it (section 22).
+
+
+15. Infrastructure Setup Cost
+Infrastructure setup is about 7 person-days for Package B, already counted in the build
+total as "DevOps" (section 13). It is shown here so BKL can see what it buys; it must not be
+charged twice.
+
+
+  Setup item                                     Person-               Package A               Package C          Third-party one-time
+                                                 days (B)                                                         fee
+
+  Hosting account,                               1.0                   0.5                     1.5                None
+  networking, firewall,
+  server provisioning (as
+  code)
+
+  Managed database                               0.5                   0.5 (self-              1.0 (with          None
+  setup, users, private                                                hosted)                 standby)
+  networking
+
+  Backup jobs, encryption,                       2.0                   1.5                     2.0                None
+  off-site copy, first
+  restore test
+
+
+
+
+                                                                                                                                  Page 25 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+  Setup item                                     Person-               Package A               Package C        Third-party one-time
+                                                 days (B)                                                       fee
+
+  Security configuration:                        1.0                   0.5                     1.5              None
+  TLS, headers, secrets,
+  admin MFA, rate limits
+
+  Monitoring and alerting                        0.5                   0.5                     1.0              None
+  (uptime, errors, backup
+  jobs)
+
+  CI/CD pipeline, staging                        1.5                   1.0                     2.0              None
+  environment, rollback
+
+  Domain and TLS                                 0.5                   0.5                     0.5              Subdomain of BKL's
+  certificate                                                                                                   domain: none. TLS via a
+                                                                                                                free automated
+                                                                                                                certificate authority is
+                                                                                                                assumed
+
+  Total                                          7.0                   5.0                     9.5
+
+
+Package C's extra 2.5 days sit inside its "high-availability setup" line. If BKL wants its own
+cloud account in BKL's name (recommended for ownership), add about 0.5 person-day for
+access handover and billing setup.
+
+
+16. Recurring Operating Cost
+Cloud running costs for the recommended package are about US$106 a month, or roughly
+৳15,100 a month (৳181,300 a year) after a 15% buffer for exchange movement, card fees
+and tax uncertainty. These are BKL's costs whether Nimikh or BKL pays the provider.
+Converted at ৳124.35 per US dollar.
+
+
+ Category            Item                         Billing             A (USD)                  B (USD)     C (USD)         Source
+                                                  basis
+
+ Hosting             App server(s)                Monthly             12 (one 2 GiB)           24 (one 4   48 (two 4       DO Droplets
+                                                                                               GiB)        GiB)
+
+ Hosting             Server backups               Monthly             3.60                     7.20        14.40           DO Droplets
+                     (daily, 30%)
+
+ Hosting             Staging server               Monthly             0                        6           12              DO Droplets
+
+ Hosting             Load balancer                Monthly             0                        0           12              DO Load
+                                                                                                                           Balancers
+
+ Database            Managed                      Monthly             0 (self-hosted           30.45 (2    60.90 (2 GiB    DO databases
+                     PostgreSQL                                       on server)               GiB)        + standby)
+
+
+
+                                                                                                                                    Page 26 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+ Category            Item                         Billing             A (USD)                    B (USD)      C (USD)        Source
+                                                  basis
+
+ Backup              Off-site copy,               Per TB-             1                          1            1              Backblaze
+                     Backblaze B2                 month;
+                                                  budget
+
+ Monitoring Uptime checks,                        Monthly             8 (Solo, from)             8 (Solo,     34 (Team,      UptimeRobot
+            UptimeRobot                                                                          from)        from)
+
+ Monitoring Error tracking,                       Monthly             0 (Developer)              29 (Team,    29 (Team,      Sentry
+            Sentry                                                                               monthly)     monthly)
+
+                     Subtotal (USD)                                   24.60                      105.65       211.30
+
+                     Subtotal (BDT)                                   3,059                      13,138       26,275
+
+                     With 15% buffer                                  3,518                      15,108       30,216
+                     (BDT per month)
+
+                     Per year (BDT)                                   42,214                     181,299      362,597
+
+
+Notes on the figures:
+
+       UptimeRobot's published Solo price varies by monitor tier and billing (one source
+       checked in November 2026 lists US$13 monthly). Re-check at contract time. Its free
+       plan reportedly bars commercial use, so it is not assumed.
+       Sentry's free Developer plan allows one user; Package A accepts that limit.
+       Bandwidth stays far inside the included allowances; no overage is budgeted.
+       Software licences: none required for the recommended open-source stack.
+
+Recurring costs that are not infrastructure
+
+
+  Item                                             Billing basis                               Indicative cost                   Section
+
+  Support and maintenance                          Monthly or annual                           From about ৳7,500 a month         18
+  retainer                                                                                     (Basic tier, illustrative rate)
+
+  Security updates and                             Inside the retainer                         Included                          18
+  dependency patching
+
+  Hardware replacement                             Per failure                                 Unit price at the time            14
+
+  UPS batteries                                    Every few years                             Quote required                    14
+
+  Optional on-site visits                          Per visit                                   Half to one person-day plus       18
+                                                                                               travel
+
+  Internet at each centre                          Monthly,                                    Not Nimikh's cost
+                                                   franchisee's existing
+                                                   ISP
+
+
+
+
+                                                                                                                                      Page 27 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+Who pays the provider. Recommend the cloud account is in BKL's name with Nimikh as an
+administrator, so BKL owns its data and can change vendors. If BKL prefers one invoice,
+Nimikh pays the provider and re-bills at cost plus a stated handling fee, with an exchange-
+rate adjustment clause.
+
+
+17. Three Commercial Package Options
+Lead with Package B. Offer A as a lower-commitment pilot that converts into B, and C as
+an upgrade path once BKL's centre count and HQ reporting needs are known. All figures
+are indicative, exclude VAT, and use the illustrative ৳7,500 per person-day.
+
+
+                                       A. Essential                             B. Recommended           C. Enhanced multi-
+                                       implementation                           production               centre
+
+  Purpose                              Prove scanning, rules                    Run all centres          More resilience, HQ
+                                       and adoption in 1 to 2                   reliably with support    visibility, full offline
+                                       centres                                                           use
+
+  Functional scope                     Pilot MVP column of                      Initial release column   B plus full offline
+                                       section 3                                of section 3             mode and HQ
+                                                                                                         dashboard
+
+  Architecture                         Cloud, single server,                    Cloud with offline       B plus two app
+                                       self-hosted                              buffer; managed          servers, load
+                                       PostgreSQL, no                           PostgreSQL               balancer, database
+                                       offline buffer                                                    standby
+
+  Hardware                             Budget or                                Recommended              Recommended or
+  approach                             recommended                              configuration; BKL       robust configuration;
+                                       scanner; BKL buys                        buys                     HQ spares
+
+  Hosting and                          DO Droplet 2 GiB;                        DO Droplet 4 GiB;        2 × Droplet 4 GiB;
+  database                             PostgreSQL on same                       managed                  managed
+                                       server                                   PostgreSQL 2 GiB;        PostgreSQL with
+                                                                                staging                  standby; staging
+
+  Backup                               Daily server backup,                     Managed backups          As B, plus a
+                                       nightly off-site dump                    with 7-day PITR, off-    documented failover
+                                                                                site dump, quarterly     test
+                                                                                restore drill
+
+  API readiness                        Internal versioned                       Full phase-one API       As B, plus partner
+                                       API, stable IDs                          readiness (section       credentials ready to
+                                                                                10)                      issue
+
+  Indicative timeline                  10 to 15 weeks                           15 to 22 weeks           20 to 28 weeks
+
+
+
+                                                                                                                           Page 28 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+                                       A. Essential                             B. Recommended         C. Enhanced multi-
+                                       implementation                           production             centre
+
+  Testing                              Functional and                           Plus offline,          Plus failover and load
+                                       scanner tests                            duplicate, restore,    tests
+                                                                                security and UAT
+
+  Training                             One session per pilot                    Per-wave training,     As B, plus HQ user
+                                       centre, quick guide                      admin guide,           training
+                                                                                runbook
+
+  Warranty                             60 days                                  90 days                90 days
+
+  Support                              Basic tier                               Basic or Extended      Extended or
+                                       recommended                              tier                   Premium tier
+
+  One-time build                       ৳862,500 (৳990,000                       ৳1,372,500             ৳1,710,000
+  (BDT)                                with contingency)                        (৳1,575,000 with       (৳1,965,000 with
+                                                                                contingency)           contingency)
+
+  Hardware per                         ৳6,500 to ৳16,300                        ৳16,300                ৳16,300 to ৳28,950
+  check-in point
+  (BDT, paid by BKL)
+
+  Installation per                     0.5 to 1 person-day                      Same                   Same
+  centre                               plus travel
+
+  Cloud per month                      about ৳3,500                             about ৳15,100          about ৳30,200
+  (BDT, incl. 15%
+  buffer)
+
+  Support per                          From ৳7,500                              ৳7,500 to ৳18,750      ৳18,750 to ৳37,500
+  month (BDT)
+
+  Main exclusions                      Offline mode, HQ                         IMS integration,       IMS integration,
+                                       dashboard, AB helper                     notifications, full    notifications, native
+                                       export, rollout                          offline mode, custom   apps
+                                       beyond pilot                             reports
+
+
+Year-one indicative total for Package B (BDT, before VAT, excluding hardware and
+installation): build ৳1,372,500 + cloud 12 × ৳15,108 = ৳181,296 + Basic support for the 9
+months after warranty (9 × ৳7,500 = ৳67,500) ≈ ৳1,621,300. With contingency on the build,
+about ৳1,823,800.
+
+Converting A into B. If BKL starts with A, credit the A build price against B and quote the
+difference (about 68 person-days plus migration from self-hosted to managed
+PostgreSQL, about 1 person-day). State this in the proposal so A does not look like a dead
+end.
+
+
+
+                                                                                                                       Page 29 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+Quotation framework, not fixed prices. Present these as ranges until BKL answers
+section 22. The binding quote should then fix scope (feature list and acceptance criteria),
+centres in the first wave, and the person-day rate for change requests.
+
+
+18. Support and Maintenance Pricing Model
+Price support as a monthly retainer with a fixed number of included hours, defined
+coverage hours and response targets, and bill extra work at the agreed hourly rate only
+after BKL approves it. At the illustrative ৳7,500 per person-day (৳937.50 per hour), the
+three tiers cost about ৳7,500, ৳18,750 and ৳37,500 a month.
+
+
+                                             Basic business-hours                     Extended             Premium
+                                                                                                           operational
+
+  Coverage hours                             Nimikh office hours,                     All centre           As Extended, plus
+                                             6 days a week (exact                     operating hours,     on-call for Critical
+                                             hours to match BKL's                     including evenings   incidents outside
+                                             centre hours)                            and weekends BKL     centre hours
+                                                                                      uses
+
+  Channels                                   Ticket or email,                         Plus phone hotline   Plus named
+                                             WhatsApp group for                                            engineer
+                                             centre admins
+
+  Included hours per                         8                                        20                   40
+  month
+
+  Indicative price per                       ৳7,500                                   ৳18,750              ৳37,500
+  month (BDT)
+
+  Hosting, uptime and                        Yes                                      Yes                  Yes
+  error monitoring
+
+  Backup monitoring                          Yes                                      Yes                  Yes, plus a written
+  and quarterly restore                                                                                    DR review twice a
+  drill                                                                                                    year
+
+  Security updates and                       Monthly                                  Monthly, critical    As Extended
+  dependency patching                                                                 within 2 business
+                                                                                      days
+
+  Bug fixes                                  Within included                          Within included      Within included
+                                             hours (after                             hours                hours
+                                             warranty)
+
+
+
+
+                                                                                                                          Page 30 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+                                             Basic business-hours                     Extended                   Premium
+                                                                                                                 operational
+
+  Hardware                                   Remote,                                  Remote                     Remote, plus 1
+  troubleshooting                            configuration only                                                  Dhaka on-site visit
+                                                                                                                 a month
+
+  On-site assistance                         Charged per visit                        Charged per visit          1 visit a month
+                                                                                                                 included in Dhaka
+
+  Training                                   Refresher on                             1 refresher session        1 session a month
+                                             request, charged                         a quarter
+
+  Change requests                            Quoted separately                        Small changes may          Small changes may
+                                                                                      use included hours         use included hours
+
+  Monthly report                             Short email                              Report with                Report plus review
+                                                                                      incident log               meeting
+
+
+Unused hours do not roll over, or roll over for one month only. Overage is billed at the
+hourly rate with written approval. Support starts after the warranty period, or in parallel
+with it for monitoring-only work.
+
+Staffing economics, and why not 24/7. Each extra covered hour needs someone available.
+Covering all 168 hours of a week with one person on duty takes about 4.2 full-time staff at
+40 hours each, before leave. That is out of proportion for an after-school attendance
+system whose fallback is a paper register. If BKL insists, price it from the actual rota (staff
+× loaded monthly cost × margin), not from the tiers above.
+
+Incident levels (proposed; targets apply inside the tier's coverage hours)
+
+
+ Level           Business                  Example             Response               Workaround        Escalation          Resolution
+                 impact                                        target (Basic                                                approach
+                                                               / Extended /
+                                                               Premium)
+
+ Critical        Scanning                  Server or           2 h / 1 h / 30         Paper register;   Technical lead      Restore
+                 stopped at                database            min                    enter later as    at once;            service first,
+                 several centres,          down                                       corrections       Nimikh CEO          then root-
+                 data loss, or                                                                          and BKL             cause report
+                 suspected                                                                              contact within      within 5
+                 breach                                                                                 1 hour              business days
+
+ High            One centre                Scanner             4h/2h/1h               Use keyboard      Technical lead      Fix or replace;
+                 cannot scan, or           not                                        entry or a        if not fixed in 1   hotfix release
+                 corrections fail          detected                                   spare scanner     day
+                 everywhere                at a centre
+
+
+
+
+                                                                                                                                   Page 31 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+ Level           Business                  Example             Response               Workaround            Escalation     Resolution
+                 impact                                        target (Basic                                               approach
+                                                               / Extended /
+                                                               Premium)
+
+ Medium Feature wrong                      Report              Next                   Manual check          Weekly         Fix in next
+        but work can                       shows               business day                                 review         scheduled
+        continue                           wrong               /4h/2h                                                      release
+                                           duration
+
+ Low             Question,                 Label               3 business             None needed           None           Planned
+                 cosmetic issue,           wording             days / 2 / 1                                                release or
+                 small request                                                                                             change
+                                                                                                                           request
+
+
+Response means a qualified person has acknowledged the issue and started work.
+Resolution time depends on the cause (a provider outage, a broken scanner, or a code
+defect), so the contract should state resolution as "target, best effort" and commit only to
+response times and to keeping BKL informed at fixed intervals.
+
+What sits where
+
+
+  Item                               Warranty              Maintenance                         Charged               BKL responsibility
+                                     (free)                retainer                            separately
+
+  Defects against                    Yes                   After warranty,
+  the signed                                               from included
+  specification                                            hours
+
+  Security patches,                  Yes                   Yes
+  OS and library
+  updates
+
+  Hosting and                        Yes                   Yes                                                       Pay provider
+  backup                                                                                                             invoices if account
+  monitoring                                                                                                         is BKL's
+
+  Restore drills                     First one             Quarterly                                                 Name an approver
+
+  New features,                                            Small items in                      Yes, via change       Approve scope
+  new reports, new                                         Extended or                         request               and price
+  rules                                                    Premium
+
+  IMS integration                                                                              Yes, separate         Provide IMS
+                                                                                               project               access
+
+  Hardware faults                                          Remote                              Replacement           Buy replacements;
+                                                           diagnosis                           units and on-site     manufacturer
+                                                                                               visits                warranty
+
+
+
+
+                                                                                                                                   Page 32 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+  Item                               Warranty              Maintenance                         Charged          BKL responsibility
+                                     (free)                retainer                            separately
+
+  Centre internet,                                         Remote advice                       On-site visits   Franchisee or BKL
+  power, PCs
+
+  Data entry and                                                                               Data clean-up    Yes
+  data quality                                                                                 services
+
+  User training for                                        Per tier                            Extra sessions   Release staff for
+  new staff                                                                                                     training
+
+
+
+
+19. Warranty and SLA Recommendations
+Offer a 90-day defect warranty after production acceptance (60 days for Package A) and
+service-level targets, not uptime guarantees, until a full term of real operating data exists.
+
+Warranty terms to propose
+
+       Covers defects where the software does not match the signed specification and
+       acceptance criteria.
+       Excludes new requirements, changes in BKL's process, third-party outages (cloud
+       provider, ISP, power), hardware faults, misuse, and data entered wrongly by users.
+       Fixes are delivered to the same environment; urgent fixes as hotfixes, others in a
+       scheduled release.
+       Warranty is void for code changed by anyone other than Nimikh without agreement.
+
+SLA recommendations
+
+       Availability target, not guarantee: state a monthly target such as 99.5% for the
+       production API, measured by external monitoring, excluding announced maintenance
+       and provider-wide outages. Do not exceed the provider's own SLA (DigitalOcean's
+       single-node database SLA is 99.5%).
+       Response targets: as in section 18, with monthly reporting.
+       Service credits: none in Package A or B. In Package C or Premium, a capped credit (for
+       example up to 10% of that month's support fee) for missed Critical response targets.
+       Never credits on the build price.
+       Liability cap: limit total liability to fees paid in the preceding 12 months, and exclude
+       indirect losses. BKL's lawyers will negotiate this; Nimikh should seek its own legal
+       review.
+
+
+
+
+                                                                                                                             Page 33 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+20. Scope, Assumptions and Exclusions
+Put three registers and a change-request clause in the proposal, so anything BKL asks for
+after approval has a visible price and date effect.
+
+Assumptions register (each one, if false, changes the price)
+
+
+  #           Assumption                                                                If wrong
+
+  A1          Each worksheet carries one machine-                                       Redesign identification (cards, QR
+              readable code that identifies one                                         stickers); re-estimate
+              student, and the code is printable in a
+              format a 2D imager reads
+
+  A2          The first wave is 1 to 2 pilot centres in                                 Travel and installation costs rise
+              Dhaka; later waves are priced per wave
+
+  A3          Each centre has a Windows or Linux PC                                     Hardware and setup costs move to BKL
+              with current Chrome or Edge, a free USB                                   or rise
+              port and broadband
+
+  A4          BKL supplies clean student lists in                                       Data clean-up billed separately
+              Nimikh's template
+
+  A5          Three roles (centre staff, centre admin,                                  Extra role design and testing
+              BKL admin) are enough
+
+  A6          Data may be hosted outside Bangladesh,                                    Hosting and backup redesign
+              or BKL accepts a Bangladesh VPS
+              alternative at similar cost
+
+  A7          Attendance data retention is set by BKL;                                  Storage and deletion jobs
+              default 3 years online, then archive
+
+  A8          Interface languages: English, with Bangla                                 Full Bangla translation adds effort
+              labels on the child-facing screen
+
+  A9          BKL answers questions and approves                                        Timeline extends; possible re-planning
+              gates within 5 working days                                               fee
+
+  A10         Support hours are Basic tier unless BKL                                   Support price changes
+              selects another
+
+
+Exclusions register
+
+       IMS integration, IMS data migration or any change to IMS or the AB Report.
+       SMS, email or app notifications to guardians.
+       Fees, billing, payments, worksheet grading, timetables, learning content.
+
+
+
+                                                                                                                              Page 34 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+       Native mobile apps.
+       Biometric, facial-recognition or RFID attendance.
+       Hardware supply and its warranty (unless separately agreed), centre PCs, networking
+       and internet.
+       Legal advice on data protection; BKL's privacy notices and consent forms.
+       Data entry or clean-up of BKL's student records.
+       24/7 support.
+       Translation beyond the agreed screens.
+
+Dependencies register
+
+
+  Dependency                                                                         Owner         Needed by
+
+  Sample worksheets (at least 50, several types                                      BKL           Discovery week 1
+  and print runs)
+
+  Access to 1 to 2 pilot centres and instructors                                     BKL           Discovery and UX
+                                                                                                   testing
+
+  Decision on hosting location and account                                           BKL           End of design
+  ownership
+
+  Student import files per pilot centre                                              BKL           Before pilot
+
+  Scanners delivered to pilot centres                                                BKL or        Two weeks before pilot
+                                                                                     franchisee
+
+  UAT testers and sign-off authority                                                 BKL           QA phase
+
+  Legal confirmation on child data and hosting                                       BKL counsel   Before production
+
+
+Change-request policy
+
+   1. Any request outside the signed feature list and acceptance criteria is a change
+       request (CR).
+   2. Nimikh logs it and replies within 3 working days with effort, price at the contract day
+       rate, timeline effect and risk.
+   3. Work starts only after written approval from BKL's named authority.
+   4. Small CRs under 1 person-day may be batched monthly or drawn from included
+       support hours (Extended and Premium).
+   5. CRs raised during the pilot are triaged: defects are fixed under warranty; new needs
+       go to a post-pilot release.
+
+
+
+
+                                                                                                                      Page 35 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+Scope-control recommendations. Attach the feature list and acceptance criteria as a
+contract schedule; freeze scope at design sign-off; keep a visible CR log in every status
+report; and keep "pilot improvements" capped at the stated person-days.
+
+
+21. Commercial Risk Register
+
+ #           Risk                                           Likelihood Impact                  Mitigation                         Owner
+
+ R1          Unknown centre count makes                     High              High             Price rollout per wave and         Nimikh
+             rollout and support                                                               support per tier; do not
+             undercosted                                                                       include "all centres" in a fixed
+                                                                                               price
+
+ R2          Unknown student volume and                     Medium            Low              Load test with assumed peak;       Nimikh
+             peak arrivals                                                                     database plans resize easily
+
+ R3          Worksheet code unreadable,                     Medium            High             Worksheet test in week 1;          Both
+             inconsistent or not unique                                                        fallback to printed QR student
+                                                                                               cards
+
+ R4          Chosen scanner cannot                          Medium            Medium           Test USB modes before buying       Nimikh
+             report readiness                                                                  in bulk; heartbeat fallback
+
+ R5          Centre PCs too old or locked                   Medium            Medium           Minimum PC spec in proposal;       BKL
+             down                                                                              site survey in pilot
+
+ R6          Offline needs are larger than                  Medium            High             Confirm in discovery; full         Both
+             "short outages"                                                                   offline mode is Package C
+
+ R7          Student data needs heavy                       High              Medium           Template plus validation tool;     BKL
+             clean-up                                                                          clean-up billed separately
+
+ R8          Correction rules unclear or                    Medium            Medium           Agree rules at design sign-off;    BKL
+             contested (who, how far                                                           configurable windows
+             back)
+
+ R9          Support hours expected                         High              High             Coverage hours and included        Nimikh
+             beyond the paid tier                                                              hours in contract; overage at
+                                                                                               agreed rate
+
+ R10         Data retention and deletion                    Medium            Medium           Default in proposal; BKL           BKL
+             rules undefined                                                                   confirms
+
+ R11         IMS API unavailable or                         High              Low now,         Keep IMS out of phase one;         BKL
+             undocumented                                                     high later       paid discovery first
+
+ R12         Cloud price rises or                           Medium            Low to           15% buffer; re-bill at cost;       Nimikh
+             exchange-rate moves                                              medium           price-review clause (Hetzner
+                                                                                               raised prices three times in
+                                                                                               2026)
+
+ R13         Data-protection rules restrict                 Medium            High             Ask BKL counsel early;             BKL
+             offshore hosting                                                                  Bangladesh VPS fallback
+                                                                                               priced
+
+
+
+
+                                                                                                                                  Page 36 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+ #           Risk                                           Likelihood Impact                   Mitigation                     Owner
+
+ R14         Slow approvals stretch the                     High              Medium            5-day response assumption;     Both
+             timeline and Nimikh's cost                                                         re-planning fee clause
+
+ R15         Key-person dependency at                       Medium            High              Documentation, code reviews,   Nimikh
+             Nimikh                                                                             two people on each module
+
+ R16         Child safety incident with                     Low               High              Fixed mounts, cable routing,   Both
+             hardware (cables, mounts)                                                          guidance in installation
+                                                                                                checklist
+
+
+The price-rise example is real: Hetzner adjusted prices in April and again in June 2026,
+raising Singapore cloud prices by an average of about 78% in June (heise).
+
+
+22. BKL Clarification Questionnaire
+Ask these before issuing a binding quote. Priority 1 questions block pricing; priority 2
+refine it; priority 3 can wait until discovery.
+
+
+  #           Priority         Question                                                        Affects
+
+  1           1                How many centres operate today,                                 Rollout, installation, support tier,
+                               and how many will join in the next 12                           hosting size
+                               to 24 months?
+
+  2           1                How many active students in total                               Load, data import, licensing of
+                               and in the largest centre?                                      tools
+
+  3           1                What code is printed on worksheets                              Feasibility, scanner choice, cost of
+                               today (barcode type, QR, number                                 identification
+                               only)? Is it unique per student or per
+                               worksheet? Can you send 50
+                               samples?
+
+  4           1                How many check-in points per                                    Scanner count, queue design
+                               centre, and how many students
+                               arrive in the busiest 15 minutes?
+
+  5           1                Which pilot centres, and when could                             Timeline
+                               a pilot start?
+
+  6           1                Must data be hosted in Bangladesh?                              Hosting, architecture, cost
+                               Any BRAC or Kumon IT or security
+                               policy we must follow?
+
+  7           1                Which support hours do you need                                 Support tier and price
+                               (days and times centres are open)?
+
+
+
+
+                                                                                                                               Page 37 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+  #           Priority         Question                                                        Affects
+
+  8           1                Who buys and owns hardware: BKL                                 Procurement, warranty, installation
+                               or each franchisee?
+
+  9           2                What computers and operating                                    Scanner integration, setup cost
+                               systems do centres use? Can we
+                               install software or change browser
+                               settings?
+
+  10          2                How reliable is internet at centres?                            Offline scope (B vs C)
+                               How long are typical outages?
+
+  11          2                Do centres have power backup?                                   UPS budget
+
+  12          2                Who enrols students, and where                                  Import, data ownership
+                               does the student list live today? Can
+                               you export it?
+
+  13          2                Who may correct attendance, how                                 Workflow, roles
+                               far back, and must corrections be
+                               approved?
+
+  14          2                Which reports do centres and head                               Reporting scope
+                               office need? Can you share the AB
+                               Report layout?
+
+  15          2                Which user roles exist (centre                                  Permissions
+                               owner, instructor, assistant, head
+                               office)?
+
+  16          2                How long must attendance be kept,                               Retention, storage
+                               and when must records be deleted?
+
+  17          2                What backup expectations do you                                 Backup tier, RPO/RTO
+                               have (how much data loss and
+                               downtime is acceptable)?
+
+  18          2                Should the cloud account be in BKL's                            Ownership, billing
+                               name?
+
+  19          3                How should training be delivered (on                            Training cost
+                               site, remote, train-the-trainer)?
+
+  20          3                What are your procurement steps:                                Contracting, cash flow
+                               vendor registration, documents,
+                               payment terms, VAT deduction at
+                               source?
+
+
+
+
+                                                                                                                            Page 38 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+  #           Priority         Question                                                        Affects
+
+  21          3                Who owns IMS, does it have an API,                              Future IMS quote
+                               and when might integration be
+                               wanted?
+
+  22          3                Do you expect guardian notifications                            Roadmap, architecture headroom
+                               or a parent app later?
+
+  23          3                Which languages should the child                                Translation effort
+                               and staff screens use?
+
+  24          3                What is your expected budget range                              Package choice
+                               and decision date?
+
+
+
+
+23. Formal Proposal Structure
+Use the 26 sections BKL's request implies, in this order. Sections 1 to 16 can be drafted
+now from this report; sections 17 to 26 need BKL's answers to the priority-1 questions
+first.
+
+
+  #           Proposal section                                          Evidence and decisions                      Ready now?
+                                                                        needed to complete it
+
+  1           Executive Summary                                         Chosen package, headline                    After package
+                                                                        price range, timeline                       choice
+
+  2           Understanding of BKL's                                    BKL brief, this report's                    Yes
+              Requirements                                              section 2
+
+  3           Proposed Solution Approach                                Section 4; confirmed                        Draft now
+                                                                        business rules
+
+  4           Student and Staff User                                    Wireframes or 3 to 4 key                    Needs mock
+              Experience                                                screens; child-safety                       screens
+                                                                        principles
+
+  5           System Architecture                                       Section 5 diagram                           Yes
+
+  6           Hosting Recommendation                                    Section 6; BKL hosting policy               Draft now
+                                                                        answer
+
+  7           Database Recommendation                                   Section 7                                   Yes
+
+  8           Scanner and Hardware Setup                                Section 8; worksheet test                   After worksheet
+                                                                        result; two vendor quotes                   test
+
+
+
+
+                                                                                                                                Page 39 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+  #           Proposal section                                          Evidence and decisions           Ready now?
+                                                                        needed to complete it
+
+  9           Backup and Disaster Recovery                              Section 9; BKL's tolerance for   Draft now
+                                                                        data loss and downtime
+
+  10          API-Ready Architecture and                                Section 10                       Yes
+              Phase-One IMS Exclusion
+
+  11          Technical Requirements                                    Section 11; centre PC survey     Draft now
+
+  12          Functional Scope and                                      Section 3; feature list with     Draft now
+              Deliverables                                              acceptance criteria
+
+  13          Implementation Timeline                                   Section 12; pilot start date;    After pilot date
+                                                                        team allocation
+
+  14          QA and Acceptance Approach                                Test types, UAT process,         Draft now
+                                                                        acceptance criteria per
+                                                                        feature
+
+  15          Pilot and Rollout                                         Pilot centres, success           After pilot
+                                                                        measures (for example scan       centres named
+                                                                        success rate, staff time
+                                                                        saved, correction count)
+
+  16          Training and Handover                                     Training format and audience     Draft now
+
+  17          Indicative Cost Breakdown                                 Nimikh day rate; section 13;     After rate and
+                                                                        centre count                     centre count
+
+  18          Recurring Infrastructure Costs                            Section 16; account              Draft now
+                                                                        ownership decision
+
+  19          Support and Maintenance                                   Section 18; BKL's centre hours   After support
+              Model                                                                                      hours
+
+  20          Assumptions                                               Section 20                       Yes
+
+  21          Exclusions                                                Section 20                       Yes
+
+  22          Client Responsibilities                                   Dependencies register            Yes
+
+  23          Payment Milestones                                        Section 29, E                    Draft now
+
+  24          Warranty                                                  Section 19                       Yes
+
+  25          Change-Request Process                                    Section 20                       Yes
+
+  26          Next Steps and Approvals                                  Section 29, F                    Yes
+
+
+
+
+                                                                                                                     Page 40 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+Keep the proposal to about 15 to 20 pages plus annexes (feature list, assumptions, rate
+card). Mark every price "indicative, valid for 30 days, excluding VAT" until the binding
+quote.
+
+
+24. Verified Facts
+Facts below come from official or primary pages opened on 1 December 2026.
+
+
+
+
+                                                                                               Page 41 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+  Fact                                                                                         Source
+
+  BKL is a Kumon Institute of Education initiative in                                          BKL home
+  partnership with BRAC, offering Math and English
+
+  BKL centres are franchisee-run, owner must be                                                BKL franchise page
+  involved daily; 26 "new location" listings
+
+  DigitalOcean Basic Droplet 4 GiB/2 vCPU is US$24                                             DO Droplets
+  a month; daily backups cost 30% of Droplet price
+
+  DigitalOcean managed PostgreSQL 2 GiB is                                                     DO pricing, DO features
+  US$30.45 a month; daily backups, 7-day point-in-
+  time recovery, encryption at rest
+
+  DigitalOcean managed DB SLA: 99.5% without                                                   DO docs
+  standby, 99.95% with standby
+
+  DigitalOcean regional HTTP load balancer is US$12                                            DO LB pricing
+  per node per month
+
+  AWS Lightsail 4 GB instance US$24; managed DB 2                                              Lightsail pricing
+  GB US$30 standard, US$60 HA; Mumbai transfer
+  halved
+
+  Hetzner Singapore CPX22 is €26.49 / US$30.99 a                                               Hetzner
+  month excl. IPv4 since 15 June 2026
+
+  Backblaze B2 storage is US$6.95 per TB per 30 days                                           Backblaze
+
+  Bangladesh Bank weighted average rate ৳124.35                                                Bangladesh Bank
+  per US$ on 8 November 2026
+
+  Zebra DS2208 ৳10,000 at Star Tech; DS4308                                                    Star Tech DS2208, DS4308, UPS
+  ৳14,200; Power Guard 650VA UPS ৳4,300
+
+  Bangladesh standard VAT rate is 15%                                                          PwC
+
+  Personal Data Protection Ordinance 2025 gazetted                                             Daily Star
+  in November 2025
+
+
+Retailer and aggregator prices (BDStall, DRM, TechLand, Ryans) are listings, not quotes,
+and carry medium confidence.
+
+
+25. Industry Best Practices
+       Price fixed scope against a signed feature list with acceptance criteria; price
+       uncertain work as capped time-and-materials.
+
+
+                                                                                                                               Page 42 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+       Separate one-time and recurring costs, and separate Nimikh's fees from pass-through
+       third-party costs.
+       Run a paid or tightly scoped pilot before committing to a multi-site rollout.
+       Keep the client's data and cloud accounts in the client's name, with the vendor as an
+       administrator.
+       Follow a 3-2-1 style backup approach (multiple copies, more than one storage type or
+       provider, one copy off-site) and test restores on a schedule.
+       Commit to response times, not resolution times; report incidents monthly.
+       Use append-only audit records for any data that staff can correct.
+       Collect the minimum personal data, especially for children, and document retention
+       and deletion.
+       Use milestone payments tied to client sign-offs, with an advance at mobilisation.
+       Include a change-request procedure and a price-review clause for third-party costs.
+
+
+26. Informed Recommendations
+   1. Propose Package B as the main offer, with A as an entry option credited against B.
+   2. Insist on a one-week paid discovery (or make it the first milestone) including the
+       worksheet scan test; nothing else de-risks the price as much.
+   3. Use the hybrid cloud architecture with an offline buffer; avoid local servers in
+       franchise centres.
+   4. Host on DigitalOcean Singapore or Bangalore in a BKL-owned account, unless BKL's
+       policy requires Bangladesh hosting.
+   5. Specify a corded 2D presentation scanner; buy one or two candidates for testing
+       before any bulk order.
+   6. Make the quarterly restore drill a named deliverable of the support contract.
+   7. Define "API-ready" as the five deliverables in section 10 and exclude IMS in writing.
+   8. Quote support in three tiers with included hours; never 24/7.
+   9. Set Nimikh's day rate from its own costs before sending any number to BKL.
+ 10. Get tax and legal input on VAT treatment, invoicing prerequisites and the data-
+       protection ordinance before signing.
+
+
+27. Assumptions
+Hypothetical inputs used for the estimates in this report. None is a BKL fact.
+
+       Illustrative day rates of ৳5,000, ৳7,500 and ৳10,000 per person-day, and ৳937.50 per
+       hour at the middle rate.
+
+
+
+                                                                                               Page 43 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+       Project management at 12% of build effort; contingency 15%.
+       Team of one technical lead, two developers and part-time UX, QA and PM.
+       First wave of 1 to 2 pilot centres in Dhaka.
+       Hosting sized for tens of centres and low thousands of students; resize after BKL
+       confirms volumes.
+       15% buffer on foreign cloud costs for exchange, card fees and taxes.
+       Exchange rate ৳124.35 per US dollar.
+       Installation: 0.5 person-day per Dhaka centre, 1 person-day elsewhere, plus travel.
+       Duplicate-scan window of about 2 minutes; default retention 3 years.
+       Year-one support at Basic tier for the 9 months after a 90-day warranty.
+
+
+28. Unknowns BKL Must Confirm
+       Number of centres now and planned; students per centre; peak arrivals.
+       Worksheet code format, uniqueness and print quality.
+       Centre computers, operating systems, admin rights, internet reliability and power
+       backup.
+       Hardware ownership and procurement route.
+       Hosting location policy and cloud account ownership.
+       Required support hours and acceptable downtime and data loss.
+       Correction rules, user roles and reports (including the AB Report format).
+       Retention and deletion periods; legal position on children's data.
+       Pilot centres and start date.
+       Procurement process, payment terms and VAT deduction at source.
+       IMS ownership, API availability and integration timing.
+
+
+Decisions and Open Questions for the PRD/SDD
+The PRD and SDD can start on the decisions below; items marked "open" need BKL's
+answer first.
+
+A. Product decisions
+
+       Recommended MVP: student records and CSV import; code mapping; scan in and
+       out; duplicate and unknown-code handling; present-now view; history; corrections
+       with audit; two roles; daily report and CSV export; basic scanner readiness.
+       Optional scope: offline buffer (in B), full offline mode, HQ dashboard, custom reports,
+       partner API credentials, notifications, native apps.
+
+
+
+                                                                                               Page 44 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+       Explicit exclusions: IMS integration, fees, grading, timetables, biometrics, RFID, 24/7
+       support (section 20).
+       Deliverables: web app (scan and staff), API with OpenAPI docs, database schema,
+       infrastructure as code, test report, admin guide, runbook, training records, scanner
+       configuration guide.
+
+B. Architecture decisions
+
+
+  Decision                                 Recommendation                                      Status
+
+  Centralised, local or                    Hybrid: central cloud plus offline                  Decided, subject to
+  hybrid                                   buffer in the browser                               internet answers
+
+  Frontend / client                        One TypeScript PWA with kiosk and                   Decided
+                                           staff routes
+
+  Backend                                  Modular monolith, REST, OpenAPI-                    Decided
+                                           first, Nimikh's main stack
+
+  Database                                 PostgreSQL, managed from                            Decided
+                                           production; append-only events plus
+                                           derived visits
+
+  Scanner integration                      Web Serial or WebHID where                          Open: depends on model
+                                           supported; keyboard fallback                        test
+
+  Hosting                                  DigitalOcean Singapore or Bangalore,                Open: hosting-location
+                                           BKL-owned account                                   policy
+
+  Backup                                   Managed PITR plus encrypted off-site                Decided; retention open
+                                           copy plus quarterly restore drill
+
+  Monitoring                               External uptime checks, error                       Decided
+                                           tracking, backup-job alerts
+
+  API readiness                            Five deliverables in section 10                     Decided
+
+  Security                                 RBAC with centre scoping, admin                     Decided; legal review
+                                           MFA, device tokens for kiosks, audit                open
+                                           log, TLS, encrypted backups
+
+
+C. Hardware decisions
+
+       Scanner category: corded USB 2D presentation imager; compatibility confirmed only
+       after the worksheet test.
+       Number of scanners: one per check-in point plus HQ spares (one per 5 to 10 centres);
+       open until BKL gives counts.
+
+
+
+
+                                                                                                                     Page 45 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+       Workstation requirements: current Chrome or Edge, one free USB port, child-visible
+       screen; minimum PC spec after survey.
+       UPS and accessories: 650VA UPS where no backup exists; fixed mount and cable
+       routing.
+       Procurement: BKL or franchisee buys against Nimikh's specification; Nimikh
+       configures and installs for a fee.
+
+D. Delivery decisions
+
+       Phases: the 11 phases in section 12, with approval gates.
+       Indicative duration: Package B 15 / 18 / 22 weeks to first production wave.
+       Dependencies: section 20 register.
+       Team responsibilities: Nimikh builds, tests, deploys, trains, supports; BKL supplies
+       data, worksheets, centre access, testers and approvals.
+       QA and acceptance: feature acceptance criteria, UAT sign-off, pilot acceptance
+       measures agreed at design sign-off.
+       Pilot: 1 to 2 Dhaka centres for 3 to 4 weeks.
+       Rollout: per-wave plan and price after pilot acceptance.
+
+E. Commercial decisions
+
+
+  Item                                                       Recommendation
+
+  One-time development price                                 Fixed price per package from Nimikh's own day
+                                                             rate, 10 to 15% contingency inside
+
+  Hardware                                                   Paid by BKL to vendors; Nimikh configuration and
+                                                             installation billed per scanner and per centre
+
+  Hosting and database                                       BKL-owned account, or re-billed at cost plus
+                                                             handling fee with exchange-rate clause
+
+  Backup                                                     Included in hosting costs; drills inside support
+
+  Maintenance and support                                    Basic, Extended or Premium retainer with included
+                                                             hours; quarterly in advance
+
+  Warranty                                                   90 days (60 for Package A) after production
+                                                             acceptance
+
+  Payment milestones (proposed)                              20% at signing and mobilisation; 20% at design
+                                                             sign-off; 25% at UAT sign-off; 20% at pilot
+                                                             acceptance; 15% at production acceptance
+
+  Scope exclusions                                           Section 20 list, attached as a schedule
+
+
+
+
+                                                                                                                 Page 46 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+  Item                                                       Recommendation
+
+  Change management                                          CR procedure in section 20, priced at the contract
+                                                             day rate
+
+
+F. BKL approvals required before a binding quotation
+
+   1. Centre count for the first wave and an estimate for later waves.
+   2. Worksheet code format and permission to run the scan test.
+   3. Hosting-location policy and cloud account ownership.
+   4. Package choice (A, B or C) and pilot centres.
+   5. Support tier and coverage hours.
+   6. Hardware procurement route.
+   7. Business rules: duplicate window, auto check-out, correction rights and history
+      window.
+   8. Roles and reports, including the AB Report helper export.
+   9. Retention and deletion periods; legal sign-off on children's data handling.
+ 10. Payment milestones, VAT treatment and procurement documents.
+
+G. Unresolved commercial risks
+
+       Centre count and rollout pace could multiply installation and support cost.
+       An unreadable or non-unique worksheet code could force a new identification
+       method.
+       A hosting-in-Bangladesh requirement could change provider, backup design and
+       price.
+       Larger offline needs could move BKL from Package B to C.
+       Support expectations beyond the chosen tier could create unpaid work.
+       Cloud price rises and exchange-rate movement could raise running costs.
+       Slow approvals could extend the timeline and Nimikh's cost.
+       IMS integration could be requested early, before any discovery.
+
+This report is research and proposal planning. The figures are indicative, not a quotation
+or contract.
+
+
+
+Sources
+Pages opened for this report, checked 1 December 2026 unless noted.
+
+       BKL: home page, franchise details
+
+
+
+
+                                                                                                                  Page 47 of 48
+Track 24: Commercial Feasibility, Cost and Proposal Strategy — BKL Student Attendance System
+
+
+
+
+       Hosting: DigitalOcean Droplets, DigitalOcean managed databases, DO PostgreSQL
+       features, DO PostgreSQL pricing, DO database SLA note, DO load balancers, DO
+       Spaces, AWS Lightsail, Lightsail data transfer, RDS db.t4g.micro tracker, Azure B1ms
+       tracker, Hetzner price adjustment, heise on Hetzner, Alpha Net VPS
+       Backup and monitoring: Backblaze B2, UptimeRobot, Sentry
+       Hardware: Star Tech DS2208, Star Tech DS4308, Star Tech Sunmi NS021, Star Tech
+       Power Guard UPS, Ryans DS2208 with stand, BDStall scanners, DRM price list,
+       TechLand Newland FR40, TechLand Sunlux XL-2302, TechLand Sunlux XL-3620S, BME
+       Honeywell 7580g
+       Finance, tax and law: Bangladesh Bank exchange rate, 8 Nov 2026, PwC Bangladesh
+       other taxes, NBR VAT calculator, Payscale Bangladesh, Daily Star on PDPO key
+       takeaways, Daily Star on data regimes, Jural Acuity on PDPO amendment
+
+
+
+
+                                                                                               Page 48 of 48
+

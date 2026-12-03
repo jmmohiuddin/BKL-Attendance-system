@@ -1,0 +1,14 @@
+<!-- SOURCE: BKL-REG-002_Master-Requirements-Traceability-Matrix.xlsx | Drive ID: 1pbNN8Wc60_ArJzw4DJr8MrGwwP-p5ZYy | Link: https://drive.google.com/file/d/1pbNN8Wc60_ArJzw4DJr8MrGwwP-p5ZYy/view | Converted: mechanical (python openpyxl data_only) -->
+Type,Requirements,With at least one test,Without tests,Coverage
+BIZ,12,12,0,100%
+FR,115,115,0,100%
+BR-ATT,36,36,0,100%
+NFR,109,109,0,100%
+UX,30,30,0,100%
+DATA,24,24,0,100%
+API,20,20,0,100%
+HW,20,20,0,100%
+SEC,44,44,0,100%
+OPS,28,28,0,100%
+TEST,16,16,0,100%
+Total,454,454,0,100%

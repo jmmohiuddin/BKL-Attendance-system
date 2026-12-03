@@ -1,0 +1,348 @@
+<!-- SOURCE: 00 - INDEX - Every uploaded file with its Drive link.pdf | Drive ID: 1QZ3lsjcWMmx5ri7xdhZkqkuuiwDbRbtE | Link: https://drive.google.com/file/d/1QZ3lsjcWMmx5ri7xdhZkqkuuiwDbRbtE/view | Converted: mechanical (pdftotext -layout) -->
+
+ BKL Student Attendance System - Documentation Package v2: Index of Uploaded Files
+ Main folder: Documentation Package v2 - 54 Documents (Word + PDF) with Registers, Research Coverage Matrix and QA Reports - Opus 5.5 Extra - 2026-12-02
+ https://drive.google.com/drive/folders/12RusDPAvzgceDs24c_LThqwqMmMT7oJX
+
+ Uploaded on 2 December 2026 (Asia/Dhaka) from the v2 package BKL-Docs-v2. 120 files are in Drive, each in its original format (DOCX, PDF, XLSX, PPTX; none converted to Google Docs, Sheets or
+ Slides), with file names unchanged. 119 of the files are byte-for-byte copies of the originals (Drive file sizes checked against the local files). The one exception is the PDF of DOC-021 (see the note at the
+ end), which was repacked losslessly so that it fits the Drive connector's upload limit. All 120 deliverable files of BKL-Docs-v2 are in Drive. The maintainer folder _source (generator scripts) is not part of
+ the 120 deliverables and was not uploaded.
+
+
+ Folders
+     Folder                                                                                                                                             Files                           Drive link
+
+     00 - START HERE - Register, Research Coverage, Traceability and QA Reports                                                                         13 (incl. this index)           Open folder
+     A - Client Proposal, Product Strategy and Requirements (DOC-001 to DOC-006)                                                                        12                              Open folder
+     B - Product Design - UX Design, Information Architecture, Wireframes and UI Design System (DOC-007 to DOC-010)                                     8                               Open folder
+     C - Architecture and Technical - SDD, TRD, Database, Data Dictionary, API and Scanner Hardware (DOC-011 to DOC-016)                                12                              Open folder
+     D - Security, Privacy, Non-Functional Requirements, Reporting and QA Strategy (DOC-017 to DOC-021)                                                 10                              Open folder
+     E - Deployment, Backup, Operations, Support, Pilot, Training and Implementation (DOC-022 to DOC-028)                                               14                              Open folder
+     F - Commercial, Cost Model, Risk Register, Change Control, Client Decisions and Executive Presentation (DOC-029 to DOC-033)                        10                              Open folder
+     G - QA and Testing - SQA Plan, Test Plans, UAT, Release Readiness and Sign-Off Templates (DOC-034 to DOC-049)                                      32                              Open folder
+     H - Privacy Impact Assessment, API and IMS Integration, Bangla Localization, UX Research and Incident Response (DOC-050 to DOC-054)                10                              Open folder
+     Total                                                                                                                                              121 (120 package files + this
+                                                                                                                                                        index)
+
+
+ 00 - START HERE - Register, Research Coverage, Traceability and QA Reports
+ https://drive.google.com/drive/folders/1dv_EAb3dO0_xMMuyZ4j5iAuluMvCy9dj
+ #       File name                                                                                     Format               Size           Drive link
+
+ 1       BKL-DOC-000_Document-Register-and-Delivery-Index.docx                                         Word (DOCX)          59 KB          https://drive.google.com/file/d/1HRwT07EEm8NP7rH62AktvBDTVMjuspzK/view
+
+ 2       BKL-DOC-000_Document-Register-and-Delivery-Index.pdf                                          PDF                  711 KB         https://drive.google.com/file/d/1okeb4M1L3CEJTXg7jqk9c0_8SLlGKj7R/view
+
+ 3       BKL-DOC-000_Document-Register-and-Delivery-Index.xlsx                                         Excel (XLSX)         21 KB          https://drive.google.com/file/d/1MD4ofwWZbcFHuLUoD6izaL828g1cCgvx/view
+
+ 4       BKL-QA-001_Cross-Document-Consistency-Audit-Report.docx                                       Word (DOCX)          60 KB          https://drive.google.com/file/d/1Tz4-hRDUfIz17pw1CZrIEWEWAReVjCzN/view
+
+ 5       BKL-QA-001_Cross-Document-Consistency-Audit-Report.pdf                                        PDF                  464 KB         https://drive.google.com/file/d/1HYqBwEppf7CLPLwESp2H6N5LTSdru_zO/view
+
+ 6       BKL-QA-002_Project-Readiness-and-Professional-Review-Report.docx                              Word (DOCX)          50 KB          https://drive.google.com/file/d/1inWi3XS6nwYa7VVSO7OkjnGEzRb3EfmJ/view
+
+ 7       BKL-QA-002_Project-Readiness-and-Professional-Review-Report.pdf                               PDF                  285 KB         https://drive.google.com/file/d/19Jxxv6vo84DsPfI6lAiNoLEZPzQ4M9Zr/view
+
+ 8       BKL-REG-001_Research-Coverage-Matrix-25-Tracks-x-54-Documents.xlsx                            Excel (XLSX)         162 KB         https://drive.google.com/file/d/1v8igrOXfhlXQdxR6op3AcxC-vLPFLcp9/view
+
+ 9       BKL-REG-002_Master-Requirements-Traceability-Matrix.xlsx                                      Excel (XLSX)         95 KB          https://drive.google.com/file/d/1pbNN8Wc60_ArJzw4DJr8MrGwwP-p5ZYy/view
+
+ 10      BKL-DOC-021_Test-Case-Catalogue-and-RTM.xlsx                                                  Excel (XLSX)         62 KB          https://drive.google.com/file/d/11oMU_RAlNhfDQC_iOWa7zWN-GKH39gEt/view
+
+
+
+BKL Documentation Package v2 - Index of uploaded files - 2026-12-02                                                                                                                                                 Page 1
+ #     File name                                                                 Format         Size      Drive link
+
+ 11    BKL-DOC-029_Internal-Cost-Model-and-BOQ.xlsx                              Excel (XLSX)   14 KB     https://drive.google.com/file/d/12yGBq9WLBFKfKrNby94wKpb41ntKkW7J/view
+
+ 12    BKL-DOC-030_Master-Risk-Assumption-Dependency-Decision-OQ-Register.xlsx   Excel (XLSX)   77 KB     https://drive.google.com/file/d/1RoYQXL_nIJyaCCeomfwKLOFza4emrcrl/view
+
+ 13    00 - INDEX - Every uploaded file with its Drive link.pdf (this file)      PDF
+
+
+ A - Client Proposal, Product Strategy and Requirements (DOC-001 to DOC-006)
+ https://drive.google.com/drive/folders/1BqX3EMT4koCuQ89iX6L7zGugYs5Hs4ME
+ #     File name                                                                 Format         Size      Drive link
+
+ 1     BKL-DOC-001_Client-Facing-Proposal.docx                                   Word (DOCX)    522 KB    https://drive.google.com/file/d/1WbEaORB34Ul2FzHZy9foek0l3CkNpguu/view
+
+ 2     BKL-DOC-001_Client-Facing-Proposal.pdf                                    PDF            749 KB    https://drive.google.com/file/d/16Hp2E_WMdA6q7zWJZ7Ct_lRWfsJqK67J/view
+
+ 3     BKL-DOC-002_Product-Charter-and-Strategy.docx                             Word (DOCX)    54 KB     https://drive.google.com/file/d/1Y0WbhfB_liyX0ohuuPqO9tVfD-l44kGZ/view
+
+ 4     BKL-DOC-002_Product-Charter-and-Strategy.pdf                              PDF            356 KB    https://drive.google.com/file/d/16HHCw0VKQx4pUQaXInfO8HIDo-1m_kBB/view
+
+ 5     BKL-DOC-003_Product-Requirements-Document-PRD.docx                        Word (DOCX)    470 KB    https://drive.google.com/file/d/1SCaxs3dh2ZevnKVyBdpLQWfeJ2amALfF/view
+
+ 6     BKL-DOC-003_Product-Requirements-Document-PRD.pdf                         PDF            1.43 MB   https://drive.google.com/file/d/1TRwytpD1dEpZptFmLYQ1v3DifT9OWKw_/view
+
+ 7     BKL-DOC-004_Software-Requirements-Specification-SRS.docx                  Word (DOCX)    291 KB    https://drive.google.com/file/d/1RDqHFF2N9ozQxb_RPImy6xF0WWEPusYv/view
+
+ 8     BKL-DOC-004_Software-Requirements-Specification-SRS.pdf                   PDF            662 KB    https://drive.google.com/file/d/1EQ4E92AGwRORKYzf9jXNXnUA4DuGkxb1/view
+
+ 9     BKL-DOC-005_Business-Rules-and-Attendance-States.docx                     Word (DOCX)    166 KB    https://drive.google.com/file/d/1_ZCsFj76Ji7GdfNA3c6XiDAe9Y3CsW9r/view
+
+ 10    BKL-DOC-005_Business-Rules-and-Attendance-States.pdf                      PDF            535 KB    https://drive.google.com/file/d/1CBdEVvSJ2f9ARYJMLD_SFIOpufLrRX51/view
+
+ 11    BKL-DOC-006_App-Workflow-User-Flows-and-Service-Blueprint.docx            Word (DOCX)    1.04 MB   https://drive.google.com/file/d/1b7-mjEbCWCir0d7LdeqoPBmuGVpbwD01/view
+
+ 12    BKL-DOC-006_App-Workflow-User-Flows-and-Service-Blueprint.pdf             PDF            1.14 MB   https://drive.google.com/file/d/1ZPnH4BqMXaEv-SzK4LrvKS0AGT8o5q9F/view
+
+
+ B - Product Design - UX Design, Information Architecture, Wireframes and UI Design System (DOC-007 to DOC-010)
+ https://drive.google.com/drive/folders/1qmbi4vg_MBRxPbnMgFoK-zxn7TrdZpu8
+ #     File name                                                                 Format         Size      Drive link
+
+ 1     BKL-DOC-007_Product-and-UX-Design-Document-PDD.docx                       Word (DOCX)    156 KB    https://drive.google.com/file/d/173I6UmSubiH4UchkYrycaN7AC3dj8KAC/view
+
+ 2     BKL-DOC-007_Product-and-UX-Design-Document-PDD.pdf                        PDF            482 KB    https://drive.google.com/file/d/12GZzJFAwq_ION9bikeWtNhUiQ30zNOb7/view
+
+ 3     BKL-DOC-008_Information-Architecture-and-Navigation.docx                  Word (DOCX)    174 KB    https://drive.google.com/file/d/1FQAfM-wVJgQLq1DCOSAXhC7fxBHyNME6/view
+
+ 4     BKL-DOC-008_Information-Architecture-and-Navigation.pdf                   PDF            464 KB    https://drive.google.com/file/d/10tMvfemDUhoe6rVRxSqvicrpvzK_MhZ2/view
+
+ 5     BKL-DOC-009_Wireframes.docx                                               Word (DOCX)    1.52 MB   https://drive.google.com/file/d/1RavL2TaywHi6KHsbnIMZ0geXm0bbb1Rn/view
+
+ 6     BKL-DOC-009_Wireframes.pdf                                                PDF            1.79 MB   https://drive.google.com/file/d/1LaZN2a6MjV5raQd5y7oP0_JLK1vnbYuS/view
+
+ 7     BKL-DOC-010_UI-Design-System-and-Interaction-Spec.docx                    Word (DOCX)    160 KB    https://drive.google.com/file/d/1Yqvy-e3ItwqcMUoX92LJE39nXpisGUKN/view
+
+ 8     BKL-DOC-010_UI-Design-System-and-Interaction-Spec.pdf                     PDF            392 KB    https://drive.google.com/file/d/12GMdQVRs2c0b_kV50RzR3I0sqNzdt_qR/view
+
+
+ C - Architecture and Technical - SDD, TRD, Database, Data Dictionary, API and Scanner Hardware (DOC-011 to DOC-016)
+
+BKL Documentation Package v2 - Index of uploaded files - 2026-12-02                                                                                                                Page 2
+ https://drive.google.com/drive/folders/11EUl0Y2dWQ3Fs_4FoBFrX5RKeF_TQptf
+ #     File name                                                            Format        Size      Drive link
+
+ 1     BKL-DOC-011_System-Design-Document-SDD.docx                          Word (DOCX)   1.21 MB   https://drive.google.com/file/d/1r4jRpxv1uFYHvJ32d-4WfnwW8Erz7d2L/view
+
+ 2     BKL-DOC-011_System-Design-Document-SDD.pdf                           PDF           1.29 MB   https://drive.google.com/file/d/1KjJ2ZUE3JmfgoGe3SkHd4Tme3Fs0uShG/view
+
+ 3     BKL-DOC-012_Technical-Requirements-Document-TRD.docx                 Word (DOCX)   50 KB     https://drive.google.com/file/d/18fdWexIkIoKrqpNB5hG5S4n0_8utWMnn/view
+
+ 4     BKL-DOC-012_Technical-Requirements-Document-TRD.pdf                  PDF           282 KB    https://drive.google.com/file/d/1hsb9sF3-KF2ug1MMILUFkrCx26h1Xzv1/view
+
+ 5     BKL-DOC-013_Database-Design-and-ERD.docx                             Word (DOCX)   274 KB    https://drive.google.com/file/d/1athdDUder9BgRSvv6iun1TrtOmqk_ztn/view
+
+ 6     BKL-DOC-013_Database-Design-and-ERD.pdf                              PDF           761 KB    https://drive.google.com/file/d/1z_0p8t9rM65BwLjVUMXm9zdYFNzlndvJ/view
+
+ 7     BKL-DOC-014_Data-Dictionary-and-Data-Governance.docx                 Word (DOCX)   57 KB     https://drive.google.com/file/d/1Nn81IGTAKKsexpIgCzb0KgEb9_QKOwV5/view
+
+ 8     BKL-DOC-014_Data-Dictionary-and-Data-Governance.pdf                  PDF           724 KB    https://drive.google.com/file/d/12u_aNIW_j4wwFT6TvZsF1sIHfmHfvnOz/view
+
+ 9     BKL-DOC-015_API-Specification.docx                                   Word (DOCX)   162 KB    https://drive.google.com/file/d/18HNG6Z85mP-3gtHnxUBXBdNt4GdBr_nA/view
+
+ 10    BKL-DOC-015_API-Specification.pdf                                    PDF           437 KB    https://drive.google.com/file/d/1W1mAKnGpVAiUqtuTaSo_2HeM7An2M0W1/view
+
+ 11    BKL-DOC-016_Scanner-and-Hardware-Integration-Spec.docx               Word (DOCX)   177 KB    https://drive.google.com/file/d/1sOXGNeLeK_nFSzT2NtS_jM8IDlkk57qE/view
+
+ 12    BKL-DOC-016_Scanner-and-Hardware-Integration-Spec.pdf                PDF           377 KB    https://drive.google.com/file/d/1CZx2qgphnsnaYgjCr0017d2Nb2TAWEXo/view
+
+
+ D - Security, Privacy, Non-Functional Requirements, Reporting and QA Strategy (DOC-017 to DOC-021)
+ https://drive.google.com/drive/folders/1t5WEHQxT4tj5AqTFz73QtGPQfYbDniqn
+ #     File name                                                            Format        Size      Drive link
+
+ 1     BKL-DOC-017_Security-Privacy-and-Child-Protection.docx               Word (DOCX)   54 KB     https://drive.google.com/file/d/1Ygu3CRP6rY9NRzCuQrhVyXM8U_3SAMwY/view
+
+ 2     BKL-DOC-017_Security-Privacy-and-Child-Protection.pdf                PDF           388 KB    https://drive.google.com/file/d/1gRHp6_fL7vdzcCxe8mRgXl9nkt2gvAte/view
+
+ 3     BKL-DOC-018_Non-Functional-Requirements-NFR.docx                     Word (DOCX)   55 KB     https://drive.google.com/file/d/1HkfLun58lbWb4DQwhQ4XVdFbe5jVSekp/view
+
+ 4     BKL-DOC-018_Non-Functional-Requirements-NFR.pdf                      PDF           580 KB    https://drive.google.com/file/d/1xALDIqjFuv6XOSPtP_uIkUFBVSXGYW7N/view
+
+ 5     BKL-DOC-019_Reporting-and-Dashboard-Requirements.docx                Word (DOCX)   49 KB     https://drive.google.com/file/d/1kOoThvyBGSee__oUUOkevGJrf-KXlPzy/view
+
+ 6     BKL-DOC-019_Reporting-and-Dashboard-Requirements.pdf                 PDF           262 KB    https://drive.google.com/file/d/1A6u1LjwYvR6JOETOdhK52DgJncP0Z8rP/view
+
+ 7     BKL-DOC-020_QA-Strategy-and-Test-Plan.docx                           Word (DOCX)   177 KB    https://drive.google.com/file/d/1-O57kUbaaGuCVkFv_jjnMA8H6BdVnitJ/view
+
+ 8     BKL-DOC-020_QA-Strategy-and-Test-Plan.pdf                            PDF           565 KB    https://drive.google.com/file/d/1n8MEcCx3AZlXA728Fq4BUvAvJRu1Jtcp/view
+
+ 9     BKL-DOC-021_Test-Case-Catalogue-and-RTM.docx                         Word (DOCX)   96 KB     https://drive.google.com/file/d/10ZjhG8vi9ph1b7Xtd-DaePDmzRu8aI7z/view
+
+ 10    BKL-DOC-021_Test-Case-Catalogue-and-RTM.pdf                          PDF           597 KB    https://drive.google.com/file/d/1iJctDkjBzVbSi0pdNoPTPSSGex9FB29k/view
+
+
+ E - Deployment, Backup, Operations, Support, Pilot, Training and Implementation (DOC-022 to DOC-028)
+ https://drive.google.com/drive/folders/1qhLyJayUeIOt4ewby_wXMN78JIKb2Wm4
+ #     File name                                                            Format        Size      Drive link
+
+ 1     BKL-DOC-022_Deployment-and-Infrastructure-Plan.docx                  Word (DOCX)   231 KB    https://drive.google.com/file/d/19b7BS5DzJdYrh3jToHi-qVah72m9RC9h/view
+
+
+
+
+BKL Documentation Package v2 - Index of uploaded files - 2026-12-02                                                                                                          Page 3
+ #     File name                                                                 Format              Size      Drive link
+
+ 2     BKL-DOC-022_Deployment-and-Infrastructure-Plan.pdf                        PDF                 446 KB    https://drive.google.com/file/d/14SQxRXgNHuOjyoe_-D3OJ9Kjut3NufEe/view
+
+ 3     BKL-DOC-023_Backup-and-Disaster-Recovery-Plan.docx                        Word (DOCX)         169 KB    https://drive.google.com/file/d/1J6mssitNIK0luwZ9hkUlIv55X2_F7L9d/view
+
+ 4     BKL-DOC-023_Backup-and-Disaster-Recovery-Plan.pdf                         PDF                 360 KB    https://drive.google.com/file/d/1q2p85nCH-0lz9YVf1KTiofP8KSzRAduy/view
+
+ 5     BKL-DOC-024_DevOps-Monitoring-Maintenance-and-Operations-Runbook.docx     Word (DOCX)         50 KB     https://drive.google.com/file/d/1EN7_bL-LGXRNWGl0Icok4FkFKOpmQ--h/view
+
+ 6     BKL-DOC-024_DevOps-Monitoring-Maintenance-and-Operations-Runbook.pdf      PDF                 301 KB    https://drive.google.com/file/d/1iYEAoV2FSSCVEzmtwSjrKfXiHJ5hgs9t/view
+
+ 7     BKL-DOC-025_Support-Model-SLA-and-Responsibility-Matrix.docx              Word (DOCX)         49 KB     https://drive.google.com/file/d/1UyCn98Yeeyw5Smgf6gjvxGoowVZk6fkA/view
+
+ 8     BKL-DOC-025_Support-Model-SLA-and-Responsibility-Matrix.pdf               PDF                 258 KB    https://drive.google.com/file/d/1B8R5HnBhDzs4QKa89wLgfi7vVgnBw5c5/view
+
+ 9     BKL-DOC-026_Pilot-Rollout-and-Change-Management-Plan.docx                 Word (DOCX)         250 KB    https://drive.google.com/file/d/12vL8oIcvnRjVdxpmXAvxNHEZuSATPhWg/view
+
+ 10    BKL-DOC-026_Pilot-Rollout-and-Change-Management-Plan.pdf                  PDF                 524 KB    https://drive.google.com/file/d/1WfsUyoHFkMKeeV1gJDBvBt7clJdeiVp2/view
+
+ 11    BKL-DOC-027_User-Training-and-Operating-Manuals.docx                      Word (DOCX)         725 KB    https://drive.google.com/file/d/1P_JRfKj9cFP7a3bnJaGEEM6Vo88w3Drw/view
+
+ 12    BKL-DOC-027_User-Training-and-Operating-Manuals.pdf                       PDF                 919 KB    https://drive.google.com/file/d/1qqGzPh099pJgQCunR_COVCclSj3b8RKU/view
+
+ 13    BKL-DOC-028_Project-Implementation-Plan.docx                              Word (DOCX)         147 KB    https://drive.google.com/file/d/1VRYHvMracyIVBE3ISRimRbzh1Phy6mle/view
+
+ 14    BKL-DOC-028_Project-Implementation-Plan.pdf                               PDF                 462 KB    https://drive.google.com/file/d/1SRYRLViGpATP-Br63L2YYOASSgWKrsCC/view
+
+
+ F - Commercial, Cost Model, Risk Register, Change Control, Client Decisions and Executive Presentation (DOC-029 to DOC-033)
+ https://drive.google.com/drive/folders/1CEbQdvr-tw-obM0_EO6i_C-Cwhqb27vb
+ #     File name                                                                 Format              Size      Drive link
+
+ 1     BKL-DOC-029_Internal-Cost-Model-and-BOQ.docx                              Word (DOCX)         52 KB     https://drive.google.com/file/d/1zQ8KqvSeWTxPQfcPzXTyns9iO4ySaaDn/view
+
+ 2     BKL-DOC-029_Internal-Cost-Model-and-BOQ.pdf                               PDF                 343 KB    https://drive.google.com/file/d/1gCYoSMJdWjdS020yfB4mpBF5ll45_QEz/view
+
+ 3     BKL-DOC-030_Master-Risk-Assumption-Dependency-Decision-OQ-Register.docx   Word (DOCX)         80 KB     https://drive.google.com/file/d/1s2kJBvJEFx1OD0fb6pY4pOkgiIrDVvyP/view
+
+ 4     BKL-DOC-030_Master-Risk-Assumption-Dependency-Decision-OQ-Register.pdf    PDF                 1.41 MB   https://drive.google.com/file/d/1zHGrWe2zEcfXZ8vMDGnvO4zy4FyUTm3m/view
+
+ 5     BKL-DOC-031_Scope-and-Change-Control-Plan.docx                            Word (DOCX)         47 KB     https://drive.google.com/file/d/1-ocJHiTTs_g7hGPvGfnYgu_OuIZSOcpY/view
+
+ 6     BKL-DOC-031_Scope-and-Change-Control-Plan.pdf                             PDF                 238 KB    https://drive.google.com/file/d/1uK1jC60ZMUw28J75AoCmRJpWUKaaRtoZ/view
+
+ 7     BKL-DOC-032_BKL-Clarification-and-Client-Decision-Pack.docx               Word (DOCX)         60 KB     https://drive.google.com/file/d/1zCKxE5_5Wcr9BcxQ3CWQvxMRY4Ld5NPL/view
+
+ 8     BKL-DOC-032_BKL-Clarification-and-Client-Decision-Pack.pdf                PDF                 574 KB    https://drive.google.com/file/d/1luy5oVtce8pOZjUxTHoLMY7IBslY2h5e/view
+
+ 9     BKL-DOC-033_Client-Executive-Presentation.pdf                             PDF                 825 KB    https://drive.google.com/file/d/1rVEWJv_3pLzE809yXj0QU4t9BHGf5g0g/view
+
+ 10    BKL-DOC-033_Client-Executive-Presentation.pptx                            PowerPoint (PPTX)   966 KB    https://drive.google.com/file/d/1DmkBzHs8St7Ee4HfwygmxybdVJh3ioMC/view
+
+
+ G - QA and Testing - SQA Plan, Test Plans, UAT, Release Readiness and Sign-Off Templates (DOC-034 to DOC-049)
+ https://drive.google.com/drive/folders/1vNuWzDOO1hu_qb13wbKvBzbPcuSUHSva
+ #     File name                                                                 Format              Size      Drive link
+
+ 1     BKL-DOC-034_SQA-Plan.docx                                                 Word (DOCX)         54 KB     https://drive.google.com/file/d/1Qy5UdmD86qRePj2Os9A_8W5tL0ArumIK/view
+
+
+
+BKL Documentation Package v2 - Index of uploaded files - 2026-12-02                                                                                                                     Page 4
+ #     File name                                                                Format        Size     Drive link
+
+ 2     BKL-DOC-034_SQA-Plan.pdf                                                 PDF           379 KB   https://drive.google.com/file/d/1x6kgWo3tQcSixfDAtIG0t0SftTUYx5JB/view
+
+ 3     BKL-DOC-035_Test-Environment-and-Test-Data-Management-Plan.docx          Word (DOCX)   51 KB    https://drive.google.com/file/d/15mH6j_aZm1j0KIJSuf6T-byfguGkbxEq/view
+
+ 4     BKL-DOC-035_Test-Environment-and-Test-Data-Management-Plan.pdf           PDF           307 KB   https://drive.google.com/file/d/1onqIPBBnHozDqzRxSqsh2u4APttuM0Fz/view
+
+ 5     BKL-DOC-036_Smoke-and-Sanity-Test-Checklist.docx                         Word (DOCX)   47 KB    https://drive.google.com/file/d/1ICTB3BwDN6hX-DZvcCBsK-i_LDCDb0Pb/view
+
+ 6     BKL-DOC-036_Smoke-and-Sanity-Test-Checklist.pdf                          PDF           266 KB   https://drive.google.com/file/d/1iHZyNifV_jw8qZjwC4XZ_8mzlPWHDaLY/view
+
+ 7     BKL-DOC-037_Regression-Testing-Plan.docx                                 Word (DOCX)   48 KB    https://drive.google.com/file/d/199TzfLUjg063QAyVbIM3g0EUHxNErTiv/view
+
+ 8     BKL-DOC-037_Regression-Testing-Plan.pdf                                  PDF           247 KB   https://drive.google.com/file/d/1r8LKZ-oJiJlSmw9bzncfR91PBTy_AwYh/view
+
+ 9     BKL-DOC-038_UAT-Plan-and-Scripts.docx                                    Word (DOCX)   49 KB    https://drive.google.com/file/d/1k-OCbjnPzTliFNn9jkhHRAZujsslg4qW/view
+
+ 10    BKL-DOC-038_UAT-Plan-and-Scripts.pdf                                     PDF           313 KB   https://drive.google.com/file/d/1uOq_CUzL3rWIBOTiNjVpt74ubtmHdl7K/view
+
+ 11    BKL-DOC-039_Performance-and-Load-Testing-Plan.docx                       Word (DOCX)   48 KB    https://drive.google.com/file/d/1NN4ZgsmhQaQyFli_DUY-Ynn4Tp7hVkWK/view
+
+ 12    BKL-DOC-039_Performance-and-Load-Testing-Plan.pdf                        PDF           261 KB   https://drive.google.com/file/d/1gbX8IMUH_EzF6dVNH_8ytjuzhDjcDFxE/view
+
+ 13    BKL-DOC-040_Security-Testing-Plan.docx                                   Word (DOCX)   48 KB    https://drive.google.com/file/d/1u_fces8BquDDB4Gd90BYsC3ys9BVPp8j/view
+
+ 14    BKL-DOC-040_Security-Testing-Plan.pdf                                    PDF           236 KB   https://drive.google.com/file/d/1LaYKj3bjTkn5BCEJq_1GIa17Bff7sQqR/view
+
+ 15    BKL-DOC-041_Child-Usability-Testing-Plan-and-Findings-Template.docx      Word (DOCX)   50 KB    https://drive.google.com/file/d/1tdCNTEhaXPKqIFlNeY-2TfZX-uwYAQjj/view
+
+ 16    BKL-DOC-041_Child-Usability-Testing-Plan-and-Findings-Template.pdf       PDF           304 KB   https://drive.google.com/file/d/1YOE3BW_lQcHyTx13kmG8M0EC1pVE0idE/view
+
+ 17    BKL-DOC-042_Accessibility-Testing-Plan.docx                              Word (DOCX)   47 KB    https://drive.google.com/file/d/1IbeStfn3EO8Qe-ksLVGpO6nRifgcU52p/view
+
+ 18    BKL-DOC-042_Accessibility-Testing-Plan.pdf                               PDF           248 KB   https://drive.google.com/file/d/1Q0NbCS2UrfoppMSJ0FisuXQUytybAg4H/view
+
+ 19    BKL-DOC-043_Scanner-Hardware-Bench-Test-Protocol.docx                    Word (DOCX)   50 KB    https://drive.google.com/file/d/1ZKdXOmJqJ7A0B9vttQzwchFdChMrFdWP/view
+
+ 20    BKL-DOC-043_Scanner-Hardware-Bench-Test-Protocol.pdf                     PDF           346 KB   https://drive.google.com/file/d/1K3mP_Uoe-3DQrAcqv8YgyzY--0JRWEZR/view
+
+ 21    BKL-DOC-044_Resilience-Test-Plan-Offline-Network-Power-Restart.docx      Word (DOCX)   49 KB    https://drive.google.com/file/d/1_yriW7inisbRsMH-XTkDfwD6DIh2hfXo/view
+
+ 22    BKL-DOC-044_Resilience-Test-Plan-Offline-Network-Power-Restart.pdf       PDF           270 KB   https://drive.google.com/file/d/1W-D-pz9Le7pIfYKPPF2rW9UuVuH2Cq-8/view
+
+ 23    BKL-DOC-045_Backup-Restoration-and-DR-Drill-Runbook.docx                 Word (DOCX)   47 KB    https://drive.google.com/file/d/1jCioqrYt_EUigDpd3rth-FWOoeJFlSWs/view
+
+ 24    BKL-DOC-045_Backup-Restoration-and-DR-Drill-Runbook.pdf                  PDF           240 KB   https://drive.google.com/file/d/1cXLYFjodx4FYFKlfv2YfXuZ1sDkq5IWQ/view
+
+ 25    BKL-DOC-046_Student-Data-Import-Migration-and-Reconciliation-Plan.docx   Word (DOCX)   48 KB    https://drive.google.com/file/d/15RW8Kd6zwdQPbtOtu9H71Hjj9VUj4WAY/view
+
+ 26    BKL-DOC-046_Student-Data-Import-Migration-and-Reconciliation-Plan.pdf    PDF           243 KB   https://drive.google.com/file/d/1gvRS7tV8LjjqwFVSvmY7c8CGxjbxVp5X/view
+
+ 27    BKL-DOC-047_Defect-Management-and-Severity-Policy.docx                   Word (DOCX)   86 KB    https://drive.google.com/file/d/1nSPhKUEavaZiddtT3fPNBXJxz2vbCmSI/view
+
+ 28    BKL-DOC-047_Defect-Management-and-Severity-Policy.pdf                    PDF           226 KB   https://drive.google.com/file/d/1GNLdY8Xw7nL5g8vJ3kDiggcAU6g-Ou_c/view
+
+ 29    BKL-DOC-048_Release-and-Go-Live-Readiness-Checklist.docx                 Word (DOCX)   46 KB    https://drive.google.com/file/d/1psBB3932YYPQy5AZ4XTIIUWoAPnUnnYd/view
+
+ 30    BKL-DOC-048_Release-and-Go-Live-Readiness-Checklist.pdf                  PDF           269 KB   https://drive.google.com/file/d/18CjHABAyTK2PUJAZmQsuJMOGCXAsuLvO/view
+
+ 31    BKL-DOC-049_Test-Execution-Summary-and-QA-Sign-Off-Templates.docx        Word (DOCX)   46 KB    https://drive.google.com/file/d/1lT2P1GcyA33x2cCv_kZpc7qbQ4Q0hn2l/view
+
+ 32    BKL-DOC-049_Test-Execution-Summary-and-QA-Sign-Off-Templates.pdf         PDF           309 KB   https://drive.google.com/file/d/11-3qIuODhaLIxPmp8E7WeGP7aRYROJaM/view
+
+
+
+BKL Documentation Package v2 - Index of uploaded files - 2026-12-02                                                                                                             Page 5
+ H - Privacy Impact Assessment, API and IMS Integration, Bangla Localization, UX Research and Incident Response (DOC-050 to DOC-054)
+ https://drive.google.com/drive/folders/1s0BeQCZsgq2iTrahlQOTJ5vaFoijY9fF
+ #     File name                                                                           Format             Size         Drive link
+
+ 1     BKL-DOC-050_Privacy-Impact-Assessment-Child-DPIA.docx                               Word (DOCX)        200 KB       https://drive.google.com/file/d/14j1_WiOOMA0KM-58KV89FEpMiO0eJ13J/view
+
+ 2     BKL-DOC-050_Privacy-Impact-Assessment-Child-DPIA.pdf                                PDF                531 KB       https://drive.google.com/file/d/12GpOiousVTPGYJNMXllu0ewiJXW6hZcB/view
+
+ 3     BKL-DOC-051_API-Consumer-and-Future-IMS-Integration-Guide.docx                      Word (DOCX)        54 KB        https://drive.google.com/file/d/1XlMLPNABPdFBv6w0BikVd_QlKMnfyYWb/view
+
+ 4     BKL-DOC-051_API-Consumer-and-Future-IMS-Integration-Guide.pdf                       PDF                378 KB       https://drive.google.com/file/d/1814LN9sOvVa8mwO8CY4CFjcOgyyuWTi7/view
+
+ 5     BKL-DOC-052_Bangla-Localization-and-UX-Content-Spec.docx                            Word (DOCX)        50 KB        https://drive.google.com/file/d/1sEnDnn9KChQ2mMl1qnoRJ9GGQo53rU6N/view
+
+ 6     BKL-DOC-052_Bangla-Localization-and-UX-Content-Spec.pdf                             PDF                327 KB       https://drive.google.com/file/d/1UhWx0C6FTYoQ72ZIj4PSGBzetB75VHiO/view
+
+ 7     BKL-DOC-053_UX-Research-Synthesis-and-Usability-Findings-Report.docx                Word (DOCX)        53 KB        https://drive.google.com/file/d/1jA2ZZGNGhrvuU2spQIDoZOCmPpKRKYnX/view
+
+ 8     BKL-DOC-053_UX-Research-Synthesis-and-Usability-Findings-Report.pdf                 PDF                349 KB       https://drive.google.com/file/d/1GI4nTo64UXoPHdtbFXLE2vCF0cj7TA4p/view
+
+ 9     BKL-DOC-054_Incident-Response-and-Security-Incident-Playbook.docx                   Word (DOCX)        163 KB       https://drive.google.com/file/d/1k6JpKIqcsSSbH43fN93MAwzfVo315obS/view
+
+ 10    BKL-DOC-054_Incident-Response-and-Security-Incident-Playbook.pdf                    PDF                424 KB       https://drive.google.com/file/d/1aFE0fzQXChGcFoyihPaWVtCu1-bC7eae/view
+
+
+ Note on the DOC-021 PDF
+ BKL-DOC-021_Test-Case-Catalogue-and-RTM.pdf is 3.04 MB in BKL-Docs-v2, which is over the Google Drive connector's per-upload limit (about 3.1 MB once encoded). The copy in folder D (0.58
+ MB) is a lossless repack of that same PDF: its internal objects were packed into compressed object streams and nothing else was changed. All 70 pages render pixel-identical to the original, the
+ extracted text of every page is identical, and the accessibility tags, bookmarks, language and document properties are kept. The original 3.04 MB file is unchanged in BKL-Docs-v2.
+
+ Placement note: the three companion workbooks (DOC-021, DOC-029 and DOC-030 XLSX) are in folder 00 with the registers, as requested; each group folder holds the DOCX (PPTX for DOC-033) and
+ PDF of its documents side by side.
+
+
+
+
+BKL Documentation Package v2 - Index of uploaded files - 2026-12-02                                                                                                                                 Page 6
+

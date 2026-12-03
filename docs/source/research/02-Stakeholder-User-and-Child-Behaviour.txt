@@ -1,0 +1,2808 @@
+<!-- SOURCE: 02-Stakeholder-User-and-Child-Behaviour.pdf | Drive ID: 1TR6HMzMJHxZGyJr4r0jK82W6fve77cfj | Link: https://drive.google.com/file/d/1TR6HMzMJHxZGyJr4r0jK82W6fve77cfj/view | Converted: mechanical (pdftotext -layout) -->
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+BKL Student Attendance System — Track 2:
+Stakeholder, User & Child Behaviour
+Research
+  ​Dec 1, 2026 · ​Nimikh · Prepared by Nimikh for BRAC Kumon Limited (BKL) proposal
+discovery
+
+
+1. Executive Summary
+The scanning station must work for a child as young as about four who cannot yet read, at
+a busy door, with no adult watching, and it must never show one child's information to the
+others. That is the design target this research sets for Nimikh's BKL Student Attendance
+System.
+
+What we can verify. BRAC Kumon now reports nearly 10,000 students in 35 centres
+across Dhaka and Chattogram (Dhaka Tribune, Apr 2026). BKL's website groups learners
+as ages 4–5, 6–12 and 12+ (brac-kumon.com.bd). Centres are franchises run by an owner-
+instructor who decides how many assistants to hire (franchise page). Globally, Kumon
+students attend a centre about twice a week (Kumon FAQ).
+
+What the research says about children and this task.
+
+       Fine motor control and coordination are very limited at 3–5 and limited at 6–8; they are
+       well developed only by 9–12 (NN/g, US and China, ages 3–12). Aiming a worksheet
+       code at a scanner is a coordination task, so the scanner must be forgiving.
+       Preschoolers often fail to understand informal symbols such as progress bars (Hiniker
+       et al., 2016, 34 US children aged 2–5). Children under 6 missed subtle feedback cues in
+       NN/g testing (NN/g). Success feedback must be big, literal and multi-sensory.
+       In Bangladesh, only 50.2% of children aged 7–14 meet the MICS 2025 foundational
+       reading benchmark (UNICEF Bangladesh). BKL's urban, fee-paying population is
+       probably above this average, but text-only instructions cannot be assumed to work.
+       Children aged 5 behave differently when a peer is watching (Engelmann et al., 2012).
+       Public error messages at a shared station carry a real embarrassment risk.
+       Bangladesh's Personal Data Protection Ordinance 2025 requires parent or guardian
+       consent to process children's data and prohibits profiling or tracking of minors, as
+       reported (TBS). Its current legal form must be confirmed by counsel.
+
+Top product implications (informed recommendations).
+
+   1. A hands-free, fixed-position scanner at child height, with a large, high-contrast visual
+      result plus a short sound, and no reading required to know "it worked".
+
+
+
+
+                                                                                        Page 1 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+   2. The student screen shows first name (or initials) and a check-in/check-out state only.
+      No IDs, times, history or error codes on the student side.
+   3. Duplicate scans within a short window are silently absorbed and shown as success;
+       unknown codes give a neutral "ask your teacher" message, never a red failure screen.
+   4. Staff get an exceptions-first view: who is in, who did not check out, unknown or failed
+      scans, and a one-tap correction with a reason, preserving the original record.
+   5. No biometrics, facial recognition, photos or parent notifications in phase one unless
+       BKL demonstrates a need and passes legal review.
+
+Biggest unknowns. BKL's actual age mix, class-day schedules, arrival peaks, entrance
+layout, who handles arrival today, how worksheets reach students, and whether parents
+wait on site. None of this is public. Section 17 sets out a 2–3 centre field study to close
+these gaps before the PRD is frozen.
+
+Evidence legend used throughout: [VF] verified fact with source · [BP] industry best
+practice · [IR] informed recommendation · [AS] assumption · [UK] unknown BKL must
+confirm.
+
+
+2. Research Scope, Methodology and Limitations
+This is desk research only; no BKL centre, child, parent or staff member was observed or
+interviewed. Every BKL-specific behaviour below is therefore a hypothesis until the
+fieldwork in Sections 17–18 is done.
+
+Scope. People who touch the attendance process: students (primary users at the
+scanning station), centre staff (administration interface), BKL head office, and
+parents/guardians (indirect). Hardware choice, hosting, database and pricing are out of
+scope (other tracks) except where they shape user behaviour.
+
+Inputs. The BKL brief PDF and the Gemini reports for Tracks 1–6 were not attached to this
+session. The seven-step process and requirements are taken from the Track 2 prompt
+itself. Everything else comes from web research done on 1 December 2026.
+
+Method.
+
+   1. Public BKL and Kumon sources: BKL website and franchise page, BRAC, press
+       coverage, Kumon global sites.
+   2. Peer-reviewed child-computer interaction (CCI) research: Hourcade's review, Hiniker
+       et al., Harris et al., Engelmann et al., Anthony et al.
+   3. Practitioner research with stated samples: Nielsen Norman Group (NN/g) studies of
+       children aged 3–12.
+   4. Standards and guidance: W3C WCAG 2.2, W3C COGA, UNICEF ERIC, UNCRC, UK
+      ICO.
+
+
+
+                                                                                        Page 2 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+   5. Bangladesh data: BBS ICT surveys, BBS/UNICEF MICS 2025, NSPD 2021, Children Act
+       2013, Personal Data Protection Ordinance 2025 press coverage.
+   6. Analogous systems: Japanese cram-school and after-school (gakudō) entry/exit
+       systems using QR or IC cards; library self-checkout UX studies.
+
+Limitations.
+
+       No direct evidence on children scanning paper codes. Not found: a peer-reviewed
+       study of children using fixed barcode/QR scanners for attendance. Findings are
+       transferred from touchscreen, mouse, tabletop and QR-on-phone studies. Transfer is
+       reasonable for motor, symbol and feedback issues but unproven for this exact task.
+       Most CCI studies are small and from the US, UK, Europe or China. Few include South
+       Asian children. Bangladesh-specific CCI evidence for this age group: Not found.
+       Bangladesh national statistics describe all children, not BKL's fee-paying, urban,
+       mostly Dhaka/Chattogram population. They set a floor for planning, not a description
+       of BKL students.
+       Press figures on BKL size vary by date (17, 19, 29, 32 and 35 centres appear in
+       different articles). The most recent dated figure is used.
+       Legal points are reported from press and commentary, not the gazetted text, and
+       the data protection law appears to have been amended in 2026. They need legal
+       review.
+       No BKL internal documents, IMS screens, AB Report format or centre floor plans were
+       available.
+
+
+3. Stakeholder Ecosystem
+The system has two very different front doors: a shared scanning station used by
+children, and an administration interface used by a small number of adults. The children
+use it most often and have the least power to complain; the centre owner-instructor
+decides whether it is adopted.
+
+Centre staffing is not uniform. BKL's franchise page names only the franchisee owner
+(who must be the instructor and the face of the centre) and optional assistants whose
+number the owner decides [VF] (franchise page). Roles such as "centre manager" or
+"receptionist" may not exist in many centres [UK]. A UK Kumon centre, by contrast,
+advertises a team of 12 trained assistants (Kumon Worcester East), which shows how
+widely staffing can vary.
+
+
+
+
+                                                                                         Page 3 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+  Group                                 Relationship                 Contact            Influence    Main stake
+                                        to system                    frequency          on
+                                                                                        adoption
+
+  Students (ages                        Operate the                  Every centre       Low          Quick, private, no
+  roughly 4 to teens)                   scanner                      visit, twice (in   direct,      embarrassment
+                                                                     and out)           high
+                                                                                        indirect
+
+  Owner-instructor                      Uses admin;                  Daily on class     Very high    Less admin,
+  (franchisee)                          accountable                  days                            accurate
+                                        for centre                                                   records, parent
+                                                                                                     trust
+
+  Assistant                             May help                     Class days         Medium       No extra burden
+  instructors                           children scan;                                               while
+                                        may correct                                                  supervising
+                                        records                                                      study
+
+  Reception/admin                       Monitor                      Class days         Medium       Clear exceptions
+  staff (where                          arrivals, chase                                              list
+  present) [UK]                         missing
+                                        check-outs
+
+  BKL management                        Owns                         Weekly/monthly     Very high    Network-wide
+                                        proposal and                                                 visibility,
+                                        rollout                                                      compliance
+
+  BKL operations                        Uses                         Monthly            High         Easy export for
+                                        attendance                                                   AB Report
+                                        for monthly
+                                        AB Report in
+                                        IMS
+
+  BKL IT                                Supports,                    As needed          High         Supportability,
+                                        secures,                                                     security, API
+                                        integrates                                                   readiness
+                                        later
+
+  Parents/guardians                     Indirect; drop-              Twice a week       Medium       Safety, privacy,
+                                        off and pickup                                  (they pay)   fair records
+
+  Kumon Institute of                    Method and                   Rare               Unknown      Brand and
+  Education (KIE)                       brand owner,                                    [UK]         method
+                                        BKL's partner                                                consistency
+
+
+
+
+                                                                                                                   Page 4 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+Information flows (current, as described in the brief). Instructor marks the paper
+attendance book during the month → updates the monthly AB Report in IMS the following
+month. [VF from brief as relayed in the Track 2 prompt]
+
+Information flows (proposed phase one). Child scans → attendance app records
+arrival/departure → staff view live list and correct exceptions → head office reviews
+history and exports for the AB Report (manual transfer to IMS until integration). [IR]
+
+A drawn influence × interest map follows below.
+
+
+
+
+stakeholder map · influence × interest
+
+Students sit bottom-right: the most contact and the least say in adoption, so their needs
+must be represented by design and testing. Owner-instructors and BKL head office sit
+top-right and need to be managed closely. Placements are this report's assessment [AS];
+KIE's influence is unconfirmed.
+
+
+4. Stakeholder Goals, Responsibilities and Needs
+Each group needs something different from the same records: children need a two-
+second, private confirmation; staff need exceptions, not raw logs; head office needs
+consistent, exportable history. Unless marked [VF], entries are [AS] derived from the
+brief and the research in Sections 5–10, to be validated in fieldwork.
+
+
+
+                                                                                        Page 5 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+4.1 Primary users: students
+
+ Sub-group         Goals and     Context and        Likely pain      Info they      Tech              Accessibility       Key risks      Expected
+                   tasks         frequency          points           need           familiarity       needs                              capability
+
+ Younger           Get in and    Arrive with        Aiming,          "It worked"    Touchscreen       Large target        Scan wrong     Hands-free
+ students          start; get    parent or          timing,          and            phones likely     zone, no reading,   sheet; leave   scan, picture +
+ (about 4–6)       out to        sibling; 2         reading,         "you're        at home; fixed    low reach height    without        sound
+                   parent        visits/week [VF    knowing it       in/out"        scanners                              scanning;      confirmation
+                                 global Kumon]      worked           without        unfamiliar                            distress on
+                                                                     text           [AS]                                  failure
+
+ Older             Scan fast,    May arrive         Slow device,     Name and       Higher; expect    Standard; some      Scanning for   Sub-second
+ students          avoid         alone or in        waiting for      in/out         instant           vision needs        a friend;      response, no
+ (about 9–         queue         groups [UK]        small            state          response                              skipping       extra taps
+ 14+)                                               children                                                              check-out
+
+ Different         Same as       Mixed              Text             Non-text       Varies            Icons plus audio,   Misreading     Language-
+ reading           above                            instructions     cues                             plain               messages       independent
+ abilities                                          they cannot                                       Bangla/English                     feedback
+                                                    read
+
+ Little            Do it right   First weeks        Not knowing      Physical       Low               Physical target     Repeated       Visible aiming
+ technology        first time    after enrolment    where to         guide on                         marking             failures,      marker, staff
+ experience                                         hold the         where to                                             giving up      onboarding
+                                                    sheet            hold
+
+ Students          Be            Accompanied        Waiting for      Same as        Varies            Staff-assisted      Being          Staff can scan
+ needing           checked       by staff/parent    an adult         others                           mode                singled out    or mark on
+ assistance        in without                                                                                                            their behalf
+                   fuss
+
+ Children with     Equal,        Varies             Height, grip,    Multi-         Varies            Reach height,       Exclusion      Alternative
+ disabilities      dignified                        vision,          sensory                          colour-                            check-in path
+                   access                           hearing,         feedback                         independent,                       (staff tap)
+                                                    attention                                         audio + visual
+
+ Math              Attend        Own                Carrying         Subject        —                 —                   Scanning       Code
+ students          math          worksheet set      multiple sets    optional                                             wrong          identifies
+                   session                          [AS]                                                                  subject        student;
+                                                                                                                          sheet          subject
+                                                                                                                                         handling to be
+                                                                                                                                         decided
+
+ English           Attend        Own                Same             Same           —                 —                   Same           Same
+ students          English       worksheet set
+                   session
+
+ Both              Attend        Two worksheet      Confusion:       Clear          —                 —                   Double         Rule: one visit
+ programmes        both,         sets with two      scan once or     single-visit                                         records or     per student
+                   possibly      codes? [UK]        twice?           rule                                                 missed         per arrival,
+                   same visit                                                                                             subject        subject
+                   [UK]                                                                                                                  recorded
+                                                                                                                                         separately if
+                                                                                                                                         needed
+
+
+
+
+4.2 Centre staff
+
+ Role                      Goals and               Tasks in           Pain points to      Info needed       Tech            Risks        Expected
+                           responsibilities        system             remove              immediately       familiarity                  capability
+
+ Owner-instructor          Run centre,             Review             Paper book +        Who is in         Graduate-       Data         Simple
+ [VF role]                 teach, face of          attendance,        later IMS re-       now; who          level           errors       dashboard,
+                           centre to parents       approve            entry               forgot to         education       reflect      monthly
+                           [VF]                    corrections,                           scan out          required        on           summary
+                                                   export                                                   [VF];           centre
+                                                                                                            computer
+                                                                                                            skills
+                                                                                                            unknown
+                                                                                                            [UK]
+
+
+
+
+                                                                                                                                                Page 6 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+ Role                     Goals and                Tasks in           Pain points to    Info needed   Tech          Risks      Expected
+                          responsibilities         system             remove            immediately   familiarity              capability
+
+ Assistant                Supervise study,         Help               Interruptions     Unknown-      Unknown       Being      Low-
+ instructors [VF          grade, guide             children           during class      code and      [UK]          pulled     interruption
+ optional]                                         scan; fix                            failed-scan                 from       alerts, quick
+                                                   records if                           alerts                      teaching   fix
+                                                   permitted
+
+ Centre manager           Operations               Oversight,         —                 Daily         —             —          Reports
+ [UK if exists]                                    reports                              summary
+
+ Reception/admin          Front-desk flow,         Watch              Queue at          Live list,    —             Privacy    Live view at
+ [UK if exists]           parents                  arrivals,          door              missing                     at front   desk
+                                                   handle                               check-outs                  desk
+                                                   exceptions
+
+ Franchise owner          —                        —                  —                 —             —             —          Same as
+ (if not instructor)                                                                                                           owner-
+ [VF: absentee                                                                                                                 instructor
+ ownership not
+ allowed]
+
+ Correction-              Fix                      Edit with          Hidden edits;     Original vs   —             Misuse,    Audit trail,
+ authorised staff         missed/incorrect         reason             disputes          corrected                   disputes   role
+                          records                                                       value                                  permission
+
+
+
+
+4.3 Head office
+
+  Role                          Goals                         Tasks                         Info needs                  Expected
+                                                                                                                        capability
+
+  BKL                           Network                       Review trends                 Attendance rates            Cross-centre
+  management                    visibility,                                                 by centre, adoption         summary
+                                quality,                                                                                (read-only)
+                                compliance
+
+  Operations                    Monthly AB                    Pull monthly                  Clean monthly               Export, later
+                                Report in IMS                 attendance per                export matching AB          API
+                                                              student                       Report fields [UK
+                                                                                            format]
+
+  IT                            Secure,                       Users, roles,                 Device status,              Admin
+  administrators                supported                     devices,                      scanner readiness,          console, audit
+                                system                        backups                       sync errors                 logs
+
+  Support                       Resolve                       Troubleshoot                  Device/scanner              Remote
+  personnel                     centre issues                                               health, error logs          diagnostics
+
+
+
+
+                                                                                                                                    Page 7 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+4.4 Indirect users
+
+  Group                                   Goals                     Pain points            Info needs      Expected
+                                                                                                           capability
+                                                                                                           (phase one)
+
+  Parents/guardians                       Child safe,               Disputes about         Attendance      None required;
+                                          records fair,             attendance or          on request      staff can answer
+                                          data private              fees [AS]                              queries (see
+                                                                                                           Section 10)
+
+  Other staff                             Smooth                    Crowding at            —               None
+  (cleaners, guards)                      arrival flow              door
+  [UK]
+
+
+
+
+5. Student Demographic and Developmental Considerations
+BKL's public age range runs from about 4 into the teens, which spans the full range of
+child development relevant to device use; the station must therefore be designed for the
+youngest regular user. BKL's actual age distribution is Not found and must come from
+BKL's student records.
+
+
+5.1 What public sources say about BKL students
+
+  Fact                                                     Source                       Date            Class
+
+  Website groups learners as                               brac-                        Accessed Dec    [VF]
+  ages 4–5, 6–12 and 12+;                                  kumon.com.bd                 2026
+  children can start before
+  school
+
+  Math programme offered to                                The Daily Star               2018            [VF, may be
+  children aged 4 to 14; younger                                                                        outdated]
+  admitted rarely on merit
+
+  Nearly 10,000 students; 35                               Dhaka Tribune                Apr 2026        [VF]
+  centres in Dhaka and
+  Chattogram
+
+  Centre opened in Savar,                                  The Daily Star               2026            [VF]
+  outside Dhaka city
+
+
+
+
+                                                                                                                      Page 8 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+  Fact                                                     Source                       Date               Class
+
+  Franchise expansion targets                              franchise page               Accessed Dec       [VF] (targets, not
+  include Cumilla, Mymensingh,                                                          2026               open centres)
+  Noakhali, Rajshahi
+
+  Students practise about 30                               brac-                        Accessed Dec       [VF]
+  minutes per subject per day                              kumon.com.bd                 2026
+
+  Globally, Kumon serves                                   Kumon FAQ                    Accessed Dec       [VF global; BD
+  children from about age 3                                                             2026               schedule UK]
+  through high school; most
+  attend a centre twice a week
+
+  Age, gender, school medium,                              —                            —                  Not found [UK]
+  disability and reading-level
+  distribution of BKL students
+
+
+
+5.2 Developmental bands relevant to scanning
+These bands are planning aids, not BKL facts. Individual children vary widely within any
+age.
+
+
+  Band             Cognitive (Piaget,                    Motor (NN/g,                   Reading               Implication for
+                   as summarised by                      US/China, ages 3–                                    station
+                   NN/g)                                 12)
+
+  About            Preoperational                        Fine motor very                Emerging or           No reading; wide
+  4–6              (about 2–7): uses                     limited at 3–5;                none                  scan zone; literal
+                   symbols but                           coordination very                                    picture + sound;
+                   language still                        limited (NN/g)                                       staff onboarding
+                   developing (NN/g)
+
+  About            Concrete                              Fine motor limited             Developing; very      Short words plus
+  7–11             operational (about                    at 6–8, well                   uneven in             icons; forgiving
+                   7–11): logical                        developed by 9–12              Bangladesh (see       aim
+                   inference about the                                                  5.3)
+                   world (NN/g)
+
+  About            Approaching adult                     Around 11, similar             Usually               Speed and
+  11+              reasoning                             range of physical              functional            privacy matter
+                                                         interaction to                                       most
+                                                         adults (NN/g)
+
+
+
+
+                                                                                                                            Page 9 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+Peer-reviewed support. Hourcade's review of interaction design and children covers
+cognitive development, fine motor skills and design principles, and argues children's
+technology must account for their abilities and developmental needs (Hourcade, 2008,
+Foundations and Trends in HCI). His earlier report found icons too small for young
+children's developing motor skills; enlarging them removed the problem (Hourcade, "It's
+Too Small!", UMD tech report). Population: literature review plus US lab experience;
+transferable to aiming tasks by analogy [BP].
+
+
+5.3 Reading ability context
+BBS/UNICEF MICS 2025 found 50.2% of Bangladeshi children aged 7–14 met the
+foundational reading benchmark and 39.2% the numeracy benchmark (UNICEF
+Bangladesh; Dhaka Tribune). Only 33.6% of children from the poorest fifth met the
+reading benchmark versus 67.4% from the richest fifth (same source). Population: 31,859
+children aged 7–14 in 64 districts; the benchmark tests reading a short story and
+comprehension, in Bangla.
+
+Interpretation [AS]. BKL families pay fees and are concentrated in Dhaka and
+Chattogram, so most BKL students likely read better than the national average. But even
+in the richest fifth about one child in three missed the benchmark, and BKL enrols pre-
+readers by design. The station must work with zero reading.
+
+
+5.4 Language
+Bangladesh's schooling is overwhelmingly Bangla-medium; English-medium schools are a
+small, fast-growing, mostly Dhaka segment (about 168 schools, 127 in Dhaka, per the
+British Council as reported by TBS) [VF]. BKL offers an English programme, but that does
+not mean its students read English fluently [AS]. Language mix of BKL students: Not
+found [UK].
+
+
+6. Child Technology and Scanning Behaviour
+The evidence points one way: make the scan physically forgiving, make success
+unmistakable without reading, and prevent errors rather than explain them. No study of
+children using fixed scanners for attendance was found, so the answers below transfer
+findings from touchscreen, QR and tabletop research.
+
+
+
+
+                                                                                        Page 10 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+6.1 Answers to the development and interaction questions (4A)
+
+ #           Question                         What the evidence                 Population / limits   Class   Implication
+                                              says
+
+ 1           How do children at               On a single-touch                 UK classroom          [VF]    A one-at-a-time
+             different stages use             shared table,                     groups of 3; US, 4            station will
+             shared devices?                  children aged 7–10                children                      generate turn-
+                                              talked more about                                               taking talk and
+                                              turn-taking; on multi-                                          some jostling;
+                                              touch, more about                                               keep the
+                                              the task. Touch mode                                            interaction too
+                                              did not change                                                  short to fight over
+                                              frequency or equity
+                                              of interaction (Harris
+                                              et al., 2009). Toolbars
+                                              on a shared tabletop
+                                              sparked conflict over
+                                              controls (Olson et
+                                              al.)
+
+ 2           How do reading,                  Fine motor very                   NN/g: US/China        [VF]    Do not make the
+             attention, memory,               limited at 3–5, limited           ages 3–12.                    child aim a device.
+             motor control and                at 6–8; coordination              Museum: UK,                   Child brings paper
+             familiarity affect               very limited at 3–5               mixed visitors with           to a fixed, wide-
+             scanning?                        (NN/g). Aligning a                access needs                  field scanner at a
+                                              camera with a wall-                                             marked spot
+                                              mounted code was
+                                              physically hard for
+                                              some museum
+                                              visitors (Haworth &
+                                              Williams, 2012)
+
+ 3           What can younger                 Children under 6                  NN/g: US/China.       [VF]    Use literal, familiar
+             children understand              missed subtle face                Hiniker: 34 US                images (a big tick,
+             without reading?                 and sound cues;                   preschoolers, RCT             the child's first
+                                              exaggerated                                                     name, a
+                                              expressions or                                                  door/arrow) not
+                                              spoken lines are                                                abstract progress
+                                              suggested (NN/g).                                               or status symbols
+                                              Informal symbols
+                                              such as progress
+                                              bars were often not
+                                              understood by 2–5
+                                              year olds; 44% of 94
+                                              preschool apps used
+                                              such symbols
+                                              (Hiniker et al., 2016)
+
+
+
+
+                                                                                                                            Page 11 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+ #           Question                         What the evidence                 Population / limits   Class        Implication
+                                              says
+
+ 4           How much                         Not found for this                —                     [AS]         Plan a short staff-
+             instruction is                   task. Animation +                                                    led demonstration
+             needed for                       audio showing the                                                    at enrolment and
+             independent use?                 goal helped 6-year-                                                  on first visits;
+                                              olds understand a                                                    measure in field
+                                              game (NN/g)                                                          tests
+
+ 5           How do children                  Children (and adults)             Anthony: US.          [VF, small   Combine an
+             recognise                        benefit from visual               Melniczuk: 20         samples]     immediate visual
+             successful actions?              feedback during                   children in                        change with a
+                                              touchscreen                       kindergartens;                     short sound; test
+                                              gestures (Anthony et              exploratory                        whether children
+                                              al., 2015, IJCCI).                                                   notice each
+                                              Simultaneous visual
+                                              and audio feedback
+                                              may help 5–6 year
+                                              olds act together
+                                              (Melniczuk & Vrapi,
+                                              2023)
+
+ 6           How do they                      Children feel more                NN/g practitioner     [BP]         Absorb duplicates
+             respond to errors or             frustrated by errors              study                              silently; avoid
+             delays?                          and have less                                                        error states a child
+                                              interface knowledge,                                                 must interpret
+                                              so preventing errors
+                                              lowers load (NN/g)
+
+ 7           What complexity is               Interface complexity              US children; touch    [VF]         One idle screen,
+             appropriate?                     affected some                     targets                            one result screen.
+                                              children's touch                                                     No menus,
+                                              interactions, mainly                                                 buttons or text
+                                              through visual                                                       entry on the
+                                              salience (Woodward                                                   student side
+                                              et al., CHI 2016)
+
+ 8           Which feedback                   See 3 and 5. Spoken               NN/g China            [VF]         Non-verbal sound
+             methods are                      language must                     sessions                           for success; any
+             understandable?                  match the child's: a                                                 speech in Bangla
+                                              character's "Hooo"                                                   (option English)
+                                              meant nothing to                                                     and tested locally
+                                              Chinese children
+                                              (NN/g)
+
+ 9           How can accidental               Missed taps on small              NN/g                  [VF]         No touch controls
+             interaction be                   targets caused                                                       on the student
+             reduced?                         unintended                                                           screen; staff
+                                              navigation; a 5-year-                                                functions behind a
+                                              old changed a game                                                   separate
+                                              view by accident                                                     login/device
+                                              while moving his
+                                              hand (NN/g)
+
+
+
+
+                                                                                                                                 Page 12 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+ #           Question                         What the evidence                 Population / limits   Class   Implication
+                                              says
+
+ 10          How should                       WCAG 2.2: colour is               Standards             [BP]    Redundant cues
+             different abilities be           not the only means                                              (shape + colour +
+             accommodated?                    of conveying                                                    sound + name);
+                                              information; status                                             staff-assisted path
+                                              messages must be                                                always available
+                                              programmatically
+                                              determinable
+                                              (WCAG 2.2). COGA:
+                                              use familiar symbols
+                                              and make human
+                                              help easy (W3C
+                                              COGA)
+
+
+
+6.2 Evidence from analogous systems
+       Japanese cram schools and after-school clubs widely use QR codes or IC cards at
+       the entrance to log arrival and departure, often with automatic parent notification
+       (ASPIC Japan) [VF: market practice, not evidence of effectiveness]. Tokyo's
+       Shinjuku ward documents a 2D-code entry/exit system for after-school clubs storing
+       only name, grade, club, email and attendance (Shinjuku City) [VF].
+       Damaged codes are a real operational issue. Setagaya ward's FAQ for its after-school
+       2D-code system answers what to do when the code sticker is torn (Setagaya City)
+       [VF].
+       Library self-checkout studies with adults report repeated ID scans, instructions that
+       do not match the actual process, and timeouts too short (TTU Libraries; U. Guelph)
+       [VF, adults]. If adults struggle with these, children will too [AS].
+       Children like doing it themselves. A 2006 news report of a children's library self-
+       checkout describes a father steadying his 6-year-old's books while she scanned, and
+       her 4-year-old sister wanting a turn (Nevada Appeal) [anecdote, not evidence].
+       QR scanning by children with families supported learning at a zoo, with similar
+       results for ages 5–8 and 9–12 (Chung, 2019) [VF; 91 US children with families, phone-
+       based, not attendance].
+
+
+6.3 Research-supported vs to-be-tested at BKL
+Research-supported: young children's limited motor coordination; difficulty with
+abstract symbols; benefit of visual feedback; frustration with errors; turn-taking talk at
+single-user devices; damaged codes occur in real deployments.
+
+
+
+
+                                                                                                                            Page 13 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+Hypotheses to test at BKL: how often children mis-aim; whether they notice and
+understand the success cue; whether sound is audible at the door; how many need help
+on first and fifth visits; whether children scan for friends; how often they forget check-
+out; and whether worksheets are in hand at arrival.
+
+
+7. Group Behaviour and Queue Analysis
+Queue length at the station depends on three numbers nobody outside BKL knows yet:
+how many children arrive in the busiest few minutes, how long one scan takes in practice,
+and how many stations there are. The design goal is a scan short enough that a queue
+rarely forms, plus a staff fallback when one does.
+
+
+7.1 What is known about arrival patterns
+       Kumon centres typically run class windows of a few hours on set days, for example
+       15:30–18:30 on Tuesdays and Thursdays at one UK centre (Kumon Hornsey) and
+       different hours per day in Dubai (Kumon Dubai) [VF, not BD].
+       Children are not timed on worksheets and progress at their own pace
+       (theAsianparent, Singapore), so departure times vary by child [VF secondary
+       source].
+       BKL class days, hours, arrival peaks and whether students arrive in school-run
+       batches: Not found [UK]. In Dhaka, arrival could cluster after school dismissal and
+       around parents' traffic and transport [AS].
+
+
+7.2 Queue model to measure, not assume
+
+  \text{backlog at end of peak (seconds)} \approx \frac{\text{arrivals in peak
+  5 min} \times \text{median seconds per scan}}{\text{number of stations}} -
+  300
+
+
+A positive result means work is still queued when the five-minute peak ends, so children
+are waiting. Fieldwork (Section 17) must capture the three inputs per centre; prototype
+tests (Section 18) must capture seconds per scan for younger and older children
+separately. No target values are set here.
+
+
+
+
+                                                                                        Page 14 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+7.3 Behaviours and design responses
+
+  Situation                           Possible behaviour                     Evidence class           Design response [IR]
+
+  Several children                    Crowd the station;                     [AS]; turn-taking talk   Single fast action;
+  arrive together                     older ones go first;                   at single-user           floor marker for
+                                      younger wait or give                   devices [VF] (Harris     "next"; station placed
+                                      up                                     et al.)                  so a short line fits
+                                                                                                      without blocking the
+                                                                                                      door
+
+  Shared-device                       Arguments over                         [AS], tabletop           No controls to fight
+  turn-taking                         who is next; pushing                   conflict over controls   over; result screen
+                                      in                                     [VF] (Olson et al.)      clears quickly so the
+                                                                                                      next child sees
+                                                                                                      "ready"
+
+  Children                            Playing with scanner                   [AS]                     Repeat scans
+  distracting each                    beam, scanning                                                  absorbed; no
+  other                               repeatedly for fun                                              rewarding animation
+                                                                                                      for repeats; no game
+                                                                                                      elements
+
+  Child takes too                     Fumbling to find                       [AS]                     Scanner ready
+  long                                worksheet, wrong                                                continuously; prepare
+                                      sheet                                                           sheet before reaching
+                                                                                                      the station (signage,
+                                                                                                      parent habit)
+
+  Imitation                           Younger child copies                   Children behave          Make the correct
+                                      an older child,                        differently when         action visible and
+                                      including mistakes                     observed by peers        repeatable: fixed spot,
+                                                                             (Engelmann et al.,       same motion every
+                                                                             2012) [VF, 5-year-       time
+                                                                             olds, Germany];
+                                                                             imitation of scanning
+                                                                             specifically [AS]
+
+  Waiting                             Leaving the line and                   [AS]                     Staff "assisted check-
+  frustration                         going straight to the                                           in" on the admin
+                                      desk                                                            device for overflow
+
+
+
+
+                                                                                                                       Page 15 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+  Situation                           Possible behaviour                     Evidence class          Design response [IR]
+
+  Peak departure                      Rushing out without                    [AS]; one US Kumon      Station at exit path;
+  with parents                        scanning                               centre requires         end-of-session "still
+  waiting                                                                    students to wait        checked in" list for
+                                                                             inside until a parent   staff
+                                                                             collects them
+                                                                             (centre policy) [VF,
+                                                                             US]
+
+  Physical                            Narrow entrances,                      Franchise centres       Site survey per
+  environment                         shoes area, guards,                    can be in residential   centre; mounting
+                                      lifts in apartment                     or commercial           options; second
+                                      buildings                              spaces [VF]             station where entry
+                                                                             (franchise page);       and exit differ
+                                                                             layouts [UK]
+
+
+Minimising staff intervention. Staff should only need to act on: unknown codes, children
+who could not scan, children still checked in at closing, and data corrections. Everything
+else should resolve without them [IR].
+
+
+8. Emotional and Social Considerations
+A shared station in a doorway is a public stage: by about age five, children already change
+their behaviour when a peer is watching (Engelmann, Herrmann & Tomasello, 2012, PLOS
+ONE; German 5-year-olds, experimental) [VF]. Anything the screen says about a child, it
+says to everyone in the queue.
+
+
+  Situation                      Likely response ([AS]                      What to avoid            Recommended
+                                 unless marked)                                                      approach [IR]
+
+  Failed scan                    Confusion; repeated                        Red screens, buzzers,    Neutral "try again"
+                                 attempts; younger                          the word "error",        cue showing where to
+                                 child may freeze or cry;                   codes                    hold the sheet; after
+                                 older child may feel                                                two failed tries, a calm
+                                 embarrassed                                                         "Show your teacher"
+                                                                                                     with an image
+
+  Repeated                       Growing frustration;                       Counting attempts on     Absorb duplicates as
+  attempts                       children feel more                         screen                   success; never show
+                                 frustrated by errors                                                attempt counts
+                                 (NN/g) [BP]
+
+
+
+
+                                                                                                                      Page 16 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+  Situation                      Likely response ([AS]                      What to avoid            Recommended
+                                 unless marked)                                                      approach [IR]
+
+  Waiting                        Impatience, pushing,                       Long result              Result clears fast;
+                                 leaving the line                           animations that block    station returns to
+                                                                            the next child           "ready"
+
+  Public error                   Embarrassment in                           Name + problem on        Problems never
+  messages                       front of peers                             screen ("Rafi: not       shown with a name;
+                                 (Engelmann et al.) [VF,                    registered")             staff see details on
+                                 related]                                                            their own screen
+
+  Needing staff                  Shame for older                            Staff calling out the    Quiet staff alert on
+  help                           children; relief for                       problem across the       admin device; assisted
+                                 younger                                    room                     check-in looks like
+                                                                                                     normal check-in to
+                                                                                                     observers
+
+  Personal                       Classmates see                             Full names, photos,      First name or initials +
+  information on                 names, times, history                      IDs, durations, late     tick only; no history,
+  screen                                                                    flags, fee status        timestamp or duration
+                                                                                                     on the student side
+
+  Mistakes in                    Avoiding the station;                      Leaderboards,            No gamification,
+  front of others                asking a friend to scan                    streaks, "late" badges   rankings or public
+                                 for them                                                            attendance stats
+
+
+Privacy is a child's right, not just a feature. The UN Convention on the Rights of the Child
+protects children from arbitrary interference with privacy and attacks on their reputation
+(Article 16), and gives them the right to have their views taken seriously (Article 12)
+(UNCRC Art. 16 text; UNICEF children's version) [VF]. Bangladesh ratified the CRC and
+the Children Act 2013 reflects it (Supreme Court commentary) [VF].
+
+Gamification. No evidence was found that rewards, sounds or streaks improve
+attendance scanning; streaks or badges risk shaming children whose attendance
+depends on parents. Not recommended [IR].
+
+
+9. Staff Behaviour and Workload
+The system succeeds only if it costs instructors less attention than the paper book did. A
+Kumon instructor's core job is to observe students working and set the right level and
+pace (Kumon Cardiff Rumney) [VF]; every minute spent fixing scans is taken from that.
+
+
+
+
+                                                                                                                      Page 17 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+A warning from self-service elsewhere. In one university library, two of three self-
+checkout machines were out of order for most of a year and staff were already stepping in
+for most interactions; the UX team recommended sending users to the desk instead (U.
+Guelph UX study) [VF, adults, Canada]. When self-service fails, staff silently absorb the
+work and the system loses trust.
+
+
+9.1 How much staff help is realistic
+       Small centres may run with the owner-instructor and few or no assistants (franchise
+       page) [VF]. Assume nobody is stationed at the scanner during class [AS].
+       Expect heavy help in the first weeks and for the youngest children, tapering as habits
+       form [AS]. Field tests must measure the actual curve.
+
+
+9.2 Exceptions that need a person
+
+  Exception                                         Who acts                            When         Needed on screen [IR]
+
+  Unknown or unreadable                             Any staff                           At arrival   Alert with time, not a
+  code                                                                                               name; "assisted check-
+                                                                                                     in" search by student
+
+  Child cannot scan                                 Any staff                           At arrival   Assisted check-in,
+  (damaged sheet, no sheet,                                                                          reason recorded
+  disability)
+
+  Still checked in near                             Instructor/assistant                End of       List of students still "in"
+  closing                                                                               session      with arrival time
+
+  Forgotten check-out                               Authorised staff                    Same day     Correction with reason;
+  discovered later                                                                      or next      original kept
+
+  Wrong student recorded                            Authorised staff                    When         Reassign record; both
+  (scanned another child's                                                              noticed      originals retained
+  sheet)
+
+  Scanner disconnected or                           Any staff                           Any time     Clear device-status
+  not ready                                                                                          indicator visible to staff
+
+
+
+9.3 What can be automated
+Duplicate-scan absorption; check-in versus check-out toggling; duration calculation; end-
+of-day "still in" list; monthly per-student summary for the AB Report; scanner-readiness
+monitoring [IR]. Automatic check-out at closing should not silently invent a departure
+time; it should flag the record for staff [IR].
+
+
+
+
+                                                                                                                           Page 18 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+9.4 Technology familiarity
+
+  Indicator                                      Value                                     Source             Class
+
+  People aged 5+ using a                         89.6% (Apr–Jun 2026)                      The Daily Star     [VF]
+  mobile phone                                                                             on BBS
+
+  People aged 5+ using the                       59.2% (Apr–Jun 2026)                      same               [VF]
+  internet
+
+  People aged 5+ using a                         7.4% nationally (2022); urban             TBS on BBS         [VF,
+  computer                                       23.8% male, 13.1% female                  2022               dated]
+
+  BKL instructor                                 Bachelor's degree; good at Math           franchise page     [VF]
+  requirement                                    and English; no prior education
+                                                 experience required
+
+
+Interpretation [AS]. Staff will almost certainly be comfortable with smartphones, but
+desktop and web-admin skills cannot be assumed, especially for owners from non-office
+backgrounds (the franchise page welcomes homemakers). The admin interface should
+behave like a familiar phone app: large controls, few screens, Bangla and English labels,
+and a mobile-friendly layout. Actual staff skills: [UK].
+
+
+10. Parent/Guardian Considerations
+Parents need to be informed and to consent, but no evidence yet shows they need a
+portal or notifications in phase one. Recommend: consent and a plain-language privacy
+notice now; decide on notifications only after parent interviews.
+
+
+  Need                                     Evidence                                     Is parent involvement needed
+                                                                                        in phase one?
+
+  Consent and privacy                      Bangladesh's Personal Data                   Yes. Consent at enrolment;
+                                           Protection Ordinance 2025, as                notice of what is recorded and
+                                           reported, requires parent or                 who sees it
+                                           guardian consent to process
+                                           children's data and prohibits
+                                           profiling, behavioural tracking
+                                           and targeted advertising of
+                                           minors (TBS; Jagonews24) [VF
+                                           as reported]. A 2026
+                                           amendment is reported (TBS);
+                                           current text [UK, legal review]
+
+
+
+
+                                                                                                                 Page 19 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+  Need                                     Evidence                                     Is parent involvement needed
+                                                                                        in phase one?
+
+  Pickup                                   One US Kumon centre requires                 Not yet shown. Check-out
+                                           children to wait inside for a                records departure, not
+                                           parent (policy) [VF, US]. BKL                handover to an adult. If BKL
+                                           pickup rules [UK]                            needs verified handover, that is
+                                                                                        a separate safeguarding
+                                                                                        feature
+
+  Attendance                               BKL already offers a student                 Not yet shown. Staff can
+  transparency                             portal login and monthly                     answer queries from the admin
+                                           newsletter (brac-kumon.com.bd)               view
+                                           [VF]. Parent demand for
+                                           attendance data [UK]
+
+  Student safety                           Japanese cram schools and                    Test, don't assume. Strong
+                                           after-school clubs commonly                  analogue, but a different
+                                           send parents entry/exit                      context (children travel alone
+                                           messages by email or app                     more in Japan [AS])
+                                           (ASPIC Japan; Shinjuku City)
+                                           [VF, Japan]. Bangladeshi parent
+                                           expectations [UK]
+
+  Information access                       PDPO data-subject rights                     Yes, by request. A process for
+                                           reported (access, correction)                parents to see or correct their
+                                           (Jural Acuity) [VF, commentary]              child's record via the centre
+
+  Operational                              BKL uses WhatsApp, Messenger                 No new channel needed in
+  communication                            and phone (brac-kumon.com.bd)                phase one
+                                           [VF]
+
+
+Risks of adding parent notifications too early [IR].
+
+       A missed scan would send a false "not arrived" signal and create alarm.
+       Notifications increase the personal data held (parent phone numbers, delivery logs)
+       and must meet the consent rules.
+       If a parent is told a child "left" when they only scanned out, it may be read as a safety
+       guarantee the centre cannot give.
+
+Questions for parent interviews. Who brings and collects the child? Do they wait at the
+centre? Have attendance or fee disputes happened? Would they want arrival/departure
+messages, and through which channel? What would worry them about their child's data?
+
+
+
+
+                                                                                                                  Page 20 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+11. User Personas (Provisional)
+These six personas are evidence-informed sketches, not research findings; names and
+details are invented, and every one must be revised after fieldwork. They exist to stop the
+team designing for an idealised user.
+
+
+11.1 Ayaan, 5 — younger student
+       Context: Math, early worksheets. Comes twice a week with his mother after
+       kindergarten [AS].
+       Goals: Get inside and sit with his folder; go home with Ammu.
+       Tasks: Find the right sheet, hold it to the scanner, notice it worked; scan again when
+       leaving.
+       Behaviours: Copies what older children do. Holds paper by the code area. Waves the
+       sheet. Scans again "to be sure".
+       Frustrations: Doesn't know if it worked. Older children push in.
+       Needs: No reading. Picture + sound success. Scanner within reach. Help nearby on
+       early visits.
+       Accessibility: Fine motor and coordination very limited at this age (NN/g) [VF].
+       Tech familiarity: Plays on a parent's phone [AS]; never used a scanner.
+       Assumptions to test: He carries his own worksheet at arrival; he understands "in" vs
+       "out".
+
+
+11.2 Nusrat, 12 — older student
+       Context: Math and English. Comes by herself or with a driver after school [AS].
+       Goals: Check in fast and get to work; not be seen making mistakes.
+       Tasks: Scan in and out, maybe for both subjects.
+       Behaviours: Scans quickly while talking; may scan for a friend; may forget check-out
+       when picked up in a hurry.
+       Frustrations: Slow device; waiting behind small children; her name appearing on a
+       screen.
+       Needs: Sub-second response; minimal display; one scan per visit even with two
+       subjects.
+       Tech familiarity: High [AS].
+       Assumptions to test: Whether two worksheet codes confuse her; whether she minds
+       her name on screen.
+
+
+
+
+                                                                                        Page 21 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+11.3 Rafi, 8 — student requiring assistance
+       Context: Has low vision and uses thick glasses; or, for a variant, has a motor difficulty
+       affecting grip [AS: illustrative]. 3.6% of Bangladeshi children have a functional
+       difficulty in at least one domain (NSPD 2021 via Dhaka Tribune) [VF].
+       Goals: Check in like everyone else, without being singled out.
+       Behaviours: Holds the sheet close to see; may not see the code area; relies on sound.
+       Frustrations: Small or colour-only cues; staff making a fuss.
+       Needs: Audio + high-contrast visual; physical guide (raised edge or tray); discreet
+       staff-assisted check-in that looks normal.
+       Assumptions to test: How many BKL students need assistance and what kinds.
+
+
+11.4 Farhana, 34 — owner-instructor
+       Context: Franchisee and sole instructor of a residential-area centre with two part-
+       time assistants [AS]. Must run the centre in person and be its public face (franchise
+       page) [VF].
+       Goals: Accurate attendance without paperwork; fewer parent disputes; no extra work
+       during class.
+       Tasks: Watch who is in; fix misses; approve corrections; produce monthly AB Report
+       figures.
+       Behaviours: Uses phone for everything; checks the admin view between grading.
+       Frustrations: Paper book re-entry into IMS; alerts that interrupt teaching; complex
+       desktop software.
+       Needs: Exceptions-first view; corrections in two taps with reason; monthly export.
+       Tech familiarity: Strong smartphone, moderate computer [AS].
+       Assumptions to test: Who in the centre will actually look at the system during class.
+
+
+11.5 Tanvir, 29 — centre manager / senior assistant (where the role exists)
+       Context: Handles front desk, parents and admin in a larger centre [UK whether role
+       exists].
+       Goals: Smooth door, no queue, quick answers to parents.
+       Tasks: Monitor arrivals; assisted check-in; close-of-day "still in" list; device checks.
+       Frustrations: Scanner "not ready" without obvious reason; unclear who corrected
+       what.
+       Needs: Live list, scanner status, audit trail.
+
+
+
+
+                                                                                           Page 22 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+11.6 Sharmin, 40 — BKL head-office operations administrator
+       Context: Compiles monthly AB Reports in IMS across many centres [AS from brief].
+       Goals: Consistent, complete data on time; fewer follow-up calls to centres.
+       Tasks: Pull monthly attendance per student per centre; check anomalies; manage
+       users and roles.
+       Frustrations: Each centre formatting data differently; late corrections.
+       Needs: Standard export matching AB Report fields; cross-centre completeness view;
+       role management.
+       Tech familiarity: High desktop skills [AS].
+       Assumptions to test: AB Report exact fields and deadlines; whether head office
+       should see live data or only monthly data (privacy minimisation).
+
+
+12. Jobs-to-Be-Done, User-Needs Matrix and Empathy Maps
+The core job for every user is the same — "know who was here and for how long, without
+effort" — but the effort each group can spend differs by orders of magnitude. All content
+here is [AS]/[IR] pending fieldwork.
+
+
+12.1 Jobs-to-be-done
+
+  User                         When…                                 I want to…                  So I can…
+
+  Younger                      I arrive at the centre                show my sheet and know      go and sit down
+  student                      with my folder                        it worked                   without worrying
+
+  Older student                I'm rushing in or out                 check in or out in one      not wait or be seen
+                                                                     motion                      getting it wrong
+
+  Student                      I can't scan by                       be checked in quietly       be treated like
+  needing help                 myself                                                            everyone else
+
+  Owner-                       class is running                      see only what needs me      keep teaching and still
+  instructor                                                                                     have accurate records
+
+  Owner-                       a parent questions                    show a clear history with   resolve it fairly and
+  instructor                   attendance                            any corrections             quickly
+
+  Assistant                    a child can't scan                    check them in from my       get back to the study
+                                                                     device in seconds           room
+
+  Head-office                  month ends                            get every centre's per-     file the AB Report in
+  ops                                                                student attendance in       IMS on time
+                                                                     one format
+
+
+
+
+                                                                                                                   Page 23 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+  User                         When…                                 I want to…                              So I can…
+
+  BKL IT                       a centre reports a                    see device and scanner                  fix it without a visit
+                               problem                               status remotely
+
+  Parent                       I enrol my child                      understand what is                      trust the centre with
+                                                                     recorded and agree to it                my child's data
+
+
+
+12.2 User-needs matrix
+● = essential · ◐ = useful · — = not needed or should not see
+
+
+ Need                         Younger         Older          Needs             Instructor   Assistant   Centre    HO      HO IT     Parent
+                              student         student        assistance                                 manager   ops
+
+ Scan without                 ●               ◐              ●                 —            —           —         —       —         —
+ reading
+
+ Instant,                     ●               ●              ●                 —            —           —         —       —         —
+ unmistakable
+ success cue
+
+ Privacy on shared            ●               ●              ●                 ◐            ◐           ◐         —       —         ●
+ screen
+
+ Assisted check-in            ◐               —              ●                 ●            ●           ●         —       —         —
+ path
+
+ Live "who is in now"         —               —              —                 ●            ●           ●         —       —         —
+
+ Exceptions list              —               —              —                 ●            ●           ●         —       ◐         —
+ (unknown, failed, still
+ in)
+
+ Correction with              —               —              —                 ●            ◐           ●         ◐       ◐         —
+ reason + audit
+
+ Stay duration                —               —              —                 ◐            —           ◐         ◐       —         ◐
+
+ Monthly per-student          —               —              —                 ●            —           ◐         ●       —         —
+ export
+
+ Cross-centre view            —               —              —                 —            —           —         ●       ◐         —
+
+ Scanner/device               —               —              —                 ◐            ◐           ●         —       ●         —
+ status
+
+ Bangla + English             ◐               ◐              ◐                 ●            ●           ●         ◐       ◐         ●
+ interface
+
+ Consent and data             —               —              —                 ◐            —           ◐         ●       ●         ●
+ notice
+
+
+
+
+12.3 Empathy map: younger student at the station
+Justified because this user cannot be interviewed in depth and is the highest design risk.
+
+
+
+
+                                                                                                                                  Page 24 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+  Says                               Thinks                                     Does                      Feels
+
+  "Did it go?" ·                     Is it working? Am I                        Waves sheet; holds        Proud when it works;
+  "Ammu, look!" · "I                 doing it right? Is                         the wrong edge;           anxious or upset
+  want to do it"                     everyone watching?                         scans twice; follows      when nothing
+                                                                                an older child            happens; impatient in
+                                                                                                          a queue
+
+
+
+12.4 Empathy map: owner-instructor during class
+Justified because adoption depends on this user.
+
+
+  Says                                    Thinks                                 Does                     Feels
+
+  "Who is still here?" ·                  Will this add work?                    Glances at phone         Relieved if it
+  "Did Rafi come on                       Will parents                           between grading;         removes the book;
+  Tuesday?"                               complain if it's                       walks to the door        resentful if it
+                                          wrong? Can I trust it                  when a child is          interrupts teaching;
+                                          at month end?                          stuck                    exposed if records
+                                                                                                          look wrong
+
+
+
+
+13. User Journey Maps
+The riskiest moments are steps 2 and 5, the two scans; steps 3, 6 and 7 are invisible to
+children and should stay that way. Journey 13.1 is mapped in full; the others show only
+where they differ from it. All content is [AS]/[IR] until observed.
+
+
+13.1 Independent younger student (baseline)
+
+ Step               Intention         Physical        Cognitive               Emotion    System         Failure      Recovery
+                                      action          effort                             feedback       risk
+
+ 1. Arrives         Go inside,        Walks in        Medium:                 Excited    Station idle   Sheet not    Signage at
+                    find the          with            which sheet,            or tired   screen         in hand;     child height;
+                    scanner           parent;         where to go                        shows a        parent       parent habit
+                                      takes                                              picture of a   takes over   formed at
+                                      sheet                                              sheet held                  enrolment
+                                      out of                                             at the
+                                      folder                                             scanner
+
+
+
+
+                                                                                                                             Page 25 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+ Step               Intention         Physical        Cognitive               Emotion     System        Failure       Recovery
+                                      action          effort                              feedback      risk
+
+ 2. Scans           Make it           Holds           High: aim,              Uncertain   Immediate     Wrong         Wide-field
+ sheet              "go"              sheet to        hold still, wait                    visual        edge, too     hands-free
+                                      marked                                              change +      fast, too     scanner;
+                                      spot                                                short         far, folded   marked tray;
+                                                                                          sound         code          second
+                                                                                                                      attempt
+                                                                                                                      absorbed
+
+ 3.                 (Not a            None            None                    —           Same          Unknown       Neutral "show
+ Identified,        child                                                                 success       code;         your teacher";
+ arrival            intention)                                                            screen        wrong         staff alert
+ recorded                                                                                 shows first   student
+                                                                                          name + "in"
+                                                                                          picture
+
+ 4. Shown           Go and            Walks to        Low                     Relieved    Station       Child         Duplicate
+ as present         study             seat                                                returns to    unsure it     absorbed and
+                                                                                          ready         worked,       shown as same
+                                                                                                        scans         success
+                                                                                                        again
+
+ 5. Scans           Go home           Holds           Medium:                 Hurried     Visual +      Forgets;      End-of-session
+ before                               sheet to        remembering                         sound         parent        "still in" list;
+ leaving                              scanner         to do it                            showing       hurries       staff reminder
+                                                                                          "going out"   child;        at exit
+                                                                                          picture       scans in
+                                                                                                        again by
+                                                                                                        mistake
+
+ 6.                 (Not a            None            None                    —           No            Missed        Staff
+ Departure          child                                                                 duration      check-out     correction
+ + duration         intention)                                                            shown to      leaves        with reason
+ recorded                                                                                 child         open
+                                                                                                        record
+
+ 7. History         (Not a            None            None                    —           None for      Power         Records
+ saved              child                                                                 child         loss or       persisted
+                    intention)                                                                          restart       immediately;
+                                                                                                                      survive
+                                                                                                                      restarts
+                                                                                                                      (requirement)
+
+
+
+
+                                                                                                                              Page 26 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+13.2 Variants
+
+  Journey                     Steps              What changes                           Failure risk       Recovery
+                              that
+                              differ
+
+  Older student               1, 2, 5            Arrives alone; scans                   Moves sheet too    Fast decode; one
+                                                 fast while walking;                    fast; scans for    visit per arrival
+                                                 may hold two subject                   friend; leaves     regardless of
+                                                 sheets                                 without scanning   subject; "still in"
+                                                                                        when picked up     list
+                                                                                        quickly
+
+  Student                     1–5                Staff or parent                        Waits for an       Assisted check-in
+  requiring help                                 accompanies; staff                     adult; feels       from staff device;
+                                                 may scan or use                        singled out        result looks
+                                                 assisted check-in                                         identical to normal
+
+  Student who                 2                  Misaligned, damaged                    Repeated           After 2 tries,
+  scans                                          or wrong sheet                         failures,          neutral prompt to
+  incorrectly                                                                           frustration,       show teacher;
+                                                                                        queue              staff re-issue code
+                                                                                                           or assisted check-
+                                                                                                           in
+
+  Student who                 2, 4               Scans 2–5 times "to                    Duplicate          Duplicate window:
+  scans                                          be sure" or for fun                    records;           repeats within a
+  repeatedly                                                                            accidental         set time are
+                                                                                        check-out if       absorbed; check-
+                                                                                        toggle is naive    out only after a
+                                                                                                           minimum stay or
+                                                                                                           explicit state
+                                                                                                           change [IR;
+                                                                                                           window length to
+                                                                                                           be tested]
+
+  Multiple                    1, 2               Queue forms;                           Wrong child        Floor marker; fast
+  students                                       pushing; imitation                     scanned while      reset; staff
+  together                                                                              another is in      overflow check-in;
+                                                                                        front; younger     second station
+                                                                                        children give up   where needed
+
+
+
+
+                                                                                                                         Page 27 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+  Journey                     Steps              What changes                           Failure risk            Recovery
+                              that
+                              differ
+
+  Student                     5, 6               Leaves without step                    Open record;            Staff "still in" list at
+  forgets to                                     5                                      wrong duration          close; correction
+  check out                                                                                                     with reason; no
+                                                                                                                automatic
+                                                                                                                invented time
+
+  Instructor                  Admin              Opens student;                         Picks wrong             Confirmation step;
+  correcting a                flow               selects record;                        student or day;         reason required;
+  record                                         enters corrected                       edits without           original kept and
+                                                 time or marks                          reason                  visible in history
+                                                 absent/present; adds
+                                                 reason; saves
+
+
+
+13.3 Instructor correction journey (detail)
+
+ Stage          Intention          Action             Cognitive         Emotion          Feedback         Failure      Recovery
+                                                      effort                                              risk
+
+ Notice         Fix a              Sees "still        Low               Mild             List             Ignores it   List persists
+                missing            in" list or                          annoyance        highlights       during       until resolved
+                check-out          parent                                                open records     class
+                                   query
+
+ Find           Open the           Search by          Medium            Neutral          Shows            Wrong        Show class
+ record         right              name; pick                                            original         student      days and
+                record             date                                                  scans            with         photo-free
+                                                                                                          similar      identifiers (e.g.
+                                                                                                          name         student
+                                                                                                                       number)
+
+ Correct        Set right          Enter              Medium            Careful          Preview of       Typo in      Sanity check
+                time or            time;                                                 change           time         (departure
+                status             choose                                                                              after arrival,
+                                   reason                                                                              within opening
+                                                                                                                       hours)
+
+ Save           Done               Confirm            Low               Relief           Saved, with      Lost on      Persisted; audit
+                                                                                         "corrected       restart      history keeps
+                                                                                         by" and time                  original
+
+
+
+
+                                                                                                                                Page 28 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+14. Real-World Scanning Scenario Analysis
+Most of the 13 scenarios are best solved in hardware placement and state logic, not in on-
+screen messages, because the users least able to read messages are the ones most likely
+to trigger them. Evidence column: R = research-supported pattern (source in Section 6),
+H = hypothesis to test at BKL.
+
+ Scenario           Possible          Likely cause     Operational    Child confusion    Prevention    Recovery          Product           Evidence
+                    behaviour                          impact                                                            implication
+
+ Incorrect          Code held         Limited          No record;     "Nothing           Large scan    Scanner           Hands-free        R (motor) / H
+ worksheet          outside scan      coordination;    queue          happened"          field;        keeps             presentation
+ positioning        field, or         doesn't know                                       tray/guide;   trying;           scanner; code
+                    covered by        where code                                         code in a     prompt            size and
+                    fingers           is                                                 consistent    image after       placement
+                                                                                         corner        a few             spec
+                                                                                                       seconds
+
+ Incorrect          Sheet tilted or   Same; paper      Slow reads     Same               Scanner       Same              Field test        H
+ scanning           curled            floppy                                             tolerant of                     scanner angles
+ angle                                                                                   tilt; flat                      and mount
+                                                                                         surface to                      height
+                                                                                         rest the
+                                                                                         sheet
+
+ Moving too         Swipes past       Imitating        Missed         Thinks it          Continuous    No success        Never show        H
+ quickly                              checkout         read           worked             scanning;     cue = scan        success unless
+                                      swipes;                                            fast decode   again             recorded
+                                      impatience
+
+ Scanning           Scans during      Device           Lost scans     Thinks it          No sleep      Staff see         Scanner           R
+ before device      boot, sleep or    asleep; app                     worked             during        scanner-          readiness         (requirement)
+ ready              disconnection     not loaded                                         open hours;   status            indicator         /H
+                                                                                         ready state   indicator         (requirement)
+                                                                                         visible                         + idle screen
+                                                                                                                         only when truly
+                                                                                                                         ready
+
+ Repeated           2–5 scans in a    Uncertainty;     Duplicate      Unclear if in or   Clear         Duplicates        Duplicate-scan    R (NN/g error
+ scanning           row               fun; habit       or toggled     out                success       within a          rule              frustration) /
+                                                       records                           cue           window            (requirement);    H
+                                                                                                       absorbed          minimum stay
+                                                                                                                         before check-
+                                                                                                                         out
+
+ Scanning           Friend scans      Helpfulness;     Wrong          Child sees         Show first    Staff             First name on     H
+ another            for friend;       mix-up of        person         someone else's     name on       reassign          success is a
+ student's          sibling sheets    folders          marked         name               success so    record;           deliberate
+ sheet              mixed                              present                           the child     originals         check;
+                                                                                         notices       kept              reassignment
+                                                                                                                         function
+
+ Damaged or         Code              Folded in        Cannot         Confused, may      Code on a     Assisted          Damage            R (analogue)
+ folded             unreadable        bag, wet,        check in       feel at fault      part of the   check-in;         happens in real
+ worksheet                            torn,                                              sheet less    reprint code      2D-code
+                                      scribbled                                          likely to                       deployments
+                                                                                         fold;                           (Setagaya FAQ)
+                                                                                         redundancy
+
+ Forgetting to      Goes straight     Distraction;     Present        None at the        Station on    Staff mark        Instructor view   H
+ scan in            to seat           queue; new       child          time               the entry     present           of expected-
+                                      habit            shown                             path          from list         but-not-
+                                                       absent                                                            checked-in [UK
+                                                                                                                         if schedules
+                                                                                                                         exist]
+
+ Leaving            Rushes out        Parent in        Open           None               Station on    "Still in" list   No auto-          H
+ without            with parent       hurry;           record;                           the exit      at close;         invented
+ scanning out                         forgetfulness    wrong                             path;         correction        departure time;
+                                                       duration                          parent                          flag instead
+                                                                                         awareness
+
+
+
+
+                                                                                                                                               Page 29 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+ Scenario           Possible          Likely cause     Operational    Child confusion   Prevention    Recovery        Product           Evidence
+                    behaviour                          impact                                                         implication
+
+ Not                Scans again       Cue too          Duplicates;    Yes               Literal       Duplicate       Test cue          R (NN/g,
+ understanding      or asks           subtle;          staff                            picture +     absorbed        comprehension     Hiniker)
+ success                              abstract icon    questions                        name +                        by age band
+ feedback                                                                               sound
+
+ Distraction        Talks, turns      Peers,           Missed or      Unsure            Single-       Repeat scan     Keep result       H
+                    away mid-         parents,         partial                          motion task   absorbed        visible long
+                    scan              phones           reads                                                          enough to be
+                                                                                                                      seen, short
+                                                                                                                      enough for
+                                                                                                                      next child
+                                                                                                                      (tune in tests)
+
+ Needing staff      Stands at         Any failure      Staff pulled   Embarrassment     Reduce        Quiet alert +   Staff alert       R (COGA
+ help               station, waits    above;           from class                       failures;     assisted        design; help-     human help) /
+                                      disability;                                       onboarding    check-in        request           H
+                                      first visit                                                                     without
+                                                                                                                      reading
+
+ Imitating          Copies            Social           Spreads        Low               Make          Staff           Fixed position    R (peer
+ another            technique,        learning;        good or                          correct       demonstrate     and identical     influence,
+ student            including         peer             bad habits                       action                        motion every      Engelmann) /
+                    mistakes or       observation      fast                             obvious and                   time              H
+                    repeat scans                                                        consistent
+
+
+
+
+15. Accessibility and Inclusion Considerations
+Target WCAG 2.2 Level AA for both interfaces, and go beyond it at the student station,
+because WCAG was written for web content, not for a child-height kiosk. In Bangladesh,
+1.7% of children live with one of the 12 disability types in the Persons with Disability
+Rights and Protection Act 2013, and 3.6% have a functional difficulty in at least one
+domain such as seeing, hearing, walking or fine motor skills (NSPD 2021 via Dhaka
+Tribune) [VF].
+
+
+15.1 Standards that apply directly
+
+  WCAG 2.2 criterion                             Requirement (quoted or                               Where it bites in this product
+                                                 summarised)
+
+  1.4.1 Use of Color                             Colour is not the only visual                        Success vs try-again must
+                                                 means of conveying information                       differ in shape, picture and
+                                                                                                      sound, not only green/red
+
+  1.3.3 Sensory                                  Instructions don't rely solely on                    "Hold here" needs a physical
+  Characteristics                                shape, colour, size or location                      marker and an image, not "the
+                                                                                                      green area"
+
+  1.4.3 Contrast                                 Text contrast at least 4.5:1                         Station and admin text; bright
+  (Minimum)                                                                                           rooms and screen glare
+
+  1.4.4 Resize Text                              Text resizable to 200% without                       Admin interface on phones
+                                                 loss
+
+
+
+
+                                                                                                                                            Page 30 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+  WCAG 2.2 criterion                          Requirement (quoted or                    Where it bites in this product
+                                              summarised)
+
+  1.1.1 Non-text Content                      Text alternatives for non-text            Icons in admin; screen-reader
+                                              content                                   labels
+
+  2.2.1 Timing Adjustable                     Time limits can be adjusted or            Avoid forcing staff sessions to
+                                              extended                                  time out mid-correction
+
+  2.5.8 Target Size                           Pointer targets at least 24 × 24          Admin minimum; NN/g
+  (Minimum)                                   CSS px (with exceptions)                  recommends at least 2 cm × 2
+                                                                                        cm for young children (NN/g)
+
+  3.1.1 / 3.1.2 Language of                   Language programmatically                 Mixed Bangla/English labels
+  Page / Parts                                determinable                              must be tagged correctly
+
+  3.3.1 Error                                 Error item identified and                 Admin corrections; on the
+  Identification                              described in text                         student side, staff get the
+                                                                                        text, not the child
+
+  4.1.3 Status Messages                       Status messages                           Scan result announced to
+                                              programmatically determinable             assistive tech on staff devices
+
+
+Source: W3C WCAG 2.2 (W3C Recommendation, 12 Dec 2024 edition) [BP].
+
+Cognitive accessibility. W3C COGA guidance: use familiar icons, symbols and terms;
+avoid memory barriers; make human help easy to get (W3C COGA) [BP]. Directly
+supports: no codes to remember, one consistent action, and a visible way to get a teacher.
+
+
+15.2 Inclusion requirements for the station [IR]
+
+  Need                                                         Requirement
+
+  Short stature, wheelchair users                              Scanner and screen reachable and visible at child
+                                                               and seated height; adjustable or dual-height
+                                                               mounting; test with youngest children
+
+  Low vision                                                   High-contrast, large result picture; distinctive
+                                                               sound; tactile guide for where to place the sheet
+
+  Deaf or hard of hearing                                      Visual cue alone must be sufficient; sound is
+                                                               reinforcement only
+
+  Limited grip or tremor                                       Hands-free scanner; sheet can rest on a tray rather
+                                                               than be held steady
+
+  Attention or learning differences                            One step, same every time, no distracting
+                                                               animation
+
+
+
+                                                                                                                   Page 31 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+  Need                                                         Requirement
+
+  Non-readers and mixed language                               No reading required; any words in Bangla with
+                                                               English option, tested with children
+
+  Children who need full assistance                            Staff assisted check-in that records the same data
+                                                               and looks the same to observers
+
+
+What not to do. Do not use flashing or rapid animation; do not rely on colour alone; do not
+add speech that only some children understand; do not require touch input at the student
+station [IR].
+
+
+16. Bangladesh-Specific Findings
+National data describe a country where nearly everyone uses a mobile phone but few use
+computers, where half of children aged 7–14 lack foundational reading, and where a 2025
+data law requires guardian consent for children's data. BKL's students are a narrower,
+more advantaged, mostly urban group, so these figures bound the design rather than
+describe BKL users. Bangladesh-specific research on children using shared attendance
+devices: Not found.
+
+
+  Topic                          Finding                            Source              Class    Limits / relevance
+
+  Language                       Schooling is                       TBS (British        [VF]     Station must not
+                                 overwhelmingly                     Council,                     depend on English
+                                 Bangla-medium;                     BANBEIS)                     reading; admin
+                                 English-medium                                                  needs Bangla and
+                                 enrolment                                                       English
+                                 doubled to about
+                                 30,000 over a
+                                 decade, in about
+                                 168 schools, 127 in
+                                 Dhaka
+
+  Child reading                  50.2% of children                  Dhaka Tribune       [VF]     National sample; BKL
+                                 aged 7–14 meet                     on MICS 2025                 likely higher [AS]
+                                 foundational
+                                 reading; 28.2% in
+                                 Grades 2–3
+
+
+
+
+                                                                                                                Page 32 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+  Topic                          Finding                            Source              Class    Limits / relevance
+
+  Equity gap                     Foundational                       Dhaka Tribune       [VF]     Even advantaged
+                                 reading 33.6%                      on MICS 2025                 children vary widely
+                                 (poorest fifth) vs
+                                 67.4% (richest
+                                 fifth)
+
+  Device                         89.6% of people                    The Daily Star      [VF]     Includes children 5+;
+  familiarity                    aged 5+ use a                      on BBS                       phone-first
+                                 mobile phone;                                                   familiarity
+                                 59.2% use the
+                                 internet (Apr–Jun
+                                 2026)
+
+  Computer use                   7.4% of people                     TBS on BBS          [VF,     Admin should be
+                                 aged 5+ used                                           dated]   phone-friendly
+                                 computers (2022)
+
+  Urban vs                       Internet use                       The Daily Star      [VF]     Centres outside
+  smaller-city                   75.7% urban vs                     on BBS                       Dhaka/Chattogram
+                                 43.6% rural                                                     city (Savar; planned
+                                 (FY2024–25)                                                     Cumilla, Rajshahi
+                                                                                                 etc.) may have less
+                                                                                                 connectivity and
+                                                                                                 less tech-familiar
+                                                                                                 staff [AS]; supports
+                                                                                                 offline-tolerant
+                                                                                                 design
+
+  Educational                    BKL is a franchise                 franchise           [VF]     Training slot exists to
+  environment                    network of after-                  page                         onboard staff on the
+                                 school centres in                                               system [IR]
+                                 residential and
+                                 commercial
+                                 spaces; owner-
+                                 instructors get 10-
+                                 day New
+                                 Instructor
+                                 Training
+
+
+
+
+                                                                                                                 Page 33 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+  Topic                          Finding                            Source              Class       Limits / relevance
+
+  BRAC context                   BRAC piloted the                   Kawarazaki et       [VF]        Shows BKL operates
+                                 Kumon method in                    al., UCL                        in a research-literate
+                                 its schools before                 Discovery;                      organisation; field
+                                 opening centres;                   TBS                             research may be
+                                 a peer-reviewed                                                    welcomed [AS]
+                                 study evaluated
+                                 Kumon's effect on
+                                 cognitive and
+                                 non-cognitive
+                                 skills of BRAC
+                                 Primary School
+                                 students
+
+  Parent                         Japanese cram                      ASPIC Japan         [VF         Interview parents
+  expectations                   schools                                                Japan] /    before any
+                                 commonly notify                                        Not found   notification feature
+                                 parents of                                             BD
+                                 entry/exit; BD
+                                 parent
+                                 expectations not
+                                 documented
+
+  Disability                     1.7% of children                   Dhaka Tribune       [VF]        Children with
+                                 have one of the 12                 on NSPD 2021                    disabilities may be
+                                 legally defined                                                    under-represented
+                                 disabilities; 3.6%                                                 at BKL; still plan
+                                 a functional                                                       inclusive design
+                                 difficulty; 60% of
+                                 children with
+                                 disabilities aged
+                                 5–17 not in
+                                 education
+
+  Child                          Children Act 2013                  Supreme             [VF]        All BKL students are
+  definition                     defines a child as                 Court                           children in law
+                                 anyone up to 18                    commentary
+
+
+
+
+                                                                                                                    Page 34 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+  Topic                          Finding                            Source              Class         Limits / relevance
+
+  Data                           Personal Data                      TBS; BSS;           [VF as        2026 amendment
+  protection                     Protection                         Jural Acuity        reported]     reported (TBS); legal
+                                 Ordinance 2025                                                       review required
+                                 (gazetted Nov
+                                 2025): guardian
+                                 consent for
+                                 children's data; no
+                                 profiling,
+                                 behavioural
+                                 tracking or
+                                 targeted ads for
+                                 minors; consent
+                                 valid until 18
+                                 (commentary)
+
+  Safeguarding                   Reports of online                  TBS                 [VF, press]   Strong reason to
+  context                        networks sharing                                                     minimise identifiers
+                                 children's                                                           and never display
+                                 personal data and                                                    children's data
+                                 images in                                                            publicly
+                                 Bangladesh
+
+  Power and                      —                                  —                   Not found     Requirement that
+  connectivity                                                                          [UK]          records survive
+  reliability at                                                                                      restarts suggests
+  centres                                                                                             BKL anticipates
+                                                                                                      outages [AS];
+                                                                                                      confirm in site
+                                                                                                      survey
+
+
+Avoiding over-generalisation. None of these figures describes BKL students directly. The
+MICS reading data are from a 64-district household sample; the BBS ICT data cover
+everyone aged 5+; the NSPD figures are national prevalence. Use them as boundary
+conditions only.
+
+
+
+17. Field Interview and Observation Plan
+A two-to-three-week study across three contrasting centres can answer most of the
+unknowns in this report before the PRD is frozen. It needs BKL to nominate centres,
+introduce the team to franchisees, and agree the ethics approach in Section 18.
+
+
+
+
+                                                                                                                     Page 35 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+17.1 Sample [IR]
+
+  Centre type                                                    Why                              Visits
+
+  Large, busy Dhaka centre                                       Peak queues, multiple            2 class days (arrival +
+                                                                 assistants                       departure)
+
+  Small residential-building centre                              Minimal staff, tight             2 class days
+                                                                 entrance
+
+  Centre outside central Dhaka (e.g.                             Connectivity, staffing,          1–2 class days
+  Savar) or in Chattogram                                        travel patterns
+
+
+Also: BKL head office (management, operations, IT) — one day of interviews and an
+IMS/AB Report walkthrough.
+
+
+17.2 Interviews
+
+  Group                                     Number                                 Format         Sample questions
+                                            (suggested)
+
+  BKL decision-makers                       2–3                                    45 min, in     What problem must
+                                                                                   person         phase one solve? What
+                                                                                                  would make you call it a
+                                                                                                  failure? Who owns
+                                                                                                  attendance data? Any
+                                                                                                  plans for parent
+                                                                                                  notifications or IMS
+                                                                                                  integration timing?
+
+  Operations                                1–2                                    60 min + IMS   Show us the AB Report.
+                                                                                   walkthrough    Which fields, deadlines,
+                                                                                                  common errors? How
+                                                                                                  are disputes handled?
+
+  IT                                        1–2                                    60 min         Devices and internet at
+                                                                                                  centres? Who supports
+                                                                                                  centres? Security,
+                                                                                                  backup and account
+                                                                                                  policies?
+
+
+
+
+                                                                                                                     Page 36 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+  Group                                     Number                                 Format              Sample questions
+                                            (suggested)
+
+  Owner-instructors /                       1 per centre                           45 min after        Walk me through
+  centre managers                                                                  class               attendance today. What
+                                                                                                       goes wrong? Who
+                                                                                                       would watch the
+                                                                                                       system during class?
+                                                                                                       What would make you
+                                                                                                       stop using it?
+
+  Assistant instructors                     1–2 per centre                         20 min              When do children need
+                                                                                                       your help at arrival?
+                                                                                                       What interrupts you
+                                                                                                       most?
+
+  Reception/admin (if                       1 per centre                           20 min              How do parents ask
+  present)                                                                                             about attendance?
+                                                                                                       What happens at
+                                                                                                       closing time?
+
+  Parents/guardians                         5–8 across centres,                    10–15 min while     Who brings and
+                                            justified by consent                   waiting, optional   collects your child? Do
+                                            and pickup                                                 you wait here? Would
+                                            questions                                                  you want
+                                                                                                       arrival/departure
+                                                                                                       messages? What would
+                                                                                                       worry you about
+                                                                                                       recording your child's
+                                                                                                       attendance?
+
+
+Interview children only through the usability sessions in Section 18, not standalone
+interviews [IR].
+
+
+17.3 Observation checklist (per session)
+       Class days, opening and closing times; when the first and last child arrive
+       Arrivals per 5-minute interval (tally, no names)
+       Who accompanies children (alone, parent, sibling, driver/helper)
+       Where children go first; where folders/worksheets are when they arrive
+       How worksheets are stored, handed out and returned; are sheets folded, in pouches,
+       damp?
+       Entrance layout: door width, shoes area, waiting space, power sockets, desk location,
+       lighting, noise level
+
+
+
+                                                                                                                          Page 37 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+       Current attendance step: who marks the book, when, how long it takes
+       Points where a scanner could sit on both entry and exit paths
+       Staff interruptions: how often staff leave teaching to deal with the door
+       Departure: who leaves when; do parents come inside; do children wait inside for
+       pickup
+       Children's handling of paper and folders by apparent age band (no ages recorded
+       unless given by staff)
+       Groups arriving together; pushing, turn-taking, imitation
+       Any child who needs assistance (count only)
+       Devices present: computer, tablet, Wi-Fi, mobile data signal; any power cut during
+       visit
+
+
+17.4 Rules of conduct
+       Observe from a fixed, unobtrusive position; do not interrupt teaching.
+       No photographs or video of children. Photograph empty spaces only, with permission.
+       Record counts and behaviours, not names. No identifying notes about any child.
+       Staff and parent interviews only with verbal consent; notes stored securely and
+       deleted after synthesis [IR].
+
+
+17.5 Outputs
+Validated personas; arrival-peak and seconds-per-scan inputs for the queue model
+(Section 7.2); entrance layout notes for scanner placement; AB Report field list; answered
+questions from Section 23.
+
+
+18. Child Usability Testing Plan and Ethical Safeguards
+Test with real children, at real centres, using test worksheets with dummy codes, so that
+no real attendance or personal data is created during research. Run two rounds: short
+structured sessions to compare design options, then a one-to-two-week in-situ pilot at
+one centre to see real queues and habits.
+
+
+18.1 Ethical framework
+       Follow the UNICEF ERIC charter and compendium (Graham et al., 2013, UNICEF
+       Innocenti) [BP]: respect, benefit, justice, informed and ongoing consent, attention to
+       power between adults and children. ERIC also stresses that research must never
+       harm children for participating and that consent is ongoing (ERIC summary via Better
+       Care Network).
+
+
+
+                                                                                        Page 38 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+       Guardian consent plus child assent. UX research with minors needs consent from a
+       parent or legal guardian and assent from the child (NN/g topic summary) [BP].
+       Bangladesh's data ordinance requires guardian consent for children's data (TBS) [VF
+       as reported].
+       Children's views count. UNCRC Article 12 — ask children what they think and take it
+       seriously [VF] (UNICEF).
+
+
+18.2 Safeguards [IR]
+
+  Area                                 Safeguard
+
+  Consent                              Bangla and English consent form for guardians,
+                                       read aloud on request; separate opt-in for any
+                                       audio recording
+
+  Assent                               Simple spoken script for the child ("We're testing a
+                                       machine, not you. You can stop any time."); a non-
+                                       verbal stop signal for young children; watch for
+                                       distress and stop
+
+  Supervision                          Researcher never alone with a child; sessions in
+                                       view of centre staff; a parent may stay
+
+  Researcher vetting                   BKL to confirm its own safeguarding and vetting
+                                       requirements for visitors [UK]
+
+  Data minimisation                    No names, photos or video of faces; participant
+                                       codes only; record age band and observable
+                                       behaviour; dummy worksheet codes
+
+  Disclosure                           If a child discloses harm, follow BKL's safeguarding
+                                       procedure; agree the escalation contact before
+                                       fieldwork [UK]
+
+  Non-disruption                       Max 10 minutes per child; scheduled outside the
+                                       child's study time or with instructor agreement
+
+  Inclusion                            Invite children who need assistance with their
+                                       guardian's agreement; adapt tasks; never test
+                                       ability, only the design
+
+  Retention                            Delete raw notes after synthesis; keep only
+                                       anonymised findings
+
+  Benefit                              Children are thanked with a small, non-monetary
+                                       token agreed with BKL [AS]
+
+
+
+
+                                                                                              Page 39 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+18.3 Round 1: structured comparison sessions
+About 6–8 children per age band (about 4–6, 7–10, 11+) per centre, two centres [IR; small-
+sample qualitative + simple counts]. Each child does a short set of scans with a
+prototype station (laptop/tablet + candidate scanner + test sheets), counterbalanced
+order.
+
+
+  Comparison                           Variants                                         What we watch
+
+  Text vs icon                         Bangla text · English text · picture             First-attempt success without
+  instructions                         only · picture + short Bangla word               help; time to first scan
+
+  Visual vs audio                      Visual only · sound only · visual +              Does the child stop and walk
+  feedback                             sound                                            away (understood) or scan again
+                                                                                        (not understood)? Child's own
+                                                                                        description of what happened
+
+  Scanner positions                    Desk-height tray (presentation                   Successful reads, attempts,
+                                       scanner) · wall-mounted at child                 posture, reach for youngest and
+                                       height · handheld on cradle ·                    tallest
+                                       tablet camera
+
+  Confirmation                         Tick only · first name + tick · first            Did the child notice a wrong
+  patterns                             name + "in/out" picture · initials               name? Comfort with name
+                                       only                                             shown?
+
+  Duplicate handling                   Repeat scan shows same                           Confusion, repeat behaviour
+                                       success · repeat shows "already
+                                       in"
+
+  Failure prompt                       Neutral "try again" image · "show                Distress signs; whether they
+                                       teacher" image after 2 tries                     seek help
+
+
+
+18.4 Test scenarios (child-facing tasks)
+   1. "Show the machine you've arrived." (normal check-in)
+   2. "Now pretend class is over — show the machine you're going home." (check-out)
+   3. Given a folded sheet: "Try this one." (damaged code)
+   4. Given a friend's test sheet by the facilitator, observe whether the child notices the
+       wrong name (wrong student) — only with older children, framed as a game, with
+       immediate explanation.
+   5. Two or three children arrive together (queue and turn-taking), at the pilot centre only.
+   6. Scanner switched to "not ready" state: what does the child do? (staff indicator test)
+
+
+
+
+                                                                                                                   Page 40 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+   7. After the session: "What did the machine tell you?" (comprehension) — child answers
+       in their own words or by pointing to pictures.
+
+
+18.5 Round 2: in-situ pilot
+One station at one centre for 1–2 weeks, running alongside the paper book, recording
+dummy or consented data only. Measure the metrics in Section 19 by week, and interview
+staff at the end.
+
+
+18.6 Staff usability tests
+Tasks for instructors and assistants: find who is in now; resolve an unknown-code alert;
+perform an assisted check-in; correct a missed check-out with a reason; view a
+correction's history; export a month. Use think-aloud, in Bangla or English as the
+participant prefers.
+
+
+19. UX Metrics and Evaluation Methods
+Measure every metric separately by age band, because an average that hides the four-
+year-olds will hide the problem. No target values are set; BKL and Nimikh should agree
+thresholds after Round 1 baselines.
+
+
+  Metric                                 Definition                                     How measured            Breakdown
+
+  Independent task                       % of check-ins/check-                          Observation (Round      Age band, visit
+  completion                             outs completed with no                         1); staff assisted-     number
+                                         adult help                                     check-in log (pilot)
+
+  First-attempt                          % of scans recorded on                         Scanner log (attempt    Age band,
+  success                                the first presentation                         vs read), observation   scanner
+                                                                                                                position
+
+  Attempts per                           Presentations before a                         Observation; device     Age band, sheet
+  successful scan                        successful read                                log                     condition
+
+  Time to complete                       Seconds from reaching                          Video-free timing by    Age band,
+                                         station to success cue                         observer; device        queue present
+                                                                                        timestamps              or not
+
+  Assistance                             Staff interventions per                        Observer tally;         Centre, week of
+  frequency                              100 scans                                      assisted check-in       pilot
+                                                                                        count
+
+
+
+
+                                                                                                                            Page 41 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+  Metric                                 Definition                                     How measured             Breakdown
+
+  Feedback                               % of children who                              Post-task question       Age band,
+  comprehension                          correctly say or point                         (Section 18.4, task 7)   feedback
+                                         to what the station told                                                variant
+                                         them
+
+  Error types                            Counts of misaim,                              Device log +             Week
+                                         duplicate, wrong                               observation coding
+                                         student, damaged
+                                         code, not-ready, forgot
+                                         check-out
+
+  Duplicate rate                         Repeat scans within                            Device log               Age band
+                                         the duplicate window
+                                         per check-in
+
+  Missed check-outs                      Open records at                                System "still in" list   Centre, day
+                                         closing per session
+
+  Correction rate and                    Corrections per 100                            Audit log                Centre, staff
+  time                                   records; time to                                                        role
+                                         resolve
+
+  Peak queue                             Max children waiting;                          Observation; queue       Centre, day
+                                         backlog at end of peak                         model (Section 7.2)
+
+  Distress or                            Count of observable                            Observer checklist       Age band
+  embarrassment                          signs (crying, hiding,
+  signs                                  leaving queue)
+
+  Staff effort                           Minutes per session                            Staff self-report +      Centre
+                                         spent on attendance vs                         observation
+                                         paper baseline
+
+  Staff satisfaction                     Short post-pilot                               Interview                Role
+                                         questionnaire and
+                                         interview
+
+
+Methods. Structured observation with a coding sheet; device logs (attempt and decode
+events kept only on test devices with dummy codes); short child comprehension probe;
+staff think-aloud and interviews; comparison with the paper-book baseline from Section
+17 observation [BP].
+
+Analysis cautions. Round 1 samples are small; report counts and observed patterns, not
+statistical claims. Treat any metric from fewer than about 10 children per band as
+directional [IR].
+
+
+
+
+                                                                                                                             Page 42 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+20. Product Implications
+The research translates into a deliberately boring student station and a deliberately
+exception-focused staff interface. All items are [IR] unless marked; each cites the section
+that justifies it.
+
+
+20.1 Student station
+   1. Hands-free, fixed scanner with a wide read zone, so the child presents paper to a
+       marked spot instead of aiming a device (Sections 5.2, 6.1 Q2).
+   2. Two screens only: "ready" (picture of a sheet held at the scanner) and "result". No
+       buttons, menus, keyboard or touch input (6.1 Q7, Q9).
+   3. Success = big literal picture + first name or initials + in/out picture + short distinct
+       sound; never colour alone (6.1 Q3, Q5; 15.1).
+   4. Result clears quickly to "ready" for the next child; exact timing set in testing (7.3, 14).
+   5. No success cue unless the record is saved — the station must never imply success it
+       did not achieve (14).
+   6. Neutral failure path: no red, no buzzer, no codes; after two failed reads show a "show
+       your teacher" picture and alert staff (8).
+   7. Language-independent by default; any words in Bangla with English option, tested
+       with children (5.4, 16).
+
+
+20.2 Attendance state logic
+   1. Duplicate scans within a configurable window are absorbed and shown as the same
+       success (requirement; 14).
+   2. Check-out requires a minimum time since check-in, or an explicit design for very short
+       visits, to stop accidental toggling (13.2) — window lengths to be set from pilot data.
+   3. One visit per student per arrival, even if the student holds Math and English sheets;
+       subject handling to be decided with BKL (4.1).
+   4. Unknown codes create no attendance and raise a staff alert, without displaying
+       anything identifying on the student screen (requirement; 8).
+   5. Missing check-outs are flagged at closing, never auto-filled with an invented time
+       (9.3).
+
+
+20.3 Staff interface
+   1. Exceptions first: unknown/failed scans, children waiting for help, still-in at closing
+       (9.2).
+   2. Live list of who is in, with arrival time and duration.
+
+
+
+
+                                                                                          Page 43 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+   3. Assisted check-in by search, producing the same record as a scan, with source
+       flagged (6.1 Q10; 15.2).
+   4. Corrections: reason required, confirmation step, original preserved and visible in
+       history (requirement; 13.3).
+   5. Scanner/device readiness indicator visible to staff, not children (requirement; 14).
+   6. Phone-friendly, Bangla/English admin, large targets, few screens (9.4; 15.1).
+   7. Role-based access: correction rights limited to authorised staff; head office read-only
+       by default (4.2, 4.3).
+
+
+20.4 Privacy and safeguarding by design
+   1. Collect the minimum: student ID, name, centre, programme(s), attendance events,
+      correction audit. No photos, dates of birth, addresses or parent data unless a later
+       feature proves the need (8; 16).
+   2. No facial recognition or biometrics. Not needed for identification by worksheet code,
+       and regulators elsewhere have challenged school use: the UK ICO found facial
+       recognition for canteen payments in nine North Ayrshire schools likely infringed data
+       protection law and stressed children's heightened protection (ICO letter; ICO blog)
+       [VF, UK]; a school in Essex was reprimanded in 2024 (ICO) [VF].
+   3. No profiling or behavioural analytics of children beyond attendance itself (PDPO as
+       reported; 10).
+   4. Guardian consent and notice at enrolment; a process for parents to view or correct
+       records via the centre (10).
+
+
+20.5 Physical environment
+   1. Per-centre site survey: station on both entry and exit paths, child-height and seated-
+       height reachable, power and connectivity, lighting and glare (7.3; 15.2; 17.3).
+   2. Second station where entry and exit differ or peaks are heavy (7.2).
+   3. Offline-tolerant operation with immediate local persistence, so scans during
+       connectivity or power interruptions are not lost (requirement; 16).
+
+
+20.6 Worksheet code (input to the hardware/print track)
+       Code size, position and print quality must be specified with the scanner, tested on
+       folded and worn sheets, and placed consistently on every worksheet type (14).
+       Code content should be an opaque identifier, not the child's name or other readable
+       personal data (8; 16).
+
+
+
+
+                                                                                         Page 44 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+20.7 Not recommended for phase one
+Gamification, streaks or leaderboards; animated characters; parent portal or notifications
+(until interviews show need); photos at check-in; automatic check-out; student-facing
+history or durations.
+
+
+21. Sources and Bibliography
+All sources accessed 1 December 2026. Academic studies are listed with population and
+limits; other sources are grouped by type.
+
+
+21.1 Academic and practitioner research
+
+ Study                      Authors, year           Population and           Method             Limitations          Relevance
+                                                    country
+
+ Interaction                Hourcade,               Literature               Review of          Pre-dates            Developmental
+ Design and                 2008                    review                   cognitive,         modern devices       basis for design
+ Children                                                                    motor, safety,
+                                                                             design-method
+                                                                             research
+
+ It's Too Small!            Hourcade,               Children, US;            Survey of          Mouse/GUI            Motor limits on
+ Children's                 2002 (UMD               literature +             developmental      focus; not peer-     precise aiming
+ developing                 tech report)            experience               and HCI            reviewed journal
+ motor skills and                                                            literature
+ GUIs
+
+ Hidden symbols             Hiniker, Sobel,         34                       Randomised         Small sample;        Avoid abstract
+                            Hong, Suh,              preschoolers             controlled trial   tablet apps          symbols for
+                            Irish & Kientz,         aged 2–5, US;            + content                               young children
+                            2016, IJHCS             app review of            analysis
+                                                    94 apps
+
+ Touchscreen                Hiniker et al.,         Children aged            Experiment         Gestures, not        How to instruct
+ prompts for                2015, IDC               1–5, US                  comparing          scanning             non-readers
+ preschoolers                                                                prompt types
+
+ Children (and              Anthony,                Children and             Experiment         Gesture input;       Visible
+ adults) benefit            Brown, Nias &           adults, US                                  cited via            feedback helps
+ from visual                Tate, 2015,                                                         bibliography, full   children
+ feedback                   IJCCI                                                               text not
+ during gesture                                                                                 reviewed
+ interaction
+
+
+
+
+                                                                                                                             Page 45 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+ Study                      Authors, year           Population and           Method           Limitations        Relevance
+                                                    country
+
+ Characterizing             Woodward et             Children and             Lab experiment   Touchscreen        Keep student UI
+ how interface              al., 2016, CHI          adults, US                                                   visually simple
+ complexity
+ affects
+ children's
+ touchscreen
+ interactions
+
+ Exploring                  Melniczuk &             20 children              Design-based     Small,             Visual + audio
+ feedback                   Vrapi, 2023,            aged 5–6,                research,        exploratory;       feedback
+ modality                   ICMI                    kindergartens            prototype test   tangible device    together
+ designs to                                         (Europe)
+ improve young
+ children's
+ collaborative
+ actions
+
+ Around the                 Harris, Rick,           Children aged            Classroom        Tabletop           Turn-taking at
+ table: multiple-           Bonnett, Yuill,         7–10 in groups           comparison       collaboration      single-user
+ vs single-touch            Fleck,                  of 3, UK                 study            task               devices
+ for children's             Marshall &              classroom
+ collaboration              Rogers, 2009,
+                            CSCL
+
+ "It's just a               Olson, Atrash           4 children over          Case study       Very small         Conflict over
+ toolbar!"                  Leong,                  3 weeks, US                                                  shared controls
+ Tangibles and              Wilensky &
+ conflict at a              Horn, 2011
+ tabletop
+
+ Five-year olds,            Engelmann,              5-year-olds,             Experiment       Sharing/stealing   Peer
+ but not                    Herrmann &              Germany                  (observed vs     task, not          observation
+ chimpanzees,               Tomasello,                                       alone)           technology         changes
+ attempt to                 2012, PLOS                                                                           behaviour;
+ manage their               ONE                                                                                  privacy at
+ reputations                                                                                                     station
+
+ QR code                    Chung, 2019,            91 children              Mixed methods    Phone-based;       Children can
+ scanning for               IJILT                   aged 5–12 with                            families helped    use code
+ children's                                         families, US zoo                                             scanning with
+ informal                                                                                                        support
+ learning
+
+ Using QR codes             Haworth &               Museum                   Field study      Device-held        Physical
+ to aid                     Williams, 2012,         visitors incl.                            scanning           difficulty
+ accessibility in           J. Assistive            access needs,                                                aligning device
+ a museum                   Technologies            UK                                                           with codes
+
+
+
+
+                                                                                                                         Page 46 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+ Study                      Authors, year           Population and           Method       Limitations       Relevance
+                                                    country
+
+ Effect of                  Kawarazaki et           BRAC Primary             Evaluation   Disadvantaged     Bangladesh
+ Kumon in BRAC              al. (Economic           School                                BPS students,     Kumon context
+ Primary Schools            Development             students,                             not BKL centres
+                            and Cultural            Bangladesh
+                            Change)
+
+ Children's UX:             Nielsen                 125 children             Usability    Practitioner      Age-band
+ usability issues           Norman                  aged 3–12                testing      research,         guidance,
+ · cognitive ·              Group                   across three                          websites/apps     target size,
+ physical                   (Sherwin, Liu,          studies; US and                                         feedback
+ development                Nielsen et al.),        China
+                            2002–2019
+
+
+
+21.2 BKL and Kumon
+       BRAC Kumon website · Franchise details · BRAC: BRAC Kumon Ltd
+       Dhaka Tribune: ASHR 2026, 35 centres, nearly 10,000 students · The Daily Star: one
+       year, ages 4–14 · The Daily Star: Savar centre · TBS: Kumon in Bangladesh
+       Kumon FAQ · Kumon Cardiff Rumney · Kumon Hornsey · Kumon Worcester East ·
+       Kumon Dubai Knowledge Park · US centre policy form · theAsianparent Singapore
+
+
+21.3 Standards, rights and ethics
+       W3C WCAG 2.2 · W3C COGA: Making Content Usable
+       UNICEF Innocenti: Ethical Research Involving Children (Graham et al., 2013) · Better
+       Care Network ERIC summary
+       UNCRC Article 16 (FRA) · UNICEF children's version of the CRC · NN/g young users
+       (consent vs assent)
+       UK ICO letter to North Ayrshire Council · ICO blog on FRT in schools · ICO: Essex
+       school reprimand
+
+
+21.4 Bangladesh data and law
+       UNICEF Bangladesh: data on children (MICS 2025) · Dhaka Tribune: In school, but
+       failing to learn
+       The Daily Star: mobile phone use 89.6% (BBS) · TBS: BBS ICT survey 2022 · The Daily
+       Star: rural–urban digital divide
+       Dhaka Tribune: NSPD 2021 · TBS: English-medium enrolment
+       Supreme Court: Children Act 2013 commentary
+       TBS: PDPO 2025 gazetted · BSS · Jagonews24 · Jural Acuity commentary · TBS: 2026
+       amendment and child data
+
+
+                                                                                                                     Page 47 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+21.5 Analogous systems
+       ASPIC Japan: cram-school entry/exit systems · Shinjuku City after-school entry/exit
+       system · Setagaya City FAQ
+       TTU Libraries self-checkout study · U. Guelph self-checkout study part 1 · part 2 ·
+       Nevada Appeal 2006 (anecdote)
+
+
+22. Research Confidence Assessment
+Confidence is high on general child-development constraints and standards, medium on
+how they transfer to paper-code scanning, and low on anything specific to BKL centres.
+The PRD should treat low-confidence items as configurable or as decisions deferred to
+fieldwork.
+
+
+  Area                                                 Confidence                       Why
+
+  Young children's limited fine                        High                             Consistent across Hourcade's
+  motor control and                                                                     review and NN/g's multi-
+  coordination                                                                          country testing
+
+  Young children's difficulty                          High                             RCT (Hiniker) plus NN/g
+  with abstract symbols and                                                             observations agree
+  subtle feedback
+
+  Accessibility requirements                           High                             Published standards
+  (WCAG 2.2, COGA)
+
+  Children's sensitivity to                            Medium–High                      Robust developmental finding;
+  being observed by peers                                                               not tested on technology use
+
+  Visual + audio feedback is                           Medium                           Small studies, different
+  best for young children                                                               devices; must be tested locally
+
+  Turn-taking and queue                                Medium–Low                       Tabletop studies only; queue
+  behaviour at a single station                                                         sizes unknown
+
+  Specific scanning failure                            Low                              No direct study; hypotheses
+  frequencies (misaim,                                                                  only
+  duplicates, forgotten check-
+  out)
+
+  BKL age distribution,                                Low (Not found)                  No public data
+  schedules, peaks, layouts,
+  staffing
+
+
+
+
+                                                                                                                  Page 48 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+  Area                                                 Confidence                       Why
+
+  BKL size and footprint                               Medium                           Recent press release (35
+                                                                                        centres, nearly 10,000
+                                                                                        students); figures vary by date
+
+  Bangladesh reading and ICT                           High for national picture;       Large official surveys; not
+  context                                              Low for BKL population           BKL-specific
+
+  Personal Data Protection                             Medium                           Consistent press and
+  Ordinance obligations                                                                 commentary; gazetted text
+                                                                                        and 2026 amendment not
+                                                                                        reviewed
+
+  Parent demand for                                    Low                              Japanese analogue only; no
+  notifications                                                                         Bangladesh evidence
+
+  Staff technology skills                              Low–Medium                       National phone/computer use
+                                                                                        known; BKL staff not assessed
+
+
+
+
+23. Decisions and Open Questions for the PRD/SDD
+This is the handoff: the PRD can adopt the "supported" decisions now and must leave the
+"to validate" items configurable until fieldwork reports.
+
+
+23.1 Primary user groups and needs
+       Students (about 4 to teens): a two-second, reading-free, private confirmation at a
+       shared station.
+       Owner-instructors and assistants: exceptions, not logs; corrections with audit;
+       minimal interruption to teaching.
+       Head office operations/IT: consistent monthly per-student data for the AB Report;
+       device health; roles.
+       Parents (indirect): consent, privacy, fair records; no direct interface in phase one.
+
+
+23.2 Student-facing interaction requirements
+Hands-free fixed scanner at a marked spot · idle and result screens only · literal picture +
+first name/initials + in/out picture + short sound · no touch input · neutral failure prompt,
+"show teacher" after two failed reads · no success shown unless saved · fast reset for next
+child.
+
+
+
+
+                                                                                                                  Page 49 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+23.3 Child behaviour considerations
+Mis-aiming, fast swipes, repeat scans, scanning for friends, damaged sheets, forgotten
+check-outs, imitation, queue jostling and embarrassment are all expected and must be
+handled by design, not instructions.
+
+
+23.4 Staff interface implications
+Exceptions-first home; live in-now list; assisted check-in; reason-required corrections
+with original preserved; still-in list at closing; scanner readiness indicator; phone-friendly
+Bangla/English UI; role-based permissions.
+
+
+23.5 Accessibility requirements
+WCAG 2.2 AA for admin; at the station, redundant cues (never colour alone), child and
+seated reach, tactile placement guide, sound as reinforcement only, staff-assisted path
+producing identical records.
+
+
+23.6 Privacy and safeguarding requirements
+Guardian consent and notice; data minimisation (no photos, biometrics, DOB or parent
+data in phase one); opaque worksheet codes; no names with errors on screen; no student-
+facing history; no profiling; audit logs; legal review of PDPO 2025 and its 2026
+amendment.
+
+
+23.7 Physical environment requirements
+Site survey per centre; station on entry and exit path; mount height and angle tested with
+youngest children; second station where needed; power and connectivity resilience with
+local persistence.
+
+
+23.8 Provisional personas
+Ayaan (5, younger student) · Nusrat (12, older student) · Rafi (8, needs assistance) ·
+Farhana (owner-instructor) · Tanvir (centre manager, where role exists) · Sharmin (head-
+office operations). See Section 11.
+
+
+23.9 UX decisions supported by evidence
+
+  Decision                                                                  Evidence
+
+  Avoid requiring precise aiming                                            NN/g motor findings; Hourcade
+
+  Use literal images, not abstract symbols                                  Hiniker et al. 2016; NN/g cognition
+
+
+
+
+                                                                                                                  Page 50 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+  Decision                                                                  Evidence
+
+  Visible (and audible) feedback on every                                   Anthony et al. 2015; Melniczuk & Vrapi 2023
+  scan
+
+  Prevent errors rather than show them                                      NN/g; W3C COGA
+
+  Minimal, simple student UI                                                Woodward et al. 2016
+
+  Keep child data off public screens                                        Engelmann et al. 2012; UNCRC Art. 16
+
+  No biometrics                                                             UK ICO actions on school FRT; PDPO child
+                                                                            provisions
+
+  Colour never the only cue                                                 WCAG 2.2 SC 1.4.1
+
+
+
+23.10 Assumptions requiring field validation
+       Children carry their own worksheet at arrival and it has a readable code.
+       Most arrivals cluster after school; queues form at peaks.
+       Nobody is stationed at the door during class.
+       Students in both programmes arrive once per visit.
+       Sound is audible and acceptable at the centre entrance.
+       Staff prefer phone-based admin over a desktop.
+       Parents do not need notifications in phase one.
+       First name on screen is acceptable to children and parents.
+
+
+23.11 Questions BKL must answer
+   1. What is the age distribution of current students, by centre?
+   2. What are each centre's class days and hours, and when are arrival and departure
+      peaks?
+   3. How do worksheets reach students on arrival — do children hold them, or does staff
+       hand them out inside?
+   4. Will every worksheet type carry a code, and who prints it? One code per student or
+       per worksheet set?
+   5. How should a student enrolled in both Math and English be recorded — one visit or
+      one per subject?
+   6. Which staff roles exist at each centre, and who may correct attendance?
+   7. What are the exact AB Report fields and the monthly deadline?
+   8. Does BKL require verified pickup by a parent, or only a departure record?
+   9. Is a parent notification feature wanted in a later phase, and on what evidence?
+
+
+                                                                                                                       Page 51 of 52
+BKL Student Attendance System — Track 2: Stakeholder, User & Child Behaviour Research
+
+
+
+
+ 10. What are BKL's safeguarding and visitor-vetting rules for researchers?
+ 11. What consent and privacy notices does BKL already use at enrolment?
+ 12. What devices, internet and power backup exist at centres?
+ 13. Who supports centres technically today?
+ 14. Should head office see live data or only monthly summaries?
+ 15. Are any students currently needing assistance or accommodations at the door?
+
+
+23.12 Usability tests required before production
+       Scanner position and mount height with children aged about 4–6 and 11+
+       Text vs icon vs combined instructions (Bangla and English)
+       Visual vs audio vs combined success feedback, with comprehension probe
+       Confirmation pattern: tick, initials, first name; wrong-name detection
+       Duplicate-scan window and minimum-stay rule
+       Failure prompt wording/imagery and distress check
+       Damaged and folded worksheet reads
+       Queue of 2–3 children at the pilot centre
+       Staff tasks: in-now list, unknown-code alert, assisted check-in, correction with reason,
+       history, export
+       One-to-two-week in-situ pilot with metrics from Section 19
+
+Out of scope for this track, as instructed: the PRD, wireframes, visual design and code.
+
+
+
+
+                                                                                        Page 52 of 52
+

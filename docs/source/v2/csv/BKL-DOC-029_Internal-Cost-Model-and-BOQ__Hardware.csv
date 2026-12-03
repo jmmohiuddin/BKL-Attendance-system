@@ -1,0 +1,15 @@
+Item,Unit price (BDT),Quantity basis,Source / note
+Recommended: Zebra DS9308 presentation 2D scanner,12000,per check-in point,"From BDT 12,000 (BDStall, 7 sellers); BDT 13,650 at DRM"
+650VA UPS (Power Guard PG 650VA),4300,per center PC,Star Tech
+Spare scanner: Zebra DS2208 with stand,11000,"per 5-10 centers, held at HQ",Ryans
+Basic configuration: Sunmi NS021 with stand (pilot only),6500,per check-in point,Star Tech
+Router/ONU mini-UPS (Track 5 mandate),"1,750-2,400",per center,Digital X DX8 Plus to WGP Optima 13500mAh
+Surge protection strip,"850-2,890",per center,Huntkey to LDNIO
+"Mount, cable clips, USB hub, kiosk stand",Quote required,per center,Not priced in the research
+,,,
+Scenario,Check-in points,Spares,"Hardware (BDT, excl. accessories)"
+"Pilot, 2 centers",2,1,
+"38 centers, 4 spares",38,4,
+"38 centers, 8 spares",38,8,
+"50 centers, 5 spares",50,5,
+"50 centers, 10 spares",50,10,

@@ -1,0 +1,2477 @@
+<!-- SOURCE: 18-API-and-Future-IMS-Integration.pdf | Drive ID: 1XItnDDqIi_P-qG7Exhsmfu99xvlo-qST | Link: https://drive.google.com/file/d/1XItnDDqIi_P-qG7Exhsmfu99xvlo-qST/view | Converted: mechanical (pdftotext -layout) -->
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+Track 18: API and Future IMS Integration
+Research
+BKL Student Attendance System · Nimikh Technical Discovery · Dec 1, 2026 · ​Nimikh
+
+
+1. Executive Summary
+Recommendation: build phase one as an API-first product whose own screens and
+scanner kiosk use a documented, versioned internal API, and defer every IMS-facing
+connection. This is Option B from section 17, plus five low-cost elements of Option C that
+phase one needs anyway: event IDs, idempotent scan submission, an external-identifier
+table, device credentials, and an append-only audit trail.
+
+"API-ready" for BKL should mean that a future IMS integration is an added adapter, not a
+rewrite. It should not mean that IMS endpoints, webhooks, queues or sync jobs exist in
+phase one.
+
+What phase one builds (because the standalone product needs it):
+
+       A service layer that holds all business rules (scan validation, duplicate-scan
+       protection, session pairing, duration, corrections), independent of the UI and the
+       database.
+       A JSON-over-HTTPS API ( /api/v1/... ) used by the staff web app and the scanner
+       kiosk, described in an OpenAPI document and returning errors in the RFC 9457
+       format.
+       A permanent internal student ID (UUIDv7) that is never the worksheet code and never
+       an IMS number.
+       Separate tables for worksheet scan credentials and for future external IDs, so IMS
+       numbers can be attached later without touching primary keys.
+       Attendance stored as immutable events with corrections as new linked records, so a
+       corrected record can later be re-sent to IMS safely.
+       Idempotency keys on scan submission, because the kiosk will retry on a weak
+       network. This is the same mechanism a future integration needs.
+
+What phase one does not build: IMS connectivity, external API clients, webhooks,
+message queues, sync schedulers, conflict-resolution engines or reconciliation jobs.
+
+The biggest integration dependency is identity. Nothing public describes BKL's IMS, its
+identifiers or whether it has an API (sections 2 and 20). Integration cannot be scoped until
+BKL answers the questionnaire in section 18, especially: what uniquely identifies a
+student in IMS, whether IMS can export or accept data at all, and who controls IMS
+changes.
+
+
+
+                                                                                       Page 1 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+Legal context changed this year. Bangladesh's Personal Data Protection Act 2026 (Act 63
+of 2026) treats anyone under 18 as a child and requires parent or guardian consent (BD
+Advocacy). Kumon students are mostly children, so data minimisation, a written
+processor contract between BKL and Nimikh, and controlled exports are phase-one
+requirements, not integration extras. Whether any data-residency rule applies to this
+system is unresolved and needs counsel (section 15).
+
+Evidence limits. The BKL brief and the Gemini reports for tracks 1 to 6 were not attached,
+and no Claude reports for tracks 7 to 17 were found in this workspace. This report relies on
+the requirement summary in the Track 18 prompt, public web sources and standards.
+Where it touches decisions those tracks own (identity, event model, boundaries), it states
+a recommendation that should be reconciled with them.
+
+
+2. Project Context and Evidence Review
+BKL's attendance is paper-based today, and IMS receives it only as a monthly AB Report
+update entered in the following month. A standalone system therefore adds live visibility
+without needing IMS. It also means the first realistic integration target is a monthly or
+periodic summary, not a live feed.
+
+
+What the product must do (from the supplied requirements)
+
+  Area                      Requirement                                             Integration relevance
+
+  Scan flow                 Arrival scan, present list, departure                   Events and sessions are the data
+                            scan on the same worksheet,                             IMS might later receive
+                            duration, automatic history
+
+  Staff                     View arrivals, departures, present                      Corrections after export are the
+                            students, duration, history; correct                    hardest sync case
+                            missed or wrong records
+
+  Rules                     Duplicate-scan protection; unknown                      Same rules must hold for data
+                            codes create no attendance;                             arriving by API later
+                            authorised corrections; original
+                            preserved; survives restart
+
+  Scope                     Standalone; no IMS or other BKL                         Defines the boundary in section 4
+                            system in phase one; maintain its
+                            own student data; API-ready
+
+  Advice                    Hosting, database, scanner setup,                       This track covers the API part only
+  wanted                    backup, API-ready architecture
+
+
+
+
+                                                                                                                    Page 2 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+Evidence reviewed
+
+  Source                                             Status                         What it gave
+
+  Track 18 prompt                                    Read in full                   All requirements above;
+  (requirements summary)                                                            definition of IMS and AB Report
+
+  BKL brief PDF                                      Not attached                   Not reviewed; requirement
+                                                                                    wording could not be checked
+                                                                                    against the original
+
+  Gemini reports, tracks 1 to                        Not attached                   Not reviewed
+  6
+
+  Claude reports, tracks 7 to                        Not found in this              Not reviewed; recommendations
+  17                                                 workspace or past chats        here should be reconciled with
+                                                                                    tracks 8, 9, 16 and 17
+
+  brac-kumon.com.bd                                  Opened                         Kumon partnership with BRAC;
+                                                                                    Math and English; a student
+                                                                                    "Portal" link; no mention of IMS or
+                                                                                    attendance systems
+
+  Franchise details                                  Opened                         Franchise model with owner-
+                                                                                    instructors; no technology,
+                                                                                    reporting or student-
+                                                                                    management systems described
+
+  Standards and security                             Opened                         OpenAPI, RFC 9457, RFC 9562,
+  guidance                                                                          RFC 6749, RFC 9700, RFC 9745,
+                                                                                    IETF Idempotency-Key draft,
+                                                                                    OWASP API Top 10 2023
+
+  Bangladesh law                                     Opened (secondary              Personal Data Protection Act
+  commentary                                         sources)                       2026 status, children's data,
+                                                                                    cross-border rules
+
+  BKL IMS documentation                              Not found                      No public material on IMS vendor,
+                                                                                    stack, API, identifiers or data
+                                                                                    model
+
+
+
+What the public sources add
+       The franchise page says owners must run centres themselves and may hire assistants
+       (franchise page). If centres are franchises, a student's data may be handled by a
+       franchisee as well as BKL. Data-sharing roles between BKL, franchisees and Nimikh
+       need confirming.
+
+
+
+                                                                                                                 Page 3 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+       The website links a student "Portal" (home page). Whether that portal is part of IMS,
+       and whether it holds student identifiers, is unknown.
+       Kumon elsewhere uses a parent-facing system called Kumon Connect (Kumon US
+       parent guide). That is not evidence about BKL's IMS and must not be assumed to be
+       part of it.
+
+
+3. API Readiness Definition
+Phase one is justified up to level 3 in full, with parts of levels 4 and 5 that the standalone
+product needs for its own kiosk and audit trail. Levels 5 (delivery) and 6 are deferred.
+
+
+  Level                                     What it means                           What it costs              Phase one
+
+  1. Internal service                       Business rules live                     Discipline, little extra   Build
+  layer                                     in services (scan,                      code
+                                            session, correction,
+                                            student) that do
+                                            not know about the
+                                            UI or the SQL
+
+  2. Internal HTTP API                      The staff web app                       Moderate; also gives       Build
+                                            and the scanner                         a clean kiosk/server
+                                            kiosk call the same                     split
+                                            JSON API; no
+                                            screen talks to the
+                                            database directly
+
+  3. Documented API                         OpenAPI                                 Low if written             Build
+  contract                                  description, stable                     alongside code
+                                            resource names,
+                                            one error format,
+                                            pagination and
+                                            filtering rules, a
+                                            changelog
+
+  4. Authentication and                     Staff sessions, role                    Staff and device auth      Build staff and
+  authorization for API                     checks per centre,                      needed anyway;             device auth;
+  clients                                   device credentials                      integration clients        design integration
+                                            for kiosks; a                           designed but not           clients only
+                                            dormant                                 issued
+                                            "integration client"
+                                            type in the
+                                            permission model
+
+
+
+
+                                                                                                                            Page 4 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  Level                                     What it means                           What it costs          Phase one
+
+  5. Event delivery                         The system pushes                       Real infrastructure,   Defer. Keep event
+  (webhooks, outbox,                        or publishes                            monitoring and         IDs and an append-
+  queue)                                    changes to other                        support                only log so delivery
+                                            systems with                                                   can be added
+                                            retries
+
+  6. IMS integration                        Adapter that maps,                      Depends entirely on    Defer
+                                            sends and                               IMS facts not yet
+                                            reconciles data                         known
+                                            with IMS
+
+
+
+Why API readiness does not need IMS or every endpoint
+An integration fails or succeeds on three things that can be prepared without IMS: stable
+identifiers, clean data boundaries and records that can be re-sent without duplication.
+Endpoints are cheap to add once those exist. Building speculative IMS endpoints now
+would mean guessing IMS's data model, which the prompt forbids and which would likely
+be wrong.
+
+A second reason is ownership: OWASP lists "Improper Inventory Management" (forgotten
+or undocumented endpoints) among the top API risks (OWASP API Top 10 2023). Each
+unused endpoint is attack surface that must still be secured and maintained.
+
+
+Test for "API-ready" at phase-one acceptance
+       Every UI action goes through /api/v1 ; no screen reads the database directly.
+       The OpenAPI document matches the running API (checked in CI).
+       Student primary keys are internal UUIDs; no external or worksheet code is a key.
+       Every attendance event and correction has a permanent ID and is never overwritten.
+       Re-sending the same scan with the same idempotency key creates no second record.
+       An external-ID mapping can be added to a student without a schema change.
+
+
+4. Phase-One Integration Boundaries
+Phase one has two kinds of API client, both inside the product: the staff web app and the
+scanner kiosk. Everything that would talk to IMS sits outside the boundary as a future
+adapter.
+
+
+
+
+                                                                                                                         Page 5 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+phase-one architecture · two clients, one API, six modules; IMS outside the boundary
+
+The kiosk and staff app share one versioned API. A future IMS adapter would be a third
+API client with its own scopes; until then, attendance reaches IMS through the monthly
+export that staff enter into the AB Report.
+
+
+Internal service boundaries
+
+  Module                                                    Owns                            Does not own
+
+  Identity (students, centres,                              Internal student ID, profile    Attendance rules
+  programmes, enrolments)                                   fields the product needs,
+                                                            enrolment per centre and
+                                                            programme, external-ID
+                                                            mappings (dormant)
+
+  Credentials                                               Worksheet scan codes, which     Student profile
+                                                            student each code belongs to,
+                                                            code status (active, revoked)
+
+
+
+
+                                                                                                              Page 6 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  Module                                                    Owns                               Does not own
+
+  Attendance                                                Scan intake, unknown-code          Who the student is
+                                                            rejection, duplicate-scan          beyond the ID
+                                                            window, session pairing,
+                                                            duration, present list
+
+  Corrections and audit                                     Correction requests, approvals,    Changing original
+                                                            reasons, links to originals, the   events
+                                                            audit log
+
+  Devices                                                   Kiosk registration, device         Scan rules
+                                                            credentials, heartbeat for
+                                                            scanner-readiness status
+
+  Reporting and export                                      History queries, summaries,        Any write to
+                                                            CSV export (see Track 12)          attendance
+
+  Access control                                            Users, roles, centre scoping       Business rules
+
+  Integration (future)                                      Adapters, mapping runs,            Not built in phase one
+                                                            delivery ledger, reconciliation
+
+
+
+Rules that keep the boundary clean
+   1. Only the Attendance module writes attendance events; only Corrections writes
+       correction records. A future IMS adapter must call the same services, never the
+       tables.
+   2. Modules talk through service interfaces, not each other's tables, so the integration
+       module can be added later as one more caller.
+   3. A modular single application (one deployable, one database) is enough. Microservices
+       and event streaming add operations work without a confirmed need, which the
+       prompt warns against.
+   4. Anything shaped by IMS (field names, code formats, status values) lives in the future
+      adapter's mapping layer, never in core tables.
+
+
+5. Future IMS Integration Use Cases
+Only two use cases follow directly from the brief: attendance summaries feeding the
+monthly AB Report, and student master data so staff do not type students twice. The
+other eight are plausible but unconfirmed, and none should be built before BKL confirms
+it.
+
+
+
+
+                                                                                                                Page 7 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+ #           Use case             Business         Data needed        Likely           Ownership        Main risks        Depends on     Status
+                                  purpose                             direction        question
+
+ 1           Student master-      Avoid double     IMS student ID,    IMS →            Does IMS own     Bad matches       IMS export     Plausible
+             data import          entry when a     name, centre,      Attendance       identity?        with students     or API; ID     (implied by
+                                  centre enrols    programme,                                           already           format         "maintain its
+                                  a student        status                                               entered in                       own student
+                                                                                                        phase one                        data" now)
+
+ 2           Student record       Keep names       Changed            IMS →            Which system     Overwriting       UC1; change    Plausible
+             updates              and statuses     fields, change     Attendance       wins per field   corrections       detection in
+                                  current          time                                                 made locally      IMS
+
+ 3           Centre               Same centre      Centre code,       IMS →            Probably IMS     Centre            IMS centre     Unconfirmed
+             synchronisation      list and codes   name, status       Attendance       or BKL HQ        renamed or        codes
+                                  in both                                                               split
+                                  systems
+
+ 4           Programme and        Know which       Student ID,        IMS →            IMS likely       Mismatched        IMS            Unconfirmed
+             enrolment sync       students are     programme,         Attendance       owns             programme         programme
+                                  enrolled in      start/end                           enrolment        codes             model
+                                  Math, English    dates
+                                  or both
+
+ 5           External ID          Link each        Internal ID, IMS   Both             Shared: IMS      Wrong link        UC1 or a       Required
+             mapping              local student    ID,                (decided in      owns the         sends one         manual list    before any
+                                  to an IMS        confirmation       Attendance       number,          child's                          other use case
+                                  record                              UI)              Attendance       attendance to
+                                                                                       owns the link    another
+
+ 6           Attendance           IMS stores       Event or           Attendance       Attendance       Duplicates on     IMS write      Unconfirmed
+             event export         every arrival    session IDs,       → IMS            owns events      retry; IMS may    capability
+                                  and              times, centre,                                       not store
+                                  departure        revision                                             events at all
+
+ 7           Attendance           Fill the         Per student        Attendance       Attendance       Late              AB Report      Plausible (it is
+             summary              monthly AB       per month:         → IMS (or file   owns the         corrections       field          today's manual
+             exchange             Report           days attended,     for staff)       figures; IMS     after the         definitions    process)
+                                  without          maybe total                         owns the         report is filed
+                                  manual re-       time                                report
+                                  entry
+
+ 8           Correction and       IMS reflects     Correction ID,     Attendance       Attendance       IMS may treat     UC6 or UC7;    Plausible if
+             audit sync           corrections      original ID, new   → IMS                             a resend as       revision       UC6/7 happen
+                                  made after       values, reason                                       new data          handling
+                                  export
+
+ 9           Student              Stop scans       Student ID,        IMS →            IMS if it owns   Deactivation      UC1, UC5       Plausible
+             deactivation         for students     status,            Attendance       enrolment        while a session
+                                  who left         effective date                                       is open
+
+ 10          Cross-centre         Keep one         Student ID,        IMS →            IMS or BKL       Duplicate         UC3, UC5;      Unconfirmed
+             transfer             history when     old/new            Attendance       HQ               student           transfer
+                                  a student        centre, date                                         created at new    rules
+                                  moves centre                                                          centre
+
+
+
+Lowest-risk first integration (for BKL to confirm): a monthly attendance summary file
+(UC7) produced by the attendance system and uploaded or entered by staff into IMS. It
+needs no IMS API, matches today's AB Report rhythm and proves the data before any
+automation.
+
+
+
+6. Internal and External Identifier Strategy
+The system should generate its own permanent student ID and keep every other identifier
+(worksheet code, IMS number, centre code) in separate mapping records that can change
+without touching attendance history.
+
+
+
+
+                                                                                                                                               Page 8 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+The five identifiers
+
+  Identifier                  Generated by                       Purpose            Can it change?     Rule
+
+  Internal                    Attendance                         Primary key for    Never              Never shown
+  student ID                  system (UUIDv7)                    everything                            as a scan code;
+                                                                 about the                             never reused
+                                                                 student
+
+  Display                     Attendance                         Human-             Rarely             Not a key;
+  student                     system (or BKL, if                 readable                              unique per
+  number                      confirmed)                         reference on                          system
+                                                                 screens and
+                                                                 exports
+
+  Worksheet                   BKL or Kumon                       Identifies the     Yes: reprints,     Stored in a
+  scan                        materials                          student at the     lost               credential table
+  credential                  (unconfirmed)                      kiosk              worksheets,        with status;
+                                                                                    new levels         only active
+                                                                                                       codes are
+                                                                                                       accepted
+
+  External IMS                IMS (format                        Link to IMS in     Possibly           Stored in an
+  student ID                  unknown)                           future                                external-ID
+                                                                                                       table with
+                                                                                                       system name,
+                                                                                                       status and
+                                                                                                       validity dates
+
+  Centre and                  Internal ID plus                   Scoping,           Codes can          Same pattern
+  programme                   optional external                  enrolment,         change; internal   as students
+  IDs                         code                               reporting          IDs cannot
+
+
+UUIDv7 is the time-ordered UUID version; RFC 9562 says implementations should use it in
+preference to v1 and v6 and notes it indexes better than random IDs (RFC 9562). The same
+RFC says UUIDs must not be used as security capabilities, which is a further reason not to
+print the internal ID on worksheets.
+
+
+Answers to the eight identity questions
+   1. Own permanent ID? Yes. IMS IDs are unknown, may not exist for every student, and
+       may change; a foreign key the product does not control cannot be its primary key.
+   2. Store external IDs separately? Yes, in an external-identifier table: internal student ID,
+       source system ("IMS"), ID type, value, status (active, superseded, revoked), valid from
+       and to, who linked it, and when it was verified. One active value per source system and
+
+
+
+                                                                                                                 Page 9 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+       type, enforced by a unique index.
+   3. Matching across systems? Once linked, match only on the stored external ID. For the
+      first link, the system proposes candidates (normalised name, centre, programme,
+       guardian phone, enrolment date) and a staff member confirms each one. No
+       automatic linking.
+   4. Detecting duplicates? Flag new students whose normalised name and guardian
+       phone match an existing student, and IMS imports whose ID is already linked
+       elsewhere. Flags go to a review list; nothing merges on its own.
+   5. Same student, different identifiers? Merge logically: keep one surviving internal ID,
+       mark the other "merged into" it, and keep both histories visible. Events keep their
+       original student ID so the audit trail stays true.
+   6. BKL changes an external ID? Add a new mapping row, mark the old one superseded
+       with an end date, and record who made the change. Past exports keep the ID that was
+       valid when they were sent.
+   7. Auditing mappings? Every create, supersede, revoke and merge writes an audit entry
+       with actor, time, reason and before/after values. Mappings are never deleted.
+   8. Inactive external record? Store the IMS status on the mapping. Whether an inactive
+       student can still scan is a BKL policy decision (see section 13); the recommended
+       default is to reject new arrival scans with a clear message and allow staff override.
+
+
+Worksheet credential questions BKL must answer
+The brief says the student scans "the code on the Kumon worksheet". It is not stated
+whether that code identifies the student, the worksheet set, or both; who prints it; its
+format; or whether it changes as the student moves level. The credential table above
+works for all of these cases, but the scanner validation rules depend on the answer.
+
+
+7. Data Ownership and Governance
+No ownership model is selected here; BKL must choose. In phase one the attendance
+system is the only source for everything it holds, so the choice only matters once data
+flows between systems.
+
+
+
+
+                                                                                         Page 10 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+The four candidate models
+
+  Model                         How it works                    Strengths           Weaknesses          Fits when
+
+  1. IMS masters                IMS is the                      One                 Attendance          IMS can export
+  student                       source for                      registration        system depends      identity reliably
+  identity                      student, centre,                point; fewer        on IMS data         and BKL wants
+                                programme and                   duplicates          quality and         one register
+                                status; the                                         timeliness; local
+                                attendance                                          edits must be
+                                system holds a                                      blocked or
+                                read copy                                           reconciled
+
+  2. Attendance                 Events,                         Matches who         IMS copies can      Almost always;
+  system                        sessions,                       records             go stale after      the question is
+  masters                       durations and                   attendance;         corrections         how IMS
+  attendance                    corrections                     keeps the audit                         receives it
+                                originate only                  trail in one
+                                here; IMS                       place
+                                receives copies
+
+  3. Shared                     Each field has                  Precise;            Needs a written     Both systems
+  ownership by                  one owner (for                  realistic for       field-ownership     hold
+  field or domain               example IMS                     mixed data          table and           overlapping
+                                owns name and                                       enforcement in      student fields
+                                status,                                             code
+                                attendance
+                                owns scan
+                                credential and
+                                attendance)
+
+  4. Explicit                   Rules per                       Flexible            Hardest to          Rarely
+  sync rules                    conflict type                                       reason about;       advisable for
+  without a                     (latest change                                      silent data loss    children's
+  master                        wins, manual                                        risk                records
+                                review)
+
+
+Candidate default for BKL discussion (not a decision): models 1 and 2 combined through
+model 3. IMS would own who the student is and whether they are enrolled; the
+attendance system would own scan credentials, attendance and corrections. This mirrors
+today's split, where IMS holds the student and the centre records attendance.
+
+
+
+
+                                                                                                                    Page 11 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+Governance needed regardless of the model
+
+  Item                                                      Phase one                                 At integration
+
+  Field-ownership register (every                           Write it, all fields owned locally        Update with IMS-
+  student field, its owner, who                                                                       owned fields
+  may edit)
+
+  Data roles                                                BKL as the organisation                   Add IMS operator if a
+                                                            deciding purposes; Nimikh as              third party
+                                                            processor under a written
+                                                            contract
+
+  Retention period for                                      BKL to set; the PDPA 2026 says            Align with IMS
+  attendance and audit records                              data should not be kept longer            retention
+                                                            than the purpose needs (BD
+                                                            Advocacy)
+
+  Change control for identifiers                            Audit log, role-restricted                Joint BKL–Nimikh
+  and mappings                                                                                        procedure
+
+  Franchisee access                                         Confirm whether franchise                 Same, for IMS data
+                                                            owners are BKL staff or separate
+                                                            organisations
+
+
+
+
+8. API Architecture and Design Principles
+A small set of REST conventions applied consistently is enough for this system; most of
+the heavier API machinery (hypermedia, GraphQL, batch endpoints, field selection) adds
+cost without a use case.
+
+
+  Topic                                   Recommended convention                                 Relevance to a focused
+                                                                                                 attendance system
+
+  Style                                   Resource-based REST over HTTPS                         High: simple for kiosk, web
+                                          with JSON bodies; nouns for                            app and any future
+                                          resources, HTTP methods for actions                    adapter
+
+  Commands that are                       Model as resources: POST /scans (a                     High: keeps business rules
+  not CRUD                                scan attempt), POST /corrections (a                    in one place
+                                          correction request), POST
+                                          /corrections/{id}/approval
+
+
+
+
+                                                                                                                       Page 12 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  Topic                                   Recommended convention                    Relevance to a focused
+                                                                                    attendance system
+
+  Field naming                             snake_case , ISO 8601 timestamps         High: Bangladesh time
+                                          with offset ( 2026-12-                    shown, UTC stored
+                                          01T15:34:00+06:00 ), times stored in
+                                          UTC
+
+  IDs in URLs                             Internal UUIDs only; never names,         High: privacy and stability
+                                          phone numbers or worksheet codes
+
+  Pagination                              Cursor-based ( ?                          High: event lists grow
+                                          cursor=...&limit=50 , max 200) for        without bound
+                                          events, history and audit; returns
+                                           next_cursor
+
+  Filtering                               Explicit, documented filters:             High
+                                          centre_id , student_id , from , to ,
+                                          status , type
+
+  Sorting                                 Fixed default (newest first) plus a       Medium: arbitrary sort
+                                          short allow-list ( sort=occurred_at or    invites slow queries
+                                           -occurred_at )
+
+  Validation                              Schema validation at the edge (from       High
+                                          the OpenAPI document) plus
+                                          business validation in services; reject
+                                          unknown fields on writes
+
+  Errors                                  RFC 9457 problem details                  High
+                                          ( application/problem+json ) with a
+                                          stable type URI and a machine code
+                                          per error (section 14)
+
+  Idempotency                              Idempotency-Key header required on       High: kiosk retries
+                                           POST /scans and correction creation;
+                                          optional elsewhere (section 12)
+
+  Concurrency                              ETag / If-Match on edits to students     Medium
+                                          and corrections, so two staff cannot
+                                          silently overwrite each other
+
+  Rate limiting                           Per device, per user and per future       Medium: protects the
+                                          integration client; 429 with Retry-       kiosk endpoint and login
+                                          After
+
+
+
+
+                                                                                                          Page 13 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  Topic                                   Recommended convention                               Relevance to a focused
+                                                                                               attendance system
+
+  Documentation                           OpenAPI document in the repository,                  High (section 9)
+                                          published to a staff-only developer
+                                          page
+
+  Not needed now                          GraphQL, HATEOAS links, bulk write                   Defer until a confirmed
+                                          endpoints, public developer portal,                  integration needs them
+                                          SDKs
+
+
+
+Design principles to record in the SDD
+   1. One write path. Scans from the kiosk, manual entries by staff and any future import
+       call the same service and pass the same rules (unknown code, duplicate window, open
+       session).
+   2. Append, don't overwrite. Attendance events and corrections are inserted, never
+       updated or deleted; the current view is derived.
+   3. Server time is the record. The server stamps recorded_at ; the device's
+        occurred_at is kept and validated against a tolerance so a wrong kiosk clock cannot
+       rewrite history.
+   4. Centre scoping on every query. Every read and write is filtered by the caller's
+       permitted centres before anything else, which addresses OWASP's top API risk,
+       broken object-level authorization (OWASP API Top 10 2023).
+   5. Return only what the role needs. Response shapes differ by role (a kiosk gets a first
+       name and a status, not a guardian phone).
+
+
+9. API Versioning and Documentation
+Use a major version in the URL ( /api/v1 ), make only additive changes within a version,
+and describe the API in OpenAPI from the first sprint so the document and the code
+cannot drift.
+
+
+Versioning rules
+
+  Change                                                    Breaking?               Handling
+
+  Add an optional request field, a                          No                      Ship in v1; note in changelog; clients
+  response field, a new endpoint,                                                   must ignore unknown response
+  a new error code                                                                  fields
+
+
+
+
+                                                                                                                     Page 14 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  Change                                                    Breaking?                       Handling
+
+  Rename or remove a field;                                 Yes                             New major version ( /api/v2 ), run v1
+  change a type or meaning;                                                                 and v2 side by side
+  make an optional field required;
+  tighten validation
+
+  Add a new value to an enum (for                           Can break strict                Document enums as open; announce
+  example a new event type)                                 clients                         before release
+
+  Retire an old version                                     —                               Send Deprecation and Sunset
+                                                                                            headers and a Link with
+                                                                                            rel="deprecation" to the
+                                                                                            migration note
+
+
+RFC 9745 defines the Deprecation header (a date) and says deprecation does not
+change behaviour; the Sunset header from RFC 8594 gives the date the resource stops
+responding and must not be earlier than the deprecation date (RFC 9745). Phase one has
+only first-party clients, so v1 can evolve freely; the rules start to bind on the day an
+external client is issued a credential.
+
+
+Event and export schema versions
+Events and export files carry their own schema_version (for example
+ attendance.event.v1 ), separate from the API version, because files and stored events
+outlive API releases.
+
+
+Documentation set
+
+  Artefact                                                                          Phase one                     Owner
+
+  OpenAPI document ( openapi.yaml ) in the                                          Build                         Nimikh
+  repository, validated in CI against the running
+  API
+
+  Error catalogue: every type URI, HTTP status                                      Build                         Nimikh
+  and meaning
+
+  Changelog per release                                                             Build                         Nimikh
+
+  Event schema catalogue (fields, versions,                                         Build                         Nimikh
+  examples)
+
+  Integration guide (authentication,                                                Outline only                  Nimikh
+  idempotency, pagination, rate limits,
+  sandbox)
+
+
+
+                                                                                                                           Page 15 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  Artefact                                                                          Phase one                    Owner
+
+  IMS mapping specification                                                         Not until IMS facts are      Nimikh and
+                                                                                    known                        BKL
+
+
+The latest OpenAPI Specification is version 3.2.1, dated 10 September 2026; it describes
+HTTP APIs independent of programming language, supports webhook descriptions and
+uses JSON Schema 2020-12 for schemas (OpenAPI Specification). Nimikh should pick 3.1
+or 3.2 based on support in its chosen framework and tooling, and record the choice in the
+SDD.
+
+
+10. Authentication and Authorization
+Phase one needs two kinds of caller: staff (people) and kiosks (devices). A third kind, the
+integration client, should exist in the permission model from day one but have no
+credentials issued until an integration is approved.
+
+
+Callers and controls
+
+  Caller                                    Phase one                  Authentication                   What it may do
+
+  Staff user (instructor,                   Yes                        Username and                     Read and act on
+  assistant, centre                                                    password with secure             students and
+  admin)                                                               session cookie or short-         attendance of their
+                                                                       lived token; account             own centres only
+                                                                       lockout; optional second
+                                                                       factor for admins
+
+  BKL head-office user                      If confirmed               Same as staff; second            Read across centres;
+                                                                       factor recommended               approve sensitive
+                                                                                                        actions if BKL wants
+
+  System administrator                      Yes,                       Same, second factor              Configuration and
+  (Nimikh support)                          restricted                 required; access logged          support; no routine
+                                                                                                        access to student data
+
+  Kiosk device                              Yes                        Per-device credential            Submit scans for one
+                                                                       issued at registration,          centre; read that
+                                                                       stored on the device,            centre's present list in
+                                                                       revocable from the               minimal form; send
+                                                                       admin screen                     heartbeat
+
+
+
+
+                                                                                                                           Page 16 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  Caller                                    Phase one                  Authentication              What it may do
+
+  Integration client                        Designed,                  OAuth 2.0 client            Only the scopes
+  (future IMS adapter)                      not issued                 credentials if BKL or       granted, for only the
+                                                                       Nimikh runs an              centres granted
+                                                                       authorization server;
+                                                                       otherwise a Nimikh-
+                                                                       issued API key per client
+
+
+OAuth 2.0 defines the client credentials grant for a client acting on its own behalf and
+says it must only be used by confidential clients (RFC 6749). RFC 9700, the current OAuth
+security best practice, recommends audience-restricted tokens, least-privilege scopes,
+and asymmetric client authentication (mutual TLS or private_key_jwt ) where possible
+(RFC 9700). Whether BKL has any identity provider is unknown, so this report does not
+assume one.
+
+
+Scopes to define now (for the dormant integration client)
+
+  Scope                                              Grants
+
+   students:read                                     Read student identity fields in granted centres
+
+   students:write                                    Create or update students (only if IMS becomes
+                                                     the identity master)
+
+   identifiers:write                                 Create or supersede external-ID mappings
+
+   attendance:read                                   Read events, sessions and corrections
+
+   attendance.summary:read                           Read monthly summaries only (smallest scope for
+                                                     AB Report use)
+
+   centres:read                                      Read centre list and codes
+
+
+No integration scope may create or change attendance events. If a future requirement
+needs that, it is a new, reviewed scope.
+
+
+Credential lifecycle (applies to device credentials now and integration
+credentials later)
+   1. Issue: shown once, stored only as a hash (API keys) or by the authorization server
+       (OAuth clients).
+   2. Scope: tied to named centres and scopes; never "all".
+
+
+
+
+                                                                                                                     Page 17 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+   3. Rotate: allow two active credentials per client during a change-over window, then
+       revoke the old one; rotate at least yearly and on staff change.
+   4. Revoke: immediate from the admin screen; revoked credentials fail on the next
+       request.
+   5. Expire: tokens short-lived (minutes); API keys and device credentials carry an expiry
+       date.
+   6. Audit: log issue, use (first and last use per day), rotation and revocation with the
+       acting user.
+
+
+11. Synchronization Strategy Comparison
+For a monthly AB Report, a scheduled batch (file or API) is the right first integration; real-
+time, webhooks and queues only become worthwhile if BKL confirms a need for same-day
+data in IMS and IMS can accept it.
+
+
+ Approach            Complexity       Reliability      Latency       Recoverability   Monitoring      Conflict     Cost         Needs
+                                                                                                      handling                  from IMS
+
+ A. Manual           Very low         Depends          Days to       Re-export        Export log      By staff     Very low;    Nothing,
+ file export                          on people        a month       anytime          only                         mostly       or a file
+ (staff                                                                                                            built in     import
+ download                                                                                                          phase one    screen
+ CSV, enter or                                                                                                     (Track 12)
+ upload into
+ IMS)
+
+ B. Scheduled        Low              Good             Hours to      Re-run a         Job log, file   Revision     Low          A file
+ batch file                                            a day         period; files    checksums,      numbers in                import and
+ (system                                                             are replayable   row counts      each row                  an agreed
+ drops a file                                                                                                                   format
+ on a
+ schedule;
+ IMS imports
+ it)
+
+ C. Scheduled        Medium           Good with        Hours         Re-run with      Run             Upsert by    Medium       An API on
+ batch over                           retries                        cursor or date   records,        stable ID                 IMS, or
+ API (one side                                                       range            per-record      plus                      IMS calling
+ calls the                                                                            results         revision                  ours
+ other
+ nightly)
+
+ D. Real-time        Medium to        Fragile: an      Seconds       Needs a local    Per-call        Per call     Medium       A reliable,
+ API call per        high             IMS                            buffer anyway    errors                       to high      always-on
+ change                               outage                                                                                    IMS API
+                                      would
+                                      block or
+                                      lose scans
+                                      unless
+                                      buffered
+
+
+
+
+                                                                                                                                  Page 18 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+ Approach            Complexity       Reliability      Latency       Recoverability    Monitoring      Conflict     Cost        Needs
+                                                                                                       handling                 from IMS
+
+ E. Webhooks         Medium           Good with        Seconds       Retries, replay   Delivery log,   Receiver     Medium      An IMS
+ (attendance                          signed,          to            by ID             failure         must be                  endpoint
+ system                               retried          minutes                         alerts          idempotent               that
+ notifies IMS                         delivery                                                                                  accepts
+ of changes)                                                                                                                    webhooks
+
+ F. Event-           High             High when        Seconds       Strong            Broker          Idempotent   High:       Ability to
+ driven with a                        run well                       (durable          monitoring      consumers    broker      consume
+ message                                                             queue, dead-                                   hosting     from a
+ queue                                                               letter)                                        and         broker
+                                                                                                                    expertise
+
+
+
+
+Pull versus push
+
+                                     Pull (IMS asks the attendance                               Push (attendance system sends
+                                     system for changes)                                         to IMS)
+
+  Who handles                        IMS                                                         Attendance system
+  retries
+
+  Firewall and                       Attendance API must be reachable                            IMS must be reachable from the
+  network                            by IMS                                                      attendance host
+
+  Best when                          IMS team can build a client;                                IMS exposes a write API or
+                                     attendance system exposes a                                 webhook receiver
+                                     change feed ( GET /attendance-
+                                     summaries?changed_since= )
+
+  Phase-one                          Cursor-based change feeds on                                An outbox table can be added
+  preparation                        events and summaries cost little                            later from the append-only event
+                                     and also serve the web app                                  log
+
+
+The safest path is staged: A in phase one (export already needed for reporting), then B or
+C once IMS facts are known, and E or F only for a confirmed real-time need. Approach D
+should be avoided: tying a child's scan at the kiosk to IMS availability risks losing
+attendance.
+
+
+12. Event Delivery and Idempotency
+An attendance record can be sent many times without duplicates if it carries a permanent
+ID and a revision number, and the receiver upserts on that ID and ignores older revisions.
+Phase one needs the same idea at the kiosk, where a weak connection will cause retries.
+
+
+
+
+                                                                                                                                  Page 19 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+Three different duplicate problems
+
+  Problem                        Example                                 Mechanism                  Phase one?
+
+  Transport retry                Kiosk sends a scan,                      Idempotency-Key           Yes
+                                 the network drops                       header (a UUID created
+                                 before the reply, the                   on the kiosk per scan);
+                                 kiosk resends                           server stores key,
+                                                                         request fingerprint and
+                                                                         result, and returns the
+                                                                         stored result on repeat
+
+  Business                       A child scans twice                     Duplicate-scan window      Yes (a stated
+  duplicate                      within seconds, or                      and session state rules    requirement)
+                                 scans arrival twice                     in the Attendance
+                                                                         service; the second scan
+                                                                         is logged as rejected,
+                                                                         not recorded as
+                                                                         attendance
+
+  Re-delivery to                 An export job or                        Stable event_id or         Prepare IDs and
+  another                        webhook is resent                        session_id plus           revisions; delivery
+  system                         after a crash                            revision ; receiver       deferred
+                                                                         upserts and ignores
+                                                                         lower revisions
+
+
+The IETF Idempotency-Key draft (version 09, November 2026, still a draft) recommends a
+random key such as a UUID, says a key must not be reused with a different payload, and
+suggests 400 when a required key is missing, 422 when a key is reused with a different
+payload and 409 when the original request is still processing (IETF draft). It leaves the key
+expiry period to each API to publish; 24 to 72 hours is a reasonable starting point for kiosk
+retries, to be confirmed in the SDD.
+
+
+Delivery guarantees and ordering
+       At-least-once delivery plus idempotent receivers is the practical target. Exactly-
+       once delivery across two independent systems is not achievable without shared
+       transactions.
+       Transactional outbox, when delivery is added: write the business change and an
+       outbox row in the same database transaction, and let a separate relay send it.
+       Messages go out only if the transaction commits, a crash can cause a resend, so
+       receivers must be idempotent (microservices.io). Phase one does not need the relay;
+       the append-only event log already holds what an outbox would publish.
+
+
+
+
+                                                                                                                    Page 20 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+       Ordering: do not rely on arrival order. Each event carries occurred_at , recorded_at
+       and a per-student sequence; receivers sort by those, and departure-before-arrival is
+       handled by the session rules.
+       Failed retries: exponential backoff with jitter, a maximum attempt count, then a
+       "needs attention" list for staff (section 14).
+
+
+Illustrative event shape (not a confirmed BKL contract)
+
+  {
+      "schema_version": "attendance.event.v1",
+      "event_id": "0193a5f2-7c1e-7b2a-9d4e-5f6a7b8c9d0e",
+      "event_type": "arrival",
+      "student_id": "0193a1c0-1111-7aaa-8bbb-ccccdddd0001",
+      "centre_id": "0193a1c0-2222-7aaa-8bbb-ccccdddd0002",
+      "occurred_at": "2026-12-01T15:34:05+06:00",
+      "recorded_at": "2026-12-01T09:34:06Z",
+      "source": "kiosk",
+      "device_id": "0193a1c0-3333-7aaa-8bbb-ccccdddd0003",
+      "session_id": "0193a5f2-7c1e-7b2a-9d4e-000000000001",
+      "revision": 1,
+      "supersedes": null
+  }
+
+
+A correction creates a new record with revision: 2 and supersedes pointing to the
+original; the original stays unchanged. A future receiver that already holds revision 1
+replaces it; one that receives revision 1 again after revision 2 ignores it.
+
+
+13. Conflict Resolution
+Every conflict below has a safe default that loses no data: keep both versions, flag for a
+person, and never let an incoming change silently overwrite attendance. The final rule for
+each depends on BKL's ownership choice (section 7).
+
+
+  Conflict                              Options                                Recommended             Phase-one
+                                                                               default (pending BKL)   preparation
+
+  Student details                       Owner's value wins;                    Field owner wins;       Field-ownership
+  differ between                        latest change wins;                    changes to locally      register;
+  systems                               manual review                          owned fields are         updated_at and
+                                                                               flagged, not             updated_by on
+                                                                               overwritten             student fields
+
+
+
+
+                                                                                                                     Page 21 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  Conflict                              Options                                Recommended               Phase-one
+                                                                               default (pending BKL)     preparation
+
+  Centre assignment                     IMS wins;                              Review list: a student    Enrolment per
+  differs                               attendance wins;                       scanning at a centre      centre with dates
+                                        review                                 IMS does not list is
+                                                                               accepted and
+                                                                               flagged, never
+                                                                               blocked silently
+
+  External status                       Block scans; warn;                     Warn at the kiosk,        Status on enrolment
+  changes (active to                    ignore                                 record arrival only       and on external
+  inactive)                                                                    with staff override,      mapping
+                                                                               flag for review
+
+  Attendance                            Send revision; send                    Send a new revision       Revision numbers;
+  corrected after                       delete plus new;                       with the same record      export ledger table
+  export                                ignore                                 ID; summaries             design
+                                                                               regenerated and re-
+                                                                               sent with a higher
+                                                                               revision; export
+                                                                               ledger shows what
+                                                                               changed after the
+                                                                               report
+
+  Student                               Auto-close session;                    Leave open;               End-of-day open-
+  deactivated while a                   leave open; close at                   departure scan still      session check
+  session is open                       deactivation time                      allowed; end-of-day       (needed anyway for
+                                                                               job flags open            missed departures)
+                                                                               sessions for staff
+
+  Same event                            Reject; accept                         Return the original       Idempotency keys
+  received twice                        idempotently                           result (idempotency)      and unique event
+                                                                                                         IDs
+
+  Historical data re-                   Overwrite; skip;                       Skip records whose        Unique index on
+  imported                              merge                                  external ID and           external ID
+                                                                               revision already exist;   mappings; import
+                                                                               report counts of new,     dry-run mode
+                                                                               unchanged,
+                                                                               conflicting
+
+  Monthly summary                       Reopen IMS report;                     BKL decision; system      Export ledger with
+  already filed in IMS,                 carry adjustment to                    shows "changed after      export date and
+  then corrected                        next month; note                       export" per student       summary hash
+                                        only                                   and month
+
+
+
+
+                                                                                                                       Page 22 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+Policy decisions BKL must make: whether corrections after the AB Report is filed must
+reach IMS, whether inactive students may scan, and which system wins for each shared
+field.
+
+
+14. Integration Error Handling and Monitoring
+Phase one should ship the error format, structured logs, health checks and kiosk
+heartbeat; integration run records, dead-letter lists and reconciliation reports wait until an
+integration exists.
+
+
+Error responses
+All errors use RFC 9457 problem details ( application/problem+json ) with type ,
+ title , status , detail and instance ; clients must ignore unknown extension
+members, and responses must not expose stack traces or sensitive data (RFC 9457).
+
+
+  Situation                            HTTP status                           Example type suffix       Client action
+
+  Invalid input                        400 or 422                             validation-error         Fix and resend
+                                                                             (with a per-field list)
+
+  Unknown                              422                                    unknown-credential       Kiosk shows "see
+  worksheet code                                                                                       staff"; no
+                                                                                                       attendance created
+
+  Duplicate scan                       409 or 200 with                        duplicate-scan           Kiosk shows
+  within window                         accepted: false                                                "already scanned"
+                                       (decide in SDD)
+
+  Missing                              400                                    idempotency-key-         Add key
+  idempotency key                                                            required
+
+  Key reused with                      422                                    idempotency-key-         Generate a new key
+  different body                                                             mismatch
+
+  Original request                     409                                    request-in-progress      Retry after a short
+  still processing                                                                                     wait
+
+  Not signed in or                     401                                    unauthenticated          Re-authenticate
+  bad credential
+
+  No permission for                    403 (or 404 to avoid                   forbidden                Stop
+  centre or action                     revealing a record
+                                       exists)
+
+
+
+
+                                                                                                                        Page 23 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  Situation                            HTTP status                           Example type suffix      Client action
+
+  Too many requests                    429 with Retry-                        rate-limited            Wait
+                                       After
+
+  Server or                            500 or 503                             server-error            Retry with backoff
+  dependency
+  failure
+
+  Partial success                      207-style result                       partial-success         Fix failed items only
+  (batch import,                       body or 200 with
+  future)                              per-item results
+
+
+
+Monitoring by phase
+
+  Capability                                                      Phase one              Future integration
+
+  Structured logs with request ID,                                Build                  Same
+  user or device ID, centre ID; no
+  names or worksheet codes in logs
+
+  Health endpoint and uptime check                                Build                  Same
+
+  Kiosk heartbeat (last seen, app                                 Build                  Same
+  version, scanner connected)
+  driving "scanner readiness" status
+
+  Audit log for corrections,                                      Build                  Same
+  mappings, exports, credential
+  changes
+
+  Alerts (email or messaging) for                                 Build basic            Add integration failures
+  server down, kiosk offline during
+  centre hours, backup failure
+
+  Integration run record: start, end,                             Design only            Build
+  counts sent, accepted, rejected,
+  retried
+
+  Retry policy: exponential backoff                               Kiosk offline          Build for delivery
+  with jitter, capped attempts                                    queue only
+
+  Dead-letter ("needs attention") list                            Not justified yet      Build, with a staff screen and re-
+  for items that keep failing                                                            send button
+
+
+
+
+                                                                                                                      Page 24 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  Capability                                                      Phase one          Future integration
+
+  Reconciliation report: per centre                               Not possible yet   Build; run monthly before AB
+  and month, attendance totals here                                                  Report deadline
+  versus IMS
+
+  Integration downtime handling                                   n/a                Queue outbound work locally;
+                                                                                     never block scanning
+
+
+
+
+15. API Security and Privacy
+The system holds children's identities and their daily whereabouts, so its controls should
+be set for sensitive data from phase one, not raised later for integration.
+
+
+Bangladesh legal position (as of December 2026; confirm with counsel)
+
+  Point                           What sources say                                   Implication for this system
+
+  Governing law                   Personal Data Protection Act 2026                  Applies now; fines and
+                                  (Act 63 of 2026), passed in April                  complaints sections await a
+                                  2026, replaced the 2025 Ordinance;                 government notification
+                                  deemed in force from 6 November
+                                  2025 except s.23 and ss.31–35 (BD
+                                  Advocacy)
+
+  Children                        Anyone under 18 is a child;                        BKL must hold guardian consent
+                                  processing needs consent of a                      covering attendance tracking
+                                  parent or legal guardian (BD                       and any future IMS transfer
+                                  Advocacy, Securiti)
+
+  Processors                      Processing must be under a written                 BKL–Nimikh data processing
+                                  contract; the controller stays liable              agreement before go-live
+                                  for the processor (BD Advocacy)
+
+  Security and                    Measures matched to sensitivity                    Encryption, access logging and
+  breach                          (for example encryption,                           an incident procedure in phase
+                                  pseudonymisation); breaches likely                 one
+                                  to cause significant harm reported
+                                  to the Authority; deadline set by
+                                  rules not yet issued (same source)
+
+  Records                         A processing register kept at least                Nimikh supports BKL with a
+                                  five years (same source)                           description of processing
+
+
+
+
+                                                                                                                   Page 25 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  Point                           What sources say                                         Implication for this system
+
+  Data residency                  A February 2026 amendment                                Unresolved. Whether any
+                                  required a synchronised real-time                        residency rule applies to
+                                  copy in Bangladesh for restricted                        attendance data must be
+                                  data and critical information                            confirmed against the official Act
+                                  infrastructure (Digital Policy Alert); a                 text before choosing hosting
+                                  CCIA paper says the March 2026
+                                  revised text removed localisation
+                                  mandates (CCIA); the BD Advocacy
+                                  guide to the 2026 Act describes no
+                                  general localisation rule
+
+
+These are secondary sources (law-firm and industry summaries); the official text of Act 63
+of 2026 was not opened. This is not legal advice.
+
+
+Controls mapped to OWASP API Security Top 10 (2023)
+
+  OWASP risk (list)                                                           Control in this system
+
+  API1 Broken object level authorization                                      Every query filtered by the caller's centres;
+                                                                              UUIDs are not access control; tests for cross-
+                                                                              centre access
+
+  API2 Broken authentication                                                  Lockout, strong password rules, second factor
+                                                                              for admins, hashed device and API credentials,
+                                                                              short-lived tokens
+
+  API3 Broken object property level                                           Role-specific response shapes; write allow-
+  authorization                                                               lists (clients cannot set recorded_at ,
+                                                                               revision , student_id on events)
+
+  API4 Unrestricted resource consumption                                      Page-size caps, rate limits per device, user and
+                                                                              client, export size limits
+
+  API5 Broken function level authorization                                    Correction approval and mapping changes
+                                                                              restricted to named roles; admin routes
+                                                                              separated
+
+  API6 Sensitive business flows                                               Limits on bulk export and on manual
+                                                                              attendance creation; alerts on unusual
+                                                                              volumes
+
+  API7 Server-side request forgery                                            No feature fetches user-supplied URLs; future
+                                                                              webhook targets set only by admins and
+                                                                              validated
+
+
+
+
+                                                                                                                         Page 26 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  OWASP risk (list)                                                           Control in this system
+
+  API8 Security misconfiguration                                              TLS only, security headers, no debug
+                                                                              endpoints in production, secrets outside code
+
+  API9 Improper inventory management                                          OpenAPI as the single inventory; no
+                                                                              undocumented endpoints; old versions retired
+                                                                              with Deprecation/Sunset
+
+  API10 Unsafe consumption of APIs                                            Future IMS data validated like user input;
+                                                                              never trusted to change attendance
+
+
+
+Privacy controls
+       Data minimisation: store only what attendance needs (name, centre, programme,
+       scan credential, status). Guardian phone and date of birth only if a confirmed feature
+       needs them.
+       Kiosk minimisation: the kiosk shows a first name and "arrived" or "departed", never
+       history or contact details.
+       Logs: IDs only; mask worksheet codes; no request bodies containing personal data.
+       Encryption: TLS for all traffic; encryption at rest for database and backups.
+       Exports: role-gated, logged with who, what range and when; files expire if hosted.
+       Access revocation: disabling a user or device takes effect on the next request.
+       Injection and validation: parameterised queries only; schema validation on every
+       request.
+       Profiling: commentary on the Act says tracking, profiling and monitoring of children
+       are prohibited (JuralAcuity); attendance for service delivery is different from
+       profiling, but BKL's counsel should confirm the line, especially for any future analytics.
+
+
+16. Conceptual Resource and Endpoint Inventory
+Ten resources are needed in phase one; three more (external identifiers, summaries for
+exchange, integration clients) are documented but not exposed to external callers.
+Everything here is illustrative and is not a confirmed BKL data contract.
+
+ Resource       Business            Operations          Key fields            Who may use it    Validation notes     Versioning       Status
+                purpose                                 (conceptual)                                                 notes
+
+ Centres        Scope for all       List, read;         id, name, code,       All staff (own    Unique code          External code    Phase one
+                data                create/edit by      status, timezone      centres); admin                        added later as
+                                    admin                                     edits                                  a mapping
+
+ Programm       Math, English       List, read          id, name, code        All staff         Fixed list, admin-   Open enum        Phase one
+ es                                                                                             managed
+
+
+
+
+                                                                                                                                           Page 27 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+ Resource       Business            Operations          Key fields            Who may use it     Validation notes      Versioning        Status
+                purpose                                 (conceptual)                                                   notes
+
+ Students       Who attends         List, search,       id,                   Centre staff       Name required;        Add fields only   Phase one
+                                    read, create,       display_number,       (own centre)       duplicate warning
+                                    edit, deactivate    given/family
+                                                        name, status,
+                                                        created_at
+
+ Enrolment      Student in a        List, create,       id, student_id,       Centre admin       One active per        Transfer rules    Phase one
+ s              programme at a      end                 centre_id,                               student, centre,      may add fields
+                centre                                  programme_id,                            programme
+                                                        start, end, status
+
+ Scan           Worksheet           List, issue,        id, student_id,       Centre admin       Unique active         Format may        Phase one
+ credentials    codes linked to     revoke              value (stored                            value; format rule    change
+                a student                               masked in logs),                         from BKL
+                                                        status, issued_at,
+                                                        revoked_at
+
+ Scans          Every kiosk         Create (kiosk),     id, device_id, raw    Kiosk creates;     Idempotency key       Add result        Phase one
+                scan attempt,       list (admin)        value hash, result    admin reads        required              codes as open
+                accepted or not                         (accepted,                                                     enum
+                                                        unknown,
+                                                        duplicate),
+                                                        event_id if
+                                                        accepted
+
+ Attendanc      Arrivals and        List, read (no      See section 12        Staff read;        Server time,          schema_versi      Phase one
+ e events       departures          edit, no delete)                          created only by    session state         on per event
+                                                                              service            rules
+
+ Attendanc      Arrival plus        List, read          id, student_id,       Staff              Derived; never        Derived view      Phase one
+ e sessions     departure and                           centre_id,                               written directly      may change
+                duration                                arrival_event_id,
+                                                        departure_event_
+                                                        id,
+                                                        duration_seconds
+                                                        , status (open,
+                                                        closed,
+                                                        corrected)
+
+ Correction     Fix missed or       Create, list,       id, target (event     Staff request;     Reason required;      Add correction    Phase one
+ s              wrong records       approve or          or session),          authorised roles   no self-approval if   types
+                                    reject              change, reason,       approve            BKL wants two-        additively
+                                                        requested_by,                            person rule
+                                                        approved_by,
+                                                        status, created_at
+
+ Devices        Kiosks and          Register, list,     id, centre_id,        Centre admin;      One centre per        —                 Phase one
+                scanners            revoke,             name, status,         device sends       device
+                                    heartbeat           last_seen,            heartbeat
+                                                        app_version,
+                                                        scanner_connect
+                                                        ed
+
+ External       Link to IMS         Create,             id, student_id,       Admin only         One active per        Mapped values     Table in phase
+ identifiers    records             supersede,          system, id_type,                         system and type       never become      one; API for
+                                    revoke, list        value, status,                                                 keys              integration later
+                                                        valid_from,
+                                                        valid_to,
+                                                        linked_by
+
+ Attendanc      Per student per     Read, export        student_id,           Staff read;        Regenerated on        schema_versi      Export in phase
+ e              month, for AB                           centre_id,            future             correction with a     on                one; API for
+ summaries      Report                                  programme_id,         attendance.sum     higher revision                         integration later
+                                                        month,                mary:read
+                                                        days_present,
+                                                        total_minutes,
+                                                        revision,
+                                                        generated_at
+
+ Integration    Future IMS          Create, rotate,     id, name, scopes,     Nimikh admin       Least-privilege       —                 Documentation
+ clients        adapter             revoke              centres,              with BKL           scopes                                  only
+                identities                              credential            approval
+                                                        metadata
+
+
+
+
+                                                                                                                                               Page 28 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+Illustrative endpoint list for /api/v1 (phase one)
+
+  GET           /centres                                                            GET   /centres/{id}
+  GET           /programmes
+  GET           /students?centre_id=&q=&status=                                     POST /students
+  GET           /students/{id}                                                      PATCH /students/{id}
+  GET           /students/{id}/enrolments                                           POST /students/{id}/enrolments
+  GET           /students/{id}/credentials                                          POST /students/{id}/credentials
+  POST          /credentials/{id}/revocation
+  POST          /scans                            (kiosk; Idempotency-Key required)
+  GET           /attendance-events?centre_id=&student_id=&from=&to=&cursor=
+  GET           /attendance-sessions?centre_id=&status=open
+  GET           /centres/{id}/present             (live present list)
+  POST          /corrections                      GET /corrections?status=pending
+  POST          /corrections/{id}/approval        POST /corrections/{id}/rejection
+  GET           /attendance-summaries?centre_id=&month=
+  POST          /exports                          GET /exports/{id}
+  POST          /devices                                                            POST /devices/{id}/heartbeat
+  GET           /audit-log?entity=&from=&to=
+
+
+Not exposed in phase one: /external-identifiers , /integration-clients , change
+feeds for external callers, webhook subscriptions.
+
+
+
+17. Phase-One API Readiness Options
+Recommended: Option B, plus the five Option C elements that the standalone product
+needs for its own operation. Option A saves little because the kiosk needs an API anyway;
+full Option C builds integration machinery with no confirmed counterpart.
+
+
+  Criterion                           A. Internal service                     B. Documented           C. Partial integration
+                                      layer only                              versioned API           framework
+                                                                              foundation
+
+  What is built                       Services behind the                     Services plus           B plus service-
+                                      UI; no stable HTTP                      /api/v1 used by         account auth for
+                                      contract                                web app and kiosk;      external clients,
+                                                                              OpenAPI; RFC 9457       outbox and delivery
+                                                                              errors; cursor          relay, integration logs,
+                                                                              pagination              change feeds,
+                                                                                                      webhook
+                                                                                                      subscriptions
+
+
+
+
+                                                                                                                       Page 29 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  Criterion                           A. Internal service                     B. Documented           C. Partial integration
+                                      layer only                              versioned API           framework
+                                                                              foundation
+
+  Initial cost                        Lowest                                  Low to moderate:        Moderate to high
+  (relative)                                                                  mostly discipline,
+                                                                              because the web app
+                                                                              and kiosk need
+                                                                              endpoints anyway
+
+  Complexity                          Low                                     Low to moderate         Moderate to high
+
+  Maintenance                         Low                                     Low to moderate         Higher: unused
+                                                                              (keep OpenAPI in        infrastructure still
+                                                                              sync)                   needs patching and
+                                                                                                      monitoring
+
+  Future integration                  High: a contract,                       Moderate: add           Lowest, if the guesses
+  effort                              auth and IDs must                       adapter, scopes and     about IMS are right
+                                      be retrofitted                          delivery
+
+  Security                            Smallest surface                        Small; first-party      Larger surface before
+                                                                              clients only            anyone uses it
+                                                                                                      (OWASP API9 risk)
+
+  Overengineering                     None                                    Low                     High: built without
+  risk                                                                                                IMS facts
+
+  Suitability                         Weak: kiosk/server                      Strong                  Premature until BKL
+                                      split already needs                                             answers section 18
+                                      an API
+
+
+
+What to take from C into phase one ("B+")
+
+  Element                                                                      Why phase one needs it anyway
+
+  Permanent event and session IDs with                                         Corrections must preserve originals (stated
+  revisions                                                                    requirement)
+
+  Idempotency keys on scans and                                                Kiosk retries on weak networks
+  corrections
+
+  Device credentials, scoped to one centre                                     Kiosks are non-human clients from day one
+
+  External-identifier table (schema, admin-                                    Lets IMS IDs be attached without a migration
+  only)                                                                        later
+
+
+
+
+                                                                                                                       Page 30 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  Element                                                                      Why phase one needs it anyway
+
+  Append-only audit log                                                        Correction history and accountability (stated
+                                                                               requirement)
+
+
+
+What stays deferred
+IMS adapter; external client credentials; outbox relay and webhooks; message queue;
+scheduled sync jobs; change feeds for external callers; reconciliation and dead-letter
+screens; public or partner developer documentation.
+
+
+18. Future IMS Discovery Questionnaire
+BKL may not be able to answer every question; "unknown" and "no API" are useful
+answers because they point to file-based integration. Questions marked P1 block any
+integration estimate.
+
+
+  #           Topic                           Question for BKL                           Why it matters              Priority
+
+  1           Ownership                       Who built and maintains                    Decides who builds the      P1
+                                              IMS (in-house team,                        IMS side and how long
+                                              Kumon group, a local                       changes take
+                                              vendor)? Who approves
+                                              changes to it?
+
+  2           Ownership                       Is IMS operated by BKL in                  Cross-border data and       P1
+                                              Bangladesh, or a Kumon                     approval chain
+                                              regional or global system?
+
+  3           Technology                      What technology and                        Network access and          P2
+                                              hosting does IMS use, if                   integration options
+                                              BKL can disclose it (web
+                                              app, desktop, cloud, on-
+                                              premises)?
+
+  4           API                             Does IMS have an API? If                   Decides between file        P1
+                                              yes, is there                              and API integration
+                                              documentation, and is it
+                                              read-only or read-write?
+
+  5           API                             If no API: can IMS import a                Fallback integration path   P1
+                                              file (CSV, Excel), and in
+                                              what format? Can it export
+                                              one?
+
+
+
+
+                                                                                                                       Page 31 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  #           Topic                           Question for BKL                      Why it matters              Priority
+
+  6           Authentication                  How would an external                 Auth design (section 10)    P2
+                                              system authenticate to
+                                              IMS (API keys, OAuth,
+                                              VPN, IP allow-list)? Does
+                                              BKL run an identity
+                                              provider?
+
+  7           Network                         Is IMS reachable from the             Push versus pull; hosting   P2
+                                              internet, or only from BKL's          choice
+                                              network or VPN?
+
+  8           Data model                      Can BKL share the IMS                 Mapping specification       P1
+                                              fields for students,
+                                              centres, programmes and
+                                              enrolments (names, types,
+                                              required fields)?
+
+  9           Student ID                      What uniquely identifies a            Identity mapping            P1
+                                              student in IMS? Format,               (section 6)
+                                              who assigns it, can it
+                                              change, is it ever reused?
+
+  10          Student ID                      Does every enrolled                   Timing of mapping           P2
+                                              student have an IMS ID
+                                              from day one, or only after
+                                              an admin step?
+
+  11          Centres                         How are centres identified            Centre mapping and          P1
+                                              in IMS? Are franchise and             access scope
+                                              BKL-run centres both in
+                                              IMS?
+
+  12          Programmes                      How are Math and English              Enrolment mapping           P2
+                                              enrolments recorded? Can
+                                              a student be in both? Are
+                                              levels tracked?
+
+  13          Attendance                      What exactly does the AB              Summary format (UC7)        P1
+              fields                          Report contain for
+                                              attendance (days present,
+                                              sessions, times, status
+                                              codes)? Can we see a
+                                              blank template?
+
+
+
+
+                                                                                                                 Page 32 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  #           Topic                           Question for BKL                      Why it matters         Priority
+
+  14          Attendance                      Does IMS store any per-               Whether event export   P2
+              fields                          visit attendance, or only             (UC6) is possible
+                                              monthly figures?
+
+  15          Worksheet                       What is printed on the                Credential design      P1
+              codes                           worksheet code, who
+                                              generates it, and does IMS
+                                              know about it?
+
+  16          Data ownership                  Which system should own               Ownership model        P1
+                                              student identity once                 (section 7)
+                                              integrated? Which fields
+                                              may centre staff edit
+                                              locally?
+
+  17          Permissions                     Who in BKL can authorise              Governance             P1
+                                              an integration and sign off
+                                              data sharing?
+
+  18          Rate limits                     Are there limits on API               Batch sizing           P3
+                                              calls, file sizes or import
+                                              frequency?
+
+  19          Sandbox                         Is there a test IMS                   Safe testing           P2
+                                              environment with test
+                                              data? If not, can
+                                              anonymised samples be
+                                              provided?
+
+  20          Testing                         Who on the IMS side can               Plan and acceptance    P2
+                                              test, and what sign-off is
+                                              needed before go-live?
+
+  21          Transfer                        Any rules on where data               Hosting and legal      P1
+              constraints                     may be stored or sent
+                                              (inside Bangladesh, to
+                                              Kumon abroad)?
+
+  22          Security                        BKL security policies:                Compliance             P2
+                                              password, access review,
+                                              logging, vendor access,
+                                              incident reporting
+
+
+
+
+                                                                                                            Page 33 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  #           Topic                           Question for BKL                           Why it matters                   Priority
+
+  23          Consent                         Do guardian consent forms                  PDPA 2026 children's             P1
+                                              cover digital attendance                   data
+                                              tracking and sharing
+                                              between BKL systems?
+
+  24          Support                         Who supports the IMS side                  Support model                    P2
+                                              after go-live, and with
+                                              what response times?
+
+  25          Change notice                   How much notice will                       Avoid silent breakage            P2
+                                              Nimikh get before IMS
+                                              changes fields or IDs?
+
+  26          Timing                          When is the AB Report due                  Schedule and correction          P2
+                                              each month, and how late                   policy
+                                              can corrections be
+                                              accepted?
+
+
+
+
+19. Integration Risk Register
+The two highest risks are wrong identity links and IMS turning out to have no integration
+path; both are reduced by phase-one design choices and early discovery, not by building
+integration code.
+
+
+ ID          Risk                                  Likelihood                  Impact   Mitigation                Owner
+
+ R1          Student linked to the                 Medium                      High     Human-confirmed           Nimikh design,
+             wrong IMS record,                                                          linking only; duplicate   BKL confirms
+             sending one child's                                                        flags; audit of every     links
+             attendance to another                                                      mapping; reconciliation
+                                                                                        before each export
+
+ R2          IMS has no API and no                 Medium                      Medium Plan for file export        BKL
+             file import                                                              (UC7) as the default
+                                                                                      path; questionnaire
+                                                                                      items 4–5 early
+
+ R3          IMS student IDs change                Unknown                     High     External IDs in a         Nimikh
+             or are reused                                                              mapping table with
+                                                                                        validity dates; never
+                                                                                        keys
+
+ R4          Corrections after the                 High                        Medium Revisions, export ledger,   BKL policy,
+             AB Report is filed never                                                 "changed after export"      Nimikh build
+             reach IMS                                                                report; BKL policy
+
+
+
+
+                                                                                                                           Page 34 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+ ID          Risk                                  Likelihood                  Impact    Mitigation                 Owner
+
+ R5          Phase one over-built for              Medium                      Medium Option B+ only; defer         Nimikh
+             an integration that                                                      delivery and adapters
+             never comes
+
+ R6          Phase one under-built,                Medium without              High      Acceptance checklist in    Nimikh
+             forcing a rewrite (UI-                guardrails                            section 3
+             coupled logic,
+             worksheet code as key)
+
+ R7          Children's data exposed               Low to medium               High      OWASP controls             Nimikh
+             through API or exports                                                      (section 15), centre
+                                                                                         scoping tests, export
+                                                                                         logging
+
+ R8          Unclear legal residency               Medium                      High      Counsel review of Act 63   BKL counsel
+             rule leads to wrong                                                         of 2026 before hosting
+             hosting choice                                                              decision
+
+ R9          Guardian consent does                 Medium                      High      Review consent forms       BKL
+             not cover the new                                                           before go-live
+             system or IMS sharing
+
+ R10         No IMS test                           Medium                      High      Anonymised sample          BKL and Nimikh
+             environment;                                                                files; dry-run import
+             integration tested on                                                       mode; staged rollout by
+             live data                                                                   centre
+
+ R11         IMS changes fields                    Medium                      Medium Change-notice                 BKL
+             without notice                                                           agreement; contract
+                                                                                      tests on file format; alert
+                                                                                      on import rejects
+
+ R12         Kiosk retries create                  High without                Medium Idempotency keys plus         Nimikh
+             duplicate attendance                  idempotency                        duplicate-scan window
+
+ R13         Kiosk clock wrong,                    Medium                      Medium Server recorded_at is         Nimikh
+             history misdated                                                         the record; tolerance
+                                                                                      check on device time
+
+ R14         Franchise roles unclear;              Medium                      High      Confirm franchise data     BKL
+             wrong people see other                                                      roles; centre-scoped
+             centres                                                                     access by default
+
+ R15         Long-term ownership of                Medium                      Medium Named owners and              BKL and Nimikh
+             the integration unclear                                                  support terms in the
+             between BKL, IMS                                                         integration agreement
+             owner and Nimikh
+
+
+
+
+20. Verified Facts
+Facts below come from pages opened during this research (December 2026). Client
+requirements are taken from the Track 18 prompt, not the original BKL brief.
+
+
+
+                                                                                                                             Page 35 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  #           Fact                                                                  Source
+
+  F1          BRAC Kumon Limited presents itself as a                               brac-kumon.com.bd
+              Kumon Institute of Education initiative in
+              partnership with BRAC, offering Math and
+              English
+
+  F2          The BKL website links a student "Portal" and                          brac-kumon.com.bd
+              mentions no IMS, attendance or student-
+              management system
+
+  F3          BKL franchises require owner involvement in                           Franchise details
+              daily operations and allow hired assistants; no
+              IT requirements are listed
+
+  F4          Public information on BKL's IMS (vendor, stack,                       Not found
+              API, identifiers, data model)
+
+  F5          Attendance is recorded on paper and entered                           Client requirements (Track 18
+              into IMS monthly via the AB Report                                    prompt)
+
+  F6          Bangladesh's Personal Data Protection Act                             BD Advocacy; Securiti (secondary)
+              2026 is Act 63 of 2026, passed April 2026,
+              replacing the 2025 Ordinance; deemed in force
+              from 6 Nov 2025 except s.23 and ss.31–35
+
+  F7          Under the Act a child is under 18; a parent or                        Same sources (secondary)
+              legal guardian must consent to processing
+
+  F8          A February 2026 amendment ordinance                                   Digital Policy Alert; CCIA
+              required a synchronised real-time in-country
+              copy for restricted data and CII; later status
+              disputed
+
+  F9          Bangladesh's Cyber Security Act 2026 is Act 81                        bdlaws
+              of 2026
+
+  F10         OpenAPI Specification 3.2.1 (10 Sep 2026) is                          OpenAPI
+              the latest version; it supports webhooks and
+              JSON Schema 2020-12
+
+  F11         RFC 9457 (July 2023) defines problem details                          RFC 9457
+              for HTTP API errors and obsoletes RFC 7807
+
+  F12         RFC 9562 (May 2024) defines UUIDv7 and says                           RFC 9562
+              UUIDs must not be used as security
+              capabilities
+
+
+
+
+                                                                                                                    Page 36 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  #           Fact                                                                     Source
+
+  F13         The client credentials grant must only be used                           RFC 6749 §4.4
+              by confidential clients
+
+  F14         RFC 9700 (January 2025) is the OAuth 2.0                                 RFC 9700
+              security best current practice; it recommends
+              sender-constrained, audience-restricted,
+              least-privilege tokens
+
+  F15         RFC 9745 (March 2025) defines the                                        RFC 9745
+              Deprecation header; Sunset (RFC 8594) gives
+              the shutdown date
+
+  F16         The Idempotency-Key header is still an IETF                              IETF Datatracker
+              draft (version 09, November 2026)
+
+  F17         OWASP API Security Top 10 2023 lists broken                              OWASP
+              object level authorization as API1
+
+
+
+
+21. Industry Best Practices
+These are widely used practices, not BKL requirements; each is applied in the sections
+noted.
+
+
+  Practice                                                                 Basis                          Applied
+                                                                                                          in
+
+  Describe HTTP APIs in OpenAPI and                                        OpenAPI Specification          9
+  keep it in version control
+
+  One machine-readable error format                                        RFC 9457                       8, 14
+
+  Time-ordered UUIDs for primary keys;                                     RFC 9562                       6
+  never treat IDs as secrets
+
+  Idempotency keys on retryable POST                                       IETF Idempotency-Key draft     12
+  requests
+
+  Transactional outbox plus idempotent                                     microservices.io               12
+  consumers for reliable delivery
+
+  Client credentials for machine clients;                                  RFC 6749, RFC 9700             10
+  least privilege, audience restriction,
+  asymmetric client auth
+
+
+
+
+                                                                                                               Page 37 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  Practice                                                                 Basis                              Applied
+                                                                                                              in
+
+  Announce deprecation and sunset dates                                    RFC 9745                           9
+  in headers
+
+  Object-level authorization on every                                      OWASP API Top 10 2023              8, 15
+  request; inventory of all endpoints
+
+  Append-only records with corrections                                     General audit and record-keeping   4, 12, 13
+  as new linked entries                                                    practice
+
+  Surrogate internal keys with external IDs                                General master-data management     6
+  in mapping tables                                                        practice
+
+  Cursor pagination for growing, time-                                     General API practice               8
+  ordered lists
+
+  Additive changes within a version;                                       General API practice               9
+  breaking changes in a new major version
+
+
+
+
+22. Informed Recommendations
+These are Nimikh's recommendations from this research; each needs BKL agreement
+where it touches policy.
+
+   1. Adopt Option B+ (section 17) and record "API-ready" as the acceptance checklist in
+       section 3.
+   2. Make the staff web app and the kiosk first clients of /api/v1 . No direct database
+       access from any screen.
+   3. Generate UUIDv7 internal IDs for students, centres, events, sessions and
+       corrections; keep worksheet codes and IMS IDs in mapping tables.
+   4. Store attendance as immutable events with revisions; corrections are new records
+       linked to the original.
+   5. Require idempotency keys on scan and correction creation; separate the duplicate-
+       scan business rule from transport retries.
+   6. Use RFC 9457 errors and cursor pagination throughout; publish the OpenAPI
+       document and error catalogue internally.
+   7. Issue device credentials per kiosk, scoped to one centre, revocable from the admin
+       screen.
+   8. Model the integration client and its scopes now, issue none. No integration scope
+       may write attendance.
+
+
+
+
+                                                                                                                  Page 38 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+   9. Plan the first integration as a monthly summary file (UC7), then automate only after
+       IMS facts are known.
+ 10. Send the section 18 questionnaire with the proposal and treat P1 answers as a
+       condition for quoting integration work.
+ 11. Put a data processing agreement and guardian-consent review on the phase-one
+       plan, and get counsel's view on any residency rule before choosing hosting.
+ 12. Do not build webhooks, queues, change feeds for outsiders, sync jobs or
+       reconciliation in phase one.
+
+
+Bangladesh and operational considerations
+
+  Topic                                Consideration                                Recommendation
+
+  Network at                           Connection quality at each                   Kiosk keeps a local queue of
+  centres                              centre is unknown                            signed, idempotent scans and
+                                                                                    syncs when online; staff see
+                                                                                    "pending" until confirmed
+
+  Hosting and cloud                    Hosting is covered by another                Choose a host that can keep data,
+  access                               track; the residency rule is                 or a synchronised copy, in
+                                       unresolved (section 15)                      Bangladesh if counsel says it is
+                                                                                    needed; otherwise pick on
+                                                                                    latency, cost and support
+
+  Security                             Small centres have no IT staff               Remote device management,
+  operations                                                                        simple revoke, automatic updates,
+                                                                                    alerts to Nimikh support
+
+  Vendor                               IMS owner may be a third party               Three-party integration
+  coordination                                                                      agreement (BKL, IMS owner,
+                                                                                    Nimikh) with change notice and
+                                                                                    named contacts
+
+  Long-term support                    Integration adds ongoing                     Price integration support
+                                       support                                      separately; define response times
+
+  Integration                          Who fixes a failed monthly                   Attendance side: Nimikh; IMS
+  ownership                            transfer                                     side: IMS owner; data decisions:
+                                                                                    BKL
+
+  Local maintenance                    Franchise owners may manage                  One-page device guide; kiosk
+                                       devices themselves                           self-check showing scanner and
+                                                                                    network status
+
+
+
+
+                                                                                                                Page 39 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+23. Assumptions
+Each assumption should be confirmed or replaced in the PRD.
+
+
+  #           Assumption                                                            If wrong
+
+  A1          The worksheet code can be linked to                                   Credential and scan rules change
+              exactly one student at a time                                         (section 6)
+
+  A2          The kiosk is a browser or app on a device at                          Device auth and offline design change
+              the centre that talks to a central server
+
+  A3          Phase one is one application and one                                  Boundary and hosting design change
+              database serving all centres
+
+  A4          The first IMS need, if any, is the monthly AB                         Use-case priority changes (section 5)
+              Report attendance figures
+
+  A5          BKL is the organisation that decides                                  Contract and consent wording change
+              purposes for student data; Nimikh acts as
+              processor
+
+  A6          Centre staff are allowed to create students                           Identity ownership changes at
+              locally in phase one                                                  integration
+
+  A7          Bangladesh Standard Time (UTC+6) is the                               Time handling needs per-centre zones
+              operating time zone for all centres
+
+  A8          Attendance volume is modest (tens of                                  Scaling choices; not verified
+              centres, hundreds to low thousands of
+              students)
+
+  A9          No other BKL system (finance, parent app)                             Additional integration clients
+              needs attendance in phase two
+
+  A10         Kumon global systems do not require                                   Cross-border and format
+              attendance data                                                       requirements
+
+
+
+
+24. Unknowns BKL Must Confirm
+The P1 items in section 18 are the full list; the twelve below are the ones that change
+phase-one design or the proposal.
+
+       What the worksheet code contains, who prints it, and whether it changes by level or
+       reprint.
+       Whether IMS has an API, a file import, a file export, or none of these.
+       What uniquely identifies a student in IMS, and whether it can change or be reused.
+
+
+                                                                                                                     Page 40 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+       Which system should own student identity after integration, and which fields centre
+       staff may edit.
+       What the AB Report contains for attendance, and its monthly deadline.
+       Whether corrections made after the AB Report is filed must reach IMS.
+       Whether inactive or unenrolled students may scan in.
+       Who owns and changes IMS, and whether it is a BKL, Kumon regional or vendor
+       system.
+       Whether franchise centres are separate organisations for data purposes.
+       Whether guardian consent covers digital attendance and sharing with IMS.
+       Whether any data-residency rule applies (counsel review of Act 63 of 2026).
+       Which roles (centre, head office) need cross-centre access and correction approval.
+
+
+Decisions and Open Questions for the PRD/SDD
+This handoff is written to be copied into the PRD, SDD and API Specification Document.
+"Decide" items are Nimikh recommendations; "BKL" items need BKL approval.
+
+
+  Ref         Topic                                 Recommended decision            Goes to        Needs BKL?
+
+  A           Meaning of API-                       Levels 1–3 in full; staff       PRD (non-      No
+              ready                                 and device auth from            functional),
+                                                    level 4; event IDs and          SDD
+                                                    revisions from level 5;
+                                                    level 6 deferred.
+                                                    Acceptance = section 3
+                                                    checklist
+
+  B           Internal service                      Identity, Credentials,          SDD            No
+              boundaries                            Attendance, Corrections
+                                                    and audit, Devices,
+                                                    Reporting and export,
+                                                    Access control;
+                                                    Integration reserved.
+                                                    Modular single
+                                                    application
+
+
+
+
+                                                                                                          Page 41 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  Ref         Topic                                 Recommended decision            Goes to         Needs BKL?
+
+  C           Implement vs                          Implement /api/v1 for           SDD, API spec   No
+              document                              web app and kiosk;
+                                                    document integration
+                                                    scopes, external-ID API,
+                                                    summaries API, change
+                                                    feeds; do not implement
+                                                    them
+
+  D           Internal student ID                   UUIDv7, immutable,              SDD data        No
+                                                    never reused, never             model
+                                                    printed as a scan code
+
+  E           External IMS ID                       Separate table: system,         SDD data        Confirm IMS ID
+              mapping                               type, value, status,            model           facts later
+                                                    validity dates, linked_by;
+                                                    human-confirmed
+                                                    linking; never a key
+
+  F           Attendance-event                      Immutable                       SDD, API spec   No
+              representation                        arrival/departure events
+                                                    with event_id,
+                                                    student_id, centre_id,
+                                                    occurred_at,
+                                                    recorded_at, source,
+                                                    device_id, session_id,
+                                                    revision, supersedes,
+                                                    schema_version;
+                                                    sessions derived
+
+  G           Future integration                    UC5 (mapping) and UC7           PRD (future     Yes
+              use cases                             (monthly summary) first;        scope)
+                                                    UC1, UC2, UC9 plausible;
+                                                    others unconfirmed
+
+  H           Data ownership                        Phase one: attendance           PRD             Yes
+                                                    system owns all its data.
+                                                    Future: BKL to choose;
+                                                    candidate default is IMS
+                                                    owns identity,
+                                                    attendance system owns
+                                                    attendance, by field
+                                                    register
+
+
+
+
+                                                                                                            Page 42 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  Ref         Topic                                 Recommended decision            Goes to         Needs BKL?
+
+  I           Authentication and                    Staff sessions with             SDD, security   Confirm roles
+              authorization                         centre scoping; 2FA for         spec
+                                                    admins; per-device kiosk
+                                                    credentials; integration
+                                                    client type with scopes
+                                                    defined, none issued;
+                                                    credential rotation and
+                                                    revocation
+
+  J           Versioning and                        URL major version;              SDD, API spec   No
+              documentation                         additive changes only
+                                                    within v1; Deprecation
+                                                    and Sunset headers;
+                                                    OpenAPI 3.1 or 3.2 in
+                                                    repo, checked in CI; error
+                                                    catalogue; changelog;
+                                                    event schema versions
+
+  K           Idempotency and                       Idempotency-Key                 SDD, API spec   Window
+              duplicates                            required on scans and                           length: yes
+                                                    corrections (key
+                                                    retention 24–72 h, to
+                                                    confirm); duplicate-scan
+                                                    window as a business
+                                                    rule; unique event IDs;
+                                                    revision-based upsert for
+                                                    exports
+
+  L           Sync and conflict                     Phase one: manual export        PRD (future),   Yes
+              options                               only. First integration:        SDD
+                                                    scheduled file or batch
+                                                    API. Avoid synchronous
+                                                    real-time calls from the
+                                                    kiosk path. Conflict
+                                                    defaults per section 13
+
+  M           Monitoring                            Phase one: structured           SDD, ops        No
+                                                    logs, health check, kiosk       runbook
+                                                    heartbeat, audit log,
+                                                    basic alerts. Integration:
+                                                    run records, retries,
+                                                    needs-attention list,
+                                                    monthly reconciliation
+
+
+
+
+                                                                                                             Page 43 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+  Ref         Topic                                 Recommended decision            Goes to         Needs BKL?
+
+  N           Security and                          OWASP API Top 10                PRD, SDD,       Yes (consent,
+              privacy                               controls; TLS; encryption       contract        DPA,
+                                                    at rest; data                                   residency)
+                                                    minimisation; masked
+                                                    logs; logged exports;
+                                                    DPA with BKL; guardian
+                                                    consent review; counsel
+                                                    on residency
+
+  O           Information BKL                       Section 18 P1 items             Proposal, PRD   Yes
+              must provide                          before any integration
+                                                    estimate
+
+  P           Excluded from                         IMS connection; external        PRD (out of     Confirm
+              phase one                             API clients; webhooks;          scope)
+                                                    message queue; outbox
+                                                    relay; sync scheduler;
+                                                    change feeds for
+                                                    outsiders; reconciliation
+                                                    and dead-letter screens;
+                                                    public developer portal;
+                                                    SDKs
+
+  Q           Decisions to record                   A–F, I–K and M as               PRD, SDD        —
+                                                    architecture decision
+                                                    records; H, L and N as
+                                                    open decisions with
+                                                    owner and due date
+
+  R           Unresolved,                           Worksheet code facts;           PRD open        Yes
+              needing BKL                           identity ownership;             questions
+              approval                              corrections after AB
+                                                    Report filing; inactive-
+                                                    student scans; franchise
+                                                    data roles; consent
+                                                    coverage; residency rule;
+                                                    cross-centre roles
+
+
+The objective holds if phase one passes the section 3 checklist: IMS can then be added as
+one adapter calling existing services, with no change to keys, events or the kiosk.
+
+
+
+
+                                                                                                              Page 44 of 45
+Track 18: API and Future IMS Integration Research — BKL Student Attendance System
+
+
+
+
+Sources
+Pages opened for this report, as of 1 December 2026.
+
+       BRAC Kumon Limited home page
+       BRAC Kumon franchise details
+       Kumon US parent guide
+       OpenAPI Specification (latest)
+       RFC 9457: Problem Details for HTTP APIs
+       RFC 9562: Universally Unique IDentifiers
+       RFC 6749: OAuth 2.0, section 4.4
+       RFC 9700: Best Current Practice for OAuth 2.0 Security
+       RFC 9745: The Deprecation HTTP Response Header Field
+       IETF draft: The Idempotency-Key HTTP Header Field
+       OWASP API Security Top 10 2023
+       microservices.io: Transactional outbox
+       BD Advocacy: Personal Data Protection Act 2026 compliance guide
+       Securiti: Overview of Bangladesh's Personal Data Protection Act 2026
+       JuralAcuity: Personal Data Protection Ordinance commentary
+       Digital Policy Alert: PDP (Amendment) Ordinance 2026
+       CCIA: Views on Bangladesh's Personal Data Protection Ordinance (April 2026)
+       bdlaws: Cyber Security Act 2026 (Act 81 of 2026)
+
+
+
+
+                                                                                     Page 45 of 45
+

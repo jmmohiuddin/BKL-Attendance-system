@@ -1,0 +1,11 @@
+<!-- SOURCE: BKL-REG-002_Master-Requirements-Traceability-Matrix.xlsx | Drive ID: 1pbNN8Wc60_ArJzw4DJr8MrGwwP-p5ZYy | Link: https://drive.google.com/file/d/1pbNN8Wc60_ArJzw4DJr8MrGwwP-p5ZYy/view | Converted: mechanical (python openpyxl data_only) -->
+Document,BKL-REG-002 Master Requirements Traceability Matrix
+Project,BKL Student Attendance System
+Prepared for,BRAC Kumon Limited (BKL)
+Prepared by,Nimikh
+Version,1.0
+Date,1 December 2026
+Status,Issued for BKL review; Not yet approved by BKL
+Note,"One row per requirement ID in the set (BIZ, FR, BR-ATT, NFR, UX, DATA, API, HW, SEC, OPS, TEST). Columns trace each requirement to its research source, linked requirements, test cases and the documents that reference it."
+Note,Every test is 'Not run': no test result exists before the build. Approval status is taken from the requirement registers; 'Proposed - awaiting BKL approval' items are not confirmed requirements.
+Note,Chain: BKL brief -> BIZ -> FR / BR-ATT -> NFR / UX / DATA / API / HW / SEC / OPS -> test case -> evidence (DOC-021).

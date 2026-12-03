@@ -1,0 +1,27 @@
+<!-- SOURCE: BKL-REG-001_Research-Coverage-Matrix-25-Tracks-x-54-Documents.xlsx | Drive ID: 1v8igrOXfhlXQdxR6op3AcxC-vLPFLcp9 | Link: https://drive.google.com/file/d/1v8igrOXfhlXQdxR6op3AcxC-vLPFLcp9/view | Converted: mechanical (python openpyxl data_only) -->
+Track,Title,Author,Pages,Docs declared,Docs citing,Docs with substantive use,Citations,Declared but not cited,Status,Note
+Track 1,"BKL, Kumon and Center Operations Research",Gemini,40,13,14,14,41,None,Used substantively,Center count superseded by Track 25 C3; schedule facts from 2024 Enrolment Booklet.
+Track 2,"Stakeholder, User and Child Behaviour Research",Claude,52,19,22,22,91,None,Used substantively,Desk research; no BKL observation.
+Track 3,"Child-Centric UX, Accessibility and Safeguarding Research",Claude,43,16,21,21,154,None,Used substantively,Authority with T2 and T13 for child interaction.
+Track 4,Competitor and Existing Solution Research,Claude,55,5,6,6,16,None,Used substantively,Local-first architecture suggestion superseded by Track 25 C5.
+Track 5,"Bangladesh Hardware, Scanner and Peripheral Research",Gemini,35,12,16,16,60,None,Used substantively,"Uses 29 centers/7,000 students (superseded by T25 C3); IMS naming per brief."
+Track 6,"Bangladesh Infrastructure, Hosting, Database and Compliance Research",Gemini,24,18,20,20,33,None,Used substantively,Stale for prices and law (T25 C4); used for infrastructure picture only.
+Track 7,Requirement Gap and Assumption Analysis,Claude,52,23,25,25,96,None,Used substantively,
+Track 8,Student Information and Enrollment Lifecycle Research,Claude,51,18,23,23,150,None,Used substantively,Authority for student data model.
+Track 9,Attendance Workflow and Business Rules Research,Claude,81,16,22,22,187,None,Used substantively,Authority for attendance business rules (BR-ATT-001..036).
+Track 10,"Exception, Edge-Case and Failure-Mode Research",Claude,60,22,22,22,43,None,Used substantively,Duplicate window 5-10 s superseded by T25/T9.
+Track 11,"Product Scope, Feature Discovery and Prioritization",Claude,59,16,17,17,36,None,Used substantively,
+Track 12,"Reporting, Dashboard and Operational Analytics Research",Claude,46,15,22,22,119,None,Used substantively,Center counts and law naming stale (T25).
+Track 13,Student-Facing UX and Interaction Design Research,Claude,50,18,31,31,169,None,Used substantively,Authority for child station states S0-S12.
+Track 14,Staff and Administrative UX Research,Claude,44,18,31,31,217,None,Used substantively,
+Track 15,Scanner and Device Integration Research,Claude,40,19,29,29,110,None,Used substantively,Repeat window 60-120 s superseded by T25/T9.
+Track 16,System Architecture and Deployment Research,Claude,38,25,33,33,133,None,Used substantively,Authority for architecture; agrees with T25 C5.
+Track 17,"Database, Data Architecture and Attendance Integrity Research",Claude,58,24,34,34,207,None,Used substantively,Authority for data integrity.
+Track 18,API and Future IMS Integration Research,Claude,45,11,22,22,162,None,Used substantively,Authority for API readiness.
+Track 19,"Security, Privacy and Threat-Model Research",Claude,55,30,36,36,355,None,Used substantively,Authority for security; law naming per T25.
+Track 20,Non-Functional Requirements and Reliability Research,Claude,57,39,54,54,311,None,Used substantively,Authority for NFR register (all targets provisional).
+Track 21,"QA, Testing and Product Validation Research",Claude,57,23,37,37,286,None,Used substantively,"Authority for test strategy, gates G1-G6."
+Track 22,"DevOps, Monitoring, Backup and Support Research",Claude,40,23,32,32,254,None,Used substantively,Authority for operations; cites PDPO 2025 (stale).
+Track 23,"Pilot, Rollout and Change-Management Research",Claude,56,19,29,29,166,None,Used substantively,Authority for rollout; center count stale.
+Track 24,"Commercial Feasibility, Cost and Proposal Strategy",Claude,48,10,21,21,275,None,Used substantively,Authority for prices (T25 C4).
+Track 25,"Master Research Audit, Conflict Resolution and Updated Fact Corrections",Claude,5,54,54,54,288,None,Used substantively,Overrides Tracks 1-24 where they conflict.

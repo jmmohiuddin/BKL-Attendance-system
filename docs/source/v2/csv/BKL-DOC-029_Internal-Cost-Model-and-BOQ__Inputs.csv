@@ -1,0 +1,12 @@
+Parameter,Value,Unit,Source / note
+Planning price per person-day,7500,BDT,DEC-032; Track 24 input; Nimikh to confirm (OQ-038)
+Exchange rate,124.35,BDT per US$,"Bangladesh Bank weighted average, 8 Nov 2026 (ASM-024)"
+Cloud price buffer,0.15,fraction,Track 24
+Build contingency,0.15,fraction,Track 24 Decision E (range 10-15%)
+Project management share,0.12,fraction,Track 24 section 13
+Nimikh internal cost per person-day,,BDT,INPUT REQUIRED - not in the research (OQ-038)
+Nimikh overheads and tools per month,,BDT,INPUT REQUIRED - not in the research
+Check-in points per center,1,count,ASM-026
+Support months in year one after warranty,9,months,ASM-030
+Recommended kit per check-in point,16300,BDT,"DS9308 12,000 + 650VA UPS 4,300 (Track 24)"
+Spare scanner (DS2208 with stand),11000,BDT,Track 24 (Ryans)

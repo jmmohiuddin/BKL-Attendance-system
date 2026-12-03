@@ -1,0 +1,3212 @@
+<!-- SOURCE: 20-NFR-and-Reliability.pdf | Drive ID: 1V3MqNe6TgYeg6ADnGLsejSIdGy5H7sJR | Link: https://drive.google.com/file/d/1V3MqNe6TgYeg6ADnGLsejSIdGy5H7sJR/view | Converted: mechanical (pdftotext -layout) -->
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+Track 20 — Non-Functional Requirements
+and Reliability Research
+BKL Student Attendance System · Nimikh quality and reliability discovery
+
+  ​Dec 1, 2026 · ​Nimikh
+
+
+
+1. Executive summary
+BKL's brief mandates nine quality behaviours but sets no numbers, so every numeric
+target in this report is a provisional proposal that BKL must approve before it enters the
+PRD or a contract.
+
+The four findings that shape the design:
+
+   1. The weakest link is the center, not the server. National load-shedding averaged 3.7
+      hours a day in late April 2026, and a 2024 shutdown cut all internet, broadband
+      included, for about five days. A cloud-only design inherits every power and ISP outage
+      at the center.
+   2. Scale is not the design driver. Even an illustrative 30-center scenario produces about
+      9,000 scan events a day and a system-wide peak of roughly 1.5 to 3 events a second.
+      Storage stays under about 1 GB a year.
+   3. Three brief items hide technical constraints. A keyboard-wedge scanner cannot
+      report "connected" to a web page. Chrome's local database now confirms writes
+      before they reach disk by default. A child scanning twice quickly can look like a
+      departure.
+   4. One decision gates the architecture: must children be able to scan when the internet
+      is down? Offline capture is not in the brief, so this report presents it as an option, not
+      a requirement.
+
+Provisional headline targets (all need BKL approval; none is a contractual commitment):
+
+
+  Quality                                    Provisional target                   Basis
+
+  Scan to on-screen                          p95 ≤ 1.0 s online; p95 ≤ 0.3 s if   1-second limit for
+  confirmation                               saved locally first                  uninterrupted flow
+
+  Staff dashboard                            New event visible within 5 s         Sessions last about 30
+  freshness                                  (p95) while online                   minutes per subject
+
+  Saved-event loss                           Zero events lost after a success     Brief: retain data after restart
+                                             confirmation
+
+
+
+
+                                                                                                             Page 1 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  Quality                                    Provisional target                  Basis
+
+  Unknown or duplicate                       100% rejected with no               Brief, mandated
+  codes                                      attendance created
+
+  Cloud service                              ≥ 99.5% a month during center       Matches single-server hosting
+  availability                               operating hours                     tier
+
+  Server recovery                            RPO ≤ 15 min, RTO ≤ 4 h             Continuous log archiving, low
+                                                                                 cost
+
+  Security baseline                          OWASP ASVS 5.0 Level 1 plus         Children's data
+                                             selected Level 2 controls
+
+  Accessibility                              WCAG 2.2 Level AA for staff         Current W3C
+                                             screens                             recommendation
+
+
+Recommended MVP stance: a browser app with a durable local queue on one scanning
+station per center (Option B in section 9), a single cloud server with continuous backups,
+and a pilot that measures real outage, scan and timing data before any target becomes
+binding.
+
+What BKL must decide first: offline capture (yes or no), center count and students per
+center, operating hours, the availability objective, data retention, and the legal
+classification of attendance data under the Personal Data Protection Ordinance.
+
+
+2. Project context and evidence review
+This report rests on the brief as summarised in the Track 20 prompt, BKL's public website,
+and dated public sources; the BKL brief PDF and the Track 1–19 reports were not available
+to this research.
+
+
+Inputs reviewed
+
+  Input                                  Status                              How it is used
+
+  BKL brief (PDF)                        Not attached                        Requirements taken from the
+                                                                             prompt's summary of it; quoted
+                                                                             items are treated as client-
+                                                                             mandated
+
+  Tracks 1–6 (Gemini                     Not attached                        Not found; nothing cited from
+  reports)                                                                   them
+
+
+
+
+                                                                                                             Page 2 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  Input                                  Status                                     How it is used
+
+  Tracks 7–19 (Claude                    Not attached; past chats                   Each dependency is marked "align
+  reports)                               searched, none found                       with Track N" in the register
+
+  BRAC Kumon home                        Read 2026-12-01                            Student age groups and session
+  page                                                                              length
+
+  BRAC Kumon                             Read 2026-12-01                            Planned center locations
+  franchise page
+
+
+
+What the public site adds
+       Students fall into three age groups: 4–5, 6–12 and 12+, and children can start before
+       school. The youngest scanners may not read yet.
+       Students spend about 30 minutes a day on each subject, so stays are measured in
+       tens of minutes, not hours.
+       The franchise page lists 26 locations for new centers: 17 in Dhaka, 5 in Chattogram
+       Division and 4 in other cities. It does not state how many centers operate today.
+       Neither page states current student numbers, opening hours, or center computer,
+       equipment or internet requirements. These are Not found.
+
+
+Contradictions between expectations and constraints
+
+  #           Product expectation                               Technical constraint          Consequence
+
+  C-          Live attendance visibility                        Center power and internet     "Live" must be defined
+  01                                                            fail for hours (section 7)    with a freshness limit
+                                                                                              and a visible stale state
+
+  C-          Retain saved data after a                         In a cloud design the data    The brief implies local
+  02          center-computer restart                           is not on the center          persistence; BKL must
+                                                                computer; in a browser        confirm whether it
+                                                                queue, Chrome's default       means server data or
+                                                                write mode can lose the       locally captured scans
+                                                                last seconds
+
+  C-          Show scanner connection                           A keyboard-wedge              Readiness needs a
+  03          and readiness                                     scanner appears to the        device API, a serial
+                                                                browser as a keyboard, not    mode, a local helper, or a
+                                                                a device                      "last good scan" proxy
+
+
+
+
+                                                                                                                   Page 3 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  #           Product expectation                               Technical constraint         Consequence
+
+  C-          Prevent incorrect                                 A second quick scan is       A configurable
+  04          duplicate scans; scan again                       indistinguishable from a     minimum-stay or
+              to leave                                          departure without a rule     debounce window is
+                                                                                             needed (align with Track
+                                                                                             9)
+
+  C-          Standalone, no IMS                                Student master data must     Data-quality checks and
+  05          integration                                       be keyed or imported         an import format are
+                                                                separately and can drift     needed; AB Report still
+                                                                from IMS                     manual
+
+  C-          Children operate the                              Ages 4–5 may not read        Confirmation must work
+  06          scanner                                           text feedback                without reading: colour,
+                                                                                             icon, sound, first name
+
+  C-          Hosting recommendation                            Workload, center count       Capacity and availability
+  07          requested                                         and availability             targets can only be
+                                                                expectations are not         scenario-based
+                                                                provided
+
+  C-          Child data collected for                          Bangladesh's data-           Analytics on child
+  08          attendance                                        protection ordinance         behaviour must be
+                                                                requires guardian consent    limited; legal review
+                                                                and bars profiling or        needed
+                                                                behavioural tracking of
+                                                                minors
+
+
+
+
+3. Quality attribute framework
+Every requirement in this report names what is measured, where, over what window, and
+who approves the target; a requirement without those four is a wish, not an NFR.
+
+
+Three measurement planes
+Failures and timings differ by where they happen, so each NFR is tied to one plane.
+
+
+  Plane            What lives there                                           Who controls it
+
+  Device           Scanner, scanning-station PC, UPS,                         BKL and the franchisee (hardware);
+                   router                                                     Nimikh (configuration guide)
+
+  Edge             The app running in the center: scan                        Nimikh (software); center staff
+                   capture, local queue, dashboards                           (operation)
+
+
+
+
+                                                                                                                 Page 4 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  Plane            What lives there                                                Who controls it
+
+  Cloud            API, database, backups, monitoring                              Nimikh or the chosen host
+
+
+
+Classification used throughout
+       Mandated (M): stated in the BKL brief. Changing it needs BKL agreement.
+       Recommended (R): proposed by this research. Needs BKL approval before it
+       becomes a PRD target.
+       Internal (I): an engineering standard Nimikh applies; BKL is informed, not asked.
+       Provisional: every number. A number becomes firm only after pilot measurement and
+       written approval.
+
+
+The 18 attributes and where they are specified
+
+  Attribute                                   Register                   Primary measure                           Section
+                                              prefix
+
+  Performance                                 NFR-PERF                   Latency percentiles per operation         4
+
+  Response time                               NFR-PERF                   Scan-to-confirmation p95 and p99          5
+
+  Scan-processing                             NFR-REL                    Correct-outcome rate per valid scan       5, 17
+  reliability
+
+  Live dashboard latency                      NFR-PERF                   Event-to-display delay                    6
+
+  Availability                                NFR-AVL                    Uptime during operating hours             7
+
+  Offline behaviour                           NFR-DUR                    Capture continuity without internet (if   9
+                                                                         approved)
+
+  Data durability                             NFR-DUR                    Acknowledged events lost (target          8
+                                                                         zero)
+
+  Recovery                                    NFR-REC                    RPO, RTO, MTTR                            16, 17
+
+  Scalability                                 NFR-SCL                    Headroom over scenario peak               10
+
+  Security                                    NFR-SEC                    ASVS level met; findings closed           11
+
+  Privacy                                     NFR-PRV                    Data minimised; consent recorded          11
+
+  Usability                                   NFR-USE                    Unaided task success, time on task        12
+
+  Accessibility                               NFR-ACC                    WCAG 2.2 AA criteria passed               13
+
+  Compatibility                               NFR-CMP                    Supported-matrix pass rate                14
+
+
+
+                                                                                                                        Page 5 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  Attribute                                   Register                   Primary measure                         Section
+                                              prefix
+
+  Maintainability                             NFR-MNT                    Update, rollback and config controls    15
+
+  Observability                               NFR-OBS                    Signals collected and alert delay       15
+
+  Backup and                                  NFR-BAK                    Backup success, restore drill result    16
+  restoration
+
+  Operational                                 NFR-MNT                    Time to diagnose and restore a center   15, 21
+  supportability
+
+
+Targets follow Google SRE practice: an objective is a target value for a measured indicator,
+and objectives are not agreements. Any contractual SLA is a separate commercial
+decision.
+
+
+4. Performance and responsiveness
+Performance targets are set at the 95th and 99th percentiles per operation, derived from
+human response-time limits rather than from BKL workload, which is unknown.
+
+
+Human limits that anchor the targets
+Nielsen's limits, unchanged since 1993: 0.1 s feels instantaneous, 1 s keeps the user's flow
+of thought, and 10 s is the limit of attention. Above 10 seconds a task needs a progress
+indicator and a way to cancel.
+
+For browser interactions, Google treats an Interaction to Next Paint of 200 ms or less as
+good, measured at the 75th percentile.
+
+
+Why percentiles, not averages
+Google's SRE teams learned that latency must be measured at the 95th and 99th
+percentiles to capture user experience. An average hides the one child in twenty who
+waits three seconds. Percentiles cannot be averaged across servers or days; store
+histograms and compute percentiles from raw buckets.
+
+
+Provisional targets by operation
+All targets are Recommended, provisional. They assume online operation unless stated.
+
+
+
+
+                                                                                                                      Page 6 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  Operation                          Measured from → to                  p95         p99     Notes
+
+  Scan                               Last scanner keystroke              ≤ 1.0 s     ≤ 2.0   User-perceived;
+  confirmation                       received → confirmation                         s       section 5
+  (online)                           painted
+
+  Scan                               Last keystroke →                    ≤ 0.3 s     ≤ 0.5   Only if Option B or C
+  confirmation                       confirmation after                              s       is approved
+  (local-first)                      durable local write
+
+  Student lookup                     Code received →                     ≤ 50 ms     ≤ 150   Lookup by indexed
+                                     student identified                              ms      code
+                                     (server or local cache)
+
+  Attendance event                   API request received →              ≤ 200 ms    ≤       Excludes network
+  processing                         response sent                                   500
+                                                                                     ms
+
+  Database                           Transaction start →                 ≤ 50 ms     ≤ 150   Within the 200 ms
+  transaction                        durable commit                                  ms      above
+
+  Staff dashboard                    Event committed →                   ≤5s         ≤ 10    Section 6
+  update                             visible on a staff screen                       s
+                                     in the same center
+
+  Staff screen                       Click or keypress → next            ≤ 200 ms    —       INP threshold
+  interaction                        paint                               (p75)
+
+  Student history                    Query → first page                  ≤2s         ≤4s
+  search                             shown, one student, 12
+                                     months
+
+  Report                             Request → report                    ≤ 10 s      ≤ 20    Above 10 s: run in
+  generation                         shown, one center, one                          s       background with
+                                     month                                                   progress
+
+  Concurrent                         All the above while the             Targets     —       Section 10
+  activity                           system runs at 10× the              still met
+                                     largest scenario peak
+
+
+
+How to measure
+       Client timings are recorded on the scanning station and staff screens with the
+       browser's high-resolution timer, then sent in batches.
+       Server timings come from request logs and database statistics, labelled by center.
+
+
+
+
+                                                                                                               Page 7 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+       Reporting window: per center per operating day, and per month. A month passes
+       when every center meets the p95 target on at least 95% of its operating days
+       (provisional).
+       Load tests replay synthetic scans at the section 10 peak rates, with network delay
+       injected to match measured center links.
+
+
+5. Scan processing and user-perceived speed
+What a child experiences as "the scan" is six timed segments; Nimikh controls four of
+them, and the green confirmation must appear only after the scan is durably saved.
+
+
+
+
+scan timing path · 6 segments, 2 save routes
+
+The user-perceived target runs from the end of T2 to the end of T6: p95 ≤ 1.0 s online, ≤ 0.3
+s when the local queue confirms first.
+
+
+Timing segments and provisional budget
+
+ #           Segment                                    Plane            Owner      Provisional budget   How measured
+                                                                                    (p95)
+
+ T1          Scanner reads and                          Device           Scanner    Not set; measure     High-speed video or
+             decodes the code                                            model      in pilot             scanner timestamp
+
+ T2          Scanner types the code                     Device           Scanner    Not set; minimise    Time from first to last
+             into the PC as keystrokes                                   settings   keystroke delay      key event
+
+ T3          App captures input,                        Edge             Nimikh     ≤ 50 ms              Browser timer, last key
+             validates format, checks                                                                    → request sent
+             duplicate window
+
+ T4          Network round trip to the                  Network ISP and host        Measure per          Request sent →
+             server                                             region              center               response received,
+                                                                                                         minus T5
+
+
+
+
+                                                                                                                          Page 8 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+ #           Segment                                    Plane            Owner    Provisional budget   How measured
+                                                                                  (p95)
+
+ T5          Server identifies student,                 Cloud            Nimikh   ≤ 200 ms             Server request log
+             applies rules, commits
+             event
+
+ T6          Confirmation colour, name                  Edge             Nimikh   ≤ 100 ms             Response received →
+             and sound shown                                                                           next paint
+
+
+The online target of 1.0 s (p95) is measured from the end of T2 to the end of T6. T1 and T2
+are reported separately because no software change can shorten them.
+
+One hosting vendor reports 85–120 ms round trips from Dhaka to Singapore; treat that as
+indicative only and measure T4 from real centers. Even at three times that figure, T3 + T4
++ T5 + T6 stays well inside 1 second.
+
+
+Scanner hardware facts that matter
+       A 1D/2D imager such as the Zebra DS2200 series supports USB and keyboard-wedge
+       interfaces and flashes the code to show a good read. Its handheld motion tolerance is
+       up to 5 inches a second, so a moving sheet in a child's hand can fail.
+       A 1D laser scanner such as the LS2208 scans 100 times a second but reads a single
+       line, so it cannot read QR codes. The worksheet code type fixes the scanner class.
+       QR codes carry Reed–Solomon error correction at four levels: L 7%, M 15%, Q 25%, H
+       30%. Worksheets get folded and marked, so level M or Q is worth testing against print
+       size.
+       Scanners can append an Enter key after each code (Zebra parameter guide). The app
+       should require that suffix so a scan ends cleanly.
+
+A fixed stand in hands-free mode is likely easier for small children than a handheld trigger.
+That is an engineering judgement to confirm in the pilot.
+
+
+Scan outcomes the system must distinguish
+
+  Outcome                                   What the child sees and               Record created           Mandated?
+                                            hears
+
+  Arrival saved                             Green screen, first name,             Arrival event            Flow step 3
+                                            arrival sound
+
+  Departure saved                           Blue screen, first name,              Departure event,         Flow step 6
+                                            departure sound, stay                 duration
+                                            time
+
+
+
+
+                                                                                                                      Page 9 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  Outcome                                   What the child sees and      Record created     Mandated?
+                                            hears
+
+  Duplicate within                          Amber screen, "already       None, logged as    Yes
+  window                                    scanned" icon                rejected
+
+  Unknown or                                Red screen, "ask your        None, logged as    Yes
+  malformed code                            teacher" icon                rejected
+
+  Not saved (server and                     Red screen, teacher-alert    None; staff must   Recommended
+  local both failed)                        sound; staff screen alert    record manually
+
+
+
+Reliability rules
+   1. No false success. Green or blue appears only after a durable server commit, or a
+       durable local write if offline capture is approved. Target: zero false successes in
+       testing.
+   2. Idempotent retries. Each scan gets a unique ID on the station. A retried request with
+       the same ID never creates a second event.
+   3. Timeout. If the server has not confirmed within 3 s (provisional), the station falls back
+       to the local queue (Option B) or shows "not saved" (Option A).
+   4. Input focus. A keyboard-wedge scanner types into whatever has focus. The scanning
+       screen must run full-screen, keep focus on its capture field, and recover focus within 1
+       s.
+
+
+Scanner readiness (brief: show connection where applicable)
+A keyboard-wedge scanner is invisible to a web page until it types. Readiness can be
+shown four ways, in rising cost:
+
+   1. Last good scan time on the staff screen, with a warning if none in the past N minutes
+       during a session. Works with any scanner.
+   2. Station heartbeat, which shows the scanning screen itself is open and focused.
+   3. Device API or serial mode, if the chosen browser and scanner support it. Needs
+      verification in Track 15.
+   4. Local helper program that sees the USB device directly. Highest cost; needed only for
+       Option C.
+
+MVP recommendation: methods 1 and 2, with true device detection deferred until Track 15
+confirms support.
+
+
+
+
+                                                                                                   Page 10 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+6. Live dashboard freshness
+For this system, "real-time" should mean a saved scan appears on staff screens in the
+same center within 5 seconds (p95), and any screen older than 30 seconds says so plainly.
+
+
+What real-time means here
+       Persistence and display are separate. A scan is safe once committed (section 8). The
+       dashboard only shows it. A slow dashboard never loses attendance; a lost event is a
+       durability failure, not a freshness failure.
+       Seconds, not milliseconds. Students spend about 30 minutes a day per subject. A
+       staff member checking who is present needs the list right within seconds, not
+       instantly.
+       Freshness is measured, not assumed. Every dashboard tracks the time of its last
+       successful update and shows it.
+
+
+Polling versus push
+
+ Approach              How it works               Freshness              Network and          Behaviour on a       Fit
+                                                                         server load          flaky link
+
+ Polling               Screen asks                ≤ 5 s plus             One small            Simple; each poll    Good MVP
+ every 5 s             "anything new              request                request per          stands alone         fallback
+                       since event N?"            time                   screen every 5 s,
+                                                                         even when idle
+
+ Server-sent           Server streams             About 1 s              One open             Browser              Recommended;
+ events                events over one                                   connection per       reconnects           one-way is
+                       open HTTP                                         screen, data only    automatically;       enough
+                       connection                                        on change            server can set the
+                                                                                              retry delay
+
+ WebSocket             Two-way                    About 1 s              Similar to server-   App must handle      More than
+                       persistent                                        sent events          reconnection         needed
+                       connection
+
+
+Server-sent events have been available across browsers since January 2020 and are one-
+way, which matches a dashboard. Recommendation: server-sent events, with automatic
+fallback to 5-second polling if the stream fails twice.
+
+
+Freshness rules for staff screens (Recommended, provisional)
+
+  State              Condition                                                     What staff see
+
+  Live               Last successful update ≤ 10 s ago                             "Updated hh:mm:ss" in quiet text
+
+
+
+
+                                                                                                                               Page 11 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  State              Condition                                           What staff see
+
+  Delayed            10–30 s                                             Amber "Updating…" marker
+
+  Stale              > 30 s                                              Amber banner: "Not updated since hh:mm.
+                                                                         The present list may be wrong."
+
+  Offline            > 2 min, or the browser reports no                  Red banner; list greyed; scans still
+                     network                                             captured if Option B
+
+
+
+Delayed and out-of-order events
+       Events carry two times: scan time on the station and received time on the server.
+       Lists sort by scan time.
+       An event that arrives late (for example, from a local queue after an outage) shows a
+       small "synced late" mark for that day.
+       If a station has unsent events, every staff screen in that center shows "Station 1: 4
+       scans waiting to send" until they arrive.
+       A departure arriving before its arrival is held and paired when the arrival lands, never
+       shown as a negative stay.
+
+
+7. Availability and business continuity
+What matters to a center is whether a child can scan and be recorded, and that depends
+more on center power and internet than on the hosting SLA; Nimikh should commit to a
+measured service objective, not an uptime guarantee.
+
+
+Three availabilities, not one
+
+  Availability                     Definition                                    Main dependencies
+
+  Cloud service                    Share of operating minutes in                 Host, database, Nimikh
+                                   which the API accepts and                     deployments
+                                   commits a test scan
+
+  Capture at the                   Share of operating minutes in                 Power, PC, scanner, browser;
+  center                           which a child can scan and receive            internet and cloud only in a cloud-
+                                   a correct confirmation                        only design
+
+  Staff visibility                 Share of operating minutes in                 Internet, cloud, staff PC
+                                   which a staff screen is Live
+                                   (section 6)
+
+
+
+
+                                                                                                                Page 12 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+What the hosting market actually commits to
+       AWS commits 99.5% for a single EC2 instance and 99.99% only for instances spread
+       across two or more zones.
+       AWS managed databases follow the same pattern: 99.95% for Multi-AZ, 99.5% for a
+       single-zone instance.
+       DigitalOcean commits 99.99% per individual Droplet; Hostinger offers a 99.9% uptime
+       guarantee on VPS plans.
+       These are service-credit promises, not guarantees of uptime. A credit does not record
+       a missed child.
+
+
+What each level allows
+
+  Objective             Downtime per 30-day month,                       Downtime in 208 operating hours a month
+                        24×7                                             (assumed 8 h × 26 days)
+
+  99.0%                 7 h 12 min                                       2 h 5 min
+
+  99.5%                 3 h 36 min                                       62 min
+
+  99.9%                 43 min                                           12 min
+
+  99.95%                22 min                                           6 min
+
+  99.99%                4 min                                            1 min
+
+
+
+Why the center dominates (illustrative only)
+Availabilities in series multiply. The values below are assumptions chosen to show the
+structure, not measurements of any BKL center.
+
+
+  Design                                           Chain for capture                               Illustrative
+                                                                                                   product
+
+  Cloud-only, no UPS                               Power 97% × ISP 99% × cloud 99.5% × PC          About 95%
+                                                   and scanner 99.5%
+
+  Cloud-only, with UPS                             Power 99.5% × ISP 99% × cloud 99.5% ×           About 97.5%
+                                                   PC and scanner 99.5%
+
+  Local-first (Option B),                          Power 99.5% × PC and scanner 99.5%              About 99%
+  with UPS
+
+
+Raising cloud availability from 99.5% to 99.9% moves the cloud-only result by well under
+one point. A UPS and a local queue move it by several.
+
+
+                                                                                                                  Page 13 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+Availability options and cost (Recommended for BKL decision)
+
+  Tier             Infrastructure                                        Cloud service     Relative hosting cost (rough
+                                                                         objective         estimate; price in Track 16)
+
+  1                One server, managed or                                ≥ 99.5% in        1×
+  (MVP)            scripted continuous backups                           operating hours
+                   to separate storage
+
+  2                Two app servers behind a load                         ≥ 99.9% in        About 2–3×
+                   balancer, database with a                             operating hours
+                   standby
+
+  3                Second region with                                    ≥ 99.95%          About 4× or more, plus
+                   replication and failover                                                operations effort
+
+
+Recommendation: Tier 1 for the MVP and pilot, with the objective reviewed after three
+months of measured data. Tier 2 is justified only if measured cloud downtime, not center
+downtime, is causing missed attendance.
+
+
+Maintenance windows (Recommended)
+       Planned work happens outside center operating hours, with 48 hours' notice to BKL.
+       Releases use rolling or blue-green deployment so a normal release causes no capture
+       downtime.
+       Planned downtime is reported but, if announced and outside hours, excluded from the
+       objective.
+
+
+Center continuity kit (Recommended; BKL and franchisee cost)
+       UPS for the scanning PC and router, sized from pilot outage data; 30 minutes is a
+       provisional starting point.
+       A spare scanner per center or per cluster of nearby centers.
+       A mobile-data router as backup internet; mobile is the dominant access route, with
+       122.26 million mobile internet subscriptions against 15.40 million fixed in August 2026.
+       A paper fallback sheet, back-entered later and marked "entered from paper" in the
+       audit trail.
+
+
+Bangladesh conditions behind these numbers
+National figures describe the country, not BKL's centers; the pilot must measure each
+center's own power and link.
+
+
+
+
+                                                                                                                 Page 14 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+       Power: average load-shedding rose from 2.9 to 3.7 hours a day in late April 2026 after
+       an Adani unit shutdown. Rural areas reported up to 16 hours a day, while Dhaka stayed
+       comparatively stable. Most planned BKL locations are in Dhaka, which lowers but does
+       not remove this risk.
+       Internet speed: fixed broadband averaged 66 Mbps, ranked 93rd of 141 countries in
+       the World Bank's 2026 atlas. Bandwidth is not the constraint; this app sends kilobytes.
+       Shutdowns: in July 2024, broadband and mobile internet were both cut from 18 to 23
+       July, and connectivity was disrupted on 20 of 22 days. A cloud-only design would have
+       stopped capture for those days.
+
+
+8. Data durability and persistence
+The rule that satisfies the brief is simple to state and test: once a child sees a success
+screen, that event must survive any restart, power cut or host failure, and the system
+must never show success before the event is durably written.
+
+
+An event's life, and what staff can see at each step
+   1. Captured — the station has read the code. Not yet safe.
+   2. Saved on this computer — written to the local queue with forced disk flush (Option B
+       only). Safe against restart; at risk only if the PC is destroyed.
+   3. Sent — in transit. The station keeps it until the server confirms.
+   4. Saved on server — committed to the database. Safe against center failure.
+   5. Shown — visible on dashboards. Display only; adds no safety.
+
+Staff screens must label the difference: "Saved" for step 4, "Saved on station, waiting to
+send (n)" for step 2. Reports count both but flag unsynced events.
+
+
+Facts that constrain the design
+       Server: PostgreSQL by default waits for the commit record to reach permanent
+       storage before reporting success. Asynchronous commit risks data loss, not
+       corruption. Attendance writes must keep synchronous commit on.
+       Browser queue: since Chrome 121, IndexedDB's default is "relaxed", which reports
+       completion once data reaches the operating-system buffer, typically flushed every
+       couple of seconds. The queue must request durability: 'strict' , which the same
+       article shows how to set.
+       Eviction: browsers may clear site data under storage pressure.
+        navigator.storage.persist() asks for exemption, but the browser may or may not
+       honour it.
+
+
+
+
+                                                                                       Page 15 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+       Private windows: in private browsing stored data is usually deleted when the session
+       ends. The scanning station must never run in a private window.
+
+
+Scenario requirements
+
+  Scenario                            Requirement                        How it is met             Acceptance test
+
+  Center computer                     Every confirmed                    Server commit; or         Confirm 20 scans,
+  restart                             event is present after             strict local write that   cut power within 1 s
+  (mandated)                          restart                            resumes sending           of the last, reboot:
+                                                                                                   20 present, 0
+                                                                                                   duplicates
+
+  Application or                      Same; queue resumes                Unique scan ID;           Kill the browser mid-
+  browser restart                     without duplicates                 idempotent API            send; restart; count
+                                                                                                   events
+
+  Power cut during                    Either confirmed and               Confirm only after        50 cut-during-scan
+  a scan                              kept, or never                     durable write             trials: zero
+                                      confirmed                                                    "confirmed but
+                                                                                                   missing"
+
+  Database host                       Committed events                   Synchronous commit;       Kill the database
+  failure                             survive                            continuous log            process under load;
+                                                                         archiving (section 16)    compare counts
+
+  Computer                            New PC working in ≤                No master data held       Timed swap during
+  replacement                         30 min; only unsent                only locally; setup       pilot
+                                      events at risk                     guide
+
+  Network failure                     Option A: red "not                 Section 9                 Unplug router for 2 h
+                                      saved". Option B:                                            during scans
+                                      saved locally, sent
+                                      later
+
+  Backup                              Events after the                   Stations keep sent        Restore to T−30 min;
+  restoration                         restore point are                  events 7 days and         trigger resend;
+                                      recovered where                    resend on request         reconcile counts
+                                      possible
+
+
+
+Durability targets (Recommended)
+       Confirmed events lost: zero, across all tests and in production reconciliation.
+       Duplicate events from retries: zero.
+
+
+
+
+                                                                                                                  Page 16 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+       Unsent events older than 30 minutes while the station reports online: zero; any
+       occurrence raises an alert.
+       Daily reconciliation: station-sent counts equal server-received counts for every
+       station.
+
+
+9. Offline operation
+Offline capture is not in the brief and is not approved; this section sets out three options
+so BKL can choose, and recommends Option B for the MVP because it protects capture at
+modest cost.
+
+
+The three options
+
+                                Option A: cloud-                    Option B: browser with       Option C: local server in
+                                only                                durable local queue          each center
+
+  What works                    Nothing; station                    Scanning, student            Everything inside the
+  offline                       shows "not saved"                   lookup, confirmation,        center, including staff
+                                                                    local present list on the    screens on the LAN
+                                                                    station
+
+  Staff screens                 No                                  Only the station's own       Yes, on the local
+  offline                                                           view                         network
+
+  Multiple                      Consistent                          Each station is blind to     Consistent inside the
+  scanning                      (server decides)                    the other's offline scans    center
+  stations
+
+  Build effort                  Lowest                              Moderate: queue, sync,       Highest: local server,
+                                                                    roster cache, conflict       two-way sync, updates,
+                                                                    rules                        support
+
+  Support                       Lowest                              Low to moderate              High: a server per
+  burden                                                                                         center to patch and
+                                                                                                 back up
+
+  Data held at                  None                                Roster summary and           Full center data; needs
+  the center                                                        unsent scans                 local backup and
+                                                                                                 encryption
+
+  Fits the brief's              Yes, data is on the                 Yes, with strict writes      Yes
+  restart rule                  server
+
+  Risk it                       —                                   Lost scans in internet and   Same, plus staff
+  removes                                                           cloud outages                blindness offline
+
+
+
+
+                                                                                                                     Page 17 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+Recommendation
+       MVP: Option B with one scanning station per center. One station avoids the two-
+       station offline conflict.
+       Option C only if the pilot shows outages long enough that staff need the shared
+       present list offline, or centers need several stations.
+       Option A only if BKL accepts paper fallback for every outage.
+
+
+Requirements if Option B is approved
+
+  Area                              Requirement (provisional)
+
+  Local storage                     Queue writes use strict durability; persistent
+                                    storage requested and its result shown in station
+                                    diagnostics
+
+  Scan processing                   Same validation, duplicate window and
+                                    confirmation offline as online; confirmation within
+                                    0.3 s (p95)
+
+  Student lookup                    Station holds a roster of code, internal ID, first
+                                    name and status only; refreshed at least every 15
+                                    minutes when online
+
+  Attendance state                  Station tracks open arrivals it has seen, so a
+                                    departure can be paired offline
+
+  Event queue                       Holds at least 7 days of events; warns staff at 80%
+                                    of capacity
+
+  Synchronisation                   Starts within 60 s of reconnection; sends oldest
+                                    first; each event carries its unique ID
+
+  Conflict handling                 Events are immutable facts; the server de-
+                                    duplicates by ID and re-applies the duplicate
+                                    window by scan time; corrections are made online
+                                    only
+
+  Clock                             Each event stores station time and server receipt
+                                    time; station clock drift over 2 minutes is flagged
+
+  Data visibility                   Offline banner and unsent count on the station and
+                                    on staff screens
+
+  Recovery                          After reconnection, dashboards show late events
+                                    with a "synced late" mark; daily reconciliation must
+                                    balance
+
+
+
+
+                                                                                           Page 18 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  Area                              Requirement (provisional)
+
+  Security                          Roster holds the minimum fields; the station PC
+                                    needs disk encryption and a locked kiosk account
+
+
+
+Trade-offs BKL should weigh
+       A child scanned offline at a second station may not show as present at the first one
+       until sync. One station per center avoids this.
+       A student added at HQ while a center is offline cannot scan there until the roster
+       refreshes; the station must say "not recognised, ask your teacher", never create a
+       record.
+       Corrections during an outage wait until reconnection, so staff need a paper note for
+       the gap.
+
+
+10. Scalability and capacity scenarios
+BKL has not provided center counts, students per center or peak concurrency, so the
+three scenarios below are illustrative; even the largest is small for one database server,
+and the real scaling risk is many weak center links, not server load.
+
+
+Assumptions (labelled; replace with BKL figures)
+       50% of enrolled students attend on any operating day.
+       Each attendance creates 2 scan events (arrival, departure).
+       30% of a day's arrivals fall in its busiest 15 minutes; departures may overlap arrivals,
+       doubling the peak.
+       200 operating days a year.
+       About 0.5 KB a stored event, including indexes and audit fields.
+       2 staff screens per center, plus 1 HQ screen per 10 centers.
+
+The pilot scenario's 150 students and the larger sizes are not BKL figures. The franchise
+page lists 26 locations planned for new centers, which is why scenario L uses 30.
+
+
+Scenarios
+
+                                             S: pilot                    M: early   L: network
+                                                                         rollout
+
+  Centers × students                         1 × 150                     10 × 200   30 × 300
+
+
+
+
+                                                                                                 Page 19 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+                                             S: pilot                    M: early       L: network
+                                                                         rollout
+
+  Students enrolled                          150                         2,000          9,000
+
+  Scan events a day                          150                         2,000          9,000
+
+  Busiest 15 min, one                        23 arrivals (1.5 a          30 (2 a        45 (3 a minute)
+  center                                     minute)                     minute)
+
+  Busiest 15 min, whole                      23                          300 (0.3 a     1,350 (1.5 a second; up to 3
+  system                                                                 second)        with overlap)
+
+  Concurrent staff                           2                           21             63
+  screens
+
+  Events a year                              30,000                      400,000        1.8 million
+
+  Event storage a year                       About 15 MB                 About 200 MB   About 0.9 GB
+
+  Storage after 5 years                      About 75 MB                 About 1 GB     About 4.5 GB
+
+
+
+What follows
+       Throughput is not the constraint. Scenario L's peak is a few events a second. A single
+       small server should carry it with large headroom; the load test proves this.
+       Load-test target (Recommended): 10× scenario L's overlapped peak, so 30 events a
+       second for 15 minutes, with 630 open dashboard connections. Section 4 targets must
+       hold.
+       Reporting workload: month-end produces one report per center. Reports run in the
+       background so they never slow scanning.
+       Retention drives storage, not traffic. Even 10 years of scenario L stays under 10 GB of
+       events. BKL's retention rule matters more for privacy than for cost.
+       Expansion triggers for revisiting the architecture: p95 scan confirmation breached
+       for two weeks, database CPU above 60% at peak, or more than 100 centers.
+
+
+11. Security and privacy NFRs
+The system holds children's identities and their daily whereabouts, so the recommended
+baseline is OWASP ASVS 5.0 Level 1 for everything plus Level 2 for authentication,
+sessions, access control and logging, with each control verified by a named test.
+
+
+
+
+                                                                                                               Page 20 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+Reference standards
+       OWASP ASVS 5.0.0, released May 2025, has about 350 requirements in 17 chapters
+       across three levels; Level 1 covers around 20 percent of requirements. Cite
+       requirements with the version prefix, for example v5.0.0-6.2.1.
+       NIST SP 800-63B-4 session limits at AAL2: reauthentication at most every 24 hours
+       and an inactivity timeout of no more than 1 hour. Center PCs are shared, so stricter
+       values are proposed below.
+       Track 19 (security and privacy) was not available; align these items with it when it is.
+
+
+Bangladesh data-protection position (not legal advice)
+       The Personal Data Protection Ordinance 2025 was gazetted in November 2025 and
+       amended on 5 February 2026. A revised text was still under consideration for
+       Parliamentary approval in April 2026, and parts were not yet in force as of May 2026.
+       For children, consent must come from a parent or legal guardian, and profiling,
+       behavioural tracking and targeted advertising aimed at minors are prohibited.
+       After the amendment, a synchronised real-time copy inside Bangladesh is required
+       only for restricted personal data and critical information infrastructure. Whether
+       attendance data is "restricted" decides whether overseas hosting alone is lawful.
+       BKL's counsel must classify it.
+
+
+Security NFRs in summary (full entries in section 19)
+
+  Area                                            Requirement (Recommended             Verified by
+                                                  unless marked)
+
+  Transport                                       All traffic over TLS 1.2 or later;   Scanner report, header check
+                                                  HSTS on; no plain HTTP
+
+  Staff authentication                            Named accounts only, no              Account audit; login test
+                                                  shared logins; MFA for HQ,
+                                                  Nimikh support and admin
+                                                  roles
+
+  Sessions on shared PCs                          Inactivity timeout 15 min;           Automated session tests
+                                                  absolute 12 h; logout clears
+                                                  cached child data
+
+  Scanning station                                Locked kiosk account with a          Privilege test: history and
+                                                  device credential that can only      admin calls rejected
+                                                  submit scans and read the
+                                                  roster summary
+
+
+
+
+                                                                                                                Page 21 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  Area                                            Requirement (Recommended         Verified by
+                                                  unless marked)
+
+  Authorisation and                               Staff see only their center;     Automated test with another
+  isolation                                       every cross-center request       center's IDs on every
+                                                  returns not-found                endpoint
+
+  Audit                                           Corrections, logins, exports     Audit test per action type
+                                                  and role changes logged
+                                                  append-only with who, when,
+                                                  before and after
+
+  Original record                                 A correction never overwrites;   Correction test
+  preservation (mandated)                         the original stays readable in
+                                                  history
+
+  Encryption at rest                              Database disk and every          Configuration review; restore
+                                                  backup encrypted; backup         with key
+                                                  keys held apart from the
+                                                  database host
+
+  Vulnerability                                   Dependency scan on every         Scan reports; patch log
+  management                                      build; critical fixes within 7
+                                                  days, high within 30
+                                                  (provisional)
+
+  Testing                                         ASVS checklist each release;     Signed checklist; test report
+                                                  independent penetration test
+                                                  before rollout
+
+
+
+Privacy NFRs in summary
+
+  Area                           Requirement                                        Verified by
+
+  Minimisation                   Scan confirmation shows first name only;           UI review
+                                 no photo in MVP
+
+  Consent                        Guardian consent status stored per                 Data check; blocked-scan
+                                 student before scanning is enabled                 test
+
+  No profiling                   No third-party analytics or trackers on            Network inspection; code
+                                 scanning or staff pages; attendance not            review
+                                 used for behavioural scoring
+
+  Logs                           Logs carry internal IDs, never child names         Log sampling
+                                 or guardian phone numbers
+
+
+
+
+                                                                                                             Page 22 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  Area                           Requirement                                                      Verified by
+
+  Retention                      Records deleted or anonymised at the end                         Scheduled-job test
+                                 of a BKL-set period
+
+  Subject rights                 Export and deletion of one student's data                        Workflow test
+                                 on authorised request within 30 days
+                                 (provisional)
+
+  Hosting                        Data location matches counsel's                                  Hosting contract review
+  location                       classification
+
+
+
+
+12. Child and staff usability requirements
+Usability targets here are task outcomes measured with real children and staff in the
+pilot; colours, fonts and layout choices are design preferences and are deliberately left to
+the design track.
+
+
+Children at the scanning station
+Users range from age 4 upward, including children who have not started school. Feedback
+therefore cannot depend on reading.
+
+
+  ID (see            Objective                                           Measure                      Provisional target
+  19)
+
+  NFR-               Scanning needs no action                            Required touches, keys       Zero
+  USE-               except presenting the                               or clicks per scan
+  001                worksheet
+
+  NFR-               Outcome is clear without                            Children who correctly       ≥ 90% of children aged
+  USE-               reading                                             say or show "done" or        4–5; ≥ 95% aged 6+
+  002                                                                    "ask teacher" after a
+                                                                         scan, in pilot observation
+
+  NFR-               Unaided scanning after                              Share of pilot scans         ≥ 95%
+  USE-               one demonstration                                   completed with no adult
+  003                                                                    help, week 2 onward
+
+  NFR-               Each outcome has its own                            Distinct outcomes in         5 of 5 distinct on all
+  USE-               colour, icon and sound                              section 5 table              three channels
+  004
+
+
+
+
+                                                                                                                          Page 23 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  ID (see            Objective                                           Measure                     Provisional target
+  19)
+
+  NFR-               Errors route to an adult,                           Error screens shown         100%
+  USE-               not to the child                                    with a staff-screen alert
+  005
+
+  NFR-               Throughput at the busiest                           Median time between         ≤ 5 s (pilot
+  USE-               arrival time                                        consecutive successful      measurement first)
+  006                                                                    scans in a queue
+
+
+
+
+                                                                                                                      Page 24 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+Center staff
+
+  ID (see            Objective                              Measure                      Provisional target
+  19)
+
+  NFR-               See who is present                     Time for a staff member to   ≤ 10 s median
+  USE-               at a glance                            answer "Is student X
+  007                                                       here?"
+
+  NFR-               Fix a missed or                        Time and steps to record a   ≤ 30 s and ≤ 5 actions,
+  USE-               wrong scan quickly                     missed departure with a      median
+  008                                                       reason
+
+  NFR-               Learnability                           Staff completing 5 core      ≥ 4 of 5 staff complete all 5
+  USE-                                                      tasks unaided after a 30-    tasks
+  009                                                       minute walkthrough
+
+  NFR-               Recover from                           Every correction can be      100% of correction types
+  USE-010            mistakes                               reviewed, and reversed by
+                                                            an authorised user with a
+                                                            reason
+
+  NFR-               Bangla and English                     Every screen, message,       100% of strings; no mixed-
+  USE-011                                                   report and sound label       language screens
+                                                            available in both; switch
+                                                            per user
+
+  NFR-               Consistent                             Same menu, page titles       Heuristic review: zero
+  USE-012            navigation                             and button positions on      inconsistencies at release
+                                                            every staff page
+
+  NFR-               Works on the                           Staff pages usable at 1366   Pass on the compatibility
+  USE-013            screens centers                        × 768 and on a 10-inch       matrix
+                     have                                   tablet without horizontal
+                                                            scrolling
+
+
+
+Method
+       Children: structured observation during the pilot, with guardian consent and no video
+       of faces stored beyond the session. Count outcomes per age group.
+       Staff: five-person task-based usability test before rollout, repeated after major
+       changes. Record time on task and errors.
+       Separating preference from usability: a design choice changes only if a measured
+       target above is missed.
+
+
+
+
+                                                                                                                Page 25 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+13. Accessibility requirements
+The recommended standard is WCAG 2.2 Level AA for all staff screens, plus two stricter
+rules for the scanning station because its users are young children.
+
+WCAG 2.2 became a W3C Recommendation on 5 October 2023. Bangladesh-specific
+accessibility law for private software was not researched here and is Not found; BKL
+should confirm whether any procurement rule applies.
+
+
+  ID                 Requirement                                   Standard                Verified by
+
+  NFR-               Staff screens meet                            WCAG 2.2                Automated scan (axe or
+  ACC-               WCAG 2.2 Level AA                                                     similar) with zero serious
+  001                                                                                      issues, plus manual
+                                                                                           review of keyboard and
+                                                                                           screen-reader paths
+
+  NFR-               Pointer targets on staff                      SC 2.5.8, Level AA      Automated rule plus spot
+  ACC-               screens are at least 24 ×                                             check
+  002                24 CSS pixels or
+                     adequately spaced
+
+  NFR-               Any touch control on the                      SC 2.5.5, Level AAA,    Measurement
+  ACC-               scanning station is at                        adopted because users
+  003                least 44 × 44 CSS pixels                      are small children
+
+  NFR-               No outcome is shown by                        WCAG "use of colour"    Review with greyscale
+  ACC-               colour alone; each has an                     principle               screenshot
+  004                icon and a sound
+
+  NFR-               Station sounds are                            Engineering             Test with sound muted
+  ACC-               paired with visuals, so a                     requirement
+  005                deaf child or a noisy
+                     room still works
+
+  NFR-               Every staff function                          WCAG 2.2 AA             Manual keyboard pass
+  ACC-               works by keyboard alone
+  006
+
+  NFR-               Bangla text renders                           WCAG resize text;       Visual check with real
+  ACC-               correctly, including                          localisation            Bangla names
+  007                conjuncts, at 200%
+                     zoom without loss
+
+
+The scanning station's success screen should be readable from where a child stands; size
+is a design decision tested under NFR-USE-002 rather than fixed here.
+
+
+
+
+                                                                                                               Page 26 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+14. Compatibility requirements
+BKL's current devices are unknown, so compatibility is stated as a tested support matrix
+that BKL confirms after a device survey, not as an assumption about what centers own.
+
+
+Facts that shape the matrix
+       Windows 10 stopped receiving security updates on 14 October 2025. Centers still on it
+       run an unpatched operating system holding children's data.
+       Microsoft says Edge will keep updating on Windows 10 until at least October 2028;
+       Google has not given a firm end date for Chrome.
+       Common imagers such as the Zebra DS2200 series connect over USB, RS232 or
+       keyboard wedge, so a USB keyboard-wedge profile works with almost any PC without
+       drivers.
+
+
+Proposed support matrix (Recommended; confirm after device survey)
+
+  Area                                Supported                          Best effort           Not supported
+
+  Operating                           Windows 11; Windows                Windows 10 without    Windows 8.1 and
+  system, scanning                    10 only while covered              updates (flagged as   older
+  station                             by a paid security-                a risk)
+                                      update programme
+
+  Operating                           Windows 11 and 10,                 macOS, iPad           —
+  system, staff                       Ubuntu LTS, Android
+  screens                             tablet
+
+  Browser                             Current and previous               Firefox current       Internet Explorer;
+                                      major version of                                         private windows on
+                                      Chrome and Edge                                          the station
+
+  Desktop app or                      Not needed for                     —                     Required only for
+  local bridge                        Options A and B                                          Option C
+
+  Scanner interface                   USB HID keyboard                   Serial or virtual     Proprietary SDK-only
+                                      wedge, any brand,                  COM mode              scanners
+                                      configured with an
+                                      Enter suffix
+
+  Code type on                        Decided in Track 15;               —                     —
+  worksheets                          QR needs a 2D imager,
+                                      Code 128 works with
+                                      1D or 2D
+
+
+
+
+                                                                                                               Page 27 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  Area                                Supported                           Best effort            Not supported
+
+  Screen sizes                        Staff: 1366 × 768 and               Phone (read-only       —
+                                      larger; tablet 10 inch.             views)
+                                      Station: 1024 × 768
+                                      and larger
+
+  Network                             Outbound HTTPS on                   Proxy with TLS         Inbound ports at the
+                                      port 443 only; behind               inspection             center
+                                      NAT; works over a
+                                      mobile hotspot at 1
+                                      Mbps
+
+
+
+Compatibility NFRs
+       NFR-CMP-001: every release passes the full matrix in the "Supported" column before
+       rollout.
+       NFR-CMP-002: a scan request is under 2 KB and a dashboard update under 10 KB, so
+       a weak mobile link still works.
+       NFR-CMP-003: any USB keyboard-wedge scanner that reads the worksheet code
+       works after following a one-page setup sheet; at least two locally available models are
+       tested.
+       NFR-CMP-004: replacing a scanner or PC needs no code change and takes under 30
+       minutes with the setup guide.
+       NFR-CMP-005: the station detects and warns when the browser is in a private
+       window or storage persistence was refused.
+
+
+15. Maintainability and observability
+Nimikh will support many centers remotely, so the system must tell Nimikh that a center
+has a problem before the center phones, and give support staff enough diagnostics to fix
+it without a site visit.
+
+
+Observability
+
+  ID                           Signal                              Requirement (provisional)
+
+  NFR-OBS-001                  Structured logging                  JSON logs with timestamp, center, station, request
+                                                                   ID and outcome; no child names or phone numbers
+
+
+
+
+                                                                                                                 Page 28 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  ID                           Signal                              Requirement (provisional)
+
+  NFR-OBS-002                  Error reporting                     Client and server errors captured with release
+                                                                   version and request ID; new error types alert
+                                                                   within 15 min
+
+  NFR-OBS-003                  Health checks                       Public health endpoint checked from outside every
+                                                                   1 min; two consecutive failures alert on-call within 5
+                                                                   min
+
+  NFR-OBS-004                  Synthetic scan                      A test center scans a test code every 5 min in
+                                                                   operating hours; failure alerts like a health check
+
+  NFR-OBS-005                  Station heartbeat                   Each scanning station reports every 60 s: online,
+                                                                   focused, queue depth, storage persisted, browser
+                                                                   version
+
+  NFR-OBS-006                  Device monitoring                   Staff and HQ screens show each station's last
+                                                                   heartbeat and last good scan; HQ alert if a station
+                                                                   is silent 10 min during a session
+
+  NFR-OBS-007                  Sync monitoring                     Alert if any station holds unsent events for more
+                                                                   than 30 min while online
+
+  NFR-OBS-008                  Backup status                       Every scheduled backup reports success or failure;
+                                                                   a missed or failed backup alerts within 1 h
+
+  NFR-OBS-009                  Performance                         Histograms of T3–T6 per center; daily p50, p95, p99
+                                                                   dashboard; alert when p95 exceeds target for 3
+                                                                   consecutive days
+
+  NFR-OBS-010                  Audit retention                     Audit log kept for the BKL-set period (provisional: 3
+                                                                   years) and protected from edit by any application
+                                                                   user
+
+
+
+Maintainability and supportability
+
+  ID                        Area                                              Requirement (provisional)
+
+  NFR-MNT-                  Software updates                                  Browser app updates reach every station
+  001                                                                         on its next reload with no center action; a
+                                                                              release can be rolled back within 15 min
+
+  NFR-MNT-                  Version control of the station                    A station refuses to send with a version
+  002                                                                         older than the minimum supported, and
+                                                                              shows "please reload"
+
+
+
+
+                                                                                                                    Page 29 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  ID                        Area                                         Requirement (provisional)
+
+  NFR-MNT-                  Configuration management                     Per-center settings (hours, duplicate
+  003                                                                    window, language) are versioned and
+                                                                         audited; no setting lives only on a PC
+
+  NFR-MNT-                  Support diagnostics                          One "copy diagnostics" button on the
+  004                                                                    station gives version, browser,
+                                                                         persistence, queue depth and last 20
+                                                                         outcomes, without child names
+
+  NFR-MNT-                  Time to restore a center                     P1 incident (a center cannot capture)
+  005                                                                    restored within 4 business hours,
+                                                                         provisional, subject to the Nimikh support
+                                                                         model
+
+  NFR-MNT-                  Maintainable code                            Automated tests run on every change;
+  006                                                                    core scan rules have tests for every
+                                                                         outcome in section 5
+
+  NFR-MNT-                  API readiness (mandated: API-                Versioned, documented API for students
+  007                       ready)                                       and attendance events, with stable IDs, so
+                                                                         IMS can integrate later without schema
+                                                                         change
+
+  NFR-MNT-                  Runbooks                                     Written procedures for: station swap,
+  008                                                                    scanner swap, restore from backup,
+                                                                         outage communication
+
+
+
+
+16. Backup and recovery objectives
+The recommended MVP objective is RPO ≤ 15 minutes and RTO ≤ 4 hours for the cloud
+database, achieved with continuous log archiving to separate storage and proven by a
+restore drill every quarter.
+
+
+Definitions used
+       RPO is how far back in time restored data may be; RTO is how long a system may stay
+       down. NIST SP 800-34 places RTO inside maximum tolerable downtime and keeps RPO
+       separate from it.
+       3-2-1: CISA recommends three copies of important data on two media types with one
+       off site. A fourth, offline or immutable copy is the common addition against
+       ransomware.
+
+
+
+
+                                                                                                              Page 30 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+Recovery tiers (BKL to choose; MVP recommendation is Tier B)
+
+ Tier                        How                                 RPO      RTO        Relative cost   When it fits
+
+ A                           Nightly database                    ≤ 24 h   ≤8         Lowest          Only if a day's
+                             dump copied off site                         business                   attendance can be re-
+                                                                          hours                      keyed from paper
+
+ B                           Daily base backup plus              ≤ 15     ≤4h        Low: storage    MVP and pilot
+ (recommended)               continuous log                      min                 plus setup
+                             archiving to separate
+                             object storage, or a
+                             managed database
+                             with point-in-time
+                             recovery
+
+ C                           Tier B plus a live                  ≤1       ≤ 30 min   About double    If measured outages
+                             standby database                    min                 the database    show Tier B's RTO is
+                                                                                     cost            too long
+
+
+With Option B (local queue), each station keeps sent events for 7 days and can resend
+them. After a server restore, that closes most of the RPO gap for attendance, though not
+for staff corrections made in the lost window.
+
+
+Backup requirements (Recommended, provisional)
+
+  ID                 Requirement                                   Target                      Verified by
+
+  NFR-               Scheduled backups                             100% of jobs; any failure   Backup log, alert test
+  BAK-               succeed                                       alerts within 1 h
+  001
+
+  NFR-               Backups are encrypted                         Every backup                Configuration review
+  BAK-               and stored outside the
+  002                production host and
+                     account
+
+  NFR-               One copy is immutable                         At least 1 copy             Attempt delete with
+  BAK-               or offline for the                                                        production credentials:
+  003                retention period                                                          refused
+
+  NFR-               Retention schedule                            Daily for 35 days,          Inventory check
+  BAK-                                                             monthly for 12 months
+  004                                                              (provisional; BKL sets
+                                                                   final)
+
+
+
+
+                                                                                                                     Page 31 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  ID                 Requirement                                   Target                         Verified by
+
+  NFR-               Restore drill                                 Quarterly full restore to      Drill report: RTO met,
+  BAK-                                                             a clean server, timed,         counts match
+  005                                                              with record counts
+                                                                   reconciled
+
+  NFR-               Restore success                               100% of drills restore a       Drill history
+  BAK-                                                             usable database; any
+  006                                                              failure is a P1 incident
+
+  NFR-               Backup access                                 Only two named Nimikh          Access review
+  BAK-                                                             roles can restore; every
+  007                                                              restore is logged
+
+
+
+What stronger recovery costs
+       Tier B to Tier C roughly doubles database spend and adds failover testing.
+       Daily dumps to continuous archiving adds object-storage cost, which is small at the
+       volumes in section 10.
+       Quarterly drills cost about half a day of engineering each; skipping them makes every
+       RTO claim unproven.
+
+
+17. Reliability metrics and definitions
+Each metric below has one formula, one data source and one owner, so that BKL and
+Nimikh read the same number the same way; provisional targets are repeated from earlier
+sections.
+
+
+  Metric                        Definition and                       Data source              Provisional         Approval
+                                formula                                                       target
+
+  Cloud service                 Good operating                       External checks,         ≥ 99.5% a month     BKL
+  availability                  minutes ÷ total                      synthetic scan
+                                operating minutes,
+                                where a good
+                                minute has a
+                                successful
+                                synthetic scan
+
+
+
+
+                                                                                                                      Page 32 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  Metric                        Definition and                       Data source           Provisional         Approval
+                                formula                                                    target
+
+  Capture                       Operating minutes                    Station heartbeat     ≥ 99% (Option B     BKL
+  availability                  in which the                                               with UPS); report
+  (per center)                  station could                                              only under
+                                confirm a scan ÷                                           Option A
+                                operating minutes
+
+  MTBF                          Operating hours ÷                    Incident log          Not targeted;       Internal
+                                number of failures,                                        tracked for
+                                per component                                              scanners and
+                                type                                                       PCs to plan
+                                                                                           spares
+
+  MTTR                          Total restore time                   Incident log          P1 ≤ 4 business     BKL
+                                ÷ number of                                                hours
+                                incidents, by
+                                severity
+
+  RPO                           Maximum age of                       Restore drills        ≤ 15 min            BKL
+                                data lost after a
+                                server restore
+
+  RTO                           Time from                            Restore drills,       ≤4h                 BKL
+                                declared outage to                   incidents
+                                service restored
+
+  Backup                        Successful restore                   Drill reports         100%                Internal
+  restoration                   drills ÷ restore
+  success                       drills
+
+  Data-loss                     Confirmed events                     Daily                 Zero                BKL
+  tolerance                     later missing ÷                      reconciliation
+                                confirmed events
+
+  First-pass                    Valid worksheet                      Pilot observation     ≥ 98%               BKL,
+  read rate                     codes decoded on                                                               after pilot
+                                the first
+                                presentation ÷
+                                presentations
+
+  Correct-                      Decoded valid                        Test suites,          ≥ 99.9%             BKL
+  outcome rate                  scans producing                      reconciliation with
+                                exactly the right                    paper register in
+                                event ÷ decoded                      pilot
+                                valid scans
+
+
+
+
+                                                                                                                   Page 33 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  Metric                        Definition and                       Data source               Provisional           Approval
+                                formula                                                        target
+
+  Unknown-                      Attendance                           Tests, audit              Zero (mandated)       BKL brief
+  code                          records created
+  acceptance                    from unknown
+                                codes
+
+  Duplicate                     Duplicate events in                  Tests, nightly            Zero (mandated)       BKL brief
+  records                       the store                            check
+
+  Server error                  5xx responses ÷                      Server logs               ≤ 0.1%                Internal
+  rate                          scan requests, per
+                                day
+
+  False success                 Success screens                      Power-cut and             Zero                  BKL
+                                without a durable                    network-cut tests
+                                record
+
+
+
+Notes on use
+       MTBF matters little for software here. It is useful for hardware: if pilot data shows
+       scanners failing more than about once a year per center, a spare per center likely
+       costs less than the capture days lost waiting for a replacement.
+       "Operating minutes" need BKL hours. Until BKL supplies center hours, the report
+       uses 24×7 and flags it.
+       Error budget. At 99.5%, about 62 minutes of operating-hours downtime a month is
+       allowed (section 7). When the budget is spent, Nimikh pauses risky releases until the
+       next month.
+
+
+
+18. NFR trade-off matrix
+No design can maximise every metric, so each trade-off below names what is gained,
+what it costs, the recommended MVP position, and the evidence that would change it.
+
+
+ #           Trade-off                    Gain from the                  Cost of the          MVP position      Revisit when
+                                          stronger side                  stronger side
+
+ T-01        Cloud-only                   Capture survives               Queue, sync and      Offline-capable   Pilot shows
+             versus offline-              internet and cloud             conflict logic;      (Option B), one   outages are rare
+             capable                      outages                        roster held at the   station           and short, or
+                                                                         center                                 several stations
+                                                                                                                are needed
+
+
+
+
+                                                                                                                         Page 34 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+ #           Trade-off                    Gain from the                  Cost of the          MVP position         Revisit when
+                                          stronger side                  stronger side
+
+ T-02        Browser-only                 Bridge can see the             Installer, updates   Browser-only         True scanner
+             versus desktop or            scanner device                 and support at                            detection
+             local bridge                 and the file                   every center                              becomes
+                                          system                                                                   mandatory, or
+                                                                                                                   Option C is
+                                                                                                                   chosen
+
+ T-03        Stronger                     Fewer cloud                    About 2–3×           99.5% on one         Measured cloud
+             availability versus          outages                        hosting for 99.9%    server               downtime, not
+             cost                                                                                                  center
+                                                                                                                   downtime,
+                                                                                                                   causes missed
+                                                                                                                   scans
+
+ T-04        Faster dashboard             Sub-second                     More connections     Push stream, 5 s     Staff report the
+             versus load                  updates                        or requests          polling fallback     present list feels
+                                                                                                                   late
+
+ T-05        Local storage                Capture and                    Late events, two-    Local queue;         Multi-station
+             versus central               confirmation                   time clocks,         server is the        centers become
+             consistency                  without network                offline blindness    authority            common
+                                                                         between stations
+
+ T-06        Extensive logging            Faster diagnosis               Personal data in     IDs only, no         A support case
+             versus privacy                                              logs; storage;       names; 30-day        cannot be solved
+             and storage                                                 legal exposure       app logs, longer     with current logs
+                                                                                              audit
+
+ T-07        Backup                       Smaller RPO                    Storage and          Continuous           A restore drill
+             frequency versus                                            monitoring           archiving (Tier B)   misses RTO
+             storage cost
+
+ T-08        Multiple                     Shorter queues at              Offline conflicts,   One scanning         Queue time at
+             workstations                 peak                           duplicate pairing    station per          peak exceeds
+             versus sync                                                 across stations      center               NFR-USE-006
+             complexity
+
+ T-09        More security                Lower risk to                  Logins, MFA and      MFA for HQ and       Usability tests
+             controls versus              children's data                timeouts slow        admin; 15-minute     show timeouts
+             friction                                                    staff on shared      idle timeout for     break the
+                                                                         PCs                  staff                workflow
+
+
+
+
+19. Numbered NFR register
+The register lists 109 requirements; 8 carry the BKL brief's mandated behaviours and
+every other entry is a recommendation whose number stays provisional until BKL
+approves it in writing.
+
+
+
+
+                                                                                                                             Page 35 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+Status codes: M = mandated by the BKL brief. R-BKL = recommended, needs BKL
+approval. I = Nimikh internal engineering standard. Every target is provisional until pilot
+data and approval.
+
+Categories fully specified in earlier tables (usability, accessibility, compatibility,
+maintainability, observability, backup) appear here in condensed form with a pointer.
+
+
+Performance
+
+ ID          Requirement         Rationale       Measurement             Provisional    Validation       Dependencies      Evidence      Status
+                                                                         target
+
+ NFR-        Online scan         Keeps a         End of T2 to            p95 ≤ 1.0 s;   Load test with   Host region       NN/g          R-BKL
+ PERF-       confirmation        queue of        end of T6, per          p99 ≤ 2.0 s    injected         (Track 16)
+ 001         is fast             children        scan                                   latency; pilot
+                                 moving; 1 s                                            telemetry
+                                 keeps
+                                 flow
+
+ NFR-        Local-first         Offline         Last key to             p95 ≤ 0.3 s;   Lab test on      Option B          NN/g 0.1      R-BKL
+ PERF-       confirmation        mode            paint after             p99 ≤ 0.5 s    lowest-spec      approval          s limit
+ 002         is near-            must feel       strict local                           PC in matrix
+             instant             the same        write
+
+ NFR-        API                 Leaves          Request in to           p95 ≤ 200      Server logs      —                 Section 5     I
+ PERF-       processes           budget for      response out            ms; p99 ≤      under load                         budget
+ 003         attendance          network                                 500 ms
+             events
+             quickly
+
+ NFR-        Database            Part of         Transaction             p95 ≤ 50 ms;   DB statistics    Synchronous       Section 5     I
+ PERF-       commit is           PERF-003        start to                p99 ≤ 150 ms   under load       commit kept       budget
+ 004         fast                                durable                                                 on
+                                                 commit
+
+ NFR-        Student             Part of T5      Code to                 p95 ≤ 50 ms    Unit             Indexed code      —             I
+ PERF-       lookup is fast      or local T3     student                                benchmark,
+ 005                                             record                                 load test
+
+ NFR-        Dashboard           Brief: live     Commit to               p95 ≤ 5 s;     Timestamped      Push or polling   BKL site:     R-BKL
+ PERF-       shows new           visibility      display on a            p99 ≤ 10 s     test scans       choice            30 min
+ 006         events                              same-center                                                               sessions
+             promptly                            screen
+
+ NFR-        Staff screens       Usability       Interaction to          ≤ 200 ms at    Field            Lowest-spec       web.dev       I
+ PERF-       respond to                          Next Paint              p75            measurement      staff PC          INP
+ 007         input
+
+ NFR-        Student             Staff           Query to first          p95 ≤ 2 s;     Load test with   Retention         —             R-BKL
+ PERF-       history             review          page, 12                p99 ≤ 4 s      5 years of       period
+ 008         search                              months                                 scenario L
+                                                                                        data
+
+ NFR-        Monthly             Staff and       Request to              p95 ≤ 10 s;    Test with        Track 12          NN/g 10 s     R-BKL
+ PERF-       report              HQ              report shown            longer runs    scenario L       reports           limit
+ 009         generation          reporting                               in             data
+                                                                         background
+                                                                         with
+                                                                         progress
+
+
+
+
+                                                                                                                                       Page 36 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+ ID          Requirement         Rationale       Measurement             Provisional       Validation           Dependencies       Evidence       Status
+                                                                         target
+
+ NFR-        Targets hold        Peak            All PERF                30 events/s       Load test            Section 10         —              I
+ PERF-       under               arrival         targets at 10×          for 15 min,       before rollout       assumptions
+ 010         concurrent          clusters        scenario L              630
+             load                                peak                    dashboards
+
+
+
+
+Scan-processing reliability
+
+ ID          Requirement         Rationale        Measurement            Provisional      Validation        Dependencies       Evidence     Status
+                                                                         target
+
+ NFR-        Unknown             Brief            Records created        Zero; 100%       Test 200          Track 9: codes     Brief        M
+ REL-001     codes are                            from unknown           shown as "ask    unknown,          from other
+             rejected                             or malformed           your teacher"    malformed and     centers
+             without                              codes                                   retired codes
+             creating
+             attendance
+
+ NFR-        Incorrect           Brief            Duplicate              Zero             Rapid double-     Track 9 window     Brief        M
+ REL-        duplicate scans                      records;               duplicates;      scan tests;       value
+ 002         are prevented                        rejected               window           nightly
+                                                  repeats within         configurable     duplicate
+                                                  window                 per center       query
+
+ NFR-        No false            A child told     Success                Zero             Power-cut and     Option A/B         Chrome       R-BKL
+ REL-        success             "done" must      screens without                         network-cut                          IndexedDB
+ 003                             be recorded      durable record                          trials (section                      durability
+                                                                                          8)
+
+ NFR-        Retries never       Flaky links      Events per             Exactly 1        Fault-injection   —                  —            I
+ REL-        create              cause            unique scan ID                          test
+ 004         duplicates          resends
+
+ NFR-        Valid scans         Core             Correct-               ≥ 99.9%          Test suites; 4-   Track 9 rules      —            R-BKL
+ REL-        produce the         purpose          outcome rate                            week pilot
+ 005         right event                                                                  reconciled
+                                                                                          with paper
+                                                                                          register
+
+ NFR-        Codes read          Child            First-pass read        ≥ 98%            Pilot             Code type, print   QR error     R-BKL after
+ REL-        first time          experience;      rate                                    observation, ≥    quality, scanner   correction   pilot
+ 006                             queue speed                                              500 scans per     (Track 15)         levels
+                                                                                          center
+
+ NFR-        Scanner             Brief            Staff screen           Warning within   Unplug-           Track 15 device    Section 5    M (where
+ REL-007     readiness is                         shows station          1 min of a       scanner and       detection                       applicable)
+             visible                              heartbeat and          missed           close-station
+                                                  last good scan;        heartbeat;       tests
+                                                  warns after            silence
+                                                  silence                threshold set
+                                                                         per center
+
+ NFR-        Server errors       Health signal    5xx ÷ scan             ≤ 0.1%           Server logs       —                  —            I
+ REL-        are rare                             requests per
+ 008                                              day
+
+
+
+
+                                                                                                                                                Page 37 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+Availability
+
+ ID          Requirement          Rationale        Measurement            Provisional      Validation         Dependencies      Evidence             Status
+                                                                          target
+
+ NFR-        Cloud service        Staff            Good minutes           ≥ 99.5% a        External           BKL operating     AWS EC2              R-BKL
+ AVL-        available in         visibility;      ÷ operating            month            monitoring,        hours; Tier 1     SLA
+ 001         operating            Option A         minutes                                 monthly            hosting
+             hours                capture          (synthetic                              report
+                                                   scan)
+
+ NFR-        Capture              Children's       Station-               ≥ 99% with       Heartbeat          UPS and spare     Section 7            R-BKL
+ AVL-        available at         scans are        confirmable            Option B         data,              scanner (BKL      illustration
+ 002         each center          the record       minutes ÷              and UPS          monthly per        cost)
+                                                   operating                               center
+                                                   minutes
+
+ NFR-        Staff screens        Prevents         State shown vs         100%             Network-           —                 Section 6            R-BKL
+ AVL-        show their           acting on        actual age             correct          cut test
+ 003         freshness            stale lists                             state in
+             state                                                        network-
+                                                                          cut tests
+
+ NFR-        Planned              Avoids           Planned                Zero; 48 h       Change log         BKL hours         —                    R-BKL
+ AVL-        maintenance          disrupting       minutes inside         notice
+ 004         outside              sessions         hours
+             operating
+             hours
+
+ NFR-        Normal               Frequent         Failed                 Zero             Deploy             Deployment        —                    I
+ AVL-        releases             fixes            synthetic                               monitoring         design (Track
+ 005         cause no             without          scans during                                               16)
+             downtime             disruption       deploys
+
+
+
+
+Data durability and offline
+
+ ID          Requirement          Rationale        Measurement           Provisional       Validation         Dependencies    Evidence         Status
+                                                                         target
+
+ NFR-        Saved data           Brief            Confirmed             Zero              Section 8          Option A/B      Brief            M
+ DUR-        survives a                            events missing                          restart test
+ 001         center-                               after restart
+             computer
+             restart
+
+ NFR-        Attendance           Host crash       Synchronous           On, always        Configuration      Database        PostgreSQL       I
+ DUR-        writes are           safety           commit setting                          test; crash test   choice (Track   docs
+ 002         durable on the                        on attendance                                              17)
+             server                                transactions
+
+ NFR-        Local queue          Default          Transaction           Strict on every   Code review;       Option B        Chrome,          I
+ DUR-        writes are           browser          durability mode;      write;            power-cut test                     MDN
+ 003         flushed to disk      mode can         persistence           persistence
+                                  lose seconds     result                requested and
+                                                                         reported
+
+ NFR-        Staff can tell       Honest           Labels on             100% of           UI test during     Option B        Section 8        R-BKL
+ DUR-        saved from           status           screens and           unsynced          outage
+ 004         waiting-to-send                       reports               events
+                                                                         labelled
+
+ NFR-        Corrections          Brief            Originals             100%              Correction         Track 9         Brief            M
+ DUR-        preserve the                          readable after                          tests per type     correction
+ 005         original record                       correction                                                 rules
+
+
+
+
+                                                                                                                                                   Page 38 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+ ID          Requirement          Rationale        Measurement           Provisional       Validation        Dependencies     Evidence       Status
+                                                                         target
+
+ NFR-        Station and          Detects          Station-sent vs       Equal for         Nightly job and   —                —              I
+ DUR-        server counts        silent loss      server-received       every station     alert
+ 006         reconcile daily                       counts                every day
+
+ NFR-        Capture              Outages are      Section 9             All section 9     Unplug router     BKL decision     OONI 2024      R-BKL (not
+ DUR-        continues offline    frequent         requirements          rows met          2 h during        on offline                      approved)
+ 007                              (section 7)                                              scans
+
+ NFR-        Unsent events        Early            Age of oldest         Alert above 30    Sync fault test   Option B         —              I
+ DUR-        never linger         warning          unsent event          min
+ 008         unnoticed                             while online
+
+ NFR-        Data is held         Brief:           Students and          Full function     Test with no      —                Brief          M
+ DUR-        independently        standalone       attendance            without IMS       IMS
+ 009         of IMS                                stored and                              connectivity
+                                                   usable with IMS
+                                                   absent
+
+
+
+
+Recovery
+
+ ID          Requirement           Rationale          Measurement            Provisional      Validation     Dependencies         Evidence         Status
+                                                                             target
+
+ NFR-        Recovery              Limits data        Age of newest          RPO ≤ 15         Quarterly      Tier B backups       NIST SP          R-BKL
+ REC-        point                 lost in a          data lost after        min              restore                             800-34 via
+ 001                               server             restore                                 drill                               guide
+                                   disaster
+
+ NFR-        Recovery time         Limits days        Outage                 RTO ≤ 4 h        Timed drill    Runbooks; on-        Same             R-BKL
+ REC-                              without staff      declared to                                            call
+ 002                               visibility         service
+                                                      restored
+
+ NFR-        Time to               Center             Incident open          ≤4               Incident       Support              —                R-BKL
+ REC-        restore a             cannot             to capture             business         log            contract;
+ 003         center (P1)           capture            restored               hours                           spares
+
+ NFR-        Stations can          Closes RPO         Days of sent           7 days           Restore-       Option B             Section 16       I
+ REC-        resend recent         gap for            events kept on                          and-
+ 004         events                attendance         station                                 resend
+                                                                                              test
+
+ NFR-        Hardware              Spares are         Time to swap           ≤ 30 min         Timed          Setup guide          —                R-BKL
+ REC-        swap is quick         useless if         PC or scanner          with guide       swap in
+ 005                               setup is slow                                              pilot
+
+
+
+
+Backup (detail in section 16)
+
+  ID                      Requirement                                                          Target                                          Status
+
+  NFR-BAK-                Scheduled backups succeed; failures                                  100%; alert ≤ 1 h                               I
+  001                     alert
+
+  NFR-BAK-                Backups encrypted, off the                                           Every backup                                    I
+  002                     production host and account
+
+
+
+
+                                                                                                                                                 Page 39 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  ID                        Requirement                                                        Target                                          Status
+
+  NFR-BAK-                  One immutable or offline copy                                      ≥ 1 copy                                        R-BKL
+  003
+
+  NFR-BAK-                  Retention schedule                                                 35 daily, 12 monthly (BKL                       R-BKL
+  004                                                                                          sets final)
+
+  NFR-BAK-                  Quarterly timed restore drill with                                 RTO met; counts match                           I
+  005                       reconciled counts
+
+  NFR-BAK-                  Restore success                                                    100% of drills                                  I
+  006
+
+  NFR-BAK-                  Restore access limited and logged                                  2 named roles; every                            I
+  007                                                                                          restore logged
+
+
+
+Security
+
+ ID          Requirement         Rationale            Measurement         Provisional         Validation        Dependencies     Evidence           Status
+                                                                          target
+
+ NFR-        Encrypted           Children's data in   Protocols           TLS 1.2+ only;      TLS scanner;      Host             ASVS 5.0           I
+ SEC-001     transport           transit              accepted; HSTS      HSTS on             header check
+
+ NFR-        Named               Accountability;      Shared              Zero shared;        Account audit     Track 19         NIST 800-          R-BKL
+ SEC-        accounts; MFA       account takeover     accounts; MFA       100% of HQ,                                            63B-4
+ 002         for privileged                           coverage            admin, support
+             roles                                                        with MFA
+
+ NFR-        Session limits      Unattended           Idle and absolute   15 min idle; 12 h   Automated         Staff workflow   NIST AAL2 ≤        R-BKL
+ SEC-        on shared PCs       screens              timeouts            absolute            session test      (T-09)           1 h idle, ≤ 24
+ 003                                                                                                                             h
+
+ NFR-        Scanning            Station is           Calls the station   Submit scan         Privilege test    —                ASVS               I
+ SEC-        station has         unattended           credential can      and read roster     on every other                     access
+ 004         least privilege                          make                summary only        endpoint                           control
+
+ NFR-        Center data         Staff see only       Cross-center        Zero, on every      Automated         Role model       —                  R-BKL
+ SEC-        isolation           their center         requests that       endpoint            isolation suite   (Track 19)
+ 005                                                  return data
+
+ NFR-        Audit log of        Corrections and      Coverage of         100% of             Audit test per    —                Brief              R-BKL
+ SEC-        sensitive           exports must be      action types;       corrections,        action                             (correction
+ 006         actions             traceable            edit-protection     logins, exports,                                       history)
+                                                                          role changes;
+                                                                          append-only
+
+ NFR-        Encryption at       Disk or backup       Encrypted           100%                Config review;    Host             —                  I
+ SEC-        rest                theft                volumes and                             restore with
+ 007                                                  backups                                 separate key
+
+ NFR-        Vulnerability       Known flaws get      Days from           Critical ≤ 7        Dependency        —                —                  R-BKL
+ SEC-        management          fixed                disclosure to fix   days; high ≤ 30     scan each
+ 008                                                                      days                build; patch
+                                                                                              log
+
+ NFR-        Verification        Shared, testable     ASVS                Level 1 all;        Signed            Track 19         ASVS 5.0           R-BKL
+ SEC-        baseline            standard             requirements        Level 2 for         checklist per
+ 009                                                  met                 auth, session,      release
+                                                                          access,
+                                                                          logging
+
+ NFR-        Independent         Outside view         High or critical    Zero at rollout     Test report       Budget           —                  R-BKL
+ SEC-010     penetration         before children's    findings open
+             test                data goes live
+
+
+
+
+                                                                                                                                                  Page 40 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+ ID          Requirement         Rationale            Measurement        Provisional     Validation     Dependencies    Evidence        Status
+                                                                         target
+
+ NFR-        Only                Brief                Correction         Zero            Role-based     Track 9 roles   Brief           M
+ SEC-011     authorised                               attempts by                        tests
+             staff can                                unauthorised
+             correct                                  roles accepted
+             attendance
+
+
+
+
+Privacy
+
+ ID          Requirement          Rationale          Measurement         Provisional    Validation     Dependencies      Evidence       Status
+                                                                         target
+
+ NFR-        Data                 Screen is          Fields shown        First name     UI and         —                 —              R-BKL
+ PRV-        minimisation         visible to         on                  only; no       storage
+ 001         on the station       other              confirmation;       photo in       review
+                                  children           roster fields       MVP
+                                                     held
+
+ NFR-        Guardian             Ordinance          Students            Zero           Data check;    Counsel;          BSS on         R-BKL
+ PRV-        consent              requires           scannable                          blocked-       consent form      PDPO
+ 002         recorded             guardian           without                            scan test
+             before               consent for        consent flag
+             scanning             children
+
+ NFR-        No profiling         Ordinance          Third-party         None           Network        Counsel           Same           R-BKL
+ PRV-        or third-party       bars profiling     scripts;                           inspection;
+ 003         tracking             and                behavioural                        feature
+                                  behavioural        scoring                            review
+                                  tracking of        features
+                                  minors
+
+ NFR-        No personal          Logs spread        Child names or      Zero           Log sampling   —                 —              I
+ PRV-        data in logs         widely             phones in                          each release
+ 004                                                 sampled logs
+
+ NFR-        Retention and        Keep only as       Records past        Zero after     Job test       BKL retention     —              R-BKL
+ PRV-        deletion             long as            retention           scheduled                     period
+ 005                              needed                                 job
+
+ NFR-        Subject              Data-subject       Time to             ≤ 30 days      Workflow       Counsel           Jural          R-BKL
+ PRV-        access and           rights             complete                           test                             Acuity
+ 006         deletion                                authorised                                                          summary
+             requests                                request
+
+ NFR-        Hosting              Localisation       Data location       Compliant      Contract and   Counsel; Track    Daily Star     R-BKL
+ PRV-        location fits        applies to         vs counsel's                       architecture   16
+ 007         the law              restricted         classification                     review
+                                  data
+
+
+
+
+Scalability
+
+ ID          Requirement           Rationale        Measurement          Provisional     Validation    Dependencies      Evidence       Status
+                                                                         target
+
+ NFR-        Headroom              Workload         Performance at       All PERF        Load test     BKL workload      Section        I
+ SCL-        over expected         unknown          multiples of         targets at                    figures           10
+ 001         peak                                   scenario L           10× scenario
+                                                                         L
+
+
+
+
+                                                                                                                                      Page 41 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+ ID          Requirement           Rationale        Measurement          Provisional     Validation   Dependencies   Evidence     Status
+                                                                         target
+
+ NFR-        Storage               Retention        Disk used;           Alert at 70%    Monitoring   Retention      Section      I
+ SCL-        growth is             may be           growth per           of capacity                  period         10
+ 002         watched               long             month
+
+ NFR-        Many centers          Rollout          Center ID on         100% of         Schema       —              —            I
+ SCL-        in one system         beyond           every record;        tables and      review;
+ 003                               pilot            per-center           endpoints       isolation
+                                                    config               scoped          suite
+
+ NFR-        Defined               Avoid            p95 breach 2         Review          Monthly      —              Section      R-BKL
+ SCL-        triggers to           premature        weeks; DB CPU        when any        capacity                    10
+ 004         revisit               scaling          > 60% at peak;       trigger fires   review
+             architecture                           > 100 centers
+
+
+
+
+Usability (detail in section 12)
+
+  ID                    Requirement                                                   Target                         Status
+
+  NFR-USE-              No action needed beyond                                       Zero touches per scan          R-BKL
+  001                   presenting the worksheet
+
+  NFR-USE-              Outcome understood without                                    ≥ 90% aged 4–5; ≥ 95%          R-BKL
+  002                   reading                                                       aged 6+
+
+  NFR-USE-              Unaided scanning after one                                    ≥ 95% of scans from            R-BKL
+  003                   demonstration                                                 week 2
+
+  NFR-USE-              Distinct colour, icon and sound per                           5 of 5 outcomes                R-BKL
+  004                   outcome
+
+  NFR-USE-              Errors route to staff                                         100% raise a staff alert       R-BKL
+  005
+
+  NFR-USE-              Queue throughput at peak                                      Median ≤ 5 s between           R-BKL after
+  006                                                                                 scans                          pilot
+
+  NFR-USE-              "Is X here?" answered quickly                                 ≤ 10 s median                  R-BKL
+  007
+
+  NFR-USE-              Missed scan corrected quickly                                 ≤ 30 s and ≤ 5 actions         R-BKL
+  008
+
+  NFR-USE-              Learnable after 30-minute                                     ≥ 4 of 5 staff complete 5      R-BKL
+  009                   walkthrough                                                   tasks
+
+  NFR-USE-              Corrections reviewable and                                    100% of types                  R-BKL
+  010                   reversible by authorised users
+
+
+
+
+                                                                                                                                Page 42 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  ID                    Requirement                                       Target                     Status
+
+  NFR-USE-              Full Bangla and English                           100% of strings            R-BKL
+  011
+
+  NFR-USE-              Consistent navigation                             Zero inconsistencies at    I
+  012                                                                     release
+
+  NFR-USE-              Usable on common screen sizes                     Pass matrix                R-BKL
+  013
+
+
+
+Accessibility (detail in section 13)
+
+  ID                      Requirement                                    Target                           Status
+
+  NFR-ACC-                Staff screens meet WCAG 2.2                    Zero serious automated issues;   R-BKL
+  001                     AA                                             manual pass
+
+  NFR-ACC-                Staff targets ≥ 24 × 24 CSS px or              100%                             R-BKL
+  002                     spaced
+
+  NFR-ACC-                Station touch targets ≥ 44 × 44                100%                             R-BKL
+  003                     CSS px
+
+  NFR-ACC-                Colour never the only cue                      100% of outcomes                 R-BKL
+  004
+
+  NFR-ACC-                Sound always paired with visuals               100%                             R-BKL
+  005
+
+  NFR-ACC-                Keyboard-only operation of staff               100%                             R-BKL
+  006                     functions
+
+  NFR-ACC-                Bangla renders correctly at                    Pass                             R-BKL
+  007                     200% zoom
+
+
+
+Compatibility (detail in section 14)
+
+  ID                     Requirement                                      Target                Status
+
+  NFR-                   Each release passes the                          100%                  R-BKL after
+  CMP-001                supported matrix                                                       device survey
+
+  NFR-                   Small payloads for weak links                    Scan < 2 KB; update   I
+  CMP-002                                                                 < 10 KB
+
+
+
+
+                                                                                                           Page 43 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  ID                     Requirement                                      Target                  Status
+
+  NFR-                   Any USB keyboard-wedge scanner                   ≥ 2 local models        R-BKL
+  CMP-003                works with setup sheet                           tested
+
+  NFR-                   Hardware replacement needs no                    < 30 min                R-BKL
+  CMP-004                code change
+
+  NFR-                   Station warns on private window                  100% detection in       I
+  CMP-005                or refused persistence                           test
+
+
+
+Maintainability (detail in section 15)
+
+  ID                       Requirement                                             Target                  Status
+
+  NFR-MNT-                 Updates reach stations without center                   Rollback ≤ 15 min       I
+  001                      action; rollback
+
+  NFR-MNT-                 Outdated stations blocked from sending                  100%                    I
+  002
+
+  NFR-MNT-                 Per-center config versioned and audited                 100%                    I
+  003
+
+  NFR-MNT-                 One-click support diagnostics without                   Present on station      I
+  004                      names
+
+  NFR-MNT-                 P1 center restoration                                   ≤ 4 business hours      R-BKL
+  005
+
+  NFR-MNT-                 Automated tests on every change; all                    100% of outcomes        I
+  006                      scan outcomes covered
+
+  NFR-MNT-                 API-ready: versioned, documented                        Published spec before   M
+  007                      student and attendance API with stable                  rollout
+                           IDs
+
+  NFR-MNT-                 Runbooks for swap, restore and outage                   4 runbooks              I
+  008
+
+
+
+Observability (detail in section 15)
+
+  ID                       Requirement                                   Target                            Status
+
+  NFR-OBS-                 Structured logs without                       100% of services                  I
+  001                      personal data
+
+
+
+                                                                                                           Page 44 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  ID                       Requirement                                     Target                                 Status
+
+  NFR-OBS-                 Error reporting with version                    New error alert ≤ 15 min               I
+  002
+
+  NFR-OBS-                 External health check                           Every 1 min; alert ≤ 5 min             I
+  003
+
+  NFR-OBS-                 Synthetic scan in operating                     Every 5 min                            I
+  004                      hours
+
+  NFR-OBS-                 Station heartbeat                               Every 60 s                             I
+  005
+
+  NFR-OBS-                 Device status on staff and HQ                   Silent-station alert after 10 min in   R-BKL
+  006                      screens                                         session
+
+  NFR-OBS-                 Sync monitoring                                 Alert on unsent > 30 min               I
+  007
+
+  NFR-OBS-                 Backup status alerts                            ≤1h                                    I
+  008
+
+  NFR-OBS-                 Latency histograms per center                   Daily p50, p95, p99                    I
+  009
+
+  NFR-OBS-                 Audit retention, edit-protected                 3 years provisional                    R-BKL
+  010
+
+
+
+
+20. NFR verification strategy
+Every NFR is verified at the cheapest stage that can prove it, and the mandated
+behaviours are proven twice: by automated tests before release and by a 4-week pilot
+reconciled against the paper register.
+
+
+Test methods QA must use
+
+  Method                          What it proves                         NFRs covered            When
+
+  Unit and rule                   Every scan outcome,                    REL-001, 002, 004,      Every change
+  tests                           duplicate window,                      005; DUR-005; SEC-
+                                  unknown code, pairing,                 011; MNT-006
+                                  correction rule
+
+  API contract                    Versioned API matches                  MNT-007                 Every change
+  tests                           its published spec
+
+
+
+
+                                                                                                                  Page 45 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  Method                          What it proves                         NFRs covered         When
+
+  Isolation suite                 No cross-center data on                SEC-004, 005; SCL-   Every release
+                                  any endpoint                           003
+
+  Load and soak                   Latency targets at 10×                 PERF-001 to 010;     Before pilot; before
+  test                            scenario L for 15 min,                 SCL-001              each scale step
+                                  then 8 h soak at 1×
+
+  Network-fault                   Behaviour when the link                AVL-003; DUR-004,    Every release
+  test                            drops, slows to 1 Mbps,                007; PERF-006
+                                  or adds 500 ms
+
+  Power-cut test                  Confirmed scans                        DUR-001, 003; REL-   Before pilot; after any
+                                  survive a power cut                    003                  storage change
+                                  within 1 s of
+                                  confirmation
+
+  Crash test                      Killing the database or                DUR-002; REC-001     Before pilot
+                                  app mid-load loses
+                                  nothing committed
+
+  Restore drill                   RPO and RTO achieved                   REC-001, 002; BAK-   Quarterly
+                                  from real backups on a                 005, 006
+                                  clean server
+
+  Security                        ASVS checklist,                        SEC-001 to 010       Checklist each
+  verification                    automated scanning,                                         release; pentest
+                                  penetration test                                            before rollout
+
+  Privacy review                  No trackers, minimal                   PRV-001 to 007       Each release; legal
+                                  fields, log sampling,                                       review once
+                                  consent gating
+
+  Accessibility                   Automated rules plus                   ACC-001 to 007       Each release
+  audit                           manual keyboard and                                         touching UI
+                                  zoom passes
+
+  Compatibility                   Supported OS, browser,                 CMP-001 to 005       Each release
+  matrix                          screen and scanner
+                                  combinations
+
+  Usability tests                 Child observation in                   USE-001 to 013       Pilot; after major UI
+                                  pilot; 5-staff task test                                    change
+
+  Pilot                           System attendance                      REL-005, 006; AVL-   4 weeks, at least 2
+  reconciliation                  matches the paper                      002                  centers
+                                  register
+
+
+
+
+                                                                                                               Page 46 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  Method                          What it proves                            NFRs covered               When
+
+  Production                      Ongoing objectives with                   AVL-001; OBS all           Continuous
+  monitoring                      monthly report to BKL
+
+
+
+Pilot exit criteria (Recommended)
+       Zero confirmed events lost, zero duplicates, zero unknown-code records over 4
+       weeks.
+       Correct-outcome rate ≥ 99.9% against the paper register, with every mismatch
+       explained.
+       Scan confirmation p95 within target at every pilot center.
+       Measured outage hours per center recorded, so BKL can confirm the offline decision
+       and availability objective with data.
+       Restore drill completed within RTO.
+       Staff and child usability targets met, or the design changed and retested.
+
+
+Evidence produced for BKL
+Each release ships a one-page quality report: tests passed by NFR ID, open exceptions
+with dates, and last month's measured objectives. Approved targets move from
+"provisional" to "agreed" only through that report.
+
+
+21. Risks and dependencies
+The highest risks are an unanswered offline decision, provisional numbers being read as
+promises, and center hardware that nobody owns; each has a named mitigation and
+owner.
+
+
+Risks
+
+ ID          Risk                                       Likelihood Impact        Mitigation                     Owner
+
+ RK-01       Offline decision is not                    High             High    Decide before design freeze;   BKL with
+             made, and a cloud-only                                              build Option B unless BKL      Nimikh
+             build meets long outages                                            accepts paper fallback
+
+ RK-         Provisional targets are                    Medium           High    Mark every number              Nimikh
+ 02          copied into a contract as                                           provisional; agree             commercial
+             guarantees                                                          objectives, not SLAs, until
+                                                                                 pilot data exists
+
+ RK-         Centers lack UPS, spare                    Medium           High    Center continuity kit in the   BKL and
+ 03          scanners or a backup link                                           proposal, priced separately    franchisees
+
+
+
+
+                                                                                                                        Page 47 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+ ID          Risk                                       Likelihood Impact         Mitigation                    Owner
+
+ RK-         Worksheet codes print                      Medium           Medium Test code type, size and        BKL printing,
+ 04          poorly or wear quickly                                             error-correction level before   Track 15
+                                                                                printing at scale
+
+ RK-         Young children cannot use                  Medium           Medium Stand-mounted scanner;          Nimikh design
+ 05          the scanner unaided                                                non-text feedback; early
+                                                                                pilot with ages 4–5
+
+ RK-         Attendance data is                         Unknown          High     Early legal opinion; keep     BKL counsel
+ 06          classified as restricted                                             hosting portable;
+             under the ordinance                                                  Bangladesh hosting option
+                                                                                  priced
+
+ RK-         Station runs on unpatched                  Medium           Medium Support matrix flags it;        BKL
+ 07          Windows 10                                                         recommend upgrade or a
+                                                                                dedicated low-cost station
+
+ RK-         Two stations used offline in               Medium           Medium One station per center in       Nimikh
+ 08          one center create                                                  MVP; server de-duplication
+             conflicting present lists
+
+ RK-         Browser clears the local                   Low              High     Persistence request, low      Nimikh
+ 09          queue under storage                                                  queue size, daily
+             pressure                                                             reconciliation, alert on
+                                                                                  refusal
+
+ RK-10       Student master data drifts                 High             Medium Import format, duplicate        BKL operations
+             from IMS while standalone                                          checks, periodic comparison
+                                                                                report
+
+ RK-11       Support load exceeds                       Medium           Medium Diagnostics button,             Nimikh
+             Nimikh capacity during                                             runbooks, phased rollout by
+             rollout                                                            cluster
+
+
+
+Dependencies on other tracks
+
+  Track         What this report needs from it
+
+  7             Confirmed requirements list; any quality
+                expectations stated by BKL
+
+  9             Duplicate window value, departure rule, minimum
+                stay, correction rules and roles, cross-center codes
+
+  10            Failure scenarios to cross-check section 8
+
+  12            Report list and sizes for PERF-008 and 009
+
+  15            Code type, scanner model shortlist, device
+                detection feasibility
+
+
+
+
+                                                                                                                         Page 48 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  Track         What this report needs from it
+
+  16            Host, region, deployment model; pricing for
+                availability and recovery tiers
+
+  17            Database choice, retention, backup tooling
+
+  19            Role model, MFA scope, threat model, legal review
+                plan
+
+
+
+
+22. Verified facts
+These facts were checked against the linked pages on 2026-12-01; national statistics
+describe Bangladesh as a whole, not BKL centers.
+
+
+  #            Fact                                                      Source
+
+  F-01         BRAC Kumon serves ages 4–5, 6–12 and 12+;                 brac-kumon.com.bd
+               about 30 minutes a day per subject
+
+  F-02         26 locations listed for new centers: 17 Dhaka, 5          Franchise page
+               Chattogram Division, 4 other cities; current
+               center count not stated
+
+  F-03         Response-time limits: 0.1 s instantaneous, 1 s            Nielsen Norman Group
+               flow, 10 s attention
+
+  F-           Latency should be measured at the 95th and                Communications of the ACM,
+  04           99th percentiles                                          2019
+
+  F-05         Good INP is ≤ 200 ms at the 75th percentile               web.dev
+
+  F-06         Average load-shedding rose from 2.9 to 3.7                bdnews24
+               hours a day (April 2026)
+
+  F-07         Some rural consumers faced up to 16 hours of              The Business Standard
+               load-shedding a day
+
+  F-08         Fixed broadband averaged 66 Mbps, ranked                  Financial Express
+               93rd of 141 (Speedtest, Feb 2026, via World
+               Bank)
+
+  F-09         122.26 million mobile internet and 15.40 million          BSS
+               fixed broadband subscriptions (August 2026)
+
+  F-10         Complete blackout of broadband and mobile                 JURIST
+               internet 18–23 July 2024
+
+
+
+
+                                                                                                 Page 49 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  #            Fact                                                      Source
+
+  F-11         Internet disrupted on 20 of 22 days, 15 July–5            OONI
+               August 2024
+
+  F-12         PDPO 2025 requires guardian consent for                   BSS
+               children and bars profiling, behavioural tracking
+               and targeted advertising aimed at minors
+
+  F-13         PDPO amended 5 February 2026; local real-time             Digital Policy Alert, Daily Star
+               copy now required for restricted personal data
+               and critical information infrastructure
+
+  F-14         Revised PDPO text under Parliamentary                     CCIA
+               consideration (April 2026)
+
+  F-15         PostgreSQL commits wait for WAL flush by                  PostgreSQL docs
+               default; async commit risks loss, not corruption
+
+  F-16         Chrome 121 changed IndexedDB's default                    Chrome for Developers
+               durability to relaxed; strict is selectable
+
+  F-17          persist() may or may not be honoured by the              MDN
+               browser
+
+  F-18         Server-sent events are one-way, auto-                     MDN
+               reconnect, widely available since January 2020
+
+  F-19         AWS EC2: 99.5% single instance; 99.99% across             AWS
+               two or more zones
+
+  F-20         DigitalOcean Droplets: 99.99% instance-level              DigitalOcean
+               SLA
+
+  F-21         Hostinger VPS: 99.9% uptime guarantee                     Hostinger
+
+  F-22         WCAG 2.2 published 5 October 2023; SC 2.5.8               W3C
+               sets 24 × 24 CSS px at AA
+
+  F-23         OWASP ASVS 5.0.0 released May 2025; about                 arc42 quality, Appknox
+               350 requirements, 17 chapters, 3 levels
+
+  F-24         NIST SP 800-63B-4 AAL2: reauthenticate within             NIST
+               24 h; inactivity timeout ≤ 1 h
+
+  F-25         Windows 10 support ended 14 October 2025                  Microsoft
+
+  F-26         QR error correction: L 7%, M 15%, Q 25%, H 30%            Keyence
+
+  F-27         Zebra DS2200 imagers: USB, RS232, keyboard                Zebra
+               wedge; handheld motion tolerance up to 5 in/s
+
+
+
+                                                                                                       Page 50 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  #            Fact                                                      Source
+
+  F-28         CISA recommends the 3-2-1 backup rule                     CISA
+
+
+Could not be verified: BKL's current center count, students per center, operating hours,
+center equipment and internet, availability expectations, and the brief's exact wording.
+
+
+23. Industry best practices
+These practices are widely used and apply here without BKL-specific data; they are not
+BKL requirements until adopted in the PRD.
+
+       Set objectives on what users feel. Choose indicators that reflect user experience,
+       keep objectives separate from contractual agreements, and treat 100% as the wrong
+       target (Google SRE workbook).
+       Measure tails, not averages. Report p95 and p99 from histograms; never average
+       percentiles.
+       Confirm only after durable write. Optimistic success screens are a common source
+       of silent data loss in offline-capable apps.
+       Make writes idempotent. A client-generated ID on every event lets retries happen
+       safely on unreliable networks.
+       Prefer one-way push for dashboards. Server-sent events fit read-only live views and
+       reconnect on their own.
+       Follow 3-2-1 backups, plus one immutable copy, and test restores on a schedule; an
+       untested backup is a hope.
+       Use a published verification standard (OWASP ASVS) so security is testable and
+       comparable between vendors.
+       Least privilege for unattended devices. Kiosk accounts and narrow device
+       credentials limit what a stolen or misused station can do.
+       Keep personal data out of logs. Log stable internal IDs and look names up only when
+       authorised.
+       Design for WCAG 2.2 AA from the start; retrofitting accessibility costs more.
+       Pilot with real users before fixing numbers, and turn measured results into
+       objectives.
+
+
+24. Informed recommendations
+Nimikh should propose a modest, measurable MVP and let pilot data, not this report, set
+the binding numbers.
+
+
+
+
+                                                                                       Page 51 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+   1. Ask BKL the offline question first and recommend Option B: browser app, durable
+      local queue, one scanning station per center.
+   2. Host on one server in the MVP (Tier 1) with continuous backups (Tier B recovery):
+       cloud objective 99.5% in operating hours, RPO ≤ 15 min, RTO ≤ 4 h.
+   3. Quote the center continuity kit separately: UPS, spare scanner policy, mobile-data
+       backup link, paper fallback sheet.
+   4. Adopt "no success without durable save" as a non-negotiable engineering rule, with
+      power-cut tests in the release checklist.
+   5. Use server-sent events with polling fallback and a visible freshness state on every
+       staff screen.
+   6. Choose the worksheet code and scanner together in Track 15; test print size and
+       error-correction level with worn worksheets.
+   7. Show scanner readiness via heartbeat and last good scan in the MVP; defer true
+      device detection.
+   8. Adopt ASVS 5.0 Level 1 plus Level 2 for identity, session, access and logging, and an
+      independent penetration test before rollout.
+   9. Get a written legal classification of attendance data under the ordinance before
+       choosing the hosting country.
+ 10. Run a 4-week pilot in at least 2 centers (one Dhaka, one outside if possible) with
+       parallel paper registers and the exit criteria in section 20.
+ 11. Report objectives monthly to BKL and review them after three months of data; only
+     then discuss any SLA.
+
+
+25. Assumptions
+Each assumption below changes a number in this report if it is wrong; replace it with BKL
+data as soon as it is available.
+
+
+  ID           Assumption                                                Used in       Effect if wrong
+
+  A-01         The brief summary in the Track                            Throughout    Mandated list (M) may change
+               20 prompt is accurate and
+               complete
+
+  A-           One scanning station per center                           Sections 9,   Option C or multi-station sync
+  02           is enough at peak                                         18            needed
+
+  A-           50% of enrolled students attend                           Section 10    Event counts scale linearly
+  03           on an operating day
+
+
+
+
+                                                                                                                     Page 52 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  ID           Assumption                                                Used in        Effect if wrong
+
+  A-           30% of a day's arrivals fall in the                       Section 10     Peak rate changes; load-test
+  04           busiest 15 minutes                                                       target moves
+
+  A-           200 operating days a year; 8 h ×                          Sections 7,    Downtime allowances and
+  05           26 days a month                                           10             storage change
+
+  A-           About 0.5 KB per stored event                             Section 10     Storage estimate only
+  06
+
+  A-           2 staff screens per center, 1 HQ                          Section 10     Dashboard connection counts
+  07           screen per 10 centers
+
+  A-           Scenario sizes S, M, L (150, 2,000                        Section 10     Illustrative only; not BKL figures
+  08           and 9,000 students)
+
+  A-           Component availabilities in the                           Section 7      Illustration only; pilot measures
+  09           section 7 chain                                                          real values
+
+  A-10         Most centers are in Dhaka,                                Sections 7,    Rural centers would strengthen
+               where supply is steadier                                  21             the case for UPS and offline
+                                                                                        capture
+
+  A-11         Staff use a desktop browser;                              Sections 11,   Session and kiosk rules change
+               children never use the staff                              12
+               screen
+
+  A-12         Worksheet codes encode a                                  Sections 5,    Privacy exposure if names are
+               student identifier, not personal                          11             printed in the code
+               details
+
+  A-13         Relative hosting cost multipliers                         Sections 7,    Must be priced in Track 16
+               (Tier 2 about 2–3×, Tier 3 about                          16
+               4×+)
+
+
+
+
+26. Unknowns BKL must confirm
+These answers turn provisional targets into agreed ones; the first five block architecture
+decisions.
+
+
+  #            Question for BKL                                           Blocks                            Priority
+
+  U-01         Must children be able to scan                              Option A/B/C; DUR-007             Blocking
+               when the internet is down? If yes,
+               for how long (hours, days)?
+
+
+
+
+                                                                                                                       Page 53 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  #            Question for BKL                                          Blocks                      Priority
+
+  U-           How many centers at launch and                            Section 10; SCL; T-08       Blocking
+  02           in 2 years; students per center;
+               scanning stations per center?
+
+  U-           Center operating days and hours,                          AVL-001; error budget;      Blocking
+  03           and session start times?                                  maintenance windows
+
+  U-           What availability does BKL                                AVL-001, 002; Tier choice   Blocking
+  04           expect, and what happens today
+               when a register is unavailable?
+
+  U-           Has counsel classified attendance                         PRV-007; hosting country    Blocking
+  05           and student data under the PDPO,
+               and must data stay in
+               Bangladesh?
+
+  U-           How long must attendance,                                 PRV-005; BAK-004; OBS-010   High
+  06           corrections and audit logs be
+               kept?
+
+  U-           What computers, operating                                 Section 14 matrix           High
+  07           systems, browsers, screens and
+               internet do centers have now?
+
+  U-           Who buys and maintains                                    Continuity kit; REC-005     High
+  08           scanners, UPS and backup links:
+               BKL, franchisee or Nimikh?
+
+  U-           What code will be printed on                              REL-006; scanner class      High
+  09           worksheets, who prints it, and can
+               its size change?
+
+  U-10         What counts as a duplicate, and                           REL-002; C-04               High (Track 9)
+               what is the minimum stay before a
+               second scan is a departure?
+
+  U-11         Who may correct attendance, and                           SEC-011; DUR-005            High (Track 9)
+               must corrections be approved?
+
+  U-12         Is guardian consent for this                              PRV-002                     High
+               processing already collected at
+               enrolment?
+
+  U-13         Which reports are needed, for                             PERF-008, 009               Medium
+               how many centers, and how                                                             (Track 12)
+               often?
+
+
+
+
+                                                                                                                Page 54 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+  #            Question for BKL                                          Blocks             Priority
+
+  U-14         Which languages must reports                              USE-011; ACC-007   Medium
+               and sounds use, and are student
+               names stored in Bangla, English or
+               both?
+
+  U-15         What support hours and response                           REC-003; MNT-005   Medium
+               times does BKL expect from
+               Nimikh?
+
+  U-16         Is a photo or other identity check                        PRV-001            Medium
+               wanted on scan confirmation?
+
+
+
+
+27. Decisions and open questions for the PRD, SRS and SDD
+This handoff is written to be pasted into the PRD, SRS and SDD as it stands; every number
+in it remains provisional until BKL signs off the items in P.
+
+A. Mandatory NFRs from the BKL brief. Standalone with independent data (NFR-DUR-
+009). API-ready (NFR-MNT-007). Scanner readiness shown where applicable (NFR-REL-
+007). Duplicate scans prevented (NFR-REL-002). Unknown codes rejected without
+attendance (NFR-REL-001). Authorised corrections only (NFR-SEC-011). Originals
+preserved in correction history (NFR-DUR-005). Saved data retained after a center-
+computer restart (NFR-DUR-001). Live visibility of arrivals, departures and present
+students (quantified as NFR-PERF-006).
+
+B. Recommended MVP NFRs. All PERF, REL, AVL-001 to 005, DUR-001 to 006 and 008,
+REC-001 to 005, BAK, SEC, PRV, ACC, CMP-002 to 005, SCL, MNT, OBS. DUR-007 only if
+offline capture is approved.
+
+C. Provisional performance targets. Online scan confirmation p95 ≤ 1.0 s, p99 ≤ 2.0 s.
+Local-first confirmation p95 ≤ 0.3 s. API p95 ≤ 200 ms. Commit p95 ≤ 50 ms. History search
+p95 ≤ 2 s. Monthly report p95 ≤ 10 s. Staff interaction INP ≤ 200 ms at p75. All hold at 10×
+scenario L.
+
+D. Scan response-time definitions. Six segments T1–T6 (section 5). The user-perceived
+target runs from the last scanner keystroke (end of T2) to the confirmation paint (end of
+T6). T1 and T2 are hardware-owned and reported separately.
+
+E. Dashboard freshness. Event visible within 5 s (p95). States: Live ≤ 10 s, Delayed 10–30 s,
+Stale > 30 s, Offline > 2 min. Server-sent events with 5 s polling fallback. Late events
+marked; unsent counts shown.
+
+
+
+
+                                                                                                       Page 55 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+F. Availability expectations. Cloud service ≥ 99.5% in operating hours (Tier 1). Capture at
+center ≥ 99% with Option B and UPS. Planned work outside hours with 48 h notice.
+Objectives, not SLAs.
+
+G. Offline and local persistence. Decision pending (U-01). Recommended Option B:
+strict-durability local queue, persistence requested, 7-day capacity, roster refresh ≤ 15
+min, sync within 60 s of reconnection, one station per center.
+
+H. Data durability. Zero confirmed events lost; zero duplicates; synchronous commit on
+the server; no success before durable write; daily station-to-server reconciliation; alert on
+unsent > 30 min.
+
+I. RPO and RTO. Tier B: RPO ≤ 15 min, RTO ≤ 4 h, quarterly restore drills. Tier C (RPO ≤ 1
+min, RTO ≤ 30 min) only if drills or incidents justify it.
+
+J. Security and privacy. ASVS 5.0 Level 1 plus Level 2 for identity, sessions, access and
+logging. TLS 1.2+; MFA for privileged roles; 15-minute idle and 12-hour absolute sessions;
+kiosk least privilege; center isolation; append-only audit; encryption at rest; guardian
+consent gating; no trackers or profiling; no personal data in logs; hosting per counsel.
+
+K. Child and staff usability. Zero-touch scanning; five outcomes with distinct colour, icon
+and sound; ≥ 95% unaided scans; missed-scan correction ≤ 30 s; full Bangla and English.
+
+L. Accessibility and compatibility. WCAG 2.2 AA staff screens; 44 px station targets;
+Chrome and Edge current and previous versions; Windows 11 preferred; USB keyboard-
+wedge scanners with Enter suffix; outbound HTTPS only.
+
+M. Scalability assumptions. Scenarios S, M, L (section 10). Peak about 1.5–3 events a
+second at L. Under 1 GB of events a year at L. Load test at 10× L.
+
+N. Monitoring. External health checks every minute; synthetic scan every 5 min; station
+heartbeat every 60 s; sync, backup and latency alerts; monthly objective report to BKL.
+
+O. Cost implications of stronger reliability. Tier 2 availability roughly 2–3× hosting; Tier 3
+about 4× or more. Recovery Tier C roughly doubles database cost. Option C adds a server
+per center to buy, patch and back up. A UPS and a spare scanner usually improve capture
+more than any hosting upgrade (section 7).
+
+P. Targets BKL must approve. Every R-BKL item in section 19, and especially: the offline
+decision; AVL-001 and 002; PERF-001 and 006; REC-001 to 003; retention periods; session
+timeouts; the continuity kit and who pays; the pilot exit criteria.
+
+Q. Test methods QA must use. Rule and contract tests; isolation suite; load and soak tests;
+network-fault, power-cut and crash tests; restore drills; ASVS checklist, scanning and
+penetration test; accessibility audit; compatibility matrix; child and staff usability tests; 4-
+week pilot reconciled against paper registers (section 20).
+
+
+
+
+                                                                                        Page 56 of 57
+Track 20 — NFR and Reliability Research: BKL Student Attendance System
+
+
+
+
+Open questions to carry into the PRD
+       U-01 offline capture: yes or no, and for how long
+       U-02 center count, students and stations per center
+       U-03 operating days and hours
+       U-04 BKL's availability expectation
+       U-05 legal classification of attendance data and hosting location
+
+
+
+
+                                                                           Page 57 of 57
+

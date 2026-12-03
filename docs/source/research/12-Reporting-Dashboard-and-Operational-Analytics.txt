@@ -1,0 +1,2598 @@
+<!-- SOURCE: 12-Reporting-Dashboard-and-Operational-Analytics.pdf | Drive ID: 1yk2KyRpQN1f66iIVaLOM1vib73SoW5V3 | Link: https://drive.google.com/file/d/1yk2KyRpQN1f66iIVaLOM1vib73SoW5V3/view | Converted: mechanical (pdftotext -layout) -->
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+Track 12: Reporting, Dashboard and
+Operational Analytics Research — BKL
+Student Attendance System
+Nimikh product discovery · ​Dec 1, 2026 · ​Nimikh
+
+
+1. Executive Summary
+The minimum complete reporting set for BKL's pilot is one live center screen, one
+searchable student history, three daily reports, one monthly summary export and an audit
+trail of corrections. Everything else, including any head-office dashboard, should wait for
+confirmed BKL needs and pilot data.
+
+What the research found
+
+       No BKL reporting policy, AB Report layout, refresh target or head-office role was
+       available. The BKL brief PDF and Tracks 1–11 were not attached and no earlier BKL
+       track was found in prior chats. This report therefore works from the Track 12 prompt,
+       BKL's public websites and published sources, and labels every BKL-specific point as
+       verified, assumed or unknown.
+       The network is small and growing. Public statements put BRAC Kumon at 29 centres
+       (BRAC website) to 35 centres with nearly 10,000 students in Dhaka and Chattogram
+       (April 2026 press). Kumon students typically attend a centre twice a week and study
+       about 30 minutes per subject. A center therefore sees short, bursty visits, not all-day
+       presence.
+       Bangladesh's data-protection law treats everyone under 18 as a child. The Personal
+       Data Protection Ordinance 2025 requires verifiable guardian consent and, as
+       reported, prohibits tracking, profiling and monitoring of children. Attendance
+       recording for service delivery is the purpose; anything that looks like behavioural
+       profiling must stay out of scope until counsel confirms the line.
+       Connectivity and power are unreliable in 2026. Load shedding and submarine-cable
+       work disrupted internet service this year. Live views must work on the center
+       computer without internet, and any cross-center view must show how fresh each
+       center's data is.
+
+What to build first (pilot)
+
+   1. A live center screen for staff only: present-now count and list, recent arrivals and
+      departures, live stay time, and an exceptions panel (open past threshold, missed
+      check-outs, unknown codes, scanner offline).
+
+
+
+
+                                                                                                    Page 1 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+   2. A student attendance history with arrival, departure, duration, status, source
+      (scanned, manual, corrected) and a correction trail.
+   3. Daily reports: daily register, unresolved sessions, corrections log.
+   4. A monthly per-student summary export (CSV and print) to help staff complete the
+       IMS AB Report by hand, without claiming to reproduce it.
+   5. Data-quality rules that never make incomplete data look exact: no imputed departure
+      times, no average that silently includes guessed durations, and visits always shown
+       separately from unique students.
+
+Recommended architecture for views: Option C, a single application with role-based,
+permission-scoped views. For the pilot only the center scope is switched on; the head-
+office scope is added once BKL confirms who needs what.
+
+Decisions BKL must make before the PRD is final: who the head-office users are and
+what they may see; whether a visit is per student or per subject; the end-of-day rule for
+open sessions; the long-stay threshold; the AB Report fields; data retention; and export
+permissions (section 29 lists all of them).
+
+
+2. Project Context and Reporting Objectives
+The reporting goal is to replace month-late, hand-copied attendance with records staff
+can trust the same day, while keeping children's data inside the center unless a confirmed
+need says otherwise.
+
+Today: students' attendance is written in record books; in the following month instructors
+transfer it into the AB Report in IMS, BKL's student management system. Nobody can see
+who is in a center right now, and errors surface weeks later.
+
+Proposed: a standalone attendance system (no IMS link in phase one, API-ready later). A
+child scans the code on a worksheet on arrival and again on leaving; the system records
+arrival, departure and stay duration, shows who is present, and keeps the history.
+Authorised staff correct missed or wrong scans, and originals stay in the correction
+history.
+
+Reporting objectives
+
+
+  #           Objective                                                               Measured by
+
+  O1          Staff know who is in the center at any                                  Present list matches a physical head
+              moment                                                                  count during pilot spot checks
+
+  O2          Every visit ends as a complete, corrected                               Share of sessions left unresolved after
+              or explicitly incomplete record                                         the day's close
+
+
+
+
+                                                                                                                          Page 2 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+  #           Objective                                                               Measured by
+
+  O3          Corrections are visible and traceable                                   Every changed value has who, when, why
+                                                                                      and the original
+
+  O4          Month-end work for the AB Report gets                                   Staff time to prepare AB Report
+              easier                                                                  attendance, before vs after (pilot
+                                                                                      interview)
+
+  O5          Head office sees what it needs, no more                                 Defined after BKL confirms head-office
+                                                                                      roles
+
+  O6          No figure looks more exact than its data                                No imputed times; every aggregate
+                                                                                      states what it excludes
+
+
+Terms used in this report
+
+       Scan event: one read of a code by the scanner, accepted or rejected, with its result
+       (arrival, departure, duplicate, unknown code, inactive student).
+       Visit (attendance session): one arrival and, if recorded, one departure for one
+       student at one center on one center-local date. A student can have more than one
+       visit a day.
+       Open visit: arrival recorded, no departure yet.
+       Incomplete visit: still open when the center's day closed. Its duration is unknown, not
+       zero.
+       Source: how a visit's times were set: Scanned, Manual (staff created the visit) or
+       Corrected (staff changed a scanned value).
+       Unique students: distinct students with at least one visit in the period. Never the
+       same number as visits unless each student came once.
+
+
+3. Research Methodology and Evidence
+This report is desk research only: no BKL interviews, center visits, brief PDF or prior track
+reports were available, so BKL-specific requirements are hypotheses for confirmation.
+
+
+  Evidence                                              Used for                                    Status
+
+  Track 12 prompt (client                               Scope, required features                    Primary; treated as BKL's
+  context, 7-step flow, 10                                                                          stated needs
+  required behaviours)
+
+  BKL brief PDF                                         —                                           Not available. Not found in
+                                                                                                    this session
+
+
+
+
+                                                                                                                           Page 3 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+  Evidence                                              Used for                                    Status
+
+  Tracks 1–6 (Gemini) and 7–11                          Gap findings, business                      Not available. No earlier
+                                                        rules, data lifecycle,                      BKL track found in past
+                                                        priorities                                  chats; their topics are
+                                                                                                    covered here as
+                                                                                                    assumptions (section 28)
+
+  brac-kumon.com.bd and                                 Programs, ages, center                      Opened 1 Dec 2026
+  franchise page                                        model, instructor role
+
+  Press releases and news on                            Center and student counts                   Public statements; counts
+  BRAC Kumon                                                                                        differ by source
+
+  Kumon global sites                                    Typical visit pattern                       Opened; global practice, not
+                                                                                                    confirmed for Bangladesh
+
+  Bangladesh PDPO 2025                                  Child-data rules                            Secondary sources;
+  coverage                                                                                          enacted text not reviewed
+
+  Bangladesh news on load                               Connectivity assumptions                    Opened via search results,
+  shedding and internet                                                                             2026
+  outages
+
+  Ed-Fi attendance domain,                              Attendance data model,                      Opened
+  NN/g dashboards, WCAG 2.2                             dashboard and accessibility
+  Use of Color, Few (2007) via                          practice
+  Esri guidance
+
+
+How to read the labels: Verified = stated by a source linked here. Best practice =
+published industry guidance. Recommendation = Nimikh's reasoning from the above.
+Assumption = needed to proceed, not confirmed. Unknown = BKL must answer. Where a
+fact could not be found the report says Not found.
+
+
+4. Stakeholder Information Needs
+Center staff need live, identifiable, minute-level detail for their own center; everyone
+above the center needs counts and exceptions, not children's names, until BKL shows
+otherwise.
+
+BKL's franchise page says the franchisee must run the center day to day as its "face" and
+may hire assistants (source). In Kumon usage that person is the Instructor. So "Instructor"
+and "Center Manager" are likely the same person in many centers, while assistants do the
+floor work. The table keeps them as separate roles because permissions differ, not
+because they are different people. All rows are hypotheses until BKL confirms them.
+
+
+
+
+                                                                                                                          Page 4 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+ Audience                Decisions            Data needed              Frequency             Detail          Permission       Privacy
+                         they make                                                                           considerations   risks
+
+ Center                  Is this child        Present list,            Continuously          Named           Own center       Screen
+ assistant /             here? Did            recent arrivals          during class          students,       only; may        visible to
+ floor staff             they sign            and                      hours                 minute          record a         children
+                         out? Does a          departures,                                    times           manual arrival   and
+                         scan need            open visits,                                                   or departure;    parents;
+                         fixing?              scan errors                                                    no exports       shoulder-
+                                                                                                                              surfing
+
+ Instructor              Resolve              Everything               Daily, plus           Named           Own center;      Exported
+ (franchisee)            exceptions;          above, plus              month-end             students,       approve or       files leaving
+                         approve              daily register,                                history         make             the center
+                         corrections;         unresolved                                                     corrections;     on personal
+                         plan for             visits,                                                        export own       devices
+                         busy days;           corrections                                                    center
+                         prepare AB           log, monthly
+                         Report               student
+                                              summary
+
+ Center                  Same as              Corrections              Weekly                Named           Own center;      Staff
+ manager (if a           Instructor           by staff                                       students,       read staff       monitoring
+ separate role           plus staff           member,                                        staff           activity         needs a
+ exists)                 oversight            device status                                  attribution                      clear, fair
+                                                                                                                              purpose
+
+ BKL head                Network              Per-center               Weekly or             Aggregates      Read-only,       Bulk access
+ office                  consistency,         counts,                  monthly (to           by center;      multi-center;    to many
+ (unconfirmed)           support,             completeness,            confirm)              named           scope set per    children's
+                         which                correction                                     students        user             movements;
+                         centers              rate,                                          only on a                        the largest
+                         need help            freshness of                                   defined                          breach
+                                              each center's                                  need                             impact
+                                              data
+
+ Technical               Is the               Scanner                  On alert, plus        System          System           Admin
+ administrator           system               heartbeat,               daily check           records; no     settings, user   access to
+ (Nimikh or              healthy? Is a        app errors,                                    need for        accounts; no     raw tables;
+ BKL IT)                 scanner              backup status,                                 student         attendance       must be
+                         down? Did            sync lag, user                                 names           edits            logged
+                         backup run?          log-ins
+
+ Students                None                 Confirmation             Each scan             Own first       None; no log-    Seeing
+ (scanner                                     that the scan                                  name or         in               other
+ users)                                       worked                                         initials only                    children's
+                                                                                                                              data on the
+                                                                                                                              kiosk
+
+
+
+
+                                                                                                                                    Page 5 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+ Audience                Decisions            Data needed              Frequency             Detail         Permission        Privacy
+                         they make                                                                          considerations    risks
+
+ Parents                 Out of               —                        —                     —              No access in      A parent
+                         scope for                                                                          phase one         view would
+                         phase one                                                                                            need
+                                                                                                                              consent
+                                                                                                                              and its own
+                                                                                                                              design
+
+
+
+
+5. Live Attendance Dashboard Requirements
+The live screen answers three questions in this order: how many children are here, who
+needs attention, and what just happened. It is a staff-only operational dashboard, so it
+shows lists and counts, not charts.
+
+NN/g separates operational dashboards, which support time-sensitive tasks on
+continuously changing data, from analytical ones (NN/g). The center screen is
+operational; trends belong in reports.
+
+Screen zones, top to bottom (structure, not visual design)
+
+   1. Status strip: center name, today's date, "Updated hh:mm:ss", scanner status (Ready /
+       Not connected), internet status if relevant.
+   2. Headline counts: Present now · Arrived today (visits) · Left today · Needs attention.
+   3. Needs attention panel: open past threshold, rejected scans in the last few minutes
+       (unknown code, inactive student), scanner offline. Hidden when empty.
+   4. Present now list (section 6).
+   5. Recent activity feed: the last N arrivals and departures, newest first.
+
+Field-by-field assessment
+
+
+ Field                Who               Why it                Changes               Visible to      Privacy       Accuracy      Pilot?
+                      needs it          matters                                                     implication   needed
+
+ Present-             Staff,            Head count,           Every scan            Staff           Low           Exact         Yes
+ now count            Instructor        safety, room                                                (number       against
+                                        planning                                                    only)         scans;
+                                                                                                                  staff can
+                                                                                                                  reconcile
+
+ Present-             Staff,            Know who is           Every scan            Staff           High: names Exact           Yes
+ now list             Instructor        in the room;                                                of children
+                                        find a child                                                in a place
+                                                                                                    right now
+
+
+
+
+                                                                                                                                   Page 6 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+ Field                Who               Why it                Changes               Visible to      Privacy       Accuracy     Pilot?
+                      needs it          matters                                                     implication   needed
+
+ Recent               Staff             Confirm a             Every arrival         Staff           Medium        Exact,       Yes
+ arrivals                               child's scan                                                              minute
+                                        worked;
+                                        greet
+
+ Recent               Staff             Confirm a             Every                 Staff           Medium        Exact,       Yes
+ departures                             child left;           departure                                           minute
+                                        answer
+                                        parents
+
+ Arrival time         Staff,            Basis for             Once per              Staff           Medium        Minute;      Yes
+                      Instructor        stay time             visit (unless                                       store
+                                        and history           corrected)                                          seconds
+
+ Departure            Staff,            Closes the            Once per              Staff           Medium        Minute;      Yes
+ time                 Instructor        visit                 visit                                               store
+                                                                                                                  seconds
+
+ Live stay            Staff             Spot children Each refresh                  Staff           Low           Whole        Yes
+ duration                               who have                                                                  minutes;
+                                        stayed                                                                    marked "so
+                                        unusually                                                                 far"
+                                        long or
+                                        forgot to
+                                        scan out
+
+ Program              Instructor        Knowing               Rarely                Staff           Low           From         Yes, as a
+ (Math /                                which                 (enrolment)                                         student      tag; per-
+ English)                               worksheets                                                                record       subject
+                                        to expect                                                                              visits
+                                                                                                                               only if
+                                                                                                                               BKL
+                                                                                                                               wants
+                                                                                                                               them
+                                                                                                                               (section
+                                                                                                                               29)
+
+ Student              Staff             Recognise             Rarely                Staff: full     High          Exact        Yes
+ identity                               the child                                   name +
+                                                                                    student
+                                                                                    ID; kiosk:
+                                                                                    first
+                                                                                    name
+                                                                                    only
+
+ Center               Multi-            Context               Never on a            Head            Low           Exact        Hidden in
+                      center                                  center                office                                     center
+                      users only                              screen                                                           view
+
+
+
+
+                                                                                                                                  Page 7 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+ Field                Who               Why it                Changes               Visible to      Privacy       Accuracy       Pilot?
+                      needs it          matters                                                     implication   needed
+
+ Visit status         Staff             Distinguish           On events             Staff           Low           Exact          Yes
+                                        normal, long-
+                                        running,
+                                        manual,
+                                        corrected
+
+ Incomplete           Instructor        Must be               Daily                 Staff           Medium        Exact          Yes, as
+ visits                                 resolved                                                                                 count
+ (yesterday                             before                                                                                   with link
+ or older)                              month-end
+
+ Exceptions           Staff,            The only              On events             Staff           Medium        Exact          Yes
+ needing              Instructor        items that
+ attention                              require
+                                        action
+
+ Data                 Everyone          Tells staff           Each refresh          Staff           None          Second         Yes
+ freshness                              whether the
+ ("Updated                              screen can
+ at")                                   be trusted
+
+ Scanner              Staff, Tech       A silent              On change             Staff           None          Within a       Yes
+ readiness            admin             scanner                                                                   short
+                                        means                                                                     heartbeat
+                                        missing                                                                   interval (to
+                                        records                                                                   approve)
+
+
+Not on the live screen: charts, averages, other centers' data, correction details (open
+from the visit), staff names (shown in history only).
+
+
+
+6. Present-Student List Design Requirements
+"Present now" should mean: a visit at this center, dated today in center-local time, with an
+arrival and no departure, not voided. The system can only claim a child scanned in and has
+not scanned out; the label should say so in help text.
+
+
+  Question                                                             Recommendation
+
+  1. What does "currently present"                                     Open visit, today, this center, not voided. A child
+  mean?                                                                who left without scanning still appears; that is
+                                                                       why the long-stay flag and end-of-day close exist.
+
+  2. How should open visits be                                         One row per open visit: name, student ID, program
+  displayed?                                                           tag, arrival time, "in for 42 min", status badge. A
+                                                                       child with two visits today shows only the open
+                                                                       one.
+
+
+
+
+                                                                                                                                    Page 8 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+  Question                                                             Recommendation
+
+  3. How should staff search?                                          One search box over the present list: name
+                                                                       (partial, case-insensitive, Bangla or English script
+                                                                       as stored) and student ID. Worksheet-code lookup
+                                                                       lives in history search, not here.
+
+  4. How to highlight long-running                                     Badge plus text ("Over 2 h — check") once the
+  visits?                                                              visit passes a configurable threshold; move to the
+                                                                       Needs attention panel. Threshold to be set from
+                                                                       pilot data (section 16, M06); not hard-coded.
+
+  5. Sort order?                                                       Default: arrival time, newest first, so a just-
+                                                                       scanned child is at the top. Toggle: name A–Z.
+                                                                       Long-running rows are pinned to the attention
+                                                                       panel rather than re-sorting the list.
+
+  6. Filters?                                                          Only two in the pilot: Program (Math / English /
+                                                                       Both) and Status (All / Long-running / Manual or
+                                                                       corrected). More filters add clicks for staff who
+                                                                       are supervising children.
+
+  7. Incomplete vs normal presence?                                    Today's open visits are "Present". Visits left open
+                                                                       from a previous day never appear here; they move
+                                                                       to the Unresolved list and the attention count.
+
+  8. Corrected records?                                                Small "Edited" or "Added by staff" badge with text,
+                                                                       never colour alone; tap opens the correction trail.
+
+  9. Late-arriving arrival event?                                      If an arrival reaches the server after its departure
+                                                                       (offline queue), order events by device
+                                                                       timestamp, not receipt time; flag "synced late" in
+                                                                       history; do not show a visit as present if its
+                                                                       departure is already known.
+
+  10. Refresh speed?                                                   Event-driven update when the scan is processed
+                                                                       on the same computer; fall back to polling if the
+                                                                       screen is on another device. Target to approve:
+                                                                       scan-to-screen latency measured as M16; the pilot
+                                                                       should record it rather than assume a number.
+
+
+Empty and error states: "No students are checked in" (not a blank table); "Scanner not
+connected — scans are not being recorded" shown above the list in text and icon.
+
+
+
+
+                                                                                                                      Page 9 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+7. Student Attendance History Requirements
+A student's history is a list of visits, newest first, where each row shows the times, the
+duration, whether the data is exact, and whether anyone changed it. Original values and
+staff attribution sit one click deeper, for authorised roles only.
+
+
+ Field                           Need                         Shown in row           Detail         Who sees      Notes
+                                                                                     view
+
+ Attendance date                 Required                     Yes                    Yes            Staff         Date of arrival in
+ (center-local)                                                                                                   Asia/Dhaka time
+
+ Center                          Required (data);             No (center             Yes            Staff, head   Needed when a
+                                 shown only in                view)                                 office        student transfers
+                                 multi-center
+                                 views
+
+ Arrival time                    Required                     Yes                    Yes            Staff         hh:mm; seconds
+                                                                                                                  stored
+
+ Departure time                  Required                     Yes, or "Not           Yes            Staff         Never filled by the
+                                                              recorded"                                           system with a guess
+
+ Duration                        Required                     Yes, or                Yes            Staff         Whole minutes;
+                                                              "Unknown"                                           badge if staff-
+                                                                                                                  entered
+
+ Visit status                    Required                     Yes                    Yes            Staff         Complete / Open /
+                                                                                                                  Incomplete / Voided
+
+ Source                          Required                     Yes (badge)            Yes            Staff         Scanned / Manual /
+                                                                                                                  Corrected
+
+ Correction reason               Required when                No                     Yes            Instructor,   Pick-list plus
+                                 edited                                                             manager       optional note
+
+ Original and                    Required (retain)            No                     Yes            Instructor,   Per brief: originals
+ corrected values                                                                                   manager,      stay in correction
+                                                                                                    auditor       history
+
+ Who corrected,                  Required (retain)            No                     Yes            Instructor,   Staff attribution
+ when                                                                                               manager
+
+ Data source detail              Retain; display              No                     Tech           Tech admin,   Useful for disputes
+ (device ID, scanner,            optional                                            panel          Instructor    and fault-finding
+ sync time)
+
+ Worksheet code                  Retain in scan log           No                     Tech           Instructor,   Not needed in the
+ scanned                                                                             panel          tech admin    everyday view
+
+ Rejected scans for              Optional                     No                     Separate       Instructor    Only scans matched
+ this student                                                                        tab                          to the student (e.g.
+                                                                                                                  inactive status)
+
+
+
+
+                                                                                                                                Page 10 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+Leave out for simplicity: per-worksheet progress, grades, levels, time-on-task,
+comparisons with other students. These are academic or behavioural data, outside
+attendance, and risk breaching the ordinance's ban on profiling children (section 19).
+
+Period summary on the history page: visits in the selected range, days attended,
+incomplete visits, and median stay of complete visits, each labelled with what it excludes.
+
+
+8. Daily Attendance Reports
+Three daily reports cover the pilot: the Daily Register, Unresolved Visits and the
+Corrections Log. The other summaries in the brief are either headline numbers on these
+reports or not justified yet.
+
+Visits vs unique students: if Rafi comes at 4 pm, leaves at 4:40, and returns at 5:10, that is
+2 visits and 1 unique student. Every report shows both numbers side by side with these
+exact labels.
+
+
+  Candidate report                     Verdict                        Where it lives                Reason
+
+  Daily attendance                     Keep as                        Daily Register header         Shows as "Unique
+  count                                headline                                                     students" and "Visits"
+
+  Daily arrival                        Merge                          Daily Register                Arrivals are the register's
+  summary                                                                                           rows
+
+  Daily departure                      Merge                          Daily Register                Departure column of the
+  summary                                                                                           same rows
+
+  Students currently                   Keep                           Live screen only              A report printed later is
+  present                                                                                           stale
+
+  Students with                        Keep: report                   Unresolved Visits             Drives correction work
+  incomplete                                                                                        before month-end
+  sessions
+
+  Total visits                         Keep as                        Register header               Distinct from unique
+                                       headline                                                     students
+
+  Unique students                      Keep as                        Register header               The figure most staff
+  attended                             headline                                                     mean by "attendance"
+
+  Average stay                         Replace with                   Register footer               Median of complete visits
+  duration                             median                                                       only; mean is pulled by
+                                                                                                    forgotten check-outs
+
+
+
+
+                                                                                                                         Page 11 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+  Candidate report                     Verdict                        Where it lives                Reason
+
+  Program-level                        Keep as a split                Register header               Only if program is held on
+  summary                                                             (Math / English /             the student record
+                                                                      Both)
+
+  Center-level                         Not in a center's              Head-office scope             A center sees only itself
+  summary                              own daily                      (later)
+                                       report
+
+  Manual                               Keep: report                   Corrections Log               Accountability
+  corrections
+
+  Attendance                           Keep as count                  Unresolved Visits             Unknown and duplicate
+  exceptions                           with list                      plus rejected-scan            counts help spot scanner
+                                                                      count                         or code problems
+
+
+Daily Register (pilot): one row per visit for the chosen date: student, ID, program, arrival,
+departure, duration, status, source. Header: unique students, visits, complete, incomplete,
+manual or corrected. Footer: median stay of complete scanned visits, with the count it is
+based on. Printable on A4 and exportable as CSV.
+
+Unresolved Visits (pilot): all visits still Open from earlier dates or Incomplete, oldest first,
+with an action to add a departure or void. Count shown on the live screen.
+
+Corrections Log (pilot): every manual creation, edit or void: date, student, field, original,
+new value, reason, by whom, when.
+
+
+9. Weekly and Monthly Reporting
+The monthly per-student summary is the one periodic report with a clear job in the pilot: it
+is what staff need for the AB Report. A weekly view is useful for the Instructor but can
+wait for initial production.
+
+Monthly Student Attendance Summary (pilot)
+
+One row per active student for a calendar month: student, ID, program, days attended
+(distinct dates with at least one visit), visits, complete visits, incomplete visits, manual or
+corrected visits, median stay of complete visits. Header shows the month's unique
+students and visits. A completeness banner states how many visits are still unresolved;
+the report can be exported while unresolved, but the banner and file name say
+"provisional".
+
+Monthly close (recommended for initial production): the Instructor marks a month
+"closed" after resolving incomplete visits. Later corrections to a closed month are still
+allowed but appear in a "changed after close" list, so a figure copied into IMS can be
+
+
+
+                                                                                                                        Page 12 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+traced.
+
+Weekly Center Summary (initial production): for each class day in the week: unique
+students, visits, incomplete, corrections. A small table, no chart; with typically two class
+days per week per student (Kumon), weekly trend lines would have too few points to
+mean much.
+
+Not justified for now: per-student weekly reports, year-on-year trends, "attendance rate"
+percentages. A rate needs an expected-attendance baseline (scheduled class days per
+student), which the brief does not include. Without it, any percentage would be invented.
+
+
+10. Center-Level Reporting
+Center-level reporting is the center's own daily, weekly and monthly reports plus two
+operational lists: staff correction activity and device status. Nothing compares one center
+with another at this level.
+
+
+  Report                                Audience                    Content                         Release
+
+  Daily Register                        Staff,                      Section 8                       Pilot
+                                        Instructor
+
+  Unresolved Visits                     Instructor                  Section 8                       Pilot
+
+  Corrections Log                       Instructor,                 Section 8; filter by staff      Pilot
+                                        manager                     member
+
+  Monthly Student                       Instructor                  Section 9                       Pilot
+  Summary
+
+  Rejected Scans Log                    Instructor,                 Date, time, code read           Pilot (simple list)
+                                        tech admin                  (masked after N
+                                                                    characters), reason
+                                                                    (unknown, inactive,
+                                                                    duplicate), device
+
+  Device and system                     Instructor,                 Section 12                      Pilot (status only);
+  status                                tech admin                                                  history later
+
+  Weekly Center                         Instructor                  Section 9                       Initial production
+  Summary
+
+  Busiest times                         Instructor                  Arrivals per hour across        Useful enhancement,
+  (visits by hour of                                                a month, to plan staffing       after pilot shows
+  day)                                                                                              demand
+
+
+
+
+                                                                                                                           Page 13 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+Staff activity: show corrections per staff member inside the Corrections Log, not as a
+league table. The purpose is traceability, not performance ranking of staff.
+
+
+11. Head-Office and Multi-Center Reporting
+Do not build a head-office dashboard for the pilot. BKL has not confirmed who in head
+office needs attendance data, for what decision, or at what level of detail, and the brief
+says these permissions are unconfirmed. Build the data model so a scoped head-office
+view can be switched on later without migration.
+
+
+
+
+                                                                                                    Page 14 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+  Candidate need                         Likely value                             Identifiable      Recommendation
+                                                                                  data needed?
+
+  Attendance by                          Network overview                         No                Later; aggregates only
+  center (unique
+  students, visits)
+
+  Total present across                   Low: head office                         No                Not justified unless BKL
+  centers right now                      cannot act on it                                           names a decision it
+                                                                                                    supports
+
+  Daily center                           Risky: centers differ                    No                Only with per-center
+  comparison                             in size, class days and                                    context (enrolled
+                                         enrolment                                                  students) and no ranking
+
+  Historical trends                      Planning                                 No                Monthly, after 3+ months
+                                                                                                    of pilot data
+
+  Student distribution                   Planning                                 No                Later; counts only
+  by center and
+  program
+
+  Program-level data                     Planning                                 No                Later
+
+  Incomplete                             Operational quality                      No                Most useful first head-
+  attendance by                                                                                     office metric (M09
+  center                                                                                            completeness)
+
+  Correction activity                    Control                                  No                Later, as a rate with
+  by center                                                                                         counts
+
+  System health per                      Support                                  No                Yes for technical admin;
+  center                                                                                            summary for head office
+
+  Individual student                     Disputes, transfers                      Yes               Only by named role,
+  history at another                                                                                logged, with stated
+  center                                                                                            reason
+
+
+Must be confirmed with BKL: which head-office roles exist (operations, academic,
+franchise support, finance); whether franchise agreements give BKL the right to see
+franchisee centers' student-level data; whether reporting is monthly via IMS today and
+what that covers; whether a separate data-sharing agreement is needed under the
+ordinance; and whether head office wants anything live at all.
+
+Connectivity rule: every multi-center figure carries "Data from this center last received
+at hh:mm". A center that is offline shows "Not current", never zero.
+
+
+
+
+                                                                                                                            Page 15 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+12. Technical and Operational Health Visibility
+Staff need one plain status line (scanner ready, records saving); the technical
+administrator needs a short health panel. Both exist because a silent scanner or a failed
+save creates missing attendance that no report can recover.
+
+2026 conditions make this concrete: load shedding has disrupted internet service across
+Bangladesh (Daily Observer, Sep 2026), and submarine-cable maintenance caused an 80-
+hour slowdown in April (bdnews24).
+
+
+  Indicator                                Staff view                                 Tech admin view        Pilot?
+
+  Scanner connected /                      Text + icon on live                        Heartbeat history      Yes
+  ready                                    screen and kiosk                           per device
+
+  Last successful scan                     Shown if scanner                           Yes                    Yes
+  time                                     seems idle during class
+                                           hours
+
+  Records saved locally                    "All scans saved" or "n                    Queue depth            Yes
+                                           scans waiting to save"
+
+  Sync to server (if any                   "Last synced hh:mm"                        Lag per center,        Yes if
+  hosted component)                                                                   failed attempts        architecture has
+                                                                                                             sync
+
+  Application errors                       —                                          Error log with         Yes
+                                                                                      counts
+
+  Backup status                            —                                          Last backup time,      Yes
+                                                                                      result, restore test
+                                                                                      date
+
+  Clock check                              Warning if device                          Drift per device       Yes
+                                           clock differs from
+                                           server
+
+  User sign-ins and                        —                                          Audit log              Yes
+  permission changes
+
+  Uptime / availability                    —                                          Monthly availability   Initial production
+                                                                                      (M17)
+
+  Rejected-scan rate                       Count in attendance                        Trend by device        Pilot as count
+                                           panel
+
+
+
+
+                                                                                                                         Page 16 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+Alerts should go to a named person per center (Instructor) and to the technical
+administrator; the channel (SMS, email, in-app) is an SDD decision. Recovery after a
+restart is a stated BKL requirement, so the health panel should show "Recovered after
+restart at hh:mm, 0 records lost" as evidence.
+
+
+13. Existing AB Report Relationship and Future Export
+Requirements
+The attendance system can make the AB Report easier to fill but cannot claim to produce
+it: the AB Report's fields, codes and rules were not available for this research. AB Report
+structure: Not found.
+
+Value the system provides on its own (phase one)
+
+       Same-day, corrected attendance instead of month-late transcription from a record
+       book.
+       A month-end Monthly Student Summary the Instructor reads from (or prints beside
+       IMS) while updating the AB Report by hand.
+       A completeness banner so nobody copies a month with unresolved visits.
+       A "changed after close" list so later corrections can be re-entered in IMS.
+
+Exports that help staff now
+
+
+  Export                                  Format                                        Pilot?       Notes
+
+  Monthly Student                         CSV (UTF-8 with byte-                         Yes          Column order fixed; IDs
+  Summary                                 order mark so Excel                                        as text so leading zeros
+                                          shows Bangla correctly)                                    survive
+                                          and printable A4
+
+  Daily Register                          Printable A4, CSV                             Yes          Paper fallback matches
+                                                                                                     today's record book
+                                                                                                     habit
+
+  Student history (one                    Printable, CSV                                Initial      For parent queries or
+  student, date range)                                                                  production   disputes
+
+
+Keep compatible with future IMS reporting (design now, use later)
+
+       Store an external student reference field for the IMS student ID, separate from the
+       attendance system's own ID; map before go-live.
+       Keep attendance as events plus derived visits, in the shape published standards use
+       (date, category, arrival, departure, duration), so a future API can send either (Ed-Fi).
+
+
+
+
+                                                                                                                       Page 17 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+       Keep a monthly snapshot of each closed month, so the figure sent to IMS can be
+       reproduced.
+       Version every correction, because an integration must resend changed records; Ed-Fi
+       notes changes to existing events "should be promptly reported".
+
+Cannot be established without the AB Report itself: which attendance figure IMS
+expects (days present, visits, sessions per subject, or a status code); how absences, leave
+or withdrawals are coded; whether attendance is per program; IMS student identifiers and
+center codes; the AB Report's month boundary and deadline; and whether IMS accepts
+any import at all.
+
+
+14. Search and Filter Requirements
+Staff need one fast student search and a date picker; everything else is a filter on a
+specific report, not a general query builder.
+
+
+  Search or filter                    Where                             Who                         Pilot?   Reason
+
+  Student name                        Present list,                     Staff                       Yes      The most
+  (partial, either                    student list,                                                          common lookup
+  script as stored)                   history
+
+  Student ID                          Same                              Staff                       Yes      Exact match;
+                                                                                                             avoids same-
+                                                                                                             name confusion
+
+  Worksheet code                      Student lookup,                   Instructor,                 Yes      Resolve "whose
+                                      rejected-scan log                 tech admin                           code is this?" and
+                                                                                                             unknown-code
+                                                                                                             errors
+
+  Center                              Multi-center                      Head office,                Later    A center user
+                                      views only                        tech admin                           never chooses a
+                                                                                                             center
+
+  Program                             Present list, Daily               Staff                       Yes      Two values only
+                                      Register,
+                                      Monthly
+                                      Summary
+
+
+
+
+                                                                                                                         Page 18 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+  Search or filter                    Where                             Who                         Pilot?           Reason
+
+  Attendance date /                   All reports,                      Staff                       Yes              Single date for
+  range                               history                                                                        daily; month for
+                                                                                                                     summary; range
+                                                                                                                     capped (e.g. 12
+                                                                                                                     months) to limit
+                                                                                                                     bulk exposure
+
+  Visit status                        Register,                         Instructor                  Yes              Drives clean-up
+  (Open, Complete,                    Unresolved
+  Incomplete,
+  Voided)
+
+  Incomplete only                     Unresolved                        Instructor                  Yes (is the      —
+                                      Visits                                                        report itself)
+
+  Corrected /                         Register,                         Instructor                  Yes              Audit
+  manual only                         Corrections Log
+
+  Staff member                        Corrections Log                   Instructor,                 Initial          Traceability
+                                                                        manager                     production
+
+  Free-text across                    —                                 —                           Not justified    BI-platform scope
+  all fields, saved                                                                                                  the brief rules out
+  filters, ad-hoc
+  pivots
+
+
+Search must respect scope: a center user's search returns only their center's students,
+even if a name matches elsewhere.
+
+
+15. Export and Data Access Requirements
+Every export takes children's data out of the system's controls, so exports should be few,
+scoped to one center, minimal in fields, and logged.
+
+
+  Format                                   Use                                        Pilot?                  Control
+
+  Printable (browser                       Daily Register, Monthly                    Yes                     Footer: center,
+  print to A4 / PDF)                       Summary, paper                                                     generated by, generated
+                                           fallback                                                           at, "Confidential —
+                                                                                                              contains children's data"
+
+  CSV                                      Monthly Summary,                           Yes                     Own center; Instructor
+                                           Daily Register                                                     role; logged
+
+
+
+
+                                                                                                                                    Page 19 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+  Format                                   Use                                        Pilot?        Control
+
+  Excel (.xlsx)                            Same as CSV with                           Later         CSV opens in Excel;
+                                           formatting                                               build .xlsx only if staff
+                                                                                                    ask
+
+  PDF generated                            Formal submissions                         Later         Only if BKL needs
+  server-side                                                                                       signed or archived
+                                                                                                    copies
+
+  Date-range export                        History, registers                         Yes, capped   Cap and log; larger
+                                                                                      range         ranges need head-office
+                                                                                                    role
+
+  Student history                          Single student                             Initial       Instructor; reason field
+  export                                                                              production
+
+  Center-level bulk                        Backup, migration                          Tech admin    Not a user feature;
+  export (all students,                                                               only          handled by backup and
+  all visits)                                                                                       API
+
+  Multi-center export                      Head office                                Later         Aggregates by default;
+                                                                                                    identifiable only with
+                                                                                                    approval
+
+
+Safe-export rules (recommendations)
+
+   1. Exports are role-gated: assistants cannot export.
+   2. Minimum fields: no guardian phone, address or date of birth in attendance exports.
+   3. Every export is logged: who, when, which report, filters, row count.
+   4. File names carry center, report, period and "provisional" when the month has
+       unresolved visits.
+   5. Corrections and original values are exported only in the Corrections Log, never mixed
+       into the register.
+   6. Retention: exported files are outside the system; the export screen reminds the user
+       to store them on BKL-approved devices. Retention period itself is a BKL decision
+       (section 29).
+
+
+16. Metric and KPI Dictionary
+Seventeen metrics cover attendance, data quality and system health; none measures
+learning, and none should be read as a target until the pilot sets a baseline. Common rules:
+dates are center-local (Asia/Dhaka, UTC+6); voided visits are excluded everywhere; a
+"day" is a center-local calendar date.
+
+
+
+                                                                                                                         Page 20 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+ ID          Metric            Business       Exact            Period             Data              Filters    Known            Who sees       MVP?
+                               meaning        definition                          sources                      limitations
+                                              and
+                                              calculation
+
+ M01         Accepted          Volume of      Count of         Day, week,         Scan event        Center,    Not a count      Instructor,    Yes (tech
+             attendance        recorded       arrival and      month              log, manual       program,   of children or   tech admin     panel)
+             events            arrivals and   departure                           entries           source     visits
+                               departures     events
+                                              accepted
+                                              (scanned or
+                                              manual),
+                                              excluding
+                                              rejected
+                                              scans
+
+ M02         Unique            How many       Count of         Day, week,         Visits            Center,    Not              All staff;     Yes
+             students          different      distinct         month                                program    comparable       head
+             attended          children       student IDs                                                      across           office later
+                               came           with ≥ 1 non-                                                    periods of
+                                              voided visit                                                     different
+                                              in the period                                                    length; not
+                                                                                                               an
+                                                                                                               attendance
+                                                                                                               rate
+
+ M03         Present now       Children       Count of         Live               Visits            Program    Includes         Center         Yes
+                               scanned in     open visits                                                      children who     staff
+                               and not out    dated today                                                      left without
+                                              at this center                                                   scanning
+
+ M04         Visits            How many       Count of         Day, week,         Visits            Center,    Always ≥         All staff      Yes
+                               arrivals       non-voided       month                                program,   M02; never
+                               turned into    visits                                                status,    present as
+                               visits                                                               source     "students"
+
+ M05         Mean stay         Average        Sum of           Day, month         Visits            Source     Skewed by        Tech           No (use
+                               time per       duration of                                           (scanned   long,            admin,         M06)
+                               visit          Complete                                              only by    forgotten        analyst
+                                              visits ÷                                              default)   visits; not
+                                              number of                                                        instructional
+                                              Complete                                                         time
+                                              visits;
+                                              Incomplete
+                                              visits
+                                              excluded
+
+ M06         Median stay       Typical time   Median           Day, month         Visits            Program    Needs n ≥ a      Instructor     Yes
+                               per visit      duration of                                                      minimum to
+                                              Complete                                                         show
+                                              visits with                                                      (suggest 10);
+                                              both times                                                       stay ≠
+                                              scanned; also                                                    learning time
+                                              report count
+                                              n and 90th
+                                              percentile
+
+ M07         Longest           Data-          Max duration     Day, month         Visits            Source     Usually          Instructor     Yes, as a
+             complete visit    quality        among                                                            signals a late   (in data-      check only
+                               check          Complete                                                         or wrong         quality
+                                              visits                                                           check-out,       view)
+                                                                                                               not real stay
+
+ M08         Unresolved        Work left to   Count of         Now, and at        Visits            Age        Falls as staff   Instructor;    Yes
+             visits            fix            visits with      month close                          (days)     correct;         head
+                                              status                                                           snapshot at      office as
+                                              Incomplete,                                                      close for        count later
+                                              or Open with                                                     history
+                                              date before
+                                              today
+
+
+
+
+                                                                                                                                               Page 21 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+ ID          Metric            Business       Exact            Period             Data              Filters   Known             Who sees      MVP?
+                               meaning        definition                          sources                     limitations
+                                              and
+                                              calculation
+
+ M09         Record            Trust in the   Visits with      Week, month        Visits            Center,   Manual            Instructor;   Yes
+             completeness      data           both arrival                                          source    departures        first head-
+                                              and                                                             count as          office
+                                              departure                                                       complete;         metric
+                                              (any source)                                                    see M10 for       later
+                                              ÷ non-voided                                                    scan-only
+                                              visits dated                                                    view
+                                              before today,
+                                              as a
+                                              percentage,
+                                              with
+                                              numerator
+                                              and
+                                              denominator
+                                              shown
+
+ M10         Missed            How often      Count of         Day, month         Visits,           Program   Cannot tell a     Instructor    Yes
+             check-outs        children       visits whose                        corrections                 forgotten
+                               leave          departure                                                       scan from a
+                               without        was not                                                         scanner fault
+                               scanning       recorded by
+                                              scan (later
+                                              added
+                                              manually, or
+                                              still missing)
+
+ M11         Manual and        Reliance on    Count of         Day, month         Correction        Staff     A high rate       Instructor,   Yes
+             corrected         staff edits    visits with                         log               member,   may mean          manager
+             visits                           source                                                reason    scanner
+                                              Manual or                                                       trouble, not
+                                              Corrected,                                                      misuse
+                                              plus voids;
+                                              rate = this ÷
+                                              M04
+
+ M12         Unknown-          Codes the      Count of         Day, month         Scan event        Device    Includes          Instructor,   Yes
+             code scans        system         rejected                            log                         accidental        tech admin
+                               does not       scans with                                                      scans of non-
+                               recognise      reason                                                          student
+                                              "unknown                                                        codes
+                                              code" (no
+                                              record
+                                              created, per
+                                              BKL rule)
+
+ M13         Duplicate         Repeat         Count of         Day, month         Scan event        Device    Depends on        Tech admin    Yes (tech
+             scans             scans          scans                               log                         the window                      panel)
+                               blocked by     rejected as                                                     setting; a rise
+                               protection     duplicates                                                      may mean
+                                              within the                                                      unclear kiosk
+                                              protection                                                      feedback
+                                              window
+
+ M14         Successful        Scanner        Accepted         Day, month         Scan event        Device,   Duplicates        Tech admin    Yes (tech
+             scan rate         and code       scans ÷ all                         log               reason    lower the                       panel)
+                               health         scan reads                                                      rate without
+                                              (accepted +                                                     being errors;
+                                              rejected)                                                       report with
+                                                                                                              and without
+                                                                                                              M13
+
+ M15         Scanner           Was the        Minutes          Day, month         Device            Device    Needs class       Tech          Initial
+             availability      scanner        scanner                             heartbeat,                  hours             admin;        production
+                               able to        reported                            class-hour                  configured        Instructor
+                               record?        Ready during                        setting                     per center        sees
+                                              class hours ÷                                                                     status only
+                                              class-hour
+                                              minutes
+
+
+
+
+                                                                                                                                              Page 22 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+ ID          Metric            Business       Exact            Period             Data              Filters   Known          Who sees     MVP?
+                               meaning        definition                          sources                     limitations
+                                              and
+                                              calculation
+
+ M16         Dashboard         How            Time from        Pilot              Event             Center,   Clock          Tech admin   Measure in
+             update delay      quickly a      scan read on     measurement,       timestamps,       device    differences                 pilot
+                               scan           device to        then monthly       client                      between
+                               appears        visible                             telemetry                   devices
+                                              change on                                                       distort it;
+                                              the staff                                                       measure on
+                                              screen;                                                         one clock
+                                              report                                                          where
+                                              median and                                                      possible
+                                              95th
+                                              percentile
+
+ M17         System            Could staff    Minutes the      Month              Health            Center    Local-first    Tech         Initial
+             availability      use the        staff screen                        checks                      design may     admin; BKL   production
+                               system?        and                                                             keep           in service
+                                              recording                                                       recording      reports
+                                              were usable                                                     when the
+                                              during class                                                    server is
+                                              hours ÷                                                         down; define
+                                              class-hour                                                      per
+                                              minutes                                                         component
+
+
+
+Excluded on purpose: attendance rate (no expected-attendance baseline), learning time,
+punctuality scores, any per-student ranking, any link between stay duration and progress.
+
+
+17. Attendance Data Quality and Accuracy Rules
+Every visit carries two labels, its status (Open, Complete, Incomplete, Voided) and its
+source (Scanned, Manual, Corrected), and every report shows them. The system never
+fills a missing time with a guess.
+
+
+
+
+visit lifecycle · 6 states
+
+
+
+                                                                                                                                          Page 23 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+Only a departure scan or a staff entry with a reason closes a visit; an Incomplete visit
+keeps an unknown duration until then, and rejected scans never become visits.
+
+Display categories required by the brief
+
+
+  Category                                 Rule                                                     How it appears
+
+  Verified complete                        Status Complete and source                               Plain row; duration shown
+  attendance                               Scanned
+
+  Open session                             Status Open, dated today                                 "Present" badge, "in for n min so
+                                                                                                    far"
+
+  Manually entered                         Source Manual (staff created                             "Added by staff" badge; duration
+  attendance                               the visit)                                               marked "staff-entered"
+
+  Corrected                                Source Corrected (a scanned                              "Edited" badge; original kept in
+  attendance                               value changed)                                           trail
+
+  Unresolved                               Status Incomplete, or Open                               Listed in Unresolved Visits;
+  exception                                from an earlier date                                     departure shows "Not recorded",
+                                                                                                    duration "Unknown"
+
+  Estimates                                None. The system makes no                                If BKL ever wants an estimated
+                                           estimates                                                departure, it must be a separate,
+                                                                                                    labelled field excluded from
+                                                                                                    M05–M07
+
+
+Condition-by-condition rules
+
+
+  Condition                                                                     Reporting rule
+
+  Missing arrival (departure scan with no                                       Do not create a visit from a lone departure
+  open visit)                                                                   scan by default; log as exception "departure
+                                                                                without arrival" for staff to resolve.
+                                                                                (Alternative for BKL to decide: create an
+                                                                                Incomplete visit with unknown arrival.)
+
+  Missing departure                                                             At the center's day close, Open visits
+                                                                                become Incomplete. Duration Unknown.
+                                                                                Excluded from duration metrics; counted in
+                                                                                M08 and M10.
+
+  Duplicate events                                                              Second scan within the protection window is
+                                                                                rejected and counted in M13; it never closes
+                                                                                a visit.
+
+
+
+
+                                                                                                                                Page 24 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+  Condition                                                                     Reporting rule
+
+  Corrected timestamps                                                          Reports use the current value; trail keeps
+                                                                                original, new, who, when, why. Duration
+                                                                                recalculated and marked staff-entered if
+                                                                                either time was typed.
+
+  Inactive students                                                             Scans rejected with "inactive" message; no
+                                                                                visit. History stays visible; inactive students
+                                                                                drop off the Monthly Summary only for
+                                                                                months after deactivation.
+
+  Incorrect center assignment                                                   Visit belongs to the center where the scan
+                                                                                happened (device's center), not the
+                                                                                student's home center; flag "visited another
+                                                                                center" for review. Moving a visit between
+                                                                                centers is a correction with reason.
+
+  Late-arriving records (offline queue)                                         Order by device time; show "synced late" in
+                                                                                history; recompute affected daily figures
+                                                                                and mark the day's report "updated after
+                                                                                first view".
+
+  Offline synchronisation                                                       Each center shows last-sync time; multi-
+                                                                                center figures from a stale center are
+                                                                                labelled "Not current", never zero.
+
+  Clock discrepancies                                                           Store device time and server receipt time;
+                                                                                warn when they differ beyond a set
+                                                                                tolerance; never silently rewrite timestamps.
+
+  Multiple visits same day                                                      Allowed; each is a visit; unique-student
+                                                                                counts deduplicate.
+
+  Corrections to past months                                                    Allowed with reason; if month is closed, list
+                                                                                in "changed after close". Snapshots keep the
+                                                                                originally reported figure.
+
+  Midnight crossing                                                             Not expected in a center; a visit stays on its
+                                                                                arrival date; an Open visit at close becomes
+                                                                                Incomplete.
+
+
+Presentation rules for aggregates
+
+   1. Every average or median states its base: "Median stay 38 min (n = 112 complete
+       scanned visits; 9 incomplete excluded)".
+
+
+
+
+                                                                                                                           Page 25 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+   2. Never show a percentage without its numerator and denominator available on hover
+       or in the export.
+   3. A report for a month with unresolved visits is titled "Provisional".
+   4. Durations are shown in whole minutes; the raw seconds are stored.
+   5. Zero and "no data" are different: an offline center or a day with no class shows "— no
+       data", not 0.
+
+
+18. Role-Based Reporting and Permissions
+Access follows the minimum-necessary principle: each role sees only the centers,
+students and fields its work needs, and every read of identifiable data outside a user's
+own center is logged.
+
+
+ Capability              Kiosk           Assistant         Instructor          Center               Head-office   Head-office     Technical
+                         (device)                                              manager*             viewer        admin (later)   admin
+                                                                                                    (later)
+
+ Record scans            Yes             —                 —                   —                    —             —               —
+
+ See scan                Yes             —                 —                   —                    —             —               —
+ confirmation
+ (first name
+ only)
+
+ Live screen,            No              Yes               Yes                 Yes                  No            No              Status
+ own center                                                                                                                       only
+
+ Student                 No              Yes (read)        Yes                 Yes                  No            On logged       No
+ history, own                                                                                                     request
+ center
+
+ Add manual              No              Yes, with         Yes                 Yes                  No            No              No
+ arrival or                              reason
+ departure
+
+ Edit or void a          No              No (or BKL        Yes                 Yes                  No            No              No
+ visit                                   option:
+                                         edit same
+                                         day only)
+
+ See original            No              Own edits         Yes                 Yes                  No            Yes             No
+ values and                              only
+ correction
+ trail
+
+ Daily and               No              Daily             Yes                 Yes                  No            No              No
+ monthly                                 Register
+ reports, own                            only
+ center
+
+
+
+
+                                                                                                                                      Page 26 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+ Capability              Kiosk           Assistant         Instructor          Center               Head-office   Head-office     Technical
+                         (device)                                              manager*             viewer        admin (later)   admin
+                                                                                                    (later)
+
+ Export                  No              No                Own                 Own                  Aggregates    Aggregates;     System
+                                                           center              center                             identifiable    backups
+                                                                                                                  by approval     only
+
+ Multi-center            No              No                No                  No                   Yes,          Yes             Health
+ aggregates                                                                                         assigned                      only
+                                                                                                    centers
+
+ Staff activity          No              No                Own                 Own                  No            Yes             Sign-ins
+ log                                                       center              center                                             only
+
+ Manage users            No              No                Own                 Own                  No            Yes             Yes
+ and roles                                                 center              center
+                                                           assistants
+                                                           (BKL
+                                                           option)
+
+ System                  No              No                Device              No                   No            No              Yes
+ settings,                                                 pairing
+ devices,                                                  (option)
+ backups
+
+
+*Likely the same person as the Instructor in most centers (section 4); kept separate in
+case BKL's structure differs.
+
+Design rules for the SDD: scope is enforced on the server for every query and export, not
+only hidden in the interface; roles are assigned per center; head-office scopes list centers
+explicitly; access to a student outside one's scope requires a reason and is logged.
+
+
+19. Privacy and Child-Data Protection Implications
+All BKL students are children under Bangladesh's data-protection ordinance, so the
+reporting design should assume guardian consent, purpose limitation and a ban on
+profiling apply. The final enacted text was not reviewed for this report; BKL's counsel
+must confirm before the PRD is signed off. This is not legal advice.
+
+What the sources say (verified as reported, not from the statute text)
+
+
+  Point                                                                          Source
+
+  The Personal Data Protection Ordinance                                         Jural Acuity, TBS
+  2025 (Ordinance No. 61 of 2025) was
+  promulgated on 6 November 2025 and
+  gazetted in November 2025
+
+
+
+
+                                                                                                                                    Page 27 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+  Point                                                                          Source
+
+  For children's data, consent must come from                                    TBS
+  a parent or legal guardian, and profiling,
+  behavioural tracking and targeted
+  advertising directed at minors are
+  prohibited
+
+  A child is under 18 (Section 2); Section 9                                     Jural Acuity (secondary summary; the page
+  adds verifiable guardian consent and                                           itself is partly inconsistent)
+  prohibits tracking, profiling and monitoring
+  of children
+
+  Data subjects have rights of access,                                           Jural Acuity
+  rectification and erasure (Sections 11–13);
+  security safeguards (Section 17); mandatory
+  breach notification (Section 20, timeline not
+  stated)
+
+  An Amendment Ordinance (No. 23 of 2026)                                        Digital Policy Alert, Daily Sun
+  was promulgated on 5 February 2026,
+  changing data-residency rules for critical
+  information infrastructure and restricted
+  personal data
+
+  In April 2026, a former adviser said                                           Digibanglatech
+  Parliament had adopted the data-protection
+  ordinances and that criminal provisions
+  were not retained in the final law; which text
+  is now in force is unclear from public reports
+
+
+Current legal status and final wording: Not verified. Obtain the enacted Act from
+bdlaws.minlaw.gov.bd or counsel.
+
+Implications for reporting (recommendations)
+
+   1. Purpose: state the purpose as "recording a child's presence for safety and service
+       delivery". Reports that infer behaviour (punctuality scores, engagement, stay-vs-
+       progress) look like profiling and are excluded.
+   2. "Monitoring" risk: if the ban on monitoring children is in the enacted text, counsel
+       should confirm that attendance for service delivery, with guardian consent, falls
+       outside it. Flag as the top legal question.
+   3. Consent: the system should record whether guardian consent for attendance data
+       exists per student (a field and a report of students without it). Collection of consent
+       itself is a BKL process.
+
+
+
+
+                                                                                                                     Page 28 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+   4. Minimum data: attendance needs student name, ID, center, program and times.
+       Guardian contact, date of birth and address are not needed for reporting and stay out
+       of attendance views and exports.
+   5. Rights: history and exports must support a guardian's access request and correction;
+       erasure must be possible without breaking aggregate snapshots (aggregate figures
+       contain no identity).
+   6. Residency: whether attendance data counts as "restricted" personal data affects
+       hosting location; pass to the hosting track.
+   7. Breach readiness: the export log, access log and correction trail are the evidence a
+       breach notification would need.
+
+Public screens
+
+       The scanner kiosk faces children and parents: show only a short confirmation
+       ("Welcome, Rafi — arrival saved") for a few seconds, then a neutral screen. No lists, no
+       counts, no other children's names.
+       The staff screen sits out of the waiting area's line of sight, locks after inactivity, and
+       has a one-key "hide" that blanks the list.
+       On a shared computer, the kiosk and staff views must be separate log-ins or separate
+       devices; a child must not be able to switch from kiosk to staff view.
+       Printed registers are confidential documents: footer label, and a rule for shredding.
+
+
+20. Dashboard UX and Visualization Principles
+Design for a staff member glancing at the screen for two seconds while watching a room
+of children: big counts, one list, exceptions in words, and nothing that needs
+interpretation.
+
+
+  Topic                              Principle                                                      Basis
+
+  Information                        Counts → attention items →                                     Few: dashboards must make what
+  hierarchy                          present list → activity feed; only                             is most important easy to identify
+                                     exceptions may interrupt                                       and support immediate response
+                                                                                                    (Esri summary of Few 2007)
+
+  Single purpose                     Center screen is operational;                                  NN/g
+                                     analysis goes to reports
+
+  Live-data                          "Updated hh:mm:ss" always                                      Recommendation
+  indicator                          visible; turns into a text warning if
+                                     stale
+
+
+
+
+                                                                                                                                Page 29 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+  Topic                              Principle                                                      Basis
+
+  Table vs cards                     Table on the desktop staff screen                              Recommendation
+                                     (scan many rows); compact cards
+                                     only on a phone
+
+  Charts                             None on the live screen; bars or                               NN/g: length and position read
+                                     lines in weekly/monthly reports,                               accurately; angle and area do not
+                                     never pies or gauges for these
+                                     counts
+
+  Search                             One box, always visible above the                              Recommendation
+                                     present list
+
+  Filters                            Two at most on the live screen                                 Recommendation
+
+  Sorting                            Newest arrival first by default;                               Recommendation
+                                     persistent per user
+
+  Time indicators                    Clock times as hh:mm; elapsed as                               Recommendation
+                                     "42 min"; avoid seconds on
+                                     screen
+
+  Status badges                      Text label + icon shape + colour;                              WCAG 2.2 SC 1.4.1
+                                     never colour alone
+
+  Exception                          Use strong colour only for items                               NN/g; Esri "use color wisely"
+  highlighting                       that need action; if everything is
+                                     highlighted, nothing is
+
+  Accessibility                      Text contrast 4.5:1, icons and                                 WCAG 2.2 non-text contrast
+                                     badges 3:1; keyboard operable;
+                                     large type for distance viewing
+
+  Responsive                         Desktop first (center PC); usable                              Assumption on devices
+  layout                             on tablet; phone view for
+                                     Instructor read-only
+
+  Language                           English and Bangla interface                                   Assumption: BKL site is English;
+                                     labels, switchable per user;                                   staff language preference
+                                     names shown as stored; Bangla                                  unconfirmed
+                                     digits optional
+
+  Readability                        Plain words: "Arrived", "Left", "Still                         Recommendation
+                                     here", "Needs checking"; no
+                                     system codes
+
+  Privacy                            Hide button, auto-lock, kiosk                                  Section 19
+                                     shows no lists
+
+
+
+
+                                                                                                                                    Page 30 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+  Topic                              Principle                                                      Basis
+
+  Connectivity                       Local-first: live screen works                                 2026 outage reports (section 12)
+                                     without internet; banner when
+                                     offline
+
+
+No colours, fonts or pixel layouts are specified here; those belong to the UX design phase.
+
+
+21. Reporting Feature Prioritization
+The pilot needs eight reporting capabilities; head-office analytics wait for confirmed
+need. Option C (one role-based application) is recommended, run as a center-only scope
+in the pilot.
+
+
+ Capability                           Essential           Essential for            Useful                   Future head-   Not justified
+                                      for pilot           initial                  enhancement              office
+                                                          production                                        analytics
+
+ Live screen (counts,                 ✓
+ present list, attention
+ panel, activity feed)
+
+ Scanner and save                     ✓
+ status
+
+ Student history with                 ✓
+ source and correction
+ trail
+
+ Daily Register (print,               ✓
+ CSV)
+
+ Unresolved Visits                    ✓
+
+ Corrections Log                      ✓
+
+ Monthly Student                      ✓
+ Summary (print, CSV)
+
+ Rejected-scan log                    ✓
+
+ Monthly close and                                        ✓
+ "changed after close"
+
+ Weekly Center                                            ✓
+ Summary
+
+ Export log and access                                    ✓
+ log views
+
+ Consent-status report                                    ✓
+
+
+
+
+                                                                                                                                    Page 31 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+ Capability                           Essential           Essential for            Useful           Future head-   Not justified
+                                      for pilot           initial                  enhancement      office
+                                                          production                                analytics
+
+ Scanner availability,                                    ✓
+ system availability
+ (M15, M17)
+
+ Student history export                                   ✓
+
+ Busiest-hours view                                                                ✓
+
+ .xlsx export                                                                      ✓
+
+ Staff correction                                                                  ✓
+ breakdown
+
+ Per-center aggregates,                                                                             ✓
+ completeness by
+ center
+
+ Network trends by                                                                                  ✓
+ month
+
+ Live "present across all                                                                                          ✓ unless a
+ centers"                                                                                                          decision needs
+                                                                                                                   it
+
+ Center league tables /                                                                                            ✓
+ rankings
+
+ Attendance rate %                                                                                                 ✓ until
+                                                                                                                   scheduled class
+                                                                                                                   days exist
+
+ Stay duration vs                                                                                                  ✓ (profiling
+ progress, engagement                                                                                              risk)
+ scores
+
+ General BI / ad-hoc                                                                                               ✓
+ query builder
+
+
+Implementation options
+
+
+  Criterion                      A. One dashboard                       B. Separate center and          C. Shared role-based
+                                 per center                             head-office                     app, permission-scoped
+                                                                        dashboards                      views
+
+  Usability                      Simple for centers;                    Each audience gets a            Each role sees a
+                                 nothing for head                       tailored screen                 tailored view inside one
+                                 office                                                                 app
+
+  Complexity                     Lowest                                 Two apps or modules             Moderate: one
+                                                                        to build and keep               permission model,
+                                                                        consistent                      several views
+
+
+
+                                                                                                                            Page 32 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+  Criterion                      A. One dashboard                       B. Separate center and          C. Shared role-based
+                                 per center                             head-office                     app, permission-scoped
+                                                                        dashboards                      views
+
+  Access control                 Per-center only                        Two separate                    One server-side scope
+                                                                        permission systems;             model; easiest to audit
+                                                                        drift risk
+
+  Data                           Local data per                         Needs central                   Needs center ID on
+  requirements                   center                                 aggregation for head            every record and a
+                                                                        office                          scope model; central
+                                                                                                        store optional at first
+
+  Multi-center                   Poor: retrofit                         Good                            Good: add scopes, not
+  suitability                    needed                                                                 apps
+
+  Maintenance                    Low now, high later                    Highest: metric                 Lowest long-term: one
+                                                                        definitions can                 metric dictionary, one
+                                                                        diverge                         codebase
+
+  Verdict                        Acceptable only if                     Not recommended                 Recommended, with
+                                 BKL never wants                                                        only the center scope
+                                 cross-center views                                                     enabled for the pilot
+
+
+
+
+22. Reporting Requirements Register
+Thirty-two requirements, each traceable to a section of this report; P = pilot, IP = initial
+production, L = later. "Basis" says whether it comes from BKL's stated needs (Brief),
+published practice (BP) or Nimikh recommendation (Rec).
+
+
+ ID          Requirement                                Priority          Audience              Basis    Acceptance check
+
+ RR-01       Live screen shows present-                 P                 Staff                 Brief    Count equals open visits
+             now count and list for own                                                                  today; matches head
+             center                                                                                      count in spot checks
+
+ RR-         Live screen shows recent                   P                 Staff                 Brief    A scan appears in the feed
+ 02          arrivals and departures,                                                                    without manual refresh
+             newest first
+
+ RR-         Live stay duration shown                   P                 Staff                 Brief    Value increases each
+ 03          for each open visit, labelled                                                               minute
+             "so far"
+
+ RR-         Attention panel lists long-                P                 Staff                 Rec      Each item has text and
+ 04          running opens, rejected                                                                     icon; panel hidden when
+             scans, scanner offline                                                                      empty
+
+
+
+
+                                                                                                                            Page 33 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+ ID          Requirement                                Priority          Audience              Basis        Acceptance check
+
+ RR-         Long-running threshold                     P                 Instructor            Rec          Changing it re-evaluates
+ 05          configurable per center                                                                         open visits
+
+ RR-         "Updated at" time and                      P                 Staff                 Brief (#5)   Stale screen shows a
+ 06          scanner status always                                                                           warning
+             visible
+
+ RR-         Present list search by name                P                 Staff                 Rec          Partial name finds the
+ 07          and student ID                                                                                  child in either script as
+                                                                                                             stored
+
+ RR-         Kiosk shows only a short                   P                 Students              Rec          No list or count visible on
+ 08          confirmation with first                                                                         kiosk
+             name
+
+ RR-         Unknown codes create no                    P                 Students,             Brief (#7)   Rejected scan logged with
+ 09          record and show a clear                                      staff                              reason; no visit created
+             message
+
+ RR-10       Duplicate scans within the                 P                 Staff                 Brief (#6)   Second scan inside
+             protection window are                                                                           window does not close the
+             rejected and counted                                                                            visit
+
+ RR-11       Every visit has status and                 P                 Staff                 Rec          Filter by each value works
+             source; both shown in
+             history and reports
+
+ RR-12       Open visits become                         P                 System                Rec          Duration shows
+             Incomplete at day close; no                                                                     "Unknown"
+             departure is imputed
+
+ RR-13       Staff can add a manual                     P                 Staff                 Brief (#8)   Visit source becomes
+             arrival or departure with a                                                                     Manual or Corrected
+             reason
+
+ RR-14       Every change keeps                         P                 Instructor            Brief (#9)   Trail visible; original cannot
+             original value, new value,                                                                      be deleted
+             who, when, why
+
+ RR-15       Student history: date,                     P                 Staff                 Brief        All fields present
+             arrival, departure, duration,
+             status, source, correction
+             trail
+
+ RR-16       Daily Register with unique                 P                 Instructor            Rec          Header shows both labels
+             students and visits shown
+             separately
+
+ RR-17       Unresolved Visits list,                    P                 Instructor            Rec          Count matches M08
+             oldest first
+
+ RR-18       Corrections Log by date                    P                 Instructor            Brief (#9)   Every edit listed
+             range and staff member
+
+
+
+
+                                                                                                                                  Page 34 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+ ID          Requirement                                Priority          Audience              Basis         Acceptance check
+
+ RR-19       Monthly Student Summary,                   P                 Instructor            Rec (AB       CSV opens in Excel with
+             print and CSV, marked                                                              Report aid)   Bangla intact
+             provisional when
+             unresolved visits exist
+
+ RR-         Duration metrics use                       P                 All                   Rec           Footer text present
+ 20          Complete visits only and
+             state n and exclusions
+
+ RR-21       All timestamps stored with                 P                 System                BP            Day boundaries correct for
+             time zone; reports use                                                                           Asia/Dhaka
+             center-local date
+
+ RR-         Records survive computer                   P                 Tech admin            Brief (#10)   Restart test loses 0
+ 22          restart; health panel shows                                                                      records
+             recovery
+
+ RR-         Server-side scope check on P                                 System                BP            Cross-center request
+ 23          every query and export                                                                           refused in test
+
+ RR-         Export log: who, when,                     P                 Instructor,           Rec           Every export logged
+ 24          report, filters, rows                                        auditor
+
+ RR-         Assistants cannot export                   P                 System                Rec           Export control absent for
+ 25                                                                                                           role
+
+ RR-         Staff screen auto-locks and                P                 Staff                 Rec           Lock after configured idle
+ 26          has a hide control                                                                               time
+
+ RR-         Scan-to-screen delay                       P                 Tech admin            Rec           Median and 95th
+ 27          measured and reported                                                                            percentile available after
+             (M16)                                                                                            pilot week 1
+
+ RR-         Monthly close and                          IP                Instructor            Rec           Edits after close listed
+ 28          "changed after close" list
+
+ RR-         Weekly Center Summary                      IP                Instructor            Rec           Per class day table
+ 29
+
+ RR-         Consent status field and                   IP                Instructor            Rec (PDPO)    Report lists missing
+ 30          report of students without                                                                       consent
+             consent
+
+ RR-31       External IMS student                       P (field), L      System                Rec           Field present and
+             reference field                            (use)                                                 exportable
+
+ RR-         Head-office scoped                         L                 Head office           Rec           Stale center shows "Not
+ 32          aggregates with data                                                                             current"
+             freshness per center
+
+
+
+
+                                                                                                                                     Page 35 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+23. Sample Report Definitions and Illustrative Layout
+Descriptions
+Five report definitions follow, each with purpose, audience, parameters, columns and
+layout in words; names and figures in the samples are invented for illustration only.
+
+
+R1 — Live Center Screen
+       Purpose: know who is here and what needs attention. Audience: staff. Parameters:
+       none (today, own center).
+       Layout: status strip (center, date, "Updated 16:42:05", Scanner: Ready) → four count
+       tiles (Present now 18 · Visits today 31 · Left 13 · Needs attention 2) → attention panel
+       ("Nadia K. — in for 2 h 15 min — check"; "Unknown code scanned 16:39") → present
+       table (Name, ID, Program, Arrived, In for, Status) → activity feed ("16:41 Rafi H. left —
+       38 min").
+
+
+R2 — Daily Register
+       Purpose: the day's attendance record; replaces the record-book page. Audience:
+       Instructor, staff. Parameters: date (default today); program.
+       Header: Unique students 27 · Visits 31 · Complete 28 · Incomplete 1 · Manual or
+       corrected 2.
+       Columns: Student, ID, Program, Arrived, Left, Duration, Status, Source.
+       Footer: "Median stay 37 min (n = 26 complete scanned visits; 1 incomplete and 2 staff-
+       entered excluded)." Print footer: center, printed by, printed at, confidentiality line.
+
+
+R3 — Unresolved Visits
+       Purpose: clear open and incomplete visits before month-end. Audience: Instructor.
+       Parameters: none.
+       Columns: Date, Student, Arrived, Days unresolved, Action (Add departure / Void with
+       reason).
+       Rule: sorted oldest first; empty state "All visits are resolved".
+
+
+R4 — Corrections Log
+       Purpose: accountability for every edit. Audience: Instructor, manager. Parameters:
+       date range, staff member, reason.
+       Columns: Changed at, Changed by, Student, Visit date, Field, Original, New, Reason.
+
+
+
+
+                                                                                                    Page 36 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+R5 — Monthly Student Summary
+       Purpose: month-end reference for the AB Report; not a reproduction of it. Audience:
+       Instructor. Parameters: month; program.
+       Banner: "Provisional — 3 visits unresolved" or "Final — month closed on 3 Jan by …".
+       Columns: Student, ID, IMS reference, Program, Days attended, Visits, Complete,
+       Incomplete, Manual or corrected, Median stay (complete visits).
+       Export: CSV with the same columns; file name CENTER_monthly-summary_2026-
+       11_provisional.csv .
+
+
+
+24. Risks and Unresolved Decisions
+The largest risks are legal (child monitoring), behavioural (children forgetting to scan out)
+and organisational (unclear head-office access).
+
+
+  Risk                                      Effect on reporting                      Likelihood       Mitigation
+
+  Children leave                            Inflated "present                        High (young      Kiosk at the exit path,
+  without scanning out                      now", many                               children, busy   departure prompt
+                                            Incomplete visits,                       exits)           from staff, long-stay
+                                            weak duration data                                        alert, M10 tracked
+                                                                                                      from day one
+
+  Ordinance's ban on                        Scope of reporting                       Unknown          Counsel review
+  monitoring children                       may need to shrink,                                       before PRD sign-off;
+  applies to attendance                     or consent becomes a                                      no behavioural
+                                            gate                                                      reports
+
+  Head office expects                       Privacy exposure;                        Medium           Option C scope model
+  broad live access                         rework if built late                                      now; agree access in
+                                                                                                      writing
+
+  AB Report needs a                         Staff still transcribe                   Medium           Get AB Report sample
+  figure the system                         by hand; low adoption                                     before PRD; external
+  does not hold                                                                                       IMS reference field
+
+  Internet or power                         Stale or missing data                    High in 2026     Local-first recording,
+  outage                                    in central views                                          freshness labels, UPS
+                                                                                                      for center PC (hosting
+                                                                                                      track)
+
+  Worksheet code                            Unknown-code noise                       Unknown          Confirm code design
+  identifies a                              or wrong-student                                          (section 29); log code
+  worksheet, not a                          matches                                                   with each scan
+  student
+
+
+
+                                                                                                                       Page 37 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+  Risk                                      Effect on reporting                      Likelihood           Mitigation
+
+  Staff over-correct to                     Data looks complete                      Low–medium           Source badges,
+  make reports look                         but is not                                                    Corrections Log, M11
+  clean                                                                                                   visible to Instructor
+                                                                                                          and head office
+
+  Misread metrics                           Wrong decisions                          Medium               Fixed labels, footers,
+  (visits as students,                                                                                    excluded metrics list
+  stay as learning)
+
+  Device clock drift                        Wrong durations,                         Medium               Clock check, server
+                                            wrong day                                                     time comparison
+
+  Exported files leak                       Breach involving                         Medium               Role-gated, logged,
+                                            children                                                      minimal-field exports
+
+
+Unresolved decisions (owner: BKL unless noted): definition of a visit (per student or per
+subject); day-close time per center; behaviour for departure-without-arrival; long-stay
+threshold; who may edit vs only add; whether assistants may correct same-day; head-
+office roles and scope; retention period; consent process; month-close deadline; hosting
+location (Nimikh, with BKL).
+
+
+
+25. Verified Facts
+These are the only BKL- or Bangladesh-specific statements in this report taken directly
+from a linked source; everything BKL-internal (policies, reports, IMS) was Not found.
+
+
+  #           Fact                                                                       Source
+
+  F1          BKL offers Kumon Math and English; daily                                   brac-kumon.com.bd
+              study is about 30 minutes per subject; age
+              groups 4–5, 6–12 and 12+
+
+  F2          BKL is an initiative of Kumon Institute of                                 brac-kumon.com.bd
+              Education with BRAC; the website is in
+              English
+
+  F3          Franchisees must be directly involved day                                  Franchise page
+              to day, may hire assistants, cannot be
+              absentee owners, and receive 10-day New
+              Instructor Training
+
+
+
+
+                                                                                                                           Page 38 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+  #           Fact                                                                       Source
+
+  F4          The franchise page lists 26 locations open                                 Franchise page
+              for new centers (17 Dhaka, 5 Chattogram
+              Division, 4 other cities) and does not state
+              reporting duties
+
+  F5          BRAC's site says more than 7,000 learners                                  BRAC
+              across 29 centres
+
+  F6          April 2026 press: 35 centres across Dhaka                                  Daily Star press release
+              and Chattogram, nearly 10,000 students
+
+  F7          Kumon students typically visit their center                                Kumon (global; not confirmed for
+              twice a week                                                               Bangladesh)
+
+  F8          The website shows labels for center,                                       brac-kumon.com.bd
+              student and staff counts but no figures in
+              captured text; operating hours not stated
+
+  F9          PDPO 2025 promulgated 6 Nov 2025;                                          Section 19 sources
+              guardian consent required for minors;
+              profiling, behavioural tracking and
+              targeted ads at minors prohibited
+
+  F10         PDPO Amendment Ordinance No. 23 of                                         Digital Policy Alert
+              2026 promulgated 5 Feb 2026 (data
+              residency)
+
+  F11         Load shedding and cable maintenance                                        Daily Observer, bdnews24
+              disrupted Bangladesh internet service in
+              2026
+
+
+Not found: BKL reporting policies; AB Report format; IMS fields; current exact center and
+student counts from BKL itself; class days and hours in Bangladesh centers; head-office
+roles; required refresh rates; attendance targets; data-retention rules.
+
+
+26. Industry Best Practices
+Published practice supports an event-based attendance model, a single-purpose
+operational dashboard, and status shown by more than colour.
+
+
+
+
+                                                                                                                            Page 39 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+  Practice                            What it says                            Applied here                     Source
+
+  Positive                            Students are                            Scan-based check-in is           Ed-Fi
+  attendance                          recorded present                        positive attendance; no
+                                      only when they                          "assumed present"
+                                      check in, often by
+                                      hardware; pick one
+                                      approach and apply
+                                      it consistently
+
+  Event-based                         Attendance is stored                    Scan events + derived visits     Ed-Fi
+  records                             as events with date
+                                      and category; arrival,
+                                      departure and
+                                      duration are optional
+                                      fields
+
+  Report changes                      Updates to existing                     Versioned corrections;           Ed-Fi
+  promptly                            events should be                        "changed after close"
+                                      reported promptly
+
+  Derive in the                       Derived daily                           Visits and metrics computed      Ed-Fi
+  system of record                    attendance should                       once, used by all reports and
+                                      be computed by the                      exports
+                                      source system, not
+                                      by downstream
+                                      reports
+
+  Operational vs                      Operational                             Live screen vs reports           NN/g
+  analytical                          dashboards serve
+  dashboards                          time-sensitive tasks
+                                      on changing data;
+                                      analytical ones
+                                      support reflection
+
+  Encode quantities                   Bars and lines read                     No gauges or pies; colour only   NN/g
+  by length and                       accurately; pies,                       for status
+  position                            gauges and area do
+                                      not; colour should
+                                      not show magnitude
+
+  Know the                            One dashboard per                       Role-scoped views; no charts     Esri, citing
+  audience; omit the                  audience; relevant-                     on live screen                   Few
+  irrelevant                          but-not-essential
+                                      information distracts
+
+
+
+
+                                                                                                                       Page 40 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+  Practice                            What it says                            Applied here                    Source
+
+  Provide context                     Stand-alone numbers                     n and exclusions on every       Esri, citing
+                                      mean little without                     average;                        Few
+                                      reference values                        numerator/denominator on
+                                                                              rates
+
+  Colour is not the                   Colour must not be                      Text + icon + colour badges     WCAG 2.2
+  only cue                            the only visual means                                                   SC 1.4.1
+                                      of conveying
+                                      information
+
+  Contrast                            4.5:1 for normal text;                  Accessibility requirement for   WCAG 2.2
+                                      3:1 for icons and UI                    UX phase                        non-text
+                                      components                                                              contrast
+
+
+
+
+27. Informed Recommendations
+Twelve recommendations, in order of importance.
+
+   1. Adopt Option C (one app, role-scoped views) and enable only the center scope for
+       the pilot.
+   2. Model scans and visits separately: an append-only scan event log, and visits derived
+       from it with status and source. All reports read the same visit table.
+   3. Never impute times. Open visits become Incomplete at day close; durations stay
+       Unknown until staff enter a departure with a reason.
+   4. Show visits and unique students side by side on every report, with fixed labels.
+   5. Use median stay, not mean, computed on complete scanned visits, always with n and
+       exclusions.
+   6. Ship three daily reports and one monthly summary in the pilot (Daily Register,
+       Unresolved Visits, Corrections Log, Monthly Student Summary).
+   7. Make the kiosk privacy-safe: first-name confirmation only, no lists or counts; staff
+       screen auto-locks.
+   8. Gate and log every export; assistants do not export.
+   9. Go local-first for recording and the live screen; label freshness on anything
+       aggregated across centers.
+ 10. Get counsel's view on the ordinance's child-monitoring and consent provisions
+       before PRD sign-off.
+ 11. Request an AB Report sample (blank and filled, anonymised) before finalising the
+       monthly export.
+
+
+
+
+                                                                                                                     Page 41 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+ 12. Use the pilot to set numbers: long-stay threshold, duplicate window, M16 latency
+       target, M09 completeness target. Record baselines for at least one full month before
+       fixing any target.
+
+
+28. Assumptions
+These stand in for the missing Tracks 7–11 and BKL brief; each should be confirmed or
+replaced.
+
+
+  #           Assumption                                               Replaces finding             If wrong
+                                                                       from
+
+  A1          One worksheet code resolves                              Track 9/10 data              Matching logic and unknown-
+              to exactly one student (it may                           lifecycle                    code metrics change
+              encode student, or be
+              registered to a student)
+
+  A2          A visit is per student, not per                          Track 10 business            Visits and durations would be
+              subject; program is a tag                                rules                        per subject; counts change
+
+  A3          The second accepted scan of                              Track 10                     Departure rule needs
+              the day's open visit is the                                                           redesign
+              departure, after a duplicate-
+              protection window
+
+  A4          Centers operate within one                               Track 10                     Day-close logic changes
+              calendar day; no visit crosses
+              midnight
+
+  A5          Each center has one desktop                              Track 11 / hosting           Screen-privacy design
+              computer for staff and one                                                            changes
+              scanner position; a second
+              device may serve as kiosk
+
+  A6          Instructor and center manager                            Track 7 gap                  Permission matrix simplifies
+              are usually the same person;                             analysis                     or expands
+              assistants do floor work
+
+  A7          Staff read English; Bangla                               Track 7                      Bangla becomes pilot-critical
+              labels are wanted but not
+              mandatory
+
+  A8          Student records (name, ID,                               Brief (#3)                   —
+              program, center, status) are
+              entered in the attendance
+              system independently of IMS
+
+
+
+
+                                                                                                                            Page 42 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+  #           Assumption                                               Replaces finding             If wrong
+                                                                       from
+
+  A9          Head office has no live                                  Brief ("not                  Head-office scope moves into
+              operational need for student-                            confirmed")                  pilot
+              level data
+
+  A10         Time zone is Asia/Dhaka                                  —                            Store per-center zone anyway
+              (UTC+6, no daylight saving) for
+              all centers
+
+  A11         Guardian consent for                                     PDPO                         Consent becomes a pilot
+              attendance data is or will be                                                         blocker
+              collected by BKL at enrolment
+
+  A12         Phase one has no parent-facing                           Brief                        Separate design and consent
+              view or notifications                                                                 needed
+
+
+
+
+29. Unknowns Requiring BKL Confirmation
+Twenty questions for BKL, grouped by who would answer them.
+
+Operations
+
+       Class days and hours per center; do students attend at fixed appointment times?
+       Is a visit counted per student or per subject (Math and English on the same day)?
+       What time does a center's day close, and who resolves open visits?
+       When a child forgets to scan out, should staff enter the departure or leave it
+       incomplete?
+       Can a child visit another center? How often do students transfer?
+       What does the worksheet code identify: the student, the worksheet, or both? Is it
+       printed per student?
+
+Reporting and IMS
+
+       A blank and a filled (anonymised) AB Report; which attendance figure it needs and
+       how absences or withdrawals are coded.
+       AB Report deadline each month.
+       IMS student ID format and whether IMS can import anything.
+
+Head office and governance
+
+       Which head-office roles need attendance data, for which decisions, at what
+       frequency?
+       Do franchise agreements allow BKL to see student-level data from franchise centers?
+
+
+                                                                                                                          Page 43 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+       Who approves corrections: Instructor only, or assistants too?
+       Who may export, and is any export allowed to leave the center?
+
+Privacy and legal
+
+       Is guardian consent for attendance data collected today, and where is it recorded?
+       Counsel's view on the ordinance's monitoring and profiling provisions for attendance.
+       Retention period for attendance records, correction history and logs.
+       Does BKL classify attendance data as restricted personal data (affects hosting
+       location)?
+
+Targets
+
+       Acceptable scan-to-screen delay and availability during class hours (to be set after
+       pilot measurement).
+       Long-stay threshold, or agreement to derive it from pilot data.
+       Which center(s) will pilot, and for how long.
+
+
+
+30. Decisions and Open Questions for the PRD/SDD
+This is the handoff list: items marked Decided (proposed) can go into the PRD as drafted
+unless BKL objects; items marked Open need an answer first.
+
+A. MVP dashboard fields — Decided (proposed): status strip (center, date, updated-at,
+scanner status); counts (present now, visits today, left today, needs attention); attention
+panel; present list (name, student ID, program, arrival, in-for, status/source badge);
+activity feed. Open: per-subject display (A2).
+
+B. Required student attendance history fields — Decided (proposed): date, center,
+arrival, departure, duration, status, source, correction reason, original and new values,
+corrected by and at, device ID, sync time, worksheet code (in scan log).
+
+C. Daily, weekly and monthly reports — Decided (proposed): pilot = Daily Register,
+Unresolved Visits, Corrections Log, Rejected Scans, Monthly Student Summary. Initial
+production = Weekly Center Summary, monthly close. Open: AB Report-driven columns.
+
+D. Center and head-office visibility — Decided (proposed): Option C; center scope only
+in pilot. Open: head-office roles, scope and legal basis.
+
+E. Role-based permissions — Decided (proposed): matrix in section 18. Open: assistant
+edit rights; Instructor user management.
+
+F. Metric definitions the PRD must specify — M02, M03, M04, M06, M08, M09, M10, M11,
+M12 in full as in section 16; M16 as a pilot measurement.
+
+G. Data the SDD must support
+
+
+
+                                                                                                    Page 44 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+  Entity                                Key fields                                                  Notes
+
+  Center                                id, name, time zone, day-close time,                        Settings per center
+                                        long-stay threshold
+
+  Device                                id, center, type (scanner/kiosk/staff),                     Health and attribution
+                                        last heartbeat, clock offset
+
+  Student                               id, external IMS ref, name (as stored,                      No guardian contact in
+                                        any script), program(s), home center,                       attendance views
+                                        status, status dates, consent flag
+
+  Student code                          code, student, active from/to                               Supports reissued
+                                                                                                    worksheets
+
+  Scan event                            id, device, center, code read, device                       Never edited
+  (append-only)                         time, server time, result (arrival,
+                                        departure, duplicate, unknown,
+                                        inactive), matched student
+
+  Visit                                 id, student, center, local date, arrival                    Single source for all reports
+                                        time, departure time, status, source,
+                                        duration (derived), arrival/departure
+                                        event ids
+
+  Visit change                          visit, field, old, new, reason, user, time                  Correction trail
+
+  Month snapshot                        center, month, closed by/at, per-                           Reproduce what went to
+                                        student figures                                             IMS
+
+  User, role                            user, role, scope (center ids)                              Server-side scope checks
+  assignment
+
+  Export log, access                    user, time, report, filters, rows / record                  Audit and breach evidence
+  log                                   accessed, reason
+
+
+H. Timestamp and duration dependencies — store UTC plus center zone; device time and
+server time on every event; duration = departure − arrival in seconds, shown in whole
+minutes; null when departure missing; recompute on correction; center-local date from
+arrival.
+
+I. Refresh and latency targets needing approval — scan-to-screen delay (M16) median
+and 95th percentile; heartbeat interval for scanner status; staleness threshold that
+triggers the "not current" banner; central sync interval if any. All to be set from pilot
+measurements.
+
+
+
+
+                                                                                                                             Page 45 of 46
+Track 12: Reporting, Dashboard and Operational Analytics Research — BKL Student Attendance System
+
+
+
+
+J. Export and privacy requirements — role-gated, minimal-field, logged exports; kiosk
+first-name only; auto-lock; consent field; counsel review of the ordinance; retention
+period (Open).
+
+K. Metrics needing pilot baseline — M06 median stay and 90th percentile (sets long-stay
+threshold), M09 completeness, M10 missed check-outs, M11 correction rate, M12–M14
+scan quality, M16 latency.
+
+L. Defer until IMS integration — automatic AB Report fill; IMS ID sync; status sync
+(active/withdrawn) from IMS; any head-office view that depends on IMS enrolment as a
+denominator; attendance rate.
+
+M. Open questions BKL must resolve — the twenty items in section 29, with these five
+first: visit definition (per student or per subject); worksheet code design; AB Report
+sample; head-office access; counsel's view on child monitoring and consent.
+
+
+Sources
+       BRAC Kumon home · Franchise details · BRAC: BRAC Kumon Ltd · Daily Star: BRAC
+       Kumon honours over 3,400 advanced students
+       Kumon: What is Kumon?
+       TBS: Govt issues gazettes of 2 ordinances · Jural Acuity: PDPO summary · Jural Acuity:
+       need for data-protection law · Digital Policy Alert: Amendment Ordinance No. 23 of
+       2026 · Daily Sun: ordinance reissued after amendment · Digibanglatech: Cyber
+       Security Bill 2026
+       Daily Observer: power outage hits internet · bdnews24: 80-hour SMW-5 snag
+       Ed-Fi Student Attendance best practices · NN/g: Dashboards and preattentive
+       processing · Esri: Author effective dashboards (citing Few 2007) · WCAG 2.2 Use of
+       Color · WCAG 2.2 Non-text Contrast
+
+
+
+
+                                                                                                    Page 46 of 46
+

@@ -1,0 +1,3187 @@
+<!-- SOURCE: 17-Database-Data-Architecture-and-Attendance-Integrity.pdf | Drive ID: 11gZKKD3F_0jwX5nKgG6CF9kK82ddB6NV | Link: https://drive.google.com/file/d/11gZKKD3F_0jwX5nKgG6CF9kK82ddB6NV/view | Converted: mechanical (pdftotext -layout) -->
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+BKL Student Attendance System — Track 17:
+Database, Data Architecture and Attendance
+Integrity Research
+  ​Dec 1, 2026 · ​Nimikh · Nimikh Technical Discovery
+
+
+
+1. Executive Summary
+The attendance database should keep every scan as permanent, unchangeable evidence
+and build sessions, presence and durations from it. Corrections add new records; they
+never overwrite old ones. That one decision answers most of the integrity requirements in
+BKL's brief.
+
+The recommended model has four layers:
+
+   1. Reference data — students, worksheet codes and their assignment history, centers,
+      programs, staff, roles and scanner devices. These change slowly and are versioned.
+   2. Evidence ledger — every raw scan (accepted, duplicate, unknown or rejected) and
+      every validated arrival or departure. Append-only: the application can insert but never
+      update or delete.
+   3. Derived state — attendance sessions (one per visit), current presence and stay
+      duration. These are rebuilt from the ledger and can be recalculated at any time.
+   4. Audit trail — who did what, when and why, for every staff action, including
+      corrections, code changes and exports.
+
+Key decisions proposed for the PRD/SDD:
+
+
+  Topic                             Recommendation
+
+  Student key                       An internal, system-generated, immutable ID.
+                                    BKL/IMS IDs are stored separately as external
+                                    identifiers. Names are never keys.
+
+  Worksheet codes                   A separate entity with assignment history. One
+                                    student may hold several codes over time; a code is
+                                    never reassigned once used.
+
+  Event vs session                  Raw scans, validated events and sessions are three
+                                    different records. A session points at its arrival and
+                                    departure events.
+
+
+
+
+                                                                                                          Page 1 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Topic                             Recommendation
+
+  Corrections                       Original events stay. A correction record voids or
+                                    supersedes them and must name a reason and the
+                                    staff member.
+
+  Timestamps                        Store instants in UTC with the capture-device time,
+                                    the database record time and (if synced) the
+                                    central receipt time. Derive the business date in
+                                    Asia/Dhaka time.
+
+  Duplicates                        A unique event ID created at capture, a database
+                                    rule allowing one open session per student, and
+                                    state checks inside one transaction.
+
+  Database                          PostgreSQL for any central or multi-center store;
+                                    SQLite only for a single-computer local store or an
+                                    offline capture buffer. The final choice waits on
+                                    Track 16's deployment decision.
+
+  Retention                         Not set here. Bangladesh's Personal Data
+                                    Protection Act 2026 limits retention to the
+                                    purpose; BKL must approve the periods.
+
+
+What blocks finalisation: the actual worksheet identifier format, BKL's attendance rules
+(duplicate window, unclosed sessions, multiple visits per day), student and center
+volumes, the retention period, and whether phase one is one computer per center or a
+central system. None of these were supplied, and none are invented in this report.
+
+Source note: the BKL brief PDF, the Gemini reports for Tracks 1–6 and the Claude reports
+for Tracks 7–16 were not attached and could not be found in reachable earlier
+conversations. This report therefore works from the requirements restated in the Track 17
+prompt, public BKL pages, official database documentation and Bangladesh legal sources.
+Every point that needs those earlier tracks is marked.
+
+
+2. Project Context and Document Review
+Only the Track 17 prompt and public sources were available; no earlier track report could
+be read. Confirmed decisions below are limited to what BKL's brief states, as restated in
+the prompt.
+
+
+
+
+                                                                                                          Page 2 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+2.1 Project in brief
+BRAC Kumon Limited (BKL) runs Kumon Math and English programs in Bangladesh. Its
+website describes it as an initiative of the Kumon Institute of Education in partnership
+with BRAC, and names centers such as Moghbazar, South Banasree, Rampura and
+Chawkbazar without giving a total (brac-kumon.com.bd). The same page groups students
+by age from 4–5 upward, so most scanner users are children.
+
+Today, attendance is written in center record books. Instructors later enter the previous
+month's attendance into the AB Report in IMS, BKL's internal student management
+system. The proposed product is a standalone attendance application: students scan the
+identifier printed on their Kumon worksheet on arrival and departure.
+
+
+2.2 Documents reviewed
+
+  Input                                                  Status                                           Effect on this report
+
+  BKL brief PDF                                          Not attached                                     Requirements taken from the
+                                                                                                          prompt's restatement only
+
+  Gemini reports, Tracks 1–6                             Not attached                                     Identifier format: Not found
+  (incl. Track 5 on worksheet
+  codes)
+
+  Claude reports, Tracks 7–16                            Not found in reachable                           Attendance rules, lifecycle
+                                                         earlier conversations                            and deployment are open
+                                                                                                          questions here
+
+  BKL website                                            Read                                             Organisation, programs and
+                                                                                                          age groups only; no mention
+                                                                                                          of IMS, barcodes, student IDs
+                                                                                                          or a privacy policy
+
+  Public Kumon sources                                   Searched                                         No public description of the
+                                                                                                          worksheet identifier: Not
+                                                                                                          found
+
+  Official database and                                  Read                                             PostgreSQL, SQLite, MySQL,
+  standards documentation                                                                                 RFC 9562, IETF Idempotency-
+                                                                                                          Key draft, OWASP
+
+  Bangladesh legal sources                               Read (secondary                                  Personal Data Protection Act
+                                                         summaries)                                       2026; official text not read
+
+
+
+
+                                                                                                                                  Page 3 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+2.3 Confirmed requirements (from the brief)
+
+  ID           Requirement                                                             Data consequence
+
+  C-01         Students scan the worksheet identifier                                  A code-to-student lookup; raw scan
+               on arrival and again before departure                                   capture
+
+  C-           System records arrival time, shows the                                  Session record with arrival, departure,
+  02           student as present, records departure                                   derived duration and presence
+               and calculates stay duration
+
+  C-           Attendance history is saved                                             Durable storage; no manual save step
+  03           automatically
+
+  C-           Staff view arrival, departure, current                                  Indexed queries by center, date and
+  04           presence, duration and history                                          student
+
+  C-           Staff correct missed or incorrect                                       Correction records with authority
+  05           attendance                                                              checks
+
+  C-           Original attendance records are                                         Append-only evidence; no overwrite
+  06           preserved in correction history
+
+  C-           Protect against duplicate scans                                         Duplicate detection at capture and in
+  07                                                                                   the database
+
+  C-           Reject unknown identifiers without                                      Unknown scans logged, no session
+  08           creating attendance                                                     created
+
+  C-           Standalone in phase one, no IMS                                         Own master data; no IMS data flows
+  09           integration; maintain its own student and
+               attendance data
+
+  C-10         API-ready for future IMS integration                                    Stable internal IDs, external-ID mapping,
+                                                                                       clean event history
+
+  C-11         Show scanner connection or readiness                                    Device registry and status, not
+               where applicable                                                        attendance data
+
+  C-12         Saved data survives computer restarts                                   Committed transactions on disk;
+                                                                                       presence rebuilt from storage on start
+
+
+
+2.4 Recommendations, not decisions
+Everything else in this report is a recommendation or an industry practice. In particular,
+the scan-interpretation rules, the duplicate window, the handling of unclosed sessions,
+the deployment topology and all retention periods need BKL approval or confirmation
+from Tracks 8, 9, 10 and 16.
+
+
+
+                                                                                                                             Page 4 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+3. Conceptual Data Architecture
+The architecture separates what happened (evidence) from what the system currently
+believes (derived state). Evidence is only ever added to; derived state can be thrown away
+and rebuilt.
+
+
+
+
+conceptual data architecture · 4 layers
+
+A scan looks up its code in reference data and lands in the ledger; a staff correction also
+lands in the ledger and writes an audit record. Sessions, the present list and durations are
+recalculated from the ledger in the same transaction, and every screen reads them.
+
+
+  Layer                     Contents                                             Change rule                  Rebuildable?
+
+  Reference                 Students, external IDs,                              Edited by authorised         No (backed up)
+  data                      worksheet codes and                                  staff; history kept with
+                            assignments, centers, staff,                         valid-from/to dates; every
+                            roles, devices, configuration                        change audited
+
+  Evidence                  Raw scans, validated                                 Insert only                  No: this is the
+  ledger                    arrival/departure events,                                                         record
+                            correction records
+
+
+
+
+                                                                                                                         Page 5 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Layer                     Contents                                             Change rule                         Rebuildable?
+
+  Derived                   Sessions, current presence,                          Recalculated by the                 Yes, from the
+  state                     durations, counts                                    system only                         ledger
+
+  Audit trail               Staff and system actions of                          Insert only, separate               No
+                            record                                               restricted account
+
+
+This is not full event sourcing. Reference data uses ordinary versioned tables, and only
+attendance evidence is append-only. That keeps the integrity guarantees where the brief
+requires them without making every screen a replay of history.
+
+
+4. Entity Catalogue
+Sixteen entities are essential for phase one (one is simply an attribute of Student), three
+are optional and two are deferred until IMS integration or multi-site sync is confirmed.
+Attribute lists are conceptual, not column definitions.
+
+
+4.1 Classification
+
+  Entity                                       Class                                               Why
+
+  Student                                      Essential                                           Who attended
+
+  Student identifier                           Essential (attribute of                             Stable key that never changes
+  (internal)                                   Student)
+
+  External student                             Essential (structure), empty                        Lets IMS or BKL numbers attach
+  identifier                                   in phase one                                        later without re-keying
+
+  Worksheet code                               Essential                                           What is scanned
+
+  Code assignment                              Essential                                           Which student held which code,
+  (history)                                                                                        and when
+
+  Center                                       Essential                                           Where attendance happened;
+                                                                                                   data separation
+
+  Student–center                               Essential                                           Which center a student belongs
+  assignment                                                                                       to, over time
+
+  Program (Math,                               Optional                                            Needed only if reports split by
+  English)                                                                                         subject or a code is program-
+                                                                                                   specific
+
+  Program enrollment                           Optional                                            As above
+
+
+
+
+                                                                                                                                Page 6 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Entity                                       Class                                               Why
+
+  Staff user                                   Essential                                           Who corrected or managed data
+
+  Role and permission                          Essential                                           Who may correct, export or
+                                                                                                   manage codes
+
+  Scanner / capture                            Essential                                           Source of each scan; readiness
+  device                                                                                           display
+
+  Raw scan event                               Essential                                           Every scan, accepted or not
+
+  Attendance event                             Essential                                           Accepted arrival or departure
+  (validated)
+
+  Attendance session                           Essential                                           One visit, arrival to departure
+
+  Attendance correction                        Essential                                           Preserves originals while fixing
+                                                                                                   errors
+
+  Audit event                                  Essential                                           Who did what, when and why
+
+  System configuration                         Essential                                           Duplicate window, timezone, day-
+                                                                                                   close rule, versioned
+
+  Data import batch                            Optional                                            Only if student lists are loaded
+                                                                                                   from files
+
+  Synchronization event /                      Deferred                                            Only if local capture syncs to a
+  batch                                                                                            central store
+
+  IMS mapping and                              Deferred                                            Phase two integration
+  export log
+
+
+
+4.2 Essential and optional entities in detail
+
+ Entity                Business            Important             Required              Lifecycle          Owner        Privacy   Validation
+                       meaning             attributes            relationships
+
+ Student               A child             internal ID;          Has center            Created by         BKL          High:     Name
+                       enrolled at a       display name;         assignments,          staff or           center       child's   required;
+                       BKL center          status (active,       code                  import;            (data        data      internal ID
+                                           inactive,             assignments,          deactivated,       fiduciary)             system-
+                                           withdrawn);           sessions              never hard-                               generated; no
+                                           created and                                 deleted while                             uniqueness
+                                           updated time                                attendance                                on name
+                                                                                       exists
+                                                                                       (subject to
+                                                                                       retention)
+
+
+
+
+                                                                                                                                       Page 7 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+ Entity                Business            Important             Required              Lifecycle          Owner      Privacy      Validation
+                       meaning             attributes            relationships
+
+ External              A number            student ID;           Belongs to            Added or           BKL head   Medium       Unique per
+ student               from another        issuing system        Student               ended; history     office                  issuing
+ identifier            BKL system          (BKL, IMS);                                 kept                                       system while
+                                           value; valid                                                                           active
+                                           from/to
+
+ Worksheet             The value           code ID; value        Assigned              Issued,            BKL /      Medium:      Format check
+ code                  printed on a        (or protected         through Code          activated,         center     links to a   once known;
+                       worksheet           form); format         assignment            revoked or                    child        value unique
+                       that the            type; status                                retired; never                             across all
+                       scanner             (unassigned,                                reused                                     time
+                       reads               active,
+                                           suspended,
+                                           revoked,
+                                           retired)
+
+ Code                  A period            code ID;              Code →                Opened on          Center     Medium       No
+ assignment            during which        student ID;           Student               issue; closed      staff                   overlapping
+                       a code              valid from;                                 on                                         active
+                       belonged to a       valid to;                                   replacement                                periods for
+                       student             reason;                                     or revocation                              one code
+                                           assigned by
+
+ Center                A physical          center ID;            Has students,         Opened,            BKL head   Low          Unique code
+                       BKL learning        name; code;           devices, staff        closed             office
+                       center              timezone              scopes
+                                           (Asia/Dhaka);
+                                           status
+
+ Student–              A student's         student ID;           Student ↔             Transfer           Center     Low          At most one
+ center                home center         center ID; valid      Center                closes one         staff                   active home
+ assignment            over a period       from/to                                     and opens                                  center (rule
+                                                                                       another                                    to confirm)
+
+ Program /             Math or             program ID;           Student ↔             Enrolled,          BKL        Low          One active
+ enrollment            English, and a      name;                 Program               ended                                      enrollment
+ (optional)            student's           enrollment                                                                             per program
+                       enrollment in       from/to
+                       it
+
+ Staff user            An instructor       user ID; name;        Has roles;            Created,           BKL        Medium       Unique login
+                       or authorised       login; status;        performs              suspended,
+                       staff member        center scope          corrections           removed
+                                                                                       (record
+                                                                                       retained for
+                                                                                       audit)
+
+ Role and              What a staff        role;                 Staff user ↔          Versioned          BKL head   Low          Least
+ permission            user may do         permissions           Role                  changes,           office                  privilege
+                                           (view, correct,                             audited
+                                           manage codes,
+                                           export, admin);
+                                           scope (center
+                                           or all)
+
+
+
+
+                                                                                                                                        Page 8 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+ Entity                Business            Important             Required              Lifecycle          Owner    Privacy   Validation
+                       meaning             attributes            relationships
+
+ Scanner /             The                 device ID;            Belongs to            Registered,        Center   Low       Registered
+ capture               workstation         center ID; type;      Center;               active, retired                       before its
+ device                or scanner          label;                produces raw                                                scans are
+                       that captured       registered at;        scans                                                       accepted
+                       a scan              status; last
+                                           seen; last clock
+                                           offset
+
+ Raw scan              One read of a       event ID              Device;               Insert only        System   Medium    Event ID
+ event                 code,               (generated at         optionally                                                  unique; never
+                       whatever its        capture);             Code and                                                    updated
+                       outcome             device ID;            Student
+                                           center ID;
+                                           scanned value
+                                           or protected
+                                           form; device
+                                           time; record
+                                           time; outcome
+                                           (accepted,
+                                           duplicate,
+                                           unknown,
+                                           revoked,
+                                           inactive
+                                           student, error);
+                                           resulting event
+                                           ID
+
+ Attendance            An accepted         event ID; type        Student;              Insert only;       System   Medium    Arrival and
+ event                 arrival or          (arrival,             Center; Raw           status                                departure
+                       departure           departure);           scan or Staff         changes only                          alternate per
+                                           student ID;                                 through a                             student;
+                                           center ID;                                  correction                            departure
+                                           occurred at;                                                                      later than its
+                                           source (scan,                                                                     arrival
+                                           staff); raw scan
+                                           ID or staff user
+                                           ID; status
+                                           (effective,
+                                           voided,
+                                           superseded)
+
+ Attendance            One visit to a      session ID;           Student;              Derived;           System   Medium    At most one
+ session               center              student ID;           Center; two           recalculated                          open session
+                                           center ID;            Attendance            from effective                        per student
+                                           business date;        events                events
+                                           arrival event ID;
+                                           departure
+                                           event ID;
+                                           status (open,
+                                           closed,
+                                           unclosed,
+                                           voided);
+                                           duration; flags
+                                           (corrected,
+                                           manual)
+
+
+
+
+                                                                                                                                   Page 9 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+ Entity                Business            Important             Required              Lifecycle          Owner       Privacy    Validation
+                       meaning             attributes            relationships
+
+ Attendance            A staff             correction ID;        Staff; target         Insert only; a     Center      Medium     Reason
+ correction            change to           type (add, void,      records               later              staff                  required;
+                       attendance          replace time,                               correction can                            actor must
+                                           close session,                              supersede it                              hold the
+                                           reopen); target                                                                       permission
+                                           event or
+                                           session; new
+                                           value; reason
+                                           code; note;
+                                           staff user;
+                                           time; approval
+                                           (if required)
+
+ Audit event           Any staff or        audit ID; actor;      Any entity            Insert only;       BKL         Medium     Written in the
+                       system action       action; object                              retained per                   (no        same
+                       of record           type and ID;                                audit policy                   secrets)   transaction
+                                           before/after                                                                          as the change
+                                           summary; time;
+                                           device or IP;
+                                           reason
+
+ System                Rules that          key; value;           Audit event           Versioned          BKL head    Low        Changes
+ configuration         change              effective from;                                                office                 audited
+                       behaviour           changed by
+
+ Data import           A file of           batch ID; file        Created               Insert only        Center or   Medium     Reject rows
+ batch                 students or         name and hash;        records                                  head                   with
+ (optional)            codes loaded        row counts;                                                    office                 conflicts; no
+                       at once             errors;                                                                               partial silent
+                                           imported by;                                                                          import
+                                           time
+
+
+
+
+4.3 Deferred entities
+       Synchronization batch — batch ID, device ID, events sent, accepted and rejected,
+       sent and received times, device clock at send. Needed only if Track 16 confirms local
+       capture with a central store.
+       IMS mapping and export log — which sessions were sent to which AB Report period,
+       by whom, and the IMS response. Phase two only; no IMS data flow is designed here.
+
+
+5. Student Identity Model
+Each student gets an internal, system-generated identifier that never changes and carries
+no meaning. Everything else that identifies a student (worksheet codes, BKL numbers,
+future IMS numbers, names) hangs off that key and can change without breaking history.
+
+
+
+
+                                                                                                                                      Page 10 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+5.1 Answers to the identity questions
+
+  Question                                      Answer                                               Basis
+
+  Internal immutable                            Yes. Generated by the                                RFC 9562 defines UUIDv7 as
+  student ID?                                   system, never edited, never                          time-ordered and recommends
+                                                reused. A time-ordered                               it over v1 and v6; it notes time-
+                                                UUID (UUIDv7) suits both a                           ordered keys keep B-tree index
+                                                single computer and future                           inserts close together
+                                                multi-site merging, because
+                                                IDs made on different
+                                                machines do not collide.
+
+  External BKL/IMS IDs                          Yes. In an External identifier                       Brief: API-ready but no IMS
+  stored separately?                            entity: issuing system, value,                       integration in phase one
+                                                valid from/to. Empty in
+                                                phase one.
+
+  Name as a key?                                Never. Two children can                              Prompt instruction; general
+                                                share a name; spellings                              practice
+                                                change between Bangla and
+                                                English. Names are display
+                                                data only.
+
+  Human-readable                                Optional. If centers need a                          Recommendation
+  number?                                       short number for paper
+                                                forms, add a separate
+                                                display number per center. It
+                                                is not the key.
+
+  Merging duplicate                             Allowed only as an audited                           Recommendation
+  student records?                              operation: one record
+                                                becomes "merged into" the
+                                                other; its history is re-
+                                                pointed by a correction, not
+                                                by editing old rows.
+
+
+
+5.2 Minimum student data
+Collect only what attendance needs. Bangladesh's Personal Data Protection Act 2026
+treats anyone under 18 as a child and requires parent or guardian consent for processing
+their data (BD Advocacy guide). Less data means less consent scope and less breach
+exposure.
+
+
+
+
+                                                                                                                                 Page 11 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Field                                               Phase one                                           Reason
+
+  Internal ID                                         Required                                            Key
+
+  Display name                                        Required                                            Staff must recognise the
+                                                                                                          student on screen
+
+  Home center                                         Required                                            Data separation and
+                                                                                                          reports
+
+  Status (active, inactive,                           Required                                            Reject or flag scans from
+  withdrawn)                                                                                              inactive students
+
+  Program(s)                                          If BKL reports by subject                           Optional
+
+  BKL / IMS student number                            If BKL has one                                      External identifier
+
+  Date of birth, address,                             Not collected unless BKL                            Data minimisation
+  guardian phone, photo                               names a purpose
+
+  Consent record                                      Required if BKL is the party                        Track 8 and BKL legal to
+                                                      collecting consent through                          confirm
+                                                      this system
+
+
+
+5.3 Validation rules
+       Internal ID is assigned once and cannot be edited through any screen or API.
+       An external identifier value is unique within its issuing system while active.
+       A deactivated student keeps all history; new scans from that student follow a BKL rule
+       (reject, or accept and flag).
+       Possible duplicates (same name and center) raise a warning, never an automatic
+       merge.
+
+
+6. Worksheet Identifier Lifecycle
+A worksheet code must be modelled as its own record with an assignment history,
+because the brief does not say what the printed identifier actually encodes. The format
+was not found in any available source; real BKL worksheets must be examined before the
+model is final.
+
+
+6.1 The critical unknown: what does the printed code identify?
+Three patterns are possible. The model below supports the first two; the third would
+block the design.
+
+
+
+                                                                                                                                Page 12 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Pattern                    What the code                              Effect on the model                   Risk
+                             identifies
+
+  A. Student                 The student, printed                       One active code per                   Low
+  code                       on every worksheet                         student; replaced only if
+                             they receive                               compromised
+
+  B. Bundle or               A specific worksheet                       Many codes per student,               Medium: unassigned
+  sheet code                 set, linked to a student                   often short-lived;                    bundles scan as
+                             when issued                                assignment happens at                 unknown
+                                                                        issue
+
+  C. Content                 The worksheet level or                     Cannot identify a                     High: design blocker
+  code                       page, the same for                         student. A separate
+                             every student on that                      student identifier would
+                             level                                      be needed
+
+
+Ask BKL for 10–20 real worksheets across both programs and several levels, plus a sample
+from an older print run. Scan them with the intended scanner and record the raw output.
+
+
+6.2 States
+
+  State                   Meaning                                                                         Scan result
+
+  Registered              Known to the system, not yet given to a student                                 Rejected: "not assigned"
+
+  Active                  Assigned to exactly one student                                                 Accepted
+
+  Suspended               Temporarily blocked (lost worksheet, suspected                                  Rejected, staff alerted
+                          misuse)
+
+  Revoked                 Permanently blocked; replaced by a new code                                     Rejected, logged as
+                                                                                                          revoked
+
+  Retired                 No longer used (student left, bundle finished)                                  Rejected, logged
+
+
+Allowed moves: Registered → Active; Active → Suspended → Active; Active or Suspended
+→ Revoked; Active → Retired. No state returns to Registered, and no code moves to a
+different student.
+
+
+
+
+                                                                                                                                Page 13 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+6.3 Rules
+
+  Question                                                         Rule
+
+  One student, several codes?                                      Yes. Allowed over time (replacements) and, under
+                                                                   pattern B, at the same time.
+
+  Can a code be replaced?                                          Yes. The old assignment is closed with a reason; a
+                                                                   new code gets a new assignment. Both stay in
+                                                                   history.
+
+  Can codes expire or be revoked?                                  Yes: Revoked and Retired, plus an optional valid-to
+                                                                   date if BKL's codes are time-bound.
+
+  Preventing reuse                                                 A code value is unique across all time, not just
+                                                                   among active codes. A retired value can never be
+                                                                   registered again.
+
+  Same code on two student records                                 Prevented by the database: a code has at most one
+                                                                   open assignment. If imported data contains a clash,
+                                                                   the import stops for that row and staff resolve it.
+
+  Missing or unknown code                                          The scan is stored as a raw scan with outcome
+                                                                   "unknown". No attendance is created. Staff can see
+                                                                   unknown scans and, if appropriate, assign the code
+                                                                   and add a manual arrival with a reason.
+
+  Store the value or a protected form?                             Store the value in the code table, readable only by
+                                                                   roles that manage codes. In raw scans, store the
+                                                                   matched code ID; store the raw value only for
+                                                                   unknown scans, with a shorter retention. If the
+                                                                   code is predictable (for example a sequential
+                                                                   number), treat it as a bearer token and consider a
+                                                                   keyed hash for lookup.
+
+  Assignment history                                               Every assignment row keeps student, code, valid
+                                                                   from, valid to, reason and the staff member. Rows
+                                                                   are closed, never deleted.
+
+
+
+
+                                                                                                                   Page 14 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+worksheet code lifecycle · 5 states
+
+Only an active code produces attendance. Suspension is the one reversible state; every
+other move is one-way, and no code ever moves to a second student.
+
+
+7. Center and Program Relationships
+Every attendance record carries the center where it happened, separately from the
+student's home center. That keeps history correct when a student transfers and lets each
+center see only its own data.
+
+
+7.1 Relationships
+
+  Relationship                                  Cardinality                                           Rule
+
+  Student → home center                         Many over time, one active at                         Held in Student–center
+                                                a time (to confirm)                                   assignment with valid from/to;
+                                                                                                      a transfer closes one and opens
+                                                                                                      the next
+
+  Attendance event,                             Exactly one                                           The center of the device that
+  session → center                                                                                    captured it, or the center a staff
+                                                                                                      member chose for a manual
+                                                                                                      entry
+
+  Device → center                               Exactly one at a time                                 A device moved to another
+                                                                                                      center is re-registered
+
+  Staff user → center                           One, several or all                                   Determines which records a
+  scope                                                                                               user may see and correct
+
+
+
+
+                                                                                                                                 Page 15 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Relationship                                  Cardinality                                           Rule
+
+  Student → program                             Zero to two (Math, English)                           Only if BKL reports by subject
+  enrollment
+
+
+
+7.2 Decisions BKL must make
+       Visiting another center. Can a student attend a center that is not their home center?
+       If yes, the scan is accepted and both centers are recorded; if no, the scan is rejected
+       with a clear message.
+       Program in attendance. Kumon students may study one or both subjects. If one visit
+       covers both, attendance is per visit, not per program. If BKL needs per-program
+       attendance, the session gains a program field and the scan must say which program
+       (which the code may or may not encode).
+       Center data separation. Recommended default: instructors see their own center;
+       head-office roles see all centers. In PostgreSQL this can be enforced inside the
+       database with row-level security as a second line behind application checks.
+
+
+7.3 Why the home center is not copied onto history
+If a report needs "the student's center", it should use the center recorded on each event,
+or the assignment valid on that date. Copying the current home center onto old rows
+would silently rewrite history after a transfer.
+
+
+8. Attendance Event Model
+A scan is evidence that a code was read; an arrival is a business decision made from that
+evidence. The model keeps both: every scan is stored as a raw scan event, and only
+accepted scans produce a validated arrival or departure event.
+
+
+8.1 Eight different things
+
+  Concept                            Stored or derived                 Mutable?                              Example
+
+  Raw scan event                     Stored                            Never                                 Code X read on device D
+                                                                                                             at 15:02:11
+
+  Validated arrival                  Stored                            Status only, through                  Student S arrived at
+  event                                                                a correction                          center C at 15:02:11
+
+  Validated                          Stored                            Status only, through                  Student S left at 16:05:40
+  departure event                                                      a correction
+
+
+
+
+                                                                                                                                    Page 16 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Concept                            Stored or derived                 Mutable?                           Example
+
+  Attendance                         Derived                           Recalculated                       Visit from 15:02 to 16:05
+  session                            (materialised)
+
+  Current presence                   Derived                           Recalculated                       S is in center C now
+  state
+
+  Stay duration                      Derived                           Recalculated                       63 minutes
+
+  Manual                             Stored                            Never (can be                      Arrival time changed from
+  correction event                                                     superseded)                        15:40 to 15:02, reason
+                                                                                                          "scanner offline"
+
+  Audit history                      Stored                            Never                              Who changed what, when,
+                                                                                                          from where
+
+
+
+8.2 How each scan is interpreted
+The rule set below is a proposal for Track 9 to confirm. The duplicate window and minimum
+stay are configuration values BKL must set; no number is assumed here.
+
+
+  Situation                                Raw scan                           Validated event                 Session effect
+                                           outcome
+
+  First scan, no open                      Accepted                           Arrival                         New open session
+  session
+
+  Second scan, open                        Accepted                           Departure                       Session closed;
+  session, after the                                                                                          duration calculated
+  duplicate window
+
+  Repeat scan inside                       Duplicate                          None                            None; screen shows
+  the duplicate                                                                                               "already checked in"
+  window
+
+  Unknown code                             Unknown                            None                            None (brief
+                                                                                                              requirement C-08)
+
+  Revoked, suspended                       Rejected (reason)                  None                            None; staff alerted
+  or retired code
+
+  Inactive student                         Rejected or                        Per rule                        Per rule
+                                           accepted-with-
+                                           flag (BKL rule)
+
+
+
+
+                                                                                                                                 Page 17 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Situation                                Raw scan                           Validated event              Session effect
+                                           outcome
+
+  Scan after the                           Accepted                           Arrival                      A second session for a
+  session was closed                                                                                       second visit (if BKL
+  the same day                                                                                             allows multiple visits
+                                                                                                           per day)
+
+  Open session left                        Accepted                           Arrival                      The old session is
+  from a previous day                                                                                      marked unclosed by
+                                                                                                           the day-close rule; a
+                                                                                                           new session opens
+
+  Scanner or software                      Error                              None                         None; logged for
+  error                                                                                                    support
+
+  Staff adds a missed                      (no raw scan)                      Arrival or departure,        Session created or
+  arrival or departure                                                        source = staff, with a       closed; flagged
+                                                                              correction record            manual
+
+
+
+8.3 Fields on a validated event
+
+  Field                                        Needed?                                   Why
+
+  Event ID                                     Required                                  Generated at capture (UUIDv7); the
+                                                                                         duplicate-prevention key and the
+                                                                                         reference for corrections
+
+  Student ID                                   Required                                  Whose attendance
+
+  Center ID                                    Required                                  Where; data separation
+
+  Event type                                   Required                                  Arrival or departure
+
+  Occurred at                                  Required                                  The moment the student scanned (or
+                                                                                         the time staff state for a manual entry);
+                                                                                         stored in UTC
+
+  Captured at (device                          Required for scans                        The capturing computer's clock reading,
+  clock)                                                                                 kept even if later found wrong
+
+  Recorded at (database                        Required                                  When the record was committed;
+  clock)                                                                                 detects late entry and clock problems
+
+  Received at (central                         Only if events sync                       Distinguishes a late scan from a delayed
+  clock)                                                                                 upload
+
+  Device ID                                    Required for scans                        Source; readiness; clock-offset tracking
+
+
+
+                                                                                                                            Page 18 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Field                                        Needed?                                   Why
+
+  Device sequence                              Recommended                               Orders events from one device even if
+  number                                                                                 its clock is wrong
+
+  Event source                                 Required                                  Scan, staff entry, import, system (day-
+                                                                                         close)
+
+  Raw scan ID                                  Required for scans                        Link back to the evidence
+
+  Validation outcome /                         Required                                  Effective, voided, superseded
+  status
+
+  Correction reference                         When corrected                            Points to the correction that voided or
+                                                                                         superseded it
+
+  Created by (staff)                           Required for staff                        Accountability
+                                               entries
+
+  Sync status                                  Only if events sync                       Pending, sent, acknowledged
+
+  Timezone or business                         Required (derived)                        Center-local date for reports; see
+  date                                                                                   Section 13
+
+
+Raw scan events carry the same capture fields plus the scanned value (or code ID) and
+the outcome; they never carry a student ID for unknown codes.
+
+
+9. Attendance Session Model
+A session is one visit: it opens on an effective arrival and closes on an effective departure.
+It is stored as a row for fast screens and reports, but it is derived: if it were deleted, it
+could be rebuilt exactly from the events and corrections.
+
+
+9.1 Session record
+
+  Attribute                               Meaning
+
+  Session ID                              Stable ID; corrections and future IMS exports refer
+                                          to it
+
+  Student ID, center ID                   Who and where
+
+  Business date                           Center-local (Asia/Dhaka) date of the arrival
+
+  Arrival event ID                        The effective arrival event
+
+
+
+
+                                                                                                                              Page 19 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Attribute                               Meaning
+
+  Departure event ID                      The effective departure event, or empty while
+                                          open
+
+  Status                                  Open, closed, unclosed, voided
+
+  Duration (seconds)                      Departure minus arrival; empty unless both exist
+                                          and the session is closed
+
+  Corrected flag                          True if any event in it was added or changed by
+                                          staff
+
+  Manual flag                             True if the arrival or departure came from staff
+                                          rather than a scan
+
+  Rebuilt at                              When the projection last recalculated it
+
+
+
+9.2 States
+
+  State                Entered when                                                 Leaves when
+
+  Open                 An arrival is accepted                                       Departure accepted (Closed); day-close
+                                                                                    rule runs (Unclosed); arrival voided
+                                                                                    (Voided)
+
+  Closed               A departure is accepted, or staff                            A correction changes or voids an event
+                       add one                                                      (recalculated)
+
+  Unclosed             The day-close rule finds it still                            Staff add a departure (Closed) or void it
+                       open                                                         (Voided)
+
+  Voided               Its arrival is voided by a                                   Never; it stays visible in history
+                       correction
+
+
+
+9.3 Rules
+   1. A student has at most one open session at a time, across all centers. The database
+       enforces this (Section 14).
+   2. Multiple visits on one day produce multiple sessions, if BKL allows them. Each session
+       has its own pair of events.
+   3. An unclosed session is not given an invented departure time. It keeps an empty
+       duration and is listed for staff review. Auto-filling a time (for example the center's
+       closing time) would create attendance evidence nobody observed.
+
+
+
+
+                                                                                                                          Page 20 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+   4. A departure is only valid after its arrival. A correction that would put departure before
+       arrival is refused.
+   5. A session never spans two business dates unless BKL confirms overnight sessions
+       exist (unlikely for after-school centers).
+   6. Reports count closed sessions as attended visits. Whether unclosed sessions count
+      as attended (arrival proven, departure unknown) is a BKL decision.
+
+
+
+
+attendance session states · 4 states
+
+A session that misses its departure becomes unclosed at day close and waits for staff; it
+is never given an invented time. Corrections to a closed session recalculate its duration in
+place of editing it.
+
+
+
+10. Attendance State and Derived Data
+Keep the durable event history as the source of truth and maintain current state as a
+projection updated in the same transaction. The screen that shows who is present reads
+the projection; nothing important lives only in memory.
+
+
+10.1 What is derived, and how
+
+  Derived value                   Source                                     Updated when                 Rebuildable?
+
+  Attendance                      Effective arrival and                      Same transaction as the      Yes, from events
+  session                         departure events                           event or correction          and corrections
+
+
+
+
+                                                                                                                         Page 21 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Derived value                   Source                                     Updated when                 Rebuildable?
+
+  Currently                       Open sessions for the                      Read on demand (a            Yes
+  present list                    center with today's                        query or view, no
+                                  business date                              separate table needed)
+
+  Stay duration                   Effective departure                        When the session closes      Yes
+                                  time minus effective                       or is corrected
+                                  arrival time
+
+  Daily and                       Sessions                                   On demand; cache only if     Yes
+  monthly counts                                                             slow
+
+  Device                          Device heartbeat and                       Continuously                 Not needed
+  readiness                       last scan                                                               historically
+
+
+
+10.2 Why both events and a session table
+       Events alone make every screen a calculation over history. That is fine for small
+       volumes but complicates the "who is here now" screen and monthly reports.
+       Sessions alone (editing a row's arrival and departure in place) lose the original
+       evidence, which the brief forbids.
+       Both, written in one transaction, give fast reads and a complete history. A periodic
+       rebuild check (recalculate sessions from events and compare) detects any drift
+       caused by a defect.
+
+
+10.3 Surviving restarts
+The present list is a database query, so a restart changes nothing: when the application
+starts, it reads open sessions from disk. Any in-memory cache must be reloaded from the
+database on start, never treated as the record.
+
+
+11. Correction and Audit Architecture
+Recommended: an append-only event ledger where corrections are new records that void
+or replace earlier events (options B and D combined), plus a separate audit trail. Sessions
+are recalculated from the effective events. This preserves every original without the full
+machinery of event sourcing.
+
+
+
+
+                                                                                                                         Page 22 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+11.1 Options compared
+
+  Criterion                     A. Direct update                 B. Originals                  C. Pure append-    D. Reversal and
+                                + audit log                      kept +                        only event         replacement
+                                                                 correction                    history            events
+                                                                 records
+
+  How it works                  Edit the row; log                Original row                  Nothing is ever    A correction is a
+                                before/after                     untouched; a                  changed; all       pair: a reversal
+                                                                 correction row                state is           of the old event
+                                                                 holds the new                 computed from      and a new
+                                                                 value and                     events             replacement
+                                                                 reason                                           event
+
+  Traceability                  Depends on the                   High                          Highest            High
+                                log being
+                                complete and
+                                untampered
+
+  Complexity                    Lowest                           Moderate                      Highest (replay,   Moderate
+                                                                                               projections,
+                                                                                               versioning)
+
+  Query                         Best: current                    Good with a                   Needs              Good with a
+  performance                   value in one row                 session                       projections for    session
+                                                                 projection                    every screen       projection
+
+  Historical                    Weak: the                        Strong                        Strong             Strong
+  accuracy                      record itself
+                                shows only the
+                                latest value
+
+  Correction                    Easy, but                        Clear: what,                  Clear but          Clear; mirrors
+  behaviour                     originals live                   why, who                      verbose            accounting
+                                only in the log                                                                   reversals
+
+  Data recovery                 Restore from                     Rebuild                       Rebuild            Rebuild sessions
+                                backup or                        sessions from                 everything         from events
+                                rebuild from log                 events
+
+  Admin                         Simple screens                   "Original /                   Needs tooling      Natural once
+  usability                                                      corrected"                                       explained
+                                                                 view is natural
+
+  Fit for brief C-              Partial                          Yes                           Yes                Yes
+  06 (keep
+  originals)
+
+
+
+
+                                                                                                                             Page 23 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+Why not A: the brief requires that the original attendance record survives inside
+correction history. With A, the attendance table itself loses it, and the system's integrity
+rests entirely on a log that is easy to forget to write. Why not pure C: it is more than a
+single-purpose attendance tool needs and adds risk for a small team. B + D gives C's
+integrity for the evidence that matters, with ordinary tables for everything else.
+
+
+11.2 How a correction works
+   1. Staff choose a session and an action: add missing arrival, add missing departure,
+       change a time, void a mistaken event, or close an unclosed session.
+   2. The system checks the staff member's permission and center scope.
+   3. In one transaction it: writes a correction record (type, target, new value, reason code,
+       note, staff ID, time); marks the targeted event "superseded" or "voided" by pointing it
+       at the correction; inserts a replacement event (source = staff) if a new time is given;
+       recalculates the session; writes an audit event.
+   4. The original event's time and source are never changed.
+
+
+11.3 Answers to the correction questions
+
+  Question                                                                    Answer
+
+  Change arrival time without losing the                                      Yes. The original event stays; a replacement
+  original?                                                                   event carries the new time; both link to the
+                                                                              correction.
+
+  How is the reason recorded?                                                 A required reason code from a BKL-approved
+                                                                              list (for example scanner offline, forgot to
+                                                                              scan, wrong student, system error) plus an
+                                                                              optional note.
+
+  Who performed it?                                                           Staff user ID on the correction and on the
+                                                                              audit event. Shared logins should not be
+                                                                              allowed.
+
+  When?                                                                       Correction time from the database clock,
+                                                                              separate from the corrected attendance time.
+
+  Correct a correction?                                                       Yes. A new correction supersedes the
+                                                                              replacement event; the chain is preserved.
+
+  Deleted or invalid events?                                                  Never physically deleted. They are voided,
+                                                                              with a reason, and excluded from sessions and
+                                                                              counts. Raw scans are never voided; only their
+                                                                              resulting events are.
+
+
+
+
+                                                                                                                       Page 24 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Question                                                                    Answer
+
+  Original vs corrected in reports?                                           Every session carries corrected and manual
+                                                                              flags. A detail view shows original time,
+                                                                              corrected time, reason and staff. Reports can
+                                                                              filter "scan-only" vs "includes corrections".
+
+  Protecting audit history                                                    See 11.4.
+
+
+
+11.4 Protecting the ledger and audit trail
+       Database permissions: the application's database account can insert into raw scans,
+       events, corrections and audit, but cannot update or delete them; status changes go
+       through one narrow, audited path. In PostgreSQL this is a role grant plus a trigger that
+       rejects updates and deletes on those tables.
+       Separate accounts: OWASP recommends that a database used for logs be written by
+       a separate account with very restrictive permissions, with tamper detection and
+       periodic review of who can read logs (OWASP Logging Cheat Sheet).
+       Tamper evidence (optional): each audit row stores a hash of the previous row, so a
+       removed or edited row breaks the chain. Worth adding if BKL expects disputes about
+       attendance records.
+       Off-machine copies: backups held away from the center computer mean a local
+       administrator cannot silently rewrite history.
+       No secrets in logs: passwords, tokens and connection strings never go into audit
+       rows; personal data is limited to IDs where possible (same OWASP source).
+
+
+12. Database Technology Comparison
+PostgreSQL is the best fit for any store shared by more than one computer, because it can
+enforce this model's key rules inside the database. SQLite is the right tool only where data
+lives on one computer: a single-PC deployment or an offline capture buffer. MySQL is
+workable but needs workarounds for the most important integrity rule.
+
+
+12.1 Engines compared against this model's needs
+
+  Need                                   PostgreSQL                              MySQL (InnoDB)           SQLite
+
+  ACID transactions                      Yes                                     Yes                      Yes
+
+
+
+
+                                                                                                                      Page 25 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Need                                   PostgreSQL                              MySQL (InnoDB)           SQLite
+
+  Referential                            Yes                                     Yes                      Yes, once foreign-key
+  integrity (foreign                                                                                      enforcement is
+  keys)                                                                                                   switched on per
+                                                                                                          connection
+
+  "One open session                      Partial unique index                    No WHERE clause          Partial indexes
+  per student" rule                      ( UNIQUE … WHERE                        on indexes (docs);       supported
+                                         status = 'open' ), a                    workaround: a
+                                         documented pattern                      generated column
+                                         (docs)                                  that is NULL when
+                                                                                 closed, since a
+                                                                                 unique index
+                                                                                 permits multiple
+                                                                                 NULLs
+
+  CHECK constraints                      Yes                                     Enforced in current      Yes
+  (departure after                                                               8.x; restrictions on
+  arrival)                                                                       functions such as
+                                                                                  NOW() (docs)
+
+  Time zone–aware                         timestamptz stores                      TIMESTAMP               No date type; store
+  timestamps                             instants internally in                  converts to UTC;         UTC as ISO 8601 text
+                                         UTC (docs)                              DATETIME does not        or integer epoch
+
+  Concurrent writes                      Many writers                            Many writers             One writer at a time;
+                                                                                                          others queue
+                                                                                                          (sqlite.org)
+
+  Network clients                        Yes (client/server)                     Yes                      No: same computer
+                                                                                                          only; WAL mode
+                                                                                                          needs shared
+                                                                                                          memory on one host
+                                                                                                          (sqlite.org/wal)
+
+  JSON (for device                        jsonb , indexable                       JSON type               JSON functions on
+  payloads, config)                                                                                       text
+
+  Point-in-time                          Base backup + WAL                       Binary log replay        No; snapshot copies
+  recovery                               archive; restore to                                              via the online backup
+                                         any moment (docs)                                                API
+
+  Row-level security                     Built in                                Application only         Application only
+  (center separation)
+
+  Administration                         Needs a server and                      Same                     None: a file
+                                         someone to run it
+
+
+
+
+                                                                                                                            Page 26 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Need                                   PostgreSQL                              MySQL (InnoDB)               SQLite
+
+  Future API                             Strong                                  Strong                       Fine behind a local
+  integration                                                                                                 service; not shared
+
+
+Other engines (SQL Server, Oracle, MariaDB) were not evaluated in depth. They become
+relevant only if BKL's IT standard or IMS platform requires one; BKL should say what IMS
+runs on.
+
+
+12.2 Version and support
+PostgreSQL supports each major version for five years. Version 18 was released on 25
+September 2025 and is supported until 14 November 2030; version 19 was released on 19
+November 2026 (postgresql.org versioning). Recommendation: build on the newest major
+release that has had at least one minor update by the build start date.
+
+
+12.3 Deployment combinations
+
+  Option                        How it works                Benefits                       Failure risks         Fit
+
+  1. Central                    Centers use a               One source of                  Internet or           Good if centers
+  PostgreSQL                    browser or                  truth; simple                  power loss at the     have reliable
+                                thin client;                backups; all-                  center stops          connectivity
+                                one hosted                  center reports;                scanning unless
+                                database                    no sync                        there is a
+                                                                                           fallback; hosting
+                                                                                           cost and
+                                                                                           operation
+
+  2. Local SQLite               An                          Works offline;                 Disk failure or       Good for a pilot at
+  per center                    application on              no server; fits                theft loses data      one center
+                                one center                  "standalone"                   unless backed
+                                computer                                                   up off-machine;
+                                with a local                                               no cross-center
+                                database file                                              view; only one
+                                                                                           computer can
+                                                                                           write; per-PC
+                                                                                           upgrades
+
+
+
+
+                                                                                                                              Page 27 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Option                        How it works                Benefits                       Failure risks      Fit
+
+  3. Local SQLite               Each center                 Offline capture                Highest            Only if offline
+  synced with                   captures                    plus central                   complexity: two-   capture and
+  central                       locally and                 reporting                      way sync,          central reporting
+  PostgreSQL                    syncs both                                                 conflicting        are both required
+                                ways                                                       corrections,
+                                                                                           clock
+                                                                                           disagreement,
+                                                                                           schema versions
+                                                                                           in two places
+
+  4. Central                    Central is the              Offline capture                Presence shown     Recommended
+  PostgreSQL +                  record; the                 with one-way                   during an outage   target if Track 16
+  local store-                  center app                  sync only;                     is local only;     confirms offline
+  and-forward                   holds an                    duplicates                     corrections wait   capture is
+  buffer                        append-only                 removed by                     for                needed
+                                outbox of raw               event ID                       reconnection;
+                                scans while                                                buffer must
+                                offline and                                                survive restarts
+                                uploads them
+                                later;
+                                reference
+                                data is a read-
+                                only local
+                                copy
+
+  5. Local                      A small server              Full features                  Many servers to    Not
+  PostgreSQL                    at each                     offline                        patch and back     recommended
+  server per                    center                                                     up                 (over-
+  center                                                                                                      engineered)
+
+
+The conceptual model in this report works unchanged under options 1, 2 and 4. Option 3
+adds the sync entities and conflict rules in Section 15. Distributed databases are not
+needed at any plausible BKL volume (Section 17).
+
+
+
+13. Timestamp and Duration Integrity
+Store every instant in UTC, keep more than one clock reading per event, and never let a
+later clock correction rewrite what was captured. Bangladesh uses UTC+6 with no
+daylight saving through 2029 (timeanddate.com), so local display is simple, but storage
+should not depend on that staying true.
+
+
+
+
+                                                                                                                          Page 28 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+13.1 The clocks involved
+
+  Timestamp                         Taken from                                  Purpose                   Trust
+
+  Occurred at                       The capturing                               The attendance time       Only as good as
+                                    computer at the                             staff and reports see     that computer's
+                                    moment of the scan                                                    clock
+
+  Captured at                       Same, kept unmodified                       Evidence; detects         Raw
+  (device clock,                                                                later clock fixes
+  raw)
+
+  Recorded at                       Database server clock                       When the system           High if the
+                                    at commit                                   knew about it             database is central
+
+  Received at                       Central server clock on                     Measures sync delay       High
+                                    upload
+
+  Manual time                       Typed by staff in a                         What staff state          A claim, flagged as
+                                    correction                                  happened                  manual
+
+  Correction time                   Database clock                              When the change was       High
+                                                                                made
+
+  Business date                     Occurred at, converted                      Daily and monthly         Derived
+                                    to Asia/Dhaka                               grouping (AB Report
+                                                                                months)
+
+
+In PostgreSQL, timestamptz stores values internally in UTC and converts on display to
+the session time zone; a value typed without a zone is assumed to be in the server's
+configured zone (docs). The application must therefore send explicit offsets and set the
+session time zone deliberately. In SQLite, store ISO 8601 UTC text or integer epoch
+milliseconds.
+
+
+13.2 Clock problems and controls
+
+  Problem                                                                        Control
+
+  Workstation clock wrong (dead CMOS                                             At each start and each sync, compare the
+  battery, manual change)                                                        device clock with a trusted source (central
+                                                                                 server or network time) and store the offset
+                                                                                 on the device record. Warn staff when the
+                                                                                 offset exceeds a BKL-set tolerance.
+
+
+
+
+                                                                                                                       Page 29 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Problem                                                                        Control
+
+  No internet, so no trusted time                                                Keep capturing. Record the device clock and
+                                                                                 a per-device sequence number. Flag events
+                                                                                 captured while the clock was unverified.
+
+  Clock jumps backwards during a session                                         The sequence number still orders events. A
+                                                                                 departure whose time is before its arrival is
+                                                                                 held for review, not silently accepted.
+
+  Clock corrected later                                                          Never rewrite the stored device time. If an
+                                                                                 offset is confirmed, store an adjusted time
+                                                                                 alongside the original with the method used.
+
+  Staff type a manual time                                                       Stored as a manual time on a correction;
+                                                                                 must fall inside the business day and after
+                                                                                 the arrival.
+
+
+OWASP's logging guidance makes the same distinction between when an event happened
+and when it was logged, notes that the two differ when a device reports later, and
+suggests recording a time offset or a confidence level where clocks cannot be
+synchronised (OWASP).
+
+
+13.3 Late scan or late upload?
+
+  Signal                                 Late scan (the student really                            Delayed sync (scanned on time,
+                                         scanned late)                                            uploaded later)
+
+  Occurred at                            Late                                                     On time
+
+  Received at −                          Small                                                    Large
+  occurred at
+
+  Device sequence                        In order with other scans that                           In order, but delivered in a batch
+                                         day
+
+  Sync batch                             Normal live upload                                       Part of a catch-up batch after an
+                                                                                                  outage
+
+
+Reports use occurred at; operations dashboards can show upload delay separately.
+
+
+13.4 Ordering arrival and departure
+Within one device, order by device sequence number, then occurred at. Across devices at
+the same center, the single local writer (one application instance) assigns the order at
+commit. Across centers, ordering per student matters only if a student could appear at
+
+
+
+                                                                                                                                Page 30 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+two centers on one day, which BKL should confirm.
+
+
+13.5 Duration rules
+       Duration = effective departure instant − effective arrival instant, computed from UTC
+       values, stored in seconds, shown in minutes.
+       Calculated only for closed sessions. Unclosed sessions have no duration rather than a
+       guessed one.
+       Recalculated whenever a correction changes either event.
+       A negative or zero duration is impossible by constraint; an implausibly long one (above
+       a BKL-set maximum) is flagged, not truncated.
+
+
+14. Duplicate Prevention and Transaction Integrity
+Duplicates are stopped at three layers: a unique event ID created at the moment of
+capture, database constraints that make impossible states unstorable, and state checks
+run inside a single transaction. Each layer catches what the others miss.
+
+
+14.1 Where each protection belongs
+
+  Protection                       Application logic                       Database constraint            Sync process
+
+  Event ID                         Creates it once per                      UNIQUE(event_id) on           Re-sent events are
+  generated at                     physical scan, before                   raw scans and events           ignored by ID
+  capture                          any network call
+  (UUIDv7)
+
+  Duplicate scan                   Classifies a repeat                     —                              —
+  window                           scan as duplicate;
+                                   still stores it as a raw
+                                   scan
+
+  One open                         Checks before                           Partial unique index on        Server repeats the
+  session per                      deciding arrival vs                     open sessions                  check on upload
+  student                          departure
+
+  Departure after                  Validates                                CHECK on the session          Holds out-of-order
+  arrival                                                                                                 uploads for review
+
+  Code assigned                    Validates on                            Unique open assignment         Reference data
+  to one student                   assignment                              per code                       flows one way
+  at a time                                                                                               (central → local)
+
+
+
+
+                                                                                                                       Page 31 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Protection                       Application logic                       Database constraint            Sync process
+
+  Code value                       Validates on                             UNIQUE(code_value)            —
+  never reused                     registration                            over all time
+
+  Correction                       Validates                               Foreign key + status           Corrections made
+  targets an                                                               check                          centrally only
+  effective event                                                                                         (option 4)
+
+  Request retries                  Sends an                                Stored key with outcome        Same key on every
+  from the client                  idempotency key                                                        retry
+                                   per request
+
+
+
+14.2 Transaction boundary for a scan
+One scan is one transaction: insert the raw scan; look up the code and student; lock the
+student's open session (or the student row); decide the outcome; insert the arrival or
+departure event; open or close the session; commit. If any step fails, nothing is written
+except, ideally, a separate error record. Locking the student row serialises two near-
+simultaneous scans of the same student, even from two scanners.
+
+
+14.3 Idempotent API calls
+If scans or corrections are sent over HTTP, use an idempotency key per request. The IETF
+draft The Idempotency-Key HTTP Header Field (revision 09, updated 21 November 2026)
+recommends a UUID-like key, answering a retry with a matching payload as a duplicate,
+409 Conflict for a retry that arrives while the original is still processing, and 422 for a
+reused key with a different payload (IETF datatracker). It is still a draft, so treat it as
+guidance rather than a standard. For scans, the event ID can serve as the key.
+
+
+14.4 Concurrency cases
+
+  Case                                                                           Outcome
+
+  Two students scan at the same moment on                                        Two transactions, two students; no conflict
+  one scanner
+
+  One student's worksheet scanned twice in a                                     Second scan becomes a raw scan with
+  second                                                                         outcome duplicate
+
+  Same student scanned on two scanners at                                        Row lock serialises them; the second is a
+  once                                                                           duplicate or a departure per the window rule
+
+  Network retry of the same scan                                                 Same event ID; second insert is ignored and
+                                                                                 the original result returned
+
+
+
+                                                                                                                       Page 32 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Case                                                                           Outcome
+
+  Upload of a buffered scan after staff already                                  Both kept; the session shows one effective
+  added a manual arrival                                                         arrival and the other is held for staff to
+                                                                                 resolve (see Section 15)
+
+
+
+
+15. Offline Synchronization and Consistency Implications
+If phase one needs offline capture, sync should be one-way for attendance (center to
+central) and one-way for reference data (central to center). Two-way sync of corrections
+is where most consistency failures come from, so corrections should be made only where
+the record of truth lives.
+
+This section applies only if Track 16 chooses deployment option 3 or 4. For options 1 and 2
+there is no sync.
+
+
+15.1 Principles
+   1. Raw scans flow up, unchanged. The local buffer is append-only and survives restarts
+       (committed to disk, not memory).
+   2. Reference data flows down. Students, codes and assignments are copied to the
+      center as a read-only cache with a version number.
+   3. The central store makes the final decision. On upload it re-runs the scan rules in
+       occurred-at and sequence order. The local result shown to the child at the scanner is
+       provisional.
+   4. Corrections are central. Staff correct attendance only when connected, so two
+       places never edit the same session.
+   5. Nothing is lost on conflict. A conflicting event is stored with a "needs review" status
+       rather than rejected.
+
+
+15.2 Conflict cases
+
+  Conflict                                Example                                                   Resolution
+
+  Code changed while                      Code revoked centrally;                                   Local scan accepted
+  offline                                 student scans it offline                                  provisionally; centrally flagged
+                                                                                                    "scanned with revoked code" for
+                                                                                                    staff
+
+  Student unknown                         New student added centrally                               Local outcome unknown; on
+  locally                                 after the last cache refresh                              upload the central store re-
+                                                                                                    evaluates and may accept
+
+
+
+                                                                                                                               Page 33 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Conflict                                Example                                                   Resolution
+
+  Manual entry vs late                    Staff add an arrival centrally;                           Both kept; staff choose which is
+  upload                                  the real scan uploads later                               effective
+
+  Clock disagreement                      Device clock 20 minutes fast                              Offset from sync handshake
+                                                                                                    stored; adjusted time kept beside
+                                                                                                    original (Section 13)
+
+  Schema version                          Center app older than central                             Upload refused with a clear
+  mismatch                                                                                          message until the app is updated;
+                                                                                                    buffer kept
+
+
+
+15.3 Sync record (deferred entity)
+Each upload is a batch with: batch ID, device ID, number of events sent, accepted,
+duplicates and held for review, device clock at send, central receipt time and app version.
+This lets support answer "did the center's data arrive?" without reading attendance itself.
+
+
+
+16. Data Retention and Privacy
+Bangladesh now has a binding data protection statute that covers this system: almost
+every student is a child under it, guardian consent is required, and data may not be kept
+longer than its purpose needs. It sets no retention period for attendance, so BKL must
+choose one. The official Act text was not read for this report; the points below come from
+secondary legal summaries and need confirmation by BKL's counsel.
+
+
+16.1 Legal status (as of 1 December 2026)
+       The Personal Data Protection Ordinance 2025 (Ordinance No. 61 of 2025) was
+       gazetted on 6 November 2025 (BD-SCL) and amended by ordinance on 5 February
+       2026 (Daily Sun).
+       Parliament replaced it with the Personal Data Protection Act 2026 (Act No. 63 of
+       2026), passed on 9 April 2026 and deemed in force from 6 November 2025. Section 23
+       (Chief Data Officer) and sections 31–35 (complaints and fines) start later by
+       government notification. The regulator, the National Data Management Authority, is
+       still being set up, and rules on retention periods, breach forms and timelines are not
+       yet issued (BD Advocacy).
+
+
+
+
+                                                                                                                               Page 34 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+16.2 Binding law vs best practice
+
+  Topic                       Binding (per secondary                          Best practice               Effect on the design
+                              summaries of the PDPA                           beyond the law
+                              2026)
+
+  Children                    A child is anyone under 18;                     Collect the                 Consent status per
+                              processing needs                                minimum; no                 student, or a BKL
+                              consent from a parent or                        profiling                   statement that
+                              legal guardian; that                                                        enrolment consent
+                              consent lasts until the                                                     covers attendance
+                              child turns 18 (Securiti)
+
+  Purpose and                 Data must not be kept                           Written retention           Configurable
+  retention                   longer than the purpose                         schedule per data           retention and an
+                              requires (s.18), subject to                     type                        archive/purge job
+                              periods set by future
+                              regulations (BD
+                              Advocacy)
+
+  Correction                  Correct inaccurate data                         Correction                  Matches the
+                              and notify the person and                       workflow with               correction model in
+                              relevant parties within 30                      reasons                     Section 11
+                              days; refusals need
+                              written reasons (same
+                              source)
+
+  Erasure                     Required when no longer                         Anonymise rather            Erasure procedure
+                              needed, consent                                 than delete where           that removes identity
+                              withdrawn or processing                         statistics are kept         but can keep counts
+                              unlawful, subject to legal-
+                              duty exceptions (same
+                              source)
+
+  Access and                  Summary of data,                                Machine-readable            Per-student export
+  portability                 purposes, recipients and                        export per student
+                              retention on written
+                              request (same source)
+
+  Security                    Technical and                                   Encryption at rest          Disk encryption on
+                              organisational measures                         and in transit, role-       center PCs; TLS; roles
+                              such as encryption and                          based access, MFA
+                              pseudonymisation, tested                        for admins
+                              regularly (Securiti)
+
+
+
+
+                                                                                                                          Page 35 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Topic                       Binding (per secondary                          Best practice               Effect on the design
+                              summaries of the PDPA                           beyond the law
+                              2026)
+
+  Records of                  Keep a register and                             —                           Audit trail supports
+  processing                  preserve processing                                                         this; check whether
+                              records for at least five                                                   attendance audit
+                              years (same source)                                                         counts
+
+  Breach                      Notify the Authority of                         Internal plan with a        Audit and access logs
+                              breaches likely to cause                        72-hour target              to investigate
+                              significant harm (s.20);
+                              timing set by future rules
+                              (BD Advocacy)
+
+  Processors                  Written contract with                           Data processing             Nimikh is a processor;
+                              each processor; the                             agreement between           BKL is the data
+                              fiduciary stays liable (BD                      BKL and Nimikh              fiduciary
+                              Advocacy)
+
+  Storage                     Unclear. Some summaries                         Host children's data        Affects hosting
+  location                    say confidential and                            in Bangladesh               choice in Track 16
+                              restricted data must be                         unless counsel
+                              stored in Bangladesh (BD-                       confirms otherwise
+                              SCL); the February 2026
+                              amendment requires an
+                              in-country real-time copy
+                              of restricted data held in
+                              the cloud (Daily Sun);
+                              another summary of the
+                              final Act describes no
+                              general localisation rule
+                              (BD Advocacy)
+
+  Penalties                   Up to Tk 25 lakh for                            —                           —
+                              security or rights failures
+                              once ss.31–35 commence
+                              (BD Advocacy)
+
+
+
+16.3 Retention: decision criteria, not a number
+No retention period is proposed. BKL should decide one per data type using these
+criteria:
+
+   1. Operational need — how long instructors need detail to complete the AB Report and
+       resolve queries (at least the previous month, by the brief's process).
+
+
+
+                                                                                                                           Page 36 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+   2. Dispute window — how long a parent or BKL could question a past attendance
+       record.
+   3. Kumon and BKL policy — any Kumon International or BKL record-keeping rule.
+   4. Legal duties — regulations under s.18 when issued; the five-year processing-record
+       duty.
+   5. Statistics — whether anonymised counts are enough after the identifiable period.
+
+
+  Data type                                              Retention period                                 Then
+
+  Raw scans with matched                                 BKL to set                                       Delete or
+  student                                                                                                 anonymise
+
+  Raw scans with unknown                                 BKL to set (recommend shorter)                   Delete
+  codes
+
+  Validated events and sessions                          BKL to set                                       Anonymise to
+                                                                                                          counts
+
+  Corrections                                            Same as the sessions they affect                 With sessions
+
+  Audit trail                                            BKL to set (≥ the period of the                  Delete
+                                                         records it protects)
+
+  Student master record after                            BKL to set                                       Anonymise
+  withdrawal
+
+  Backups                                                BKL to set (shortest that meets                  Expire
+                                                         recovery needs)                                  automatically
+
+
+Deletion requests are handled by anonymising the student record (name removed, ID
+kept) so that counts and audit integrity survive, unless BKL's counsel says full deletion is
+required.
+
+
+16.4 Access and separation
+       Roles scoped by center; head-office roles across centers.
+       Exports are a permission of their own and are audited.
+       Children never log in; the scanner screen shows minimal information (first name and
+       status, not full history).
+
+
+
+
+                                                                                                                      Page 37 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+17. Data Volume Scenarios
+Even the largest illustrative scenario stays under about 90 million rows and 45 GB after
+five years, which a single PostgreSQL server handles comfortably. Every number below is
+a hypothetical assumption, not a BKL figure. BKL has not supplied student, center or
+attendance volumes.
+
+
+17.1 Assumptions (all illustrative)
+
+  Assumption                                                       Value used               Why this value
+
+  Visits per student per week                                      2                        A plausible after-school pattern; BKL
+                                                                                            to confirm
+
+  Teaching weeks per year                                          52                       Upper bound; holidays would reduce
+                                                                                            volume
+
+  Center days per week                                             6                        Upper bound for per-day rates
+
+  Raw scans per visit                                              2.5                      Arrival + departure + some duplicates
+                                                                                            and errors
+
+  Validated events per visit                                       2                        Arrival + departure
+
+  Average stored size per row,                                     500 bytes                Conservative for narrow rows
+  including indexes
+
+  Arrival window                                                   3 hours per              Peak concentration
+                                                                   day
+
+
+
+17.2 Scenarios
+
+  Measure                                                              Small pilot               Medium multi-     Larger
+                                                                                                 center            expansion
+
+  Centers (assumed)                                                    1                         20                100
+
+  Students per center (assumed)                                        150                       200               300
+
+  Students total                                                       150                       4,000             30,000
+
+  Sessions per year                                                    15,600                    416,000           3,120,000
+
+  Raw scans per year                                                   39,000                    1,040,000         7,800,000
+
+  Sessions per day, all centers                                        50                        1,333             10,000
+
+  Sessions per center per day                                          50                        67                100
+
+
+
+                                                                                                                            Page 38 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Measure                                                             Small pilot                Medium multi-      Larger
+                                                                                                 center             expansion
+
+  Average scans per minute per center                                 0.7                        0.9                1.4
+  in the arrival window
+
+  Rows after 5 years (raw scans +                                     about 0.4                  about 11 million   about 86
+  events + sessions)                                                  million                                       million
+
+  Storage after 5 years                                               about 0.2 GB               about 6 GB         about 43 GB
+
+  System-wide writes per second at                                    under 0.1                  about 0.3          about 2.3
+  peak
+
+
+Audit and correction rows add a small fraction, assuming corrections are a minority of
+sessions.
+
+
+17.3 What this means
+       Throughput is not a constraint. A few writes per second is far below what any of the
+       three engines handles. The real load is bursts at one scanner, which the single-
+       transaction scan path absorbs.
+       SQLite at one center holds a pilot's five years in well under 1 GB, far inside its limits;
+       the single-writer rule is irrelevant at about one scan a minute (sqlite.org).
+       Indexes that matter: event ID (unique); session by center + business date; session by
+       student + business date; open sessions (partial); raw scans by device + time; code by
+       value (unique); audit by object and by time.
+       Partitioning becomes worth it only in the larger scenario, and mainly to make
+       retention cheap: monthly partitions of raw scans and events can be dropped or
+       archived whole when their retention ends. It is unnecessary for the pilot and medium
+       scenarios.
+       Distributed databases are not justified at any of these volumes.
+
+
+18. Backup and Recovery
+Attendance must survive three different failures: a restart (handled by durable commits),
+a dead or stolen computer (handled by off-machine backups) and a mistaken change
+(handled by the correction model and point-in-time recovery). Each needs its own
+control.
+
+
+
+
+                                                                                                                               Page 39 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+18.1 Surviving restarts and power cuts
+Power interruptions are a real operating condition in 2026: national load-shedding
+exceeded 3,500 MW at the height of the July–August shortage, with rural areas hit
+hardest (ISAS, NUS). The design must assume a center computer can lose power mid-
+scan.
+
+       PostgreSQL: a committed transaction is durable; on restart the server replays its
+       write-ahead log (docs).
+       SQLite: use WAL mode with synchronous=FULL . With FULL, committed transactions
+       survive power loss; with NORMAL, recent commits may roll back after a power failure
+       (sqlite.org/wal). FULL costs a little speed, which is irrelevant at these volumes.
+       Application: the present list and open sessions are read from the database on start
+       (Section 10.3). A UPS for the center computer and network equipment is strongly
+       advised.
+
+
+18.2 Backups by deployment
+
+  Control                          Central PostgreSQL                                            Local SQLite (per center)
+
+  Method                           Base backup ( pg_basebackup )                                 Online backup API or VACUUM
+                                   plus continuous WAL archiving                                 INTO , which copy a live database
+                                                                                                 consistently (sqlite.org/backup);
+                                                                                                 never a raw file copy while in use
+
+  Point-in-time                    Yes: restore to a timestamp,                                  No; restore to the last snapshot
+  recovery                         restore point or transaction
+                                   (docs)
+
+  Frequency                        Continuous WAL; base backup on                                At least daily and at day close;
+                                   a schedule BKL approves                                       more often if the RPO requires
+
+  Where                            A second location, preferably a                               Off the center computer: central
+                                   different provider or site                                    server, cloud storage or encrypted
+                                                                                                 removable media
+
+  Encryption                       Yes                                                           Yes
+
+  Restore test                     Scheduled, recorded                                           Scheduled, recorded
+
+  Watch for                        A failing archive command fills the                           Backups that never finish under
+                                   WAL directory and can stop the                                heavy writes (same SQLite
+                                   server (same source)                                          source); not an issue at these
+                                                                                                 volumes
+
+
+
+
+                                                                                                                               Page 40 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+BKL must approve two numbers: the recovery point objective (how much attendance
+may be lost, e.g. minutes vs a day) and the recovery time objective (how long scanning
+may be down).
+
+
+18.3 Other recovery scenarios
+
+  Scenario                                                       Approach
+
+  Center computer replaced                                       Install the app; restore the latest backup (or re-
+                                                                 download reference data from central); register
+                                                                 the new device; old device retired, not deleted
+
+  Database corruption                                            Scheduled integrity check ( PRAGMA
+                                                                 integrity_check on SQLite; checksums and
+                                                                 monitoring on PostgreSQL); restore from backup;
+                                                                 re-apply buffered scans by event ID
+
+  Accidental bulk change by staff                                Correction records reverse it; PITR as last resort
+                                                                 centrally
+
+  Version upgrade                                                Back up first; versioned, forward-only schema
+                                                                 migrations; app refuses to run against an unknown
+                                                                 schema version
+
+  Moving SQLite to PostgreSQL later                              Stable UUIDs and UTC timestamps make an export
+                                                                 and import lossless; event IDs prevent duplicates
+                                                                 during the move
+
+  Data export                                                    Per-center and per-student exports in CSV and
+                                                                 JSON with internal IDs, external IDs and UTC plus
+                                                                 local times
+
+
+
+
+19. Conceptual Relationship Diagram
+Conceptual only — not final SQL. Attribute types are indicative; names, types and
+constraints will be fixed in the Database Design and Data Dictionary document once the
+open questions in Section 26 are answered. Optional entities (Program, Enrollment,
+Import batch) are included; deferred sync and IMS entities are not.
+
+  erDiagram
+          STUDENT ||--o{ EXTERNAL_IDENTIFIER : "known elsewhere as"
+          STUDENT ||--o{ CODE_ASSIGNMENT : "holds codes over time"
+          WORKSHEET_CODE ||--o{ CODE_ASSIGNMENT : "assigned through"
+          STUDENT ||--o{ STUDENT_CENTER_ASSIGNMENT : "home center over time"
+          CENTER ||--o{ STUDENT_CENTER_ASSIGNMENT : "has students"
+
+
+
+                                                                                                                      Page 41 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+          STUDENT ||--o{ PROGRAM_ENROLLMENT : "optional"
+          PROGRAM ||--o{ PROGRAM_ENROLLMENT : "optional"
+          CENTER ||--o{ DEVICE : "hosts"
+          DEVICE ||--o{ RAW_SCAN_EVENT : "captures"
+          WORKSHEET_CODE |o--o{ RAW_SCAN_EVENT : "matched when known"
+          RAW_SCAN_EVENT |o--o| ATTENDANCE_EVENT : "accepted as"
+          STUDENT ||--o{ ATTENDANCE_EVENT : "attends"
+          CENTER ||--o{ ATTENDANCE_EVENT : "happens at"
+          STUDENT ||--o{ ATTENDANCE_SESSION : "visits"
+          CENTER ||--o{ ATTENDANCE_SESSION : "hosts visit"
+          ATTENDANCE_EVENT ||--o| ATTENDANCE_SESSION : "opens (arrival)"
+      ATTENDANCE_EVENT |o--o| ATTENDANCE_SESSION : "closes (departure)"
+      ATTENDANCE_CORRECTION ||--o{ ATTENDANCE_EVENT : "voids, supersedes or
+  adds"
+          STAFF_USER ||--o{ ATTENDANCE_CORRECTION : "performs"
+          STAFF_USER }o--o{ ROLE : "granted"
+          STAFF_USER ||--o{ AUDIT_EVENT : "acts in"
+          IMPORT_BATCH |o--o{ STUDENT : "optional: loaded by"
+
+
+          STUDENT {
+              uuid student_id PK
+              string display_name
+                  string status
+                  timestamptz created_at
+          }
+          EXTERNAL_IDENTIFIER {
+              uuid ext_id PK
+              uuid student_id FK
+                  string issuing_system
+                  string value
+                  date valid_from
+                  date valid_to
+          }
+          WORKSHEET_CODE {
+                  uuid code_id PK
+                  string code_value "unique for all time"
+                  string format_type
+                  string state
+          }
+          CODE_ASSIGNMENT {
+              uuid assignment_id PK
+              uuid code_id FK
+                  uuid student_id FK
+                  timestamptz valid_from
+                  timestamptz valid_to
+                  string reason
+
+
+
+
+                                                                                                          Page 42 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+                  uuid assigned_by FK
+          }
+          CENTER {
+              uuid center_id PK
+                  string center_code
+                  string name
+                  string timezone
+          }
+          STUDENT_CENTER_ASSIGNMENT {
+              uuid sca_id PK
+                  uuid student_id FK
+                  uuid center_id FK
+                  date valid_from
+                  date valid_to
+          }
+          DEVICE {
+                  uuid device_id PK
+                  uuid center_id FK
+                  string label
+                  string status
+                  int last_clock_offset_ms
+          }
+          RAW_SCAN_EVENT {
+              uuid scan_id PK "created at capture"
+                  uuid device_id FK
+                  uuid center_id FK
+                  uuid code_id FK "null if unknown"
+                  string unknown_value "only if unknown"
+                  timestamptz device_time
+                  bigint device_seq
+                  timestamptz recorded_at
+                  string outcome
+          }
+          ATTENDANCE_EVENT {
+              uuid event_id PK
+                  uuid student_id FK
+                  uuid center_id FK
+                  string event_type "arrival or departure"
+                  timestamptz occurred_at
+                  string source "scan, staff, system"
+                  uuid scan_id FK
+                  string status "effective, voided, superseded"
+                  uuid correction_id FK
+          }
+          ATTENDANCE_SESSION {
+              uuid session_id PK
+
+
+
+
+                                                                                                          Page 43 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+                  uuid student_id FK
+                  uuid center_id FK
+                  date business_date
+                  uuid arrival_event_id FK
+                  uuid departure_event_id FK
+                  string status
+                  int duration_seconds
+                  bool corrected
+                  bool manual
+          }
+          ATTENDANCE_CORRECTION {
+              uuid correction_id PK
+                  string correction_type
+                  uuid target_event_id FK
+                  timestamptz new_time
+                  string reason_code
+                  string note
+                  uuid staff_id FK
+                  timestamptz corrected_at
+          }
+          STAFF_USER {
+              uuid staff_id PK
+              string name
+                  string login
+                  string status
+          }
+          ROLE {
+              uuid role_id PK
+              string name
+                  string scope
+          }
+          AUDIT_EVENT {
+              uuid audit_id PK
+              uuid actor_id FK
+                  string action
+                  string object_type
+                  uuid object_id
+                  timestamptz at
+                  string reason
+          }
+          PROGRAM {
+              uuid program_id PK
+              string name
+          }
+          PROGRAM_ENROLLMENT {
+                  uuid enrollment_id PK
+
+
+
+
+                                                                                                          Page 44 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+                  uuid student_id FK
+                  uuid program_id FK
+                  date valid_from
+                  date valid_to
+          }
+          IMPORT_BATCH {
+              uuid batch_id PK
+              string file_hash
+                  int rows_ok
+                  int rows_rejected
+                  uuid imported_by FK
+          }
+
+
+Key integrity rules the diagram implies:
+
+
+  Rule                                                                           Enforced by
+
+  A code has at most one open assignment                                         Unique open assignment per code (partial
+                                                                                 unique index)
+
+  A code value is never reused                                                   Unique on code value, never deleted
+
+  A student has at most one open session                                         Partial unique index on sessions where
+                                                                                 status = open
+
+  Departure after arrival                                                        Check on session times (via the referenced
+                                                                                 events)
+
+  Every scan and event ID is unique                                              Primary key generated at capture
+
+  Ledger rows are never updated or deleted                                       Insert-only grants and a reject trigger
+
+  Corrections name a staff member and a                                          Not-null constraints and foreign key to staff
+  reason
+
+  System configuration (duplicate window,                                        A versioned key-value table, audited;
+  day-close time, tolerances)                                                    omitted from the diagram for clarity
+
+
+
+
+20. Data Integrity Risk Register
+The two highest risks are design blockers rather than defects: the worksheet code may
+not identify a student, and the attendance rules are not yet confirmed. Ratings are
+qualitative (H/M/L) and are Nimikh's assessment, not measured probabilities.
+
+
+
+
+                                                                                                                           Page 45 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+ ID          Risk                                          Likelihood Impact Mitigation                                       Owner
+
+ R-01        Printed worksheet code          M                               H            Obtain and scan real worksheets     BKL +
+             identifies content or a bundle,                                              before design sign-off              Nimikh
+             not a student (Section 6.1,
+             pattern C)
+
+ R-02        Attendance rules (duplicate                   H                 M            Keep rules in versioned             BKL
+             window, unclosed sessions,                                                   configuration; confirm in Track 9
+             multiple visits) differ from
+             the proposals here
+
+ R-03        Original attendance                           M                 H            Insert-only grants and triggers     Nimikh
+             overwritten by an update                                                     on ledger tables; code review
+             path or admin tool                                                           rule
+
+ R-04        Duplicate arrivals from                       H                 M            Event ID at capture, unique         Nimikh
+             double scans or retries                                                      constraint, duplicate window,
+                                                                                          partial unique index
+
+ R-05        One code linked to two                        M                 H            Unique open assignment per          Nimikh
+             students                                                                     code; import stops on clash
+
+ R-06        Code value reused after                       L                 H            Value unique across all time        Nimikh
+             retirement
+
+ R-07        Center computer clock                         H                 M            Clock offset checks, device         Nimikh
+             wrong; times misreported                                                     sequence, dual timestamps
+
+ R-08        Power loss during a scan                      M                 H            Durable commit settings             Nimikh +
+             loses committed data                                                         ( synchronous=FULL on SQLite);      BKL
+                                                                                          UPS
+
+ R-09        Center computer lost, stolen                  M                 H            Automated off-machine backups;      BKL +
+             or failed with no off-machine                                                restore drills; disk encryption     Nimikh
+             backup
+
+ R-10        Unclosed sessions given                       M                 M            No auto-fill; staff review queue    Nimikh
+             invented departure times
+
+ R-11        Staff corrections without      M                                H            Named accounts; required            BKL
+             accountability (shared logins)                                               reason; audit trail
+
+ R-12        Audit trail edited or deleted                 L                 H            Separate insert-only account;       Nimikh
+                                                                                          hash chain (optional); off-
+                                                                                          machine copies
+
+ R-13        Excess personal data                          M                 H            Minimum field set; BKL approval     BKL
+             collected about children                                                     for any added field
+
+ R-14        Data kept beyond an                           M                 M            Retention configuration and         BKL +
+             approved retention period                                                    scheduled purge or                  Nimikh
+                                                                                          anonymisation
+
+ R-15        Children's data hosted                        M                 H            Counsel confirms; default to        BKL
+             abroad against a residency                                                   Bangladesh hosting                  counsel
+             rule
+
+
+
+
+                                                                                                                                Page 46 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+ ID          Risk                                          Likelihood Impact Mitigation                                        Owner
+
+ R-16        Sync conflicts lose or                        M                 H            One-way sync, central decision,      Nimikh
+             duplicate events (only if                                                    review status, event ID
+             offline sync is chosen)
+
+ R-17        Session table drifts from                     L                 M            Periodic rebuild-and-compare         Nimikh
+             events because of a defect                                                   check
+
+ R-18        Cross-center leakage (one                     M                 M            Center scoping in app; row-level     Nimikh
+             center sees another's                                                        security in PostgreSQL
+             students)
+
+ R-19        Schema upgrade breaks a                       M                 M            Versioned migrations; app            Nimikh
+             center that missed an update                                                 checks schema version; backup
+                                                                                          before upgrade
+
+ R-20        Future IMS mapping                            M                 M            External-identifier entity from      Nimikh +
+             impossible because IMS keys                                                  day one; ask BKL for IMS key         BKL
+             were never captured                                                          format
+
+
+
+
+21. Recommendations and Trade-offs
+The recommendations favour integrity and simplicity over flexibility: a small number of
+strictly enforced rules in the database, and derived data that can always be rebuilt. The
+main price is a little more storage and slightly more involved correction screens.
+
+
+21.1 Trade-offs accepted
+
+  Choice                                 Gain                                    Cost                            Alternative
+                                                                                                                 rejected
+
+  Keep every raw                         Full evidence;                          About 25% more                  Store only
+  scan, including                        diagnoses scanner                       rows than events                accepted scans
+  duplicates and                         and code problems                       alone
+  unknowns
+
+  Append-only                            Originals never lost;                   Correction screens              Direct update +
+  events with                            clear accountability                    must show original              audit log
+  correction records                                                             and corrected values
+
+  Materialised                           Fast present list and                   Must stay in step               Compute
+  session table                          reports                                 with events (rebuild            everything from
+                                                                                 check)                          events at read time
+
+  Internal UUIDv7                        No collisions across                    Longer than integers;           Auto-increment
+  keys                                   machines; easy                          not human-friendly              integers
+                                         future merge
+
+
+
+
+                                                                                                                                 Page 47 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Choice                                 Gain                                    Cost                             Alternative
+                                                                                                                  rejected
+
+  No auto-closing of                     No invented                             Staff must review                Auto-checkout at
+  sessions                               evidence                                unclosed sessions                closing time
+
+  PostgreSQL for                         Database-enforced                       Needs hosting and                MySQL with
+  shared stores                          rules; PITR; row-level                  administration                   workarounds
+                                         security
+
+  Minimal student                        Lower privacy risk                      Some reports (age                Copy IMS student
+  data                                   and consent scope                       bands, guardian                  profile
+                                                                                 contact) unavailable
+
+  Defer sync until                       Avoids the most                         Offline capture                  Build two-way sync
+  Track 16 confirms                      error-prone                             unavailable if option 1          up front
+  the need                               component                               or 2 is chosen
+
+
+
+21.2 Bangladesh-first considerations
+
+  Factor                                   Evidence                                                 Design response
+
+  Power interruptions                      Load-shedding reached 3,592                              Durable commits, UPS, restart-
+                                           MW in August 2026, with some                             safe presence, offline-capable
+                                           rural areas facing 10–12 hours a                         option if connectivity is
+                                           day (Dhaka Tribune)                                      unreliable
+
+  Internet availability at                 Not found for BKL centers                                Ask BKL; it decides between
+  centers                                                                                           deployment options 1 and 4
+
+  Center computer                          Not found; no equipment list                             Choose a database that needs no
+  variation                                supplied                                                 administration at the center
+                                                                                                    (SQLite or a browser client)
+
+  Local hosting                            Local Tier III/IV facilities exist,                      A Bangladesh-hosted option is
+                                           including the state-run                                  available if residency is required
+                                           National Data Centre and
+                                           Axentec's locally hosted Tier-
+                                           IV cloud (TBS News)
+
+  Data protection law                      PDPA 2026 in force, children                             Minimum data, consent tracking,
+                                           under 18, guardian consent                               retention configuration,
+                                           (Section 16)                                             processor agreement
+
+
+
+
+                                                                                                                                Page 48 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Factor                                   Evidence                                                 Design response
+
+  Operational support                      Unknown BKL IT capacity                                  Prefer managed backups and
+                                                                                                    automatic updates over anything
+                                                                                                    a center must operate by hand
+
+
+
+21.3 What not to build in phase one
+       Full event sourcing with replayable aggregates.
+       Two-way synchronisation of corrections.
+       Distributed or multi-primary databases.
+       IMS data flows, imports or exports.
+       Any student field without a named attendance purpose.
+
+
+
+22. Verified Facts
+Each fact below was read on the linked page on or before 1 December 2026. Legal facts
+come from secondary summaries; the official Act text was not read.
+
+
+  ID              Fact                                                                                    Source
+
+  VF-01           BKL is an initiative of the Kumon Institute of                                          brac-kumon.com.bd
+                  Education in partnership with BRAC; it runs Math
+                  and English programs; the site names several
+                  Dhaka centers but no total; age groups start at 4–5
+
+  VF-02           BKL's public site does not mention IMS, barcodes,                                       brac-kumon.com.bd
+                  student IDs or a privacy policy
+
+  VF-03           No public source describing the Kumon worksheet                                         Not found
+                  identifier was found
+
+  VF-04           The Personal Data Protection Act 2026 (Act No. 63                                       BD Advocacy
+                  of 2026) was passed on 9 April 2026, deemed in
+                  force from 6 November 2025; ss.23 and 31–35 start
+                  by notification
+
+  VF-05           Under the Act a child is under 18 and processing a                                      Securiti
+                  child's data needs parent or guardian consent, valid
+                  until the child turns 18
+
+  VF-06           Retention: no longer than the purpose requires                                          BD Advocacy
+                  (s.18); periods to be set by regulations not yet
+                  issued
+
+
+
+                                                                                                                              Page 49 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  ID              Fact                                                                                    Source
+
+  VF-07           Rectification must be communicated within 30                                            Securiti
+                  days; processing records kept at least five years
+
+  VF-08           The February 2026 amendment requires an in-                                             Daily Sun
+                  country real-time copy of cloud-stored restricted
+                  data and Critical Information Infrastructure data
+
+  VF-09           Bangladesh is on UTC+6 with no clock changes                                            timeanddate.com
+                  listed for 2020–2029
+
+  VF-10           PostgreSQL timestamptz values are stored                                                PostgreSQL docs
+                  internally in UTC; the original zone is not retained
+
+  VF-11           PostgreSQL supports partial unique indexes that                                         PostgreSQL docs
+                  enforce uniqueness among a subset of rows
+
+  VF-12           PostgreSQL base backup plus WAL archive allows                                          PostgreSQL docs
+                  recovery to any point after the base backup
+
+  VF-13           PostgreSQL supports each major version for five                                         postgresql.org
+                  years; 18 released 25 Sep 2025 (EOL 14 Nov 2030);
+                  19 released 19 Nov 2026
+
+  VF-14           MySQL's CREATE INDEX has no WHERE clause; a                                             MySQL docs
+                  unique index permits multiple NULLs
+
+  VF-15           SQLite allows unlimited readers but one writer at a                                     sqlite.org
+                  time; client/server engines suit data separated
+                  from the app by a network or many concurrent
+                  writers
+
+  VF-16           SQLite WAL needs all processes on one host; with                                        sqlite.org/wal
+                  synchronous=FULL commits survive power loss,
+                  with NORMAL they may roll back
+
+  VF-17           SQLite's online backup API produces a consistent                                        sqlite.org/backup
+                  snapshot of a live database; VACUUM INTO is an
+                  alternative
+
+  VF-18           UUIDv7 is time-ordered (48-bit Unix millisecond                                         RFC 9562
+                  timestamp plus random bits); RFC 9562 (May
+                  2024) obsoletes RFC 4122
+
+  VF-19           The Idempotency-Key header draft (rev. 09, 21 Nov                                       IETF
+                  2026) is still an Internet-Draft; it advises 409 for
+                  concurrent retries and 422 for reused keys with
+                  different payloads
+
+
+
+
+                                                                                                                              Page 50 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  ID              Fact                                                                                    Source
+
+  VF-20           Daily load-shedding exceeded 3,500 MW in July–                                          ISAS, NUS
+                  August 2026; rural areas absorbed most of it
+
+  VF-21           Axentec (Robi Axiata) launched a locally hosted                                         TBS News
+                  Tier-IV cloud platform in Bangladesh
+
+
+
+
+23. Industry Best Practices
+These are widely used practices, not BKL requirements or legal duties. Each is applied
+somewhere in this report.
+
+
+  ID             Practice                                                                                 Where applied
+
+  BP-01          Use surrogate, meaningless, immutable primary                                            Sections 5, 6
+                 keys; keep business identifiers as separate
+                 attributes
+
+  BP-02          Never use personal names as unique keys                                                  Section 5
+
+  BP-03          Model identifiers that change over time with                                             Sections 6, 7
+                 effective-dated assignment history (valid from /
+                 valid to)
+
+  BP-04          Keep immutable evidence separate from derived                                            Sections 3, 10
+                 state; make derived state rebuildable
+
+  BP-05          Correct by compensating records (reversal and                                            Section 11
+                 replacement), as accounting ledgers do, rather
+                 than by editing history
+
+  BP-06          Record "when, where, who and what" for every                                             Sections 11, 13
+                 audit event; keep event time distinct from log time
+                 (OWASP)
+
+  BP-07          Protect audit data: separate restricted writer                                           Section 11.4
+                 account, tamper detection, restricted and
+                 monitored read access, no secrets in logs (same
+                 source)
+
+  BP-08          Store instants in UTC; convert to local time only for                                    Section 13
+                 display and business-date grouping
+
+
+
+
+                                                                                                                            Page 51 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  ID             Practice                                                                                 Where applied
+
+  BP-09          Generate a unique ID at the point of capture and                                         Section 14
+                 enforce it with a unique constraint; make writes
+                 idempotent
+
+  BP-10          Enforce invariants in the database (unique, check,                                       Sections 12, 14
+                 foreign key), not only in application code
+
+  BP-11          One business operation = one transaction; lock the                                       Section 14.2
+                 narrowest row that serialises the conflict
+
+  BP-12          Prefer one-way data flows and a single authority                                         Section 15
+                 for corrections in offline-capable systems
+
+  BP-13          Follow the 3-2-1 idea for backups (several copies,                                       Section 18
+                 more than one medium, one off-site) and test
+                 restores
+
+  BP-14          Data minimisation and purpose limitation,                                                Sections 5, 16
+                 especially for children's data
+
+  BP-15          Least-privilege, role-based access scoped to the                                         Sections 7, 16
+                 user's organisation unit
+
+  BP-16          Versioned, forward-only schema migrations with a                                         Section 18.3
+                 pre-upgrade backup
+
+
+
+
+24. Informed Recommendations
+These are Nimikh's recommendations for BKL's approval. Each can be adopted
+independently of the deployment decision unless noted.
+
+
+  ID            Recommendation                                                                            Depends on
+
+  IR-01         Use an internal UUIDv7 as every student's                                                 —
+                permanent key
+
+  IR-02         Create an External identifier entity now, empty in                                        —
+                phase one, for BKL and IMS numbers
+
+  IR-03         Model worksheet codes as their own entity with                                            Track 5 / real worksheets
+                states and an assignment history; never reuse a
+                code value
+
+  IR-04         Store every raw scan, including duplicates,                                               —
+                unknowns and rejections
+
+
+
+                                                                                                                                  Page 52 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  ID            Recommendation                                                                            Depends on
+
+  IR-05         Keep validated arrival and departure events                                               —
+                separate from sessions; sessions are rebuildable
+                projections
+
+  IR-06         Adopt the B + D correction model: originals                                               —
+                preserved, corrections as void/replace records
+                with a required reason
+
+  IR-07         Do not auto-fill departure times; list unclosed                                           Track 9 / BKL
+                sessions for staff review
+
+  IR-08         Keep occurred-at, device-clock, recorded-at and                                           —
+                (if synced) received-at timestamps; derive
+                business date in Asia/Dhaka
+
+  IR-09         Enforce one open session per student with a                                               —
+                database constraint
+
+  IR-10         Use PostgreSQL for any central or shared store;                                           Track 16
+                SQLite (WAL, synchronous=FULL ) only for a
+                single-computer store or offline buffer
+
+  IR-11         If offline capture is required, use central                                               Track 16
+                PostgreSQL with a one-way store-and-forward
+                buffer, not two-way sync
+
+  IR-12         Make ledger and audit tables insert-only for the                                          —
+                application account
+
+  IR-13         Collect only internal ID, display name, center,                                           BKL
+                status and (optionally) program and external ID for
+                students
+
+  IR-14         Make retention configurable per data type; BKL                                            BKL
+                approves each period
+
+  IR-15         Host children's data in Bangladesh until counsel                                          BKL counsel
+                confirms residency rules
+
+  IR-16         Sign a data processing agreement between BKL                                              BKL + Nimikh
+                (fiduciary) and Nimikh (processor)
+
+  IR-17         Automate off-machine, encrypted backups and                                               BKL
+                schedule restore tests; BKL approves RPO and
+                RTO
+
+  IR-18         Run a nightly check that rebuilds sessions from                                           —
+                events and reports any difference
+
+
+
+                                                                                                                          Page 53 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+25. Assumptions
+Every assumption below is used somewhere in this report and should be checked before
+the PRD is approved.
+
+
+  ID            Assumption                                                  Used in                  If wrong
+
+  AS-           The printed worksheet identifier                            Sections 6, 8            Design blocker; a separate
+  01            can be linked to one student                                                         student credential is needed
+                (pattern A or B)
+
+  AS-           Students scan without staff                                 Sections 8,              Staff-assisted scanning
+  02            involvement; staff only correct                             11                       changes the event source field
+                                                                                                     only
+
+  AS-           One application instance writes                             Sections                 Several writing computers at
+  03            for each center (one capture                                13.4, 14                 one center need a shared
+                computer, possibly several                                                           database (option 1 or 4)
+                scanners)
+
+  AS-           Students do not attend                                      Section 9                Day-close rule must change
+  04            overnight; a session stays within
+                one business date
+
+  AS-           Attendance is per visit, not per                            Section 7                Session gains a program field
+  05            program
+
+  AS-           Children never log in to the                                Section 16.4             Additional access controls
+  06            system
+
+  AS-           Nimikh acts as a data processor                             Section 16               Contract and liability change
+  07            for BKL, the data fiduciary
+
+  AS-           All volume figures in Section 17                            Section 17               Re-run the arithmetic with real
+  08                                                                                                 figures
+
+  AS-           BKL centers use Bangladesh                                  Section 13               Time zone is already stored per
+  09            Standard Time only                                                                   center, so impact is small
+
+  AS-           Phase one has no IMS data flow                              Sections 4,              Integration entities move from
+  10            of any kind                                                 5                        deferred to essential
+
+
+
+
+26. Unknowns BKL Must Confirm
+The first five items block final design; the rest can be settled during PRD review.
+
+
+                                                                                                                                  Page 54 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  ID           Question                                                                 Blocks                   Why it
+                                                                                                                 matters
+
+  U-01         What exactly is printed on the                                           Identifier model         Section 6.1
+               worksheet (barcode type, QR, number),
+               and what does it identify: the student, a
+               bundle, or the content? Please provide
+               10–20 real worksheets
+
+  U-           Attendance rules: duplicate window,                                      Event interpretation     Section 8.2
+  02           minimum stay, multiple visits per day,
+               visiting other centers, inactive students
+
+  U-           What happens when a student forgets to                                   Session model, reports   Section 9.3
+  03           scan out? Does an unclosed session
+               count as attended?
+
+  U-           Phase-one deployment: one computer                                       Database and storage     Section 12.3
+  04           per center, a central system, or both? Is                                choice
+               reliable internet available at centers?
+
+  U-           Retention period for each data type, and                                 Retention design         Section 16.3
+  05           backup retention
+
+  U-           Number of centers, students per center,                                  Volume and hosting       Section 17
+  06           visits per week, and expected growth
+
+  U-           Which student fields BKL wants, and the                                  Data minimisation        Section 5.2
+  07           purpose of each
+
+  U-           How guardian consent is collected today,                                 Consent tracking         Section 16
+  08           and whether it covers attendance
+               scanning
+
+  U-           Does a BKL or IMS student number exist,                                  External identifier      Section 5
+  09           and what is its format?
+
+  U-10         What does IMS run on, and does BKL                                       Future integration       Section 12.1
+               have a database or hosting standard?
+
+  U-11         Reason codes for corrections, and                                        Correction workflow      Section 11.3
+               whether some corrections need a
+               second approver
+
+  U-12         Which roles exist (instructor, assistant,                                Permissions              Section 4
+               center manager, head office) and what
+               each may do
+
+
+
+
+                                                                                                                        Page 55 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  ID           Question                                                                 Blocks                        Why it
+                                                                                                                      matters
+
+  U-13         Is attendance reported per program                                       Program entity                Section 7.2
+               (Math, English) or per visit?
+
+  U-14         Acceptable data loss and downtime                                        Backup design                 Section 18.2
+               (RPO and RTO)
+
+  U-15         BKL counsel's view on data residency for                                 Hosting location              Section 16.2
+               children's data under the PDPA 2026
+
+  U-16         Does Kumon International or BKL have                                     Retention, privacy            Section 16.3
+               its own record-keeping or privacy policy
+               that applies?
+
+
+
+
+Decisions and Open Questions for the PRD/SDD
+This handoff lists what the Database Design and Data Dictionary document and the SDD
+can adopt now, and what must wait. "Proposed" means a Nimikh recommendation
+awaiting BKL approval; "Open" means it cannot be written yet.
+
+
+  Ref         Topic                                          Decision for the documents                      Status
+
+  A           Required conceptual                            Student, External identifier,                   Proposed
+              entities                                       Worksheet code, Code
+                                                             assignment, Center, Student–
+                                                             center assignment, Staff user,
+                                                             Role/permission, Device, Raw
+                                                             scan event, Attendance event,
+                                                             Attendance session, Attendance
+                                                             correction, Audit event, System
+                                                             configuration. Optional: Program,
+                                                             Enrollment, Import batch.
+                                                             Deferred: Sync batch, IMS
+                                                             mapping
+
+  B           Student identifier                             Internal UUIDv7, immutable,                     Proposed
+              strategy                                       never reused; names never keys;
+                                                             external IDs in their own entity
+
+
+
+
+                                                                                                                             Page 56 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Ref         Topic                                          Decision for the documents                   Status
+
+  C           Worksheet-code                                 Code entity with states                      Proposed; format
+              assignment and history                         (registered, active, suspended,              Open (U-01)
+                                                             revoked, retired); effective-dated
+                                                             assignments; value unique for all
+                                                             time; one open assignment per
+                                                             code
+
+  D           Event/session distinction                      Raw scan → validated event →                 Proposed
+                                                             session; three separate records;
+                                                             session references its arrival and
+                                                             departure events
+
+  E           Current attendance state                       Query over open sessions for the             Proposed
+                                                             center and business date; no in-
+                                                             memory record of truth
+
+  F           Correction and audit                           Append-only ledger; corrections              Proposed
+                                                             void or replace events with
+                                                             required reason and staff ID;
+                                                             sessions recalculated; separate
+                                                             insert-only audit trail
+
+  G           Timestamp and duration                         UTC storage; occurred-at, device-            Proposed
+              rules                                          clock, recorded-at, received-at;
+                                                             device sequence; business date
+                                                             in Asia/Dhaka; duration only for
+                                                             closed sessions, in seconds
+
+  H           Duplicate prevention                           Capture-time event ID with                   Proposed
+                                                             unique constraint; duplicate
+                                                             window (value Open, U-02);
+                                                             partial unique index on open
+                                                             sessions; one transaction per
+                                                             scan with a row lock
+
+  I           Database technology                            PostgreSQL for central/shared;               Proposed
+                                                             SQLite (WAL,
+                                                              synchronous=FULL ) for single-
+                                                             computer or buffer; MySQL
+                                                             acceptable with a generated-
+                                                             column workaround
+
+  J           Local and central storage                      Options 1, 2 or 4 (Section 12.3);            Open (U-04, Track
+                                                             option 3 not recommended                     16)
+
+
+
+
+                                                                                                                       Page 57 of 58
+BKL Student Attendance System — Track 17: Database, Data Architecture and Attendance Integrity Research
+
+
+
+
+  Ref         Topic                                          Decision for the documents                   Status
+
+  K           Retention and deletion                         Configurable per data type;                  Open (U-05)
+                                                             anonymise on deletion request;
+                                                             periods set by BKL
+
+  L           Indexing and                                   Indexes listed in Section 17.3; no           Proposed
+              performance                                    partitioning unless volumes
+                                                             approach the larger scenario
+
+  M           Backup and recovery                            Off-machine encrypted backups;               Proposed; targets
+                                                             PITR centrally; restore drills; RPO          Open (U-14)
+                                                             and RTO set by BKL
+
+  N           Data privacy                                   Minimum student fields; guardian             Proposed;
+                                                             consent tracked or covered by                residency Open (U-
+                                                             enrolment; center-scoped roles;              15)
+                                                             Bangladesh hosting by default;
+                                                             processor agreement
+
+  O           Future IMS identifier                          External identifier entity (system,          Proposed
+              mapping                                        value, valid from/to); no IMS flows
+                                                             in phase one
+
+
+P. Unresolved questions requiring BKL approval: U-01 to U-16 in Section 26, led by the
+worksheet identifier, attendance rules, unclosed-session handling, deployment topology
+and retention.
+
+Q. Items that must remain open until architecture and attendance rules are confirmed:
+
+       Final code format validation and whether codes are stored plain or as keyed hashes
+       (needs U-01)
+       Scan-interpretation rule values: duplicate window, minimum stay, multiple visits,
+       cross-center visits (needs U-02, Track 9)
+       Day-close behaviour and attendance counting for unclosed sessions (needs U-03)
+       Whether sync entities and conflict rules are in scope (needs U-04, Track 16)
+       Program field on sessions (needs U-13)
+       Retention periods and purge schedule (needs U-05)
+       Hosting location (needs U-15)
+       Physical schema, migrations and SQL (deliberately not produced here)
+
+
+
+
+                                                                                                                        Page 58 of 58
+

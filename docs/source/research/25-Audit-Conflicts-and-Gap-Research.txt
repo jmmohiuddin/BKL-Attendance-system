@@ -1,0 +1,283 @@
+<!-- SOURCE: 25-Audit-Conflicts-and-Gap-Research.pdf | Drive ID: 1my29Xtgm9W4UdUrut54WTsWFXQwGdGDJ | Link: https://drive.google.com/file/d/1my29Xtgm9W4UdUrut54WTsWFXQwGdGDJ/view | Converted: mechanical (pdftotext -layout) -->
+        Track 25: Research Audit, Conflict
+          Resolution and Gap Research
+            BKL Student Attendance System · Nimikh · 1 December 2026
+
+
+
+
+1. What this document is
+Tracks 1 to 24 were researched in parallel, mostly without seeing each other. This audit
+read all 24 reports (1,186 pages, about 314,000 words), compared them, and checked
+the disputed facts against current sources. Where this document disagrees with a
+track, this document wins. It is the tiebreaker for the PRD, system design, product
+design, TRD, wireframes and workflow documents.
+
+ Item                    Result
+
+ Reports reviewed        24 of 24 (Gemini: tracks 1, 5, 6. Claude Opus 5.5: tracks 2, 3, 4 and 7 to
+                         24)
+
+ Gemini tracks 2, 3, 4   Failed to produce a report; replaced by Claude tracks 2, 3, 4
+
+ Brief seen by the       The 21 Claude reports worked from the prompt text and public sources.
+ tracks                  Twenty of them say the BKL brief PDF and the earlier tracks were not
+                         attached (track 4 does not say)
+
+ Brief vs restatements   The 2-page brief was compared with the requirements restated in tracks
+                         15, 16, 17 and 24. No contradiction found
+
+ Hard conflicts found    6 (section 3). All resolved here
+
+ Items only BKL,         10 (section 5)
+ counsel or Nimikh can
+ close
+
+
+
+2. Verified legal timeline (replaces all legal
+statements in tracks 1 to 24)
+
+ Date           Event                                                               Notes
+
+ May 2025       Interim government repeals the Cyber Security                       Track 6 still cites the 2023 Act as
+                Act 2023 and issues the Cyber Security                              current
+                Ordinance 2025
+
+ 9 Oct 2025     Government approves the Personal Data
+                Protection Ordinance and the National Data
+                Governance Ordinance
+
+ 6 Nov 2025     Personal Data Protection Ordinance 2025                             Most tracks cite this as current
+                (Ordinance No. 61) gazetted                                         law
+
+
+
+
+                                  Track 25 · Audit and gap research · Page 1 of 5
+ Date              Event                                                                Notes
+
+ 5 Feb 2026        Personal Data Protection (Amendment)                                 Narrows the in-country copy rule
+                   Ordinance 2026 (No. 23)                                              to critical information
+                                                                                        infrastructure and “restricted
+                                                                                        personal data”
+
+ About 10          Parliament converts the interim ordinances into                      Sources differ on the exact date
+ Apr 2026          Acts. Personal Data Protection Act 2026                              (9, 10 or 15 April). Counsel
+                   (Act No. 63 of 2026) replaces the Ordinance                          should confirm from the gazette
+                   and its amendment. Cyber Security Act 2026
+                   replaces the Cyber Security Ordinance
+
+ 30 Jun 2026       Cyber Security (Amendment) Bill 2026 passed,                         Not relevant to attendance
+                   removing the online gambling section
+
+
+Current law to cite: Personal Data Protection Act 2026 (Act 63 of 2026) and Cyber
+Security Act 2026. Enforcement sits with the National Data Management Authority.
+
+Caveats. Every source found is secondary (news, law-firm and industry summaries).
+The official English text of Act 63 was not opened by this audit or by tracks 3, 17, 18 or
+19. One source says the Act is treated as in force from 6 November 2025, except
+section 23 and sections 31 to 35, which wait for a gazette date. That is a single source.
+Section numbers quoted in tracks 13, 17, 18 and 19 (for example s.2(19) child under
+18, s.9 guardian consent, s.29 data classes and transfers abroad) are plausible but
+unverified. This is not legal advice; BKL’s Bangladesh counsel must confirm.
+
+
+3. Conflicts found and how to resolve them
+
+ #    Topic            What the tracks say                     Use this
+
+ C1   Data             Tracks 3, 13, 17, 18, 19: Act           Personal Data Protection Act 2026. The
+      protection       2026. Tracks 2, 7, 9, 10, 11,           Ordinance name is out of date. The substance
+      law              12, 14, 20, 21, 22, 23, 24:             (a child is under 18; guardian consent;
+                       Ordinance 2025. Track 6: a              processor contracts; classification of data;
+                       draft Bill (2024)                       transfers abroad) very likely carried over, but
+                                                               re-cite it to the Act and mark section numbers
+                                                               “to verify”
+
+ C2   Cyber            Track 3: Ordinance 2025.                Cyber Security Act 2026
+      security law     Track 6: Act 2023. Track 18:
+                       Act 2026
+
+ C3   Size of BKL      29 centers and over 7,000               38 centers and over 10,000 learners, as of
+                       students (track 5; track 14             July 2026 (KUMON Japan release, 10 Nov
+                       and parts of tracks 8 and 12            2026). The “learners” figure counts all subjects
+                       also use 29); 32, 35 or 47              combined and may be subject enrollments, not
+                       centers and “about” or                  unique students. 35 centers and “nearly
+                       “over” 10,000 students in               10,000” was the April 2026 figure. 47 is the
+                       most other tracks                       public directory’s address count. Size for at
+                                                               least 50 centers; BKL’s earlier stated target was
+                                                               50
+
+ C4   Staleness of     Hosting and law facts                   Use track 6 for the Bangladesh infrastructure
+      track 6          “verified 31 March 2026”                picture only. Take prices from track 24
+                                                               (checked 1 Dec 2026) and law from section 2
+
+
+
+
+                                      Track 25 · Audit and gap research · Page 2 of 5
+ #    Topic           What the tracks say                     Use this
+
+ C5   Architecture    Track 6 offers central or               One central cloud system (modular
+                      hybrid; track 16                        monolith with PostgreSQL) plus an offline-
+                      recommends a central                    tolerant scan station. Pilot with a browser-
+                      system with an offline-                 based queue (cached roster, queued scans,
+                      tolerant scan station; tracks           synced later). Add a local companion agent only
+                      22 and 24 assume a central              if the pilot shows it is needed (for example for
+                      system with a local buffer              long outages or for true scanner status). A full
+                                                              database on each center PC is not
+                                                              recommended (tracks 16 and 24)
+
+ C6   “Scanner        Track 13 draws a “Scanner               Be honest in the UI. Show “last scan
+      connected”      connected” state; tracks 15,            received” for keyboard-mode scanners. A true
+      indicator       16 and 22 say a web page                “connected and ready” light needs a scanner in
+                      cannot detect a keyboard-               virtual-COM mode read through Web Serial
+                      mode scanner; track 5 says              (Chrome or Edge), or a companion agent. The
+                      true status needs USB or                brief says “if we use one”, so BKL should say
+                      virtual-COM port state                  whether a live light is mandatory
+
+
+Other differences were checked and are not conflicts. The duplicate-scan window is a
+short, configurable value in every track (tracks 9, 10, 13, 14, 17 and 21; about 2
+seconds is a provisional default, and BKL sets the final number). Scanner prices of
+about ৳2,850 (track 5, basic corded 2D) and about ৳12,000 (track 24, Zebra DS9308-
+class) are different quality tiers, not a disagreement.
+
+
+4. Gap research done during the audit
+
+ #    Gap              Finding
+
+ G1   Which data       Section 2. The Ordinance became an Act in April 2026
+      law applies
+      today
+
+ G2   Which cyber      Section 2. Cyber Security Act 2026
+      law applies
+      today
+
+ G3   Current size     Section 3, C3. 38 centers, over 10,000 learners (July 2026)
+      of BKL
+
+ G4   Hosting          The February 2026 amendment limits the in-country copy rule to critical
+      outside          infrastructure and “restricted” data. The government has said there is no
+      Bangladesh       blanket rule that all personal data stay in Bangladesh. Whether child
+                       attendance data is a restricted class is unconfirmed, so Singapore or
+                       Mumbai hosting stays provisional, with a Bangladesh-hosted fallback priced in
+                       (tracks 6, 16, 24)
+
+ G5   Kumon’s own      My Centre is Kumon Asia & Oceania’s official instructor app: student
+      tools (missed    registration (eEnrollment), student list with subject status, worksheets,
+      by track 4)      orders. Its listing mentions no attendance feature. Kumon PC is an iPad app
+                       built for one centre (Point Cook, Australia; the developer’s policy is on an
+                       Australian domain) where instructors scan student QR codes to sign them in
+                       and out, with a Podio backend. It is published by a third-party developer, not
+                       by Kumon itself, but it shows the scan-to-sign-in pattern already works at a
+                       Kumon centre. Neither changes the recommendation. Ask BKL whether
+                       instructors already use My Centre, because the IMS data model may mirror it
+
+
+
+
+                                     Track 25 · Audit and gap research · Page 3 of 5
+5. Open items only BKL, counsel or Nimikh can
+close
+
+#     Item                                                        Owner          What it blocks
+
+B1    Worksheet code: format, what it identifies                  BKL            Scanner model, parser, student
+      (student or worksheet), who prints it, and                                 identity design. The single
+      whether BKL allows its use for attendance                                  biggest unknown
+
+B2    Do children take worksheets home, and can a                 BKL            Check-in fallback and misuse rules
+      code be lost, copied or shared?
+
+B3    Center list, PCs per center, operating system               BKL            Hosting size, offline design,
+      and browser, internet type, power backup                                   hardware quote
+
+B4    How long a center must keep working with no                 BKL            Offline depth (browser queue or
+      internet                                                                   local agent)
+
+B5    Who is the data fiduciary (BKL, each                        BKL            Hosting region, consent screens,
+      franchisee, or both), guardian consent, data                counsel        contract
+      class of attendance records, hosting abroad
+
+B6    Duplicate window, minimum stay, maximum                     BKL            Business rules, test cases
+      stay, end-of-day cutoff, several visits in a day
+
+B7    Is a live “scanner connected” light                         BKL            Scanner mode, Web Serial or
+      mandatory?                                                                 agent
+
+B8    Support hours, response times, budget range,                BKL            Support quote, timeline
+      pilot center and dates
+
+B9    Nimikh’s own daily rate and margin (track 24                Nimikh         Every price in the proposal
+      uses an input of ৳7,500 per person-day)
+
+B10   IMS documentation for phase 2                               BKL            Excluded from phase 1 pricing;
+                                                                                 paid discovery later
+
+
+
+6. Rules for the document-generation step
+1. Evidence order when sources disagree: this document first; then the newest-
+   dated track; then the track whose scope covers the topic (for example, track 15 for
+   scanners, track 17 for the database, track 24 for cost).
+2. Names to use: Personal Data Protection Act 2026 (Act 63 of 2026); Cyber Security
+   Act 2026; National Data Management Authority. Write “center”, not “centre”, in
+   client-facing text.
+3. BKL facts: 38 centers and over 10,000 learners (July 2026). Always mark the
+   learner count as possibly subject enrollments.
+4. Recommended defaults, all subject to section 5: central cloud with PostgreSQL
+   and an offline-tolerant scan station; append-only scan records with corrections
+   stored as new rows; duplicate window of about 2 seconds, configurable; honest
+   scanner status; hosting in Singapore (or Mumbai or Bangalore) as provisional, with a
+   Bangladesh-hosted fallback; IMS excluded from phase 1 but an API-ready design
+   (versioned REST API, stored external IDs).
+5. Mark as unverified anything that depends on the worksheet code (B1), on legal
+   section numbers (section 2) or on prices older than 1 December 2026.
+
+
+
+
+                                   Track 25 · Audit and gap research · Page 4 of 5
+7. Sources used for this audit
+  Digital Policy Alert, record of the Personal Data Protection (Amendment) Ordinance
+  2026 (No. 23): digitalpolicyalert.org/event/38601
+  Daily Sun, 7 Feb 2026, “Personal Data Protection Ordinance reissued after
+  amendment”: daily-sun.com/bangladesh/856282
+  The Business Standard, “A law that protects you from everyone except the state”:
+  tbsnews.net/node/1416106
+  The Daily Star, “Why Bangladesh’s new data protection law may fail to protect your
+  data”: thedailystar.net/slow-reads/big-picture/news/why-bangladeshs-new-data-
+  protection-law-may-fail-protect-your-data-4217396
+  MiHCM, 22 Oct 2026, personal data protection for HR and payroll:
+  mihcm.com/blog/bangladesh-personal-data-protection-hr-payroll
+  offlist.me, “What is the Personal Data Protection Act, 2026 (Act No. 63)”:
+  offlist.me/what-is-bangladesh-personal-data-protection-ordinance
+  CCIA, April 2026, views on the Personal Data Protection Ordinance: ccianet.org (PDF,
+  April 2026)
+  The Daily Star, “Govt eases data localisation rules”: thedailystar.net/news/govt-
+  eases-data-localisation-rules-4076666
+  The Financial Express, “No mandatory data localisation in final PDPO”:
+  thefinancialexpress.com.bd/national/no-mandatory-data-localisation-in-final-pdpo
+  Digibanglatech, 11 Apr 2026, Cyber Security Bill 2026 passed:
+  digibanglatech.news/173569
+  Sigma, online gambling under the Cyber Security Act 2026:
+  sigma.world/news/bangladesh-online-gambling-criminal-offence
+  BSS, 30 Jun 2026, Cyber Security Amendment Bill passed: bssnews.net/js-
+  session/401310
+  Dhaka Tribune, 25 Apr 2026, BRAC Kumon ASHR 2026:
+  dhakatribune.com/business/408606
+  KUMON (Japan) release via Kyodo PR Wire, 10 Nov 2026:
+  kyodonewsprwire.jp/release/202611069652
+  App Store listings for Kumon PC (apps.apple.com/cl/app/kumon-pc/id1138542579)
+  and My Centre (apps.apple.com/id/app/my-centre/id1501796500)
+
+
+
+
+                             Track 25 · Audit and gap research · Page 5 of 5
+

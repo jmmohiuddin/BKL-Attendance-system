@@ -1,0 +1,2130 @@
+<!-- SOURCE: 15-Scanner-and-Device-Integration.pdf | Drive ID: 1L9qM9fvzbDc0ijfrx3hCCROkqF6mR5Sc | Link: https://drive.google.com/file/d/1L9qM9fvzbDc0ijfrx3hCCROkqF6mR5Sc/view | Converted: mechanical (pdftotext -layout) -->
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+Track 15: Scanner and Device Integration
+Research
+BKL Student Attendance System — Nimikh Technical Discovery
+
+  ​Dec 1, 2026 · ​Nimikh
+
+
+
+1. Executive Summary
+Nimikh should integrate scanners browser-first: capture scans as keyboard input on a
+dedicated check-in screen, add Web Serial device status where Chrome or Edge is used,
+and build a local bridge only if a pilot proves it necessary. All attendance decisions,
+including duplicate handling, belong on the central server.
+
+Key findings
+
+       The identifier is unverified. BKL's website and Kumon's public material describe no
+       barcode or QR code on worksheets. No scanner, symbology or parser can be declared
+       compatible until real worksheets are scanned, and it is not yet known whether the
+       code identifies a student or only a worksheet.
+       A keyboard-mode scanner is invisible to a web page. Browsers give no device
+       identity for keystrokes, and Chrome's WebHID refuses access to keyboard
+       collections. A browser-only app can therefore show "receiving scans" and "verified by
+       test scan", but never truthfully "scanner connected".
+       Virtual COM mode restores visibility without an install. Web Serial in Chrome/Edge
+       89+ reports connect and disconnect events and removes focus problems, at the cost
+       of a one-time port grant per PC and Chromium-only support. Firefox and Safari do not
+       support it.
+       No method proves readiness without a scan. A scanner can be enumerated and still
+       fail to decode; a daily test-card scan is the only end-to-end check.
+       Duplicate protection needs three layers kept separate: scanner re-read timeout,
+       idempotent event IDs, and a short server-side repeat-scan window. A long window
+       placed in the browser would reject legitimate departures.
+       Bangladesh conditions favour simplicity. 2026 load shedding reached two to five
+       hours a day in parts of Dhaka, so restarts mid-session are routine; server-side state
+       and a UPS matter more than device sophistication. Corded 2D scanners with both HID
+       and virtual COM modes sell locally from about 2,850৳.
+
+What happens next. BKL answers four blocking questions (identifier format, permission
+to use it, centre hardware, and whether a live "connected" indicator is mandatory). Nimikh
+then runs a bench test, a single-centre pilot and a multi-centre pilot (Section 19) before
+
+
+
+                                                                                      Page 1 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+fixing the scanner model and integration tier in the PRD.
+
+
+2. Project Context and Evidence Review
+The only primary evidence for this track is the Track 15 research brief itself. The BKL brief
+PDF, the Gemini reports for Tracks 1–6 and the Claude reports for Tracks 7–14 were not
+attached, and a search of earlier conversations found no copies. Every BKL-specific
+statement below is therefore drawn from the brief, and every hardware or browser
+statement from public documentation.
+
+What the brief establishes
+
+       Nimikh (founder: Mohiuddin) was invited by BRAC Kumon Limited (BKL) to propose a
+       Student Attendance System.
+       Today, attendance is written in record books and later typed into the monthly AB
+       Report inside BKL's IMS. IMS integration is out of scope for phase one, but the system
+       must be API-ready for it.
+       Students identify themselves by scanning an identifier printed on Kumon worksheets.
+       The same worksheet is scanned on arrival and again on departure; the system
+       calculates stay duration.
+       Children operate the scanner. Instructors and authorised staff operate the admin
+       interface, view who is present, review history and correct records, with originals
+       preserved.
+       Explicit device requirements: show scanner connection or readiness if a scanner is
+       used; prevent incorrect duplicate scans; reject unknown identifiers without creating
+       attendance; saved data must survive a computer restart.
+
+What BKL's public website adds (brac-kumon.com.bd)
+
+       BKL runs Kumon Math and English in Bangladesh as a BRAC partnership with the
+       Kumon Institute of Education. Centres named on the site include Moghbazar, South
+       Banasree, Chawkbazar and West Rampura.
+       The site describes a worksheet-based, individually paced method. It does not mention
+       barcodes, QR codes or any identifier printed on worksheets.
+       The number of centres was not stated in the page text (Not found).
+
+Evidence gaps that shape this report
+
+
+  Item the brief asked to review                                                Status
+
+  BKL brief PDF                                                                 Not attached; not verified
+
+  Track 5 hardware research (Gemini)                                            Not attached; not verified
+
+
+
+                                                                                                             Page 2 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+  Item the brief asked to review                                                Status
+
+  Tracks 7–14 (identifier lifecycle, duplicate                                  Not attached; this report states its own
+  rules, exceptions, child interaction, staff                                   working rules and flags where those tracks
+  workflows)                                                                    should override them
+
+  Real Kumon worksheet sample                                                   Not available; identifier format unknown
+
+  BKL centre computer inventory                                                 Not available
+
+
+Because the identifier format, centre hardware and the duplicate-scan business rules are
+not yet confirmed, the recommendations in this report are written as a direction plus a
+pilot gate, not as a final hardware specification.
+
+
+3. Worksheet Identifier Assumptions and Validation
+Requirements
+The worksheet identifier format is unknown, so no scanner, symbology or parser can be
+declared compatible yet. Searches of BKL's site and Kumon's public resources found no
+description of a printed barcode, QR code or ID on Kumon worksheets (Not found).
+Kumon's public material describes digital worksheets through Kumon Connect, which is a
+separate channel (Kumon).
+
+What the identifier could be, and what each would imply
+
+
+  Possible identifier                     Reader needed                    What the scanner           Main risk
+                                                                           delivers
+
+  1D barcode (e.g.                        1D laser/linear                  A short ASCII string,      Damaged or folded
+  Code 128, Code 39,                      imager or 2D                     usually digits/letters     worksheet edge;
+  Interleaved 2 of 5)                     imager                                                      check digit may be
+                                                                                                      absent
+
+  2D code (QR, Data                       2D area imager                   A string that may hold     Payload may hold
+  Matrix)                                                                  more fields,               more than a student
+                                                                           separators or non-         ID (worksheet level,
+                                                                           ASCII bytes                page number)
+
+  Printed text or                         Camera + OCR,                    Recognised text with       OCR misreads; not
+  number only                             or manual entry                  error probability          suitable for
+                                                                                                      unattended child use
+                                                                                                      without a
+                                                                                                      confirmation step
+
+
+
+
+                                                                                                                       Page 3 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+  Possible identifier                     Reader needed                    What the scanner   Main risk
+                                                                           delivers
+
+  Nothing machine-                        None                             —                  BKL would need to
+  readable                                                                                    print its own student
+                                                                                              cards or labels
+
+
+Critical semantic question. The brief assumes the worksheet identifier identifies a
+student. A worksheet code may instead identify a worksheet set, level or page. If several
+students share the same worksheet code, the code cannot identify a student and a
+separate student card or label is required. This must be confirmed from real samples.
+
+Validation requirements before any compatibility claim
+
+   1. Collect at least 20 real worksheets across Math and English, several levels, new and
+       used, and from at least two centres.
+   2. Scan each with two or three candidate scanners in a plain text editor; record the exact
+      string, length, character set and any prefix or check digit.
+   3. Confirm with BKL (or Kumon) what each field means, whether the value is unique per
+       student, and whether it changes when a student advances a level.
+   4. Confirm whether BKL may legally and contractually read and store the code (it may
+       be Kumon's internal identifier).
+   5. Test damaged, creased, pencil-marked and partially torn samples, and read distance
+       at the height a child will hold the sheet.
+
+Input validation rules the application must apply regardless of format
+
+       Accept a scan only if it matches a configured pattern (allowed characters, minimum
+       and maximum length, optional check digit). The pattern is a configuration value, not
+       code, so it can change after the pilot.
+       Normalise before lookup: trim whitespace, strip the configured prefix/suffix and
+       terminator, and apply one agreed case rule.
+       Resolve the identifier to a student through a mapping table maintained by staff. An
+       identifier with no active mapping is rejected with no attendance record created, as
+       the brief requires.
+       Record rejected scans in a separate, minimal log (time, workstation, reason, masked
+       value) so staff can see repeated failures without storing full identifiers in debug logs.
+
+
+
+
+                                                                                                               Page 4 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+4. Scanner Connection Technologies
+Most low-cost scanners sold in Bangladesh offer USB HID keyboard mode and USB virtual
+COM (VCP) mode on the same cable, which keeps both integration paths open. Star Tech
+listings show models such as the Sunlux RH10S (USB-HID, USB-VCP, RS232, 2,850৳),
+Winson WNI-6310g (HID and COM, 3,600৳) and Winson WNI-7330DPM (USB HID
+keyboard / USB VCP, 5,800৳) (RH10S, WNI-6310g, WNI-7330DPM; prices as listed when
+checked, not quotes).
+
+
+  Mode                        How it                      How data                  Can the app see     Typical use
+                              appears to                  reaches the               the device?
+                              the computer                app
+
+  USB HID                     A keyboard                  Keystrokes into           Not from a web      Plug-and-play
+  keyboard                                                whichever                 page; yes from a    retail, attendance
+  ("keyboard                                              window and                native app          kiosks
+  wedge")                                                 field has focus           (Windows Raw
+                                                                                    Input)
+
+  USB HID POS                 A "POS HID                  Decoded data              Yes, natively on    Retail POS on
+  (usage page                 Barcode                     through an OS             Windows; in         Windows
+  0x8C)                       scanner"                    scanner API,              Chrome/Edge via
+                              under                       not keystrokes            WebHID if the
+                              Windows                                               collection is not
+                              Device                                                blocked
+                              Manager
+
+  USB virtual                 A serial port               A byte stream             Yes: port           Kiosks, industrial
+  COM / CDC-                  (COMx on                    read by the app           presence and        and lab apps
+  ACM                         Windows,                                              open/close state
+                              /dev/tty* on
+                              Linux)
+
+  RS-232                      A physical                  Byte stream               Yes, but no plug-   Legacy hardware;
+                              serial port                                           in signal on most   not
+                                                                                    adapters            recommended
+
+  Bluetooth HID               A wireless                  Keystrokes, as            Pairing state at    Mobile and tablet
+                              keyboard                    USB HID                   OS level only       scanning
+
+  Bluetooth                   A virtual                   Byte stream               Port presence;      Rugged
+  SPP                         serial port                                           link drops show     handhelds with
+                                                                                    as errors           Windows POS
+                                                                                                        support
+
+
+
+
+                                                                                                                      Page 5 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+  Mode                        How it                      How data                  Can the app see    Typical use
+                              appears to                  reaches the               the device?
+                              the computer                app
+
+  2.4 GHz                     Usually a USB               Keystrokes                The dongle only,   Cordless retail
+  dongle                      HID keyboard                                          not the scanner    scanners
+                              (the dongle,                                          behind it
+                              not the
+                              scanner)
+
+  Camera                      A camera                    Images                    Camera presence    Phone/tablet
+  (webcam or                                              decoded in                and permission     check-in, low-
+  phone)                                                  software                                     volume desks
+
+
+Two facts drive the rest of this report. Windows itself treats a keyboard collection as an
+exclusive system device and a barcode-scanner collection (0x8C/0x0002) as shared
+(Microsoft). And Windows ships an in-box class driver for USB scanners that follow the
+HID POS Scanner usage table, plus support for Bluetooth SPP-SSI scanners (Microsoft). A
+scanner in POS or serial mode is therefore observable; one in keyboard mode is
+indistinguishable from a keyboard to a web page.
+
+Output format a scanner can be configured to send (documented in Zebra's reference
+guides; other vendors use other names, so confirm each candidate model's manual):
+
+       Prefix and suffix characters, including a symbology ID (e.g. Zebra "Transmit Code ID
+       Character").
+       A terminator: Enter (CR or CR+LF) or Tab.
+       Keyboard country layout, which changes which keystrokes are sent for each
+       character.
+       Inter-keystroke delay and a "fast HID" mode.
+       A same-symbol re-read timeout (Section 13).
+
+
+5. USB HID Integration
+USB HID keyboard mode is the simplest way to get a scan into the application and the
+weakest way to know whether a scanner is there. The scanner types characters as if a
+person were typing, ending with Enter or Tab. Any application with keyboard focus
+receives them; no driver or browser permission is needed.
+
+How characters enter the application
+
+   1. The scanner decodes the symbol and converts each character to a USB keyboard
+       scan code using its configured country layout.
+
+
+
+
+                                                                                                                     Page 6 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+   2. The operating system turns scan codes into characters using the computer's active
+       keyboard layout.
+   3. The focused window receives keydown/keyup events; a browser page receives them
+       only while its tab and window are in the foreground.
+   4. The terminator (Enter/Tab) marks the end of the scan.
+
+Advantages
+
+       Works on Windows, macOS, Linux, ChromeOS and Android with no install, in every
+       browser.
+       Every Star Tech listing checked that names its interfaces includes USB HID; spares are
+       easy to buy.
+       No browser permission prompt, so no per-machine setup.
+
+Limitations that matter for BKL
+
+
+  Limitation                                Why it happens                          Consequence
+
+  No device identity in a                   A browser KeyboardEvent                 The app cannot tell scanner
+  web page                                  carries the key, code and               input from typing, or scanner A
+                                            location, but not which physical        from scanner B
+                                            keyboard produced it (WICG
+                                            discussion)
+
+  No presence or                            The keyboard collection is              "Scanner connected" cannot
+  disconnect signal                         claimed by the OS; Chrome's             be shown from a web page in
+                                            WebHID refuses reports from             this mode
+                                            protected keyboard collections
+                                            (Chrome)
+
+  Focus dependence                          Keystrokes go to whichever              A staff member typing in
+                                            window has focus                        another app, a pop-up, or a
+                                                                                    child clicking elsewhere sends
+                                                                                    scans into the wrong place
+
+  Layout mismatch                           Scanner layout and Windows              Digits or symbols arrive wrong,
+                                            layout must agree (Zebra                e.g. when a Bangla input
+                                            DS2200 support)                         method or a non-US layout is
+                                                                                    active
+
+  Caps Lock and IME                         Keyboard state on the PC alters         Letters arrive in the wrong
+  state                                     output                                  case; an active Bangla IME can
+                                                                                    swallow or transform input
+
+
+
+
+                                                                                                              Page 7 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+  Limitation                                Why it happens                          Consequence
+
+  Speed                                     Scanners type faster than               Truncated IDs unless an inter-
+                                            people; some PCs drop                   keystroke delay is set (Zebra
+                                            keystrokes at high rate                 "USB Keystroke Delay")
+
+
+Telling a scan from human typing (heuristics only)
+
+A browser app can recognise a probable scan by timing: a burst of characters arriving
+with very short gaps and ending in the configured terminator, optionally starting with a
+configured prefix. This is a heuristic, not proof. A configured, unusual prefix plus the
+terminator plus the length pattern together make accidental matches from typing
+unlikely; the exact timing threshold must be set during the pilot against the chosen
+scanner.
+
+Device reconnection. Unplugging and re-plugging a HID scanner needs no action from
+the app: the OS re-enumerates it as a keyboard and typing resumes. The app simply never
+learns that it happened.
+
+Desktop applications can do better. Windows Raw Input lets an app receive keyboard
+input with a device handle and query that device's details, so it can separate the scanner
+from the keyboard (Microsoft). This requires native code and does not exist in a web
+page.
+
+Integration complexity: lowest for capture, highest for reliability. A safe browser
+implementation needs a dedicated, always-focused kiosk scan screen, a focus guard, the
+burst detector above, and a manual-entry fallback.
+
+
+6. Serial/COM Integration
+Virtual COM mode gives the application a real device to open, watch and lose, which is
+exactly what "show scanner readiness" needs. The scanner presents itself as a USB CDC-
+ACM serial port and sends each decoded symbol as bytes followed by the configured
+terminator.
+
+
+  Aspect                                     Finding
+
+  Drivers                                    Windows 10/11 include a generic USB CDC driver;
+                                             some scanners use a vendor VCP driver (e.g. older
+                                             chipsets). Each candidate model must be tested
+                                             for driver-free operation on Windows 10 and 11.
+
+
+
+
+                                                                                                              Page 8 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+  Aspect                                     Finding
+
+  Port settings                              Baud rate, data bits (7/8), stop bits (1/2), parity and
+                                             flow control must match the device; some USB
+                                             devices that emulate serial ignore the baud rate
+                                             (Chrome).
+
+  Port discovery                             Native apps enumerate COM ports and match USB
+                                             vendor/product IDs. In the browser, the user picks
+                                             the port once via a chooser; afterwards
+                                              getPorts() returns ports the site was already
+                                             granted (MDN).
+
+  Connection monitoring                      Browser: connect and disconnect events on
+                                             navigator.serial , and a stream error when an
+                                             open port is unplugged (Chrome). Native: OS
+                                             device-change notifications plus read errors.
+
+  Exclusive access                           A COM port is opened by one process at a time.
+                                             Two browser tabs, or the browser and a vendor
+                                             utility, cannot both hold it.
+
+  OS permissions                             Windows: none for the logged-in user. Linux: the
+                                             user usually needs membership of the dial-out
+                                             group. macOS: none for USB CDC.
+
+  Port number changes                        Windows may assign a new COM number when the
+                                             scanner is moved to another USB port; apps must
+                                             match by vendor/product ID or serial number, not
+                                             by "COM3".
+
+
+Advantages
+
+       The app knows when the port is present, open and closed, and can record which
+       scanner (by serial number, where exposed) produced each scan.
+       Scans cannot land in the wrong window or field, and keyboard layout and Caps Lock
+       have no effect.
+       The scanner keeps working when another application has focus.
+
+Limitations
+
+       Port open does not prove the scan engine works. A scanner can enumerate and still
+       have a dirty window or a fault (Section 11).
+       Requires either a Chromium browser with Web Serial, or native code (desktop app or
+       bridge).
+
+
+
+
+                                                                                                       Page 9 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+       A one-time port selection per workstation in the browser, unless pre-granted by
+       policy (Section 8).
+       Some cheap scanners switch to VCP only after scanning a configuration barcode; that
+       barcode must be part of the setup kit.
+
+Integration complexity: moderate. Reading bytes and splitting on the terminator is
+simple; port reselection, exclusive-access conflicts and recovery after sleep need careful
+handling and pilot testing.
+
+
+7. Bluetooth Integration
+Bluetooth adds failure modes (pairing, battery, range, sleep) without solving the
+readiness problem, so it is not recommended for a fixed, shared, child-operated check-in
+point. A corded scanner on a stand suits a reception desk better.
+
+
+  Aspect                           Bluetooth HID                                    Bluetooth SPP       2.4 GHz dongle
+
+  Pairing                          OS pairing, or scan a pairing                    OS pairing          Factory-paired
+                                   barcode                                          creates a virtual   dongle; re-pair
+                                                                                    COM port            barcode if lost
+
+  Device identity                  None in a browser; OS knows                      COM port;           The dongle only
+  seen by app                      the paired device                                native or Web
+                                                                                    Serial
+
+  Connection                       OS shows                                         Port errors and     None for the
+  status                           connected/disconnected; a                        disconnect          scanner behind
+                                   web page does not                                events              the dongle
+
+  Battery                          Must be charged; low battery is                  Same                Same
+                                   reported only by the scanner's
+                                   beeps/LEDs unless a vendor
+                                   SDK is used
+
+  Reconnection                     Scanner auto-reconnects for a                    Same                Usually
+                                   set interval, then sleeps until                                      automatic
+                                   the trigger is pulled (Zebra)
+
+
+Hidden-delay risk. Some wireless scanners can store scans while out of range and
+transmit them later on reconnection (Zebra batch mode). For attendance, a delayed burst
+would stamp arrivals with the time they were delivered, not the time they were scanned.
+Batch modes must be disabled, or the integration must reject scans that arrive in a burst
+after a reconnection.
+
+
+
+
+                                                                                                                    Page 10 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+Interference and security. Bluetooth and 2.4 GHz dongles share the 2.4 GHz band with
+Wi-Fi; a busy centre may see dropped links. Bluetooth HID pairing barcodes printed on a
+setup sheet would let anyone re-pair a scanner to another device; keep setup sheets with
+staff.
+
+Suitability for shared child use: low. Children may carry the scanner away, drop it from
+height, or leave it uncharged. If a cordless model is required (e.g. a desk with no spare
+USB port), choose one with a charging cradle that also acts as the receiver, and disable
+batch storage.
+
+
+8. Browser Device API Capabilities and Limitations
+Only Chromium-based desktop browsers (Chrome, Edge, Opera) can talk to scanners
+directly; Firefox and Safari cannot. In Bangladesh Chrome holds 88.6% of desktop
+browser traffic, Firefox 5.51% and Edge 3.38% (June 2026, Statcounter). That is national
+web traffic, not a BKL centre inventory.
+
+
+  API                               What it does                 Support            Can it see a     Key constraint
+                                                                                    keyboard-
+                                                                                    mode
+                                                                                    scanner?
+
+  Keyboard events                   Receives                     All browsers       Receives its     Focus; no device
+                                    typed                                           keystrokes,      identity
+                                    characters                                      but cannot
+                                                                                    tell they came
+                                                                                    from a
+                                                                                    scanner
+
+  WebHID                            Raw HID                      Chrome and         No: keyboard     Works only for a
+                                    reports from a               Edge 89+,          and mouse        scanner in HID POS
+                                    chosen device                Opera 76+ on       collections      or vendor mode
+                                                                 desktop; not       are              whose collection is
+                                                                 Firefox, Safari    protected, so    not protected; must
+                                                                 or any mobile      reports in       be tested per model
+                                                                 browser            them cannot
+                                                                 (caniuse)          be read
+                                                                                    (Chrome)
+
+
+
+
+                                                                                                                  Page 11 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+  API                               What it does                 Support            Can it see a   Key constraint
+                                                                                    keyboard-
+                                                                                    mode
+                                                                                    scanner?
+
+  Web Serial                        Reads/writes a               Chrome 89+         No (needs      HTTPS only; user
+                                    serial or virtual            on desktop         VCP mode)      gesture to choose a
+                                    COM port                     platforms                         port; experimental,
+                                                                 (Chrome);                         not Baseline
+                                                                 Mozilla
+                                                                 neutral,
+                                                                 WebKit
+                                                                 opposed
+                                                                 (caniuse)
+
+  BarcodeDetector                   Decodes                      Chrome on          Not            Windows PCs need
+                                    barcodes from                Android,           applicable     a JavaScript/WASM
+                                    camera frames                macOS and                         decoder library
+                                                                 ChromeOS                          instead
+                                                                 only; not
+                                                                 Windows
+                                                                 desktop
+                                                                 (MDN
+                                                                 compat data)
+
+
+Answers to the brief's six questions
+
+   1. Can an ordinary web app detect that a USB HID scanner is physically connected? No.
+       In keyboard mode it is a keyboard; the browser exposes no device list for keyboards,
+       and WebHID blocks keyboard collections.
+   2. Can it distinguish "no scanner" from "connected but idle"? No, not in keyboard mode.
+       Silence looks the same in both cases. It can in Web Serial or WebHID POS mode,
+       because the port or device is listed and raises connect/disconnect events.
+   3. What methods can establish readiness? (a) Device presence via Web Serial/WebHID
+       events; (b) a successful scan within a recent time window; (c) a staff-run "test scan"
+       of a known test barcode at opening time; (d) a native bridge that reports device
+       presence. Only (c) proves the scan engine and the full path work end to end.
+   4. What permissions are needed? A secure context (HTTPS); a user gesture to open the
+       device chooser the first time (MDN); the serial / hid Permissions-Policy allowing
+       the page (default: same origin, MDN). Administrators can pre-grant access through
+       browser policies such as SerialAllowUsbDevicesForUrls and
+        WebHidAllowDevicesForUrls (Edge policy, Edge policy), which requires managed
+       browsers.
+
+
+
+                                                                                                                Page 12 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+   5. Are those APIs suitable for a multi-centre production app? Conditionally. They are
+       stable in Chromium since 2021 but remain non-standard outside Chromium, need a
+       fixed browser choice at every centre, a one-time port grant per machine, and per-
+       model testing. They are acceptable as an enhancement on top of keyboard input, not
+       as the only input path.
+   6. What fallbacks exist? Keyboard-wedge input on a focused scan screen; manual ID
+       entry by staff; staff-side search-and-tap check-in; and a camera decoder on a phone
+       or tablet.
+
+Other browser constraints
+
+       Background restrictions: keyboard events reach only the focused, visible tab. A
+       minimised browser or a staff member switching tabs stops all wedge input. Web Serial
+       reads continue while the tab is open, but browsers may throttle background tabs, so
+       the scan screen should stay foreground.
+       Local network access: if a web app talks to a bridge on localhost , Chrome now
+       gates public-site requests to loopback and local addresses behind a Local Network
+       Access permission, rolled out from Chrome 142 and split into local-network and
+        loopback-network permissions from Chrome 145 (Chrome, blink-dev). A bridge
+       design must plan for that prompt.
+       Permission persistence: whether a granted port survives a browser restart, a profile
+       reset or a Chrome update is not stated in the official pages reviewed (Not found); it
+       must be tested in the pilot.
+
+
+9. Desktop Application Alternatives
+A desktop component buys device visibility and focus independence at the price of
+installation, updates and support at every centre. It is justified only if the pilot shows
+browser-only operation is not reliable enough, or BKL insists on a live "scanner
+connected" indicator.
+
+
+ Option                  What it is              Scanner integration                Install and   Reliability and   Maintenance
+                                                                                    update        monitoring        burden
+
+ Browser-only            Web app in              Keyboard wedge; optionally         None          Readiness by      Lowest; one
+                         Chrome/Edge,            Web Serial/WebHID                  beyond a      recent-scan and   deployment for
+                         scan screen in                                             bookmark or   test-scan only;   all centres
+                         kiosk or full-                                             kiosk         presence
+                         screen mode                                                shortcut      detection only
+                                                                                                  with Web
+                                                                                                  Serial/WebHID
+
+
+
+
+                                                                                                                          Page 13 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+ Option                  What it is              Scanner integration                Install and     Reliability and     Maintenance
+                                                                                    update          monitoring          burden
+
+ Desktop app             Native window           Raw Input, COM ports or            Installer per   Full device         High: per-OS
+ (e.g. Electron,         containing the UI       Windows POS API; Electron can      PC; code        presence, per-      builds, updates,
+ Tauri, .NET)                                    also grant Web Serial/WebHID       signing;        device identity,    antivirus false
+                                                 without a chooser via              auto-update     focus-              positives
+                                                  setDevicePermissionHandler        channel         independent
+                                                 (Electron)                                         capture
+
+ Web app + local         Web UI as               Bridge reads COM/HID               Installer per   Presence,           Medium: one
+ bridge                  normal; a small         POS/Raw Input and pushes           PC, runs at     identity and        small
+                         background              events to the page or the server   login or as a   health reported     component to
+                         service on each                                            service         by the bridge;      update; Local
+                         PC reads the                                                               web UI              Network
+                         scanner and                                                                unchanged           Access prompt
+                         forwards scans                                                                                 to manage
+
+ Local                   Service posts           Same as bridge                     Same as         Scans recorded      Medium; also
+ background              scans directly to                                          bridge          even if no          needs its own
+ service only            the central API                                                            browser is open;    credentials per
+ (headless)                                                                                         staff UI separate   workstation
+
+ Hybrid                  Browser-only by         Keyboard wedge baseline;           Optional per    Health detail       Grows only
+ (recommended            default; optional       serial/bridge where installed      centre          where the bridge    where needed
+ pattern)                bridge on PCs                                                              exists, honest
+                         where it adds                                                              "unverified"
+                         value                                                                      elsewhere
+
+
+
+Questions a desktop route must answer before it is chosen
+
+       Who installs it at each centre, and who has admin rights on centre PCs?
+       How are updates delivered and verified if a centre PC is offline or shut down for
+       weeks?
+       What happens when Windows Update, antivirus or a user removes it?
+       Which operating systems must be supported (Windows 10, 11, others)?
+       Who supports it in the field, in what language, and within what response time?
+
+None of these costs is visible in a demo, and all of them recur for the life of the system.
+
+
+10. Local Device Bridge Architecture
+If a bridge is used, it should be a thin device adapter that forwards scan events and device
+health, never a second copy of the attendance rules. All decisions (who is checked in,
+duplicates, corrections) stay in the central attendance service.
+
+
+
+
+                                                                                                                               Page 14 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+scanner integration architecture · 3 tiers, 1 authoritative service
+
+The scanner reaches the server through the browser in Tiers 1–2, or through an optional
+bridge in Tier 3; staff always read state from the central service, never from a workstation.
+
+Responsibilities of the bridge
+
+       Discover and open the scanner (COM by vendor/product ID, HID POS, or Raw Input
+       for a keyboard-mode scanner).
+       Frame each scan on its terminator, apply the configured prefix/suffix strip, and drop
+       frames that fail basic length/character checks.
+       Attach a scan envelope: workstation ID, device ID (serial number where available),
+       bridge-generated event ID (UUID), device timestamp, and a monotonic sequence
+       number.
+       Report device health (present, open, last scan time, last error) every few seconds.
+       Queue events locally if the network or server is down, and replay them in order with
+       their original event IDs.
+
+Communication options
+
+
+  Path                                            How it works                      Trade-off
+
+  Bridge → browser via                            The open web page connects        Subject to Chrome's Local
+  localhost WebSocket                             to the bridge on the same PC      Network Access permission
+                                                                                    for loopback; needs an origin
+                                                                                    allow-list and a pairing token
+
+
+
+
+                                                                                                            Page 15 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+  Path                                            How it works                       Trade-off
+
+  Bridge → central API                            Bridge authenticates as the        No browser dependency; the
+  directly                                        workstation and posts scans        web UI just shows server
+                                                  to the server                      state; needs per-workstation
+                                                                                     credentials and outbound
+                                                                                     HTTPS only
+
+  Both                                            Bridge posts to the server and     Most responsive, most
+                                                  also notifies the page locally     moving parts
+                                                  for instant feedback
+
+
+The recommended path, if a bridge is built, is bridge → central API with the staff UI
+reading live state from the server. It avoids a listening port on the PC, avoids the loopback
+permission prompt, and keeps one authoritative event stream.
+
+Bridge security minimums (detailed in Section 15): no inbound listening port, or a
+loopback-only port with an origin allow-list and a per-install token; signed installer; least-
+privilege account; logs without full student identifiers.
+
+
+11. Device Readiness and Health Monitoring
+Readiness is a ladder of six conditions, and each integration approach can see only some
+rungs. The UI must show the highest rung actually verified, labelled honestly, and never
+"Ready" on the strength of a lower rung.
+
+The six conditions
+
+
+  #          Condition                                  Meaning
+
+  1          Physically connected                       Cable or radio link exists
+
+  2          Powered                                    Scanner has power (LED on, beeps on scan)
+
+  3          Recognised by OS                           Enumerated as keyboard, POS scanner or COM
+                                                        port
+
+  4          Available to application                   The app has opened or been granted the device, or
+                                                        its scan screen has focus
+
+  5          Receiving valid input                      Recent scans arrived and parsed correctly
+
+  6          Functioning correctly                      Scan engine, decode settings, terminator, layout
+                                                        and lookup all work end to end (proven by a test
+                                                        barcode)
+
+
+
+
+                                                                                                             Page 16 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+What each approach can observe
+
+
+  Condition                  Browser,                 Browser + Web Serial /        Desktop app     Camera in
+                             keyboard                 WebHID POS                    or bridge       browser
+                             wedge
+
+  1 Connected                No                       Yes (device listed,           Yes             Camera listed
+                                                      connect/disconnect
+                                                      events)
+
+  2 Powered                  No                       Implied by enumeration        Implied by      Implied
+                                                      (USB-powered)                 enumeration
+
+  3                          No                       Yes, for the granted          Yes             Yes
+  Recognised                                          device
+  by OS
+
+  4 Available                Only "scan               Yes (port open)               Yes             Yes
+  to app                     field has                                                              (permission +
+                             focus"                                                                 stream
+                                                                                                    running)
+
+  5 Valid input              Yes, from                Yes                           Yes             Yes
+                             recent
+                             scans
+
+  6                          Only via                 Only via test scan            Only via test   Only via test
+  Functioning                test scan                                              scan            scan
+
+
+No approach can verify condition 6 without a scan. A scanner can be enumerated, open
+and silent because its window is dirty, its symbology is disabled or its terminator was
+changed.
+
+Conceptual device-health model
+
+
+  Field                                             Content
+
+  Status                                            One of: Unknown, Not detected, Detected, Open,
+                                                    Receiving, Verified, Degraded, Error
+
+  Detection method                                  Keyboard-wedge activity, Web Serial, WebHID,
+                                                    bridge, camera
+
+  Confidence                                        Low (inferred from silence/activity), Medium
+                                                    (device enumerated and open), High (test scan
+                                                    passed within the configured window)
+
+
+
+
+                                                                                                              Page 17 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+  Field                                             Content
+
+  Last successful scan                              Timestamp of the last scan that parsed and
+                                                    matched a known pattern
+
+  Last health check                                 Timestamp of the last presence check or test scan
+
+  Error information                                 Last error code and plain-language cause (port
+                                                    lost, parse failure, unknown ID rate high)
+
+  Recommended staff action                          One line in Bangla and English, e.g. "Check the
+                                                    cable, then scan the test card"
+
+
+Display rules
+
+       Keyboard-wedge only: show "Scan input: ready to receive" while the scan screen has
+       focus, plus "Last scan: 4 min ago". Never show "Scanner connected".
+       Long silence is not an error during quiet hours. Use a soft prompt ("No scans for 45
+       min — scan the test card to check") rather than a red alarm; the threshold is a per-
+       centre setting.
+       "Verified" requires a test-barcode scan within the configured window (e.g. at opening
+       and after any reconnection).
+       A rising rate of unknown or malformed scans downgrades status to Degraded,
+       because it usually means a settings change, not a hardware loss.
+
+
+12. Multiple Scanner and Workstation Support
+The central server must own attendance state; scanners and workstations only submit
+scan events. With that rule, two workstations, a student using "the wrong" scanner, or a
+scanner swap all become non-issues, because a scan means the same thing wherever it
+happens.
+
+
+  Situation                                            Risk                          Handling
+
+  Two scanners on one PC                               Both type into the same       Allowed, but treated as one
+  (keyboard mode)                                      field; the app cannot tell    input source; use serial mode
+                                                       them apart in a browser       or a bridge if per-scanner
+                                                                                     identity is needed
+
+  Two workstations at one                              Arrival on A, departure on    Fine if state is central: the
+  centre                                               B                             server toggles the student's
+                                                                                     open session regardless of
+                                                                                     workstation
+
+
+
+
+                                                                                                             Page 18 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+  Situation                                            Risk                          Handling
+
+  Student scans at the                                 None if both belong to the    Reject only if the workstation
+  "wrong" device                                       same centre                   belongs to a different centre
+                                                                                     than the student's enrolment
+                                                                                     (configurable)
+
+  Near-simultaneous scans of                           Two arrivals, or an arrival   Server serialises events per
+  the same sheet at two desks                          then an instant departure     student; the second event
+                                                                                     inside the duplicate window
+                                                                                     is absorbed (Section 13)
+
+  Workstation offline, then                            Queued scans arrive late      Events carry device time and
+  reconnects                                           and out of order with other   sequence; server orders by
+                                                       desks                         device time within a per-
+                                                                                     student lock and flags events
+                                                                                     older than a threshold for
+                                                                                     staff review
+
+  Scanner replaced                                     New device ID appears         Register the new device to
+                                                                                     the workstation; history
+                                                                                     keeps the old ID
+
+
+Device identification. Every scan event should carry workstation_id (always available,
+set at workstation registration) and device_id (serial number or port identity where the
+integration can read it; "keyboard-wedge" otherwise). Workstation identity is enough for
+attendance; device identity helps support.
+
+Local versus central state. Workstations may cache the present list for display and keep
+an outbox for offline scans, but they must not decide check-in versus check-out on their
+own when online. If offline operation is required, the workstation records raw scan events
+only, and the server resolves them on sync. Whether phase one needs offline scanning at
+all is a BKL decision (Section 25).
+
+Event ordering. Use device timestamps for the attendance time, server timestamps for
+audit, and record both. Flag any event whose device clock differs from server time by
+more than a configured tolerance, because PC clocks drift and may be reset after a CMOS
+battery failure.
+
+
+13. Input Processing and Duplicate Protection
+Two different problems look alike: a child scanning the same sheet twice in a few seconds,
+and the software or network delivering the same scan twice. The first is a business-rule
+question; the second must be absorbed silently by idempotency. Mixing them produces
+the worst failure: a legitimate departure rejected as a "duplicate".
+
+
+                                                                                                             Page 19 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+Processing pipeline for one scan
+
+   1. Capture and buffer. Collect characters until the terminator; discard a buffer that
+       times out without a terminator (partial input, e.g. cable pulled mid-scan) and log it as
+       "partial".
+   2. Frame validation. Check prefix, length, allowed characters and check digit (if the
+       format has one). Reject malformed frames before lookup.
+   3. Normalise. Strip prefix/suffix, trim, apply the case rule.
+   4. Envelope. Assign an event ID (UUID) at the point of capture, plus workstation ID,
+       device ID, device timestamp and sequence number.
+   5. Submit to the central API with the event ID as an idempotency key. Retry on network
+       failure with the same key.
+   6. Server: idempotency. If the event ID was already processed, return the original result;
+       do nothing else.
+   7. Server: identify. Map identifier to an active student; unknown → reject, no attendance
+       record.
+   8. Server: business rules. Decide check-in, check-out, or "repeat scan ignored" under a
+       per-student lock.
+   9. Acknowledge. Return the decision; the scan screen shows the student's name/photo
+       and "Welcome" or "Goodbye", and only then plays the success cue.
+
+Three separate protections, three layers
+
+
+  Protection                         Layer                        Purpose                    Typical setting
+
+  Same-symbol re-                    Scanner                      Stop a presentation-       Zebra documents 0.0–9.9
+  read timeout                       firmware                     mode scanner re-reading    s, default 0.5 s (Zebra);
+                                                                  a sheet left in its view   other brands vary
+
+  Idempotency key                    Integration                  Absorb retries, double-    Exact match on event ID;
+                                     layer + API                  submits and replayed       no time window
+                                                                  offline events
+
+  Repeat-scan                        Central                      Treat a second scan of     Configurable; starting
+  window                             business rules               the same student within    point to test in pilot, e.g.
+                                                                  N seconds of the last      60–120 s
+                                                                  accepted event as
+                                                                  "already recorded", not
+                                                                  as a state change
+
+
+
+
+                                                                                                                   Page 20 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+Why an aggressive debounce is dangerous. Suppose the repeat-scan window is set to 30
+minutes to stop children re-scanning. A student who arrives, finds the instructor absent
+and leaves 20 minutes later scans out and is told "already recorded": the system keeps
+them "present" after they have gone, and stay duration is wrong. Worse, if the window is
+applied in the browser or bridge rather than the server, a scan at a second workstation is
+not covered and a scan after a page reload resets it. The window must therefore:
+
+       live only in the central business rules,
+       be measured from the last accepted event for that student,
+       be short enough that no real visit is shorter (BKL to confirm the minimum realistic
+       stay),
+       never silently discard: show "You already checked in at 4:05 — scan again in a minute
+       to check out" so the child and staff see what happened,
+       be overridable by staff correction.
+
+Integration layer versus business rules
+
+
+  Belongs in scanner/integration layer                                              Belongs in central attendance rules
+
+  Terminator framing, prefix/suffix strip,                                          Student lookup and unknown-ID rejection
+  partial-frame timeout
+
+  Character and length validation                                                   Check-in vs check-out decision
+
+  Event ID, device ID, timestamps, sequence                                         Repeat-scan window and messaging
+
+  Retry with same key; offline outbox                                               Minimum and maximum stay rules; auto-
+                                                                                    close of open sessions at day end
+
+  Firmware re-read timeout                                                          Corrections and audit history
+
+
+Acknowledgement. The child should get success feedback from the application, not just
+the scanner beep: the scanner beeps on decode even when the server rejects the ID. A
+distinct on-screen colour and sound for "checked in", "checked out", "not recognised" and
+"try again" is essential for child users.
+
+
+14. Failure Modes and Recovery
+Every failure below has the same manual fallback: staff search for the student and record
+arrival or departure by hand, flagged as "manual entry" with the staff member's name.
+Data integrity rests on two rules: attendance is written only by the server, and every
+event is idempotent.
+
+
+
+
+                                                                                                                          Page 21 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+  Failure                   Detection                             Staff-facing      Recovery                    Data integrity
+                                                                  message                                       protection
+
+  Scanner                   Serial/WebHID/bridge:                 "Scanner          Re-plug; serial/WebHID      No partial
+  disconnected              disconnect event.                     unplugged.        re-opens on connect         events;
+                            Wedge: not detectable;                Reconnect         event; scan test card       nothing
+                            inferred only from                    the cable."                                   written until a
+                            silence                               (wedge: "No                                   full, valid scan
+                                                                  scans for N
+                                                                  min — scan
+                                                                  the test card")
+
+  Connected                 Enumerated but no                     "Scanner          Clean, check symbology      Status shown
+  but not ready             valid scans; test card                connected         settings, rescan config     as Degraded,
+                            fails                                 but not           barcode                     not Ready
+                                                                  reading. Clean
+                                                                  the window
+                                                                  and scan the
+                                                                  test card."
+
+  Not                       Not listed                            "Computer         Another port; restart PC;   None needed
+  recognised by             (serial/bridge); wedge:               cannot see        swap scanner
+  OS                        silent                                the scanner.
+                                                                  Try another
+                                                                  USB port."
+
+  Invalid scanner           Frame validation fails                Child: "Not       Check                       Rejected
+  input                                                           recognised,       layout/terminator/prefix    before lookup;
+                                                                  ask your          settings                    no attendance
+                                                                  teacher."                                     created
+                                                                  Staff: count of
+                                                                  rejects
+
+  Cable                     Partial buffer times out              Child: "Please    Re-plug and rescan          Partial frame
+  removed                                                         scan again."                                  discarded and
+  during scan                                                                                                   logged
+
+  Application               Page/app reload                       "Scanning         Present list reloaded       Server holds
+  restart                                                         resumed"          from server                 state; outbox
+                                                                  after reload                                  replays with
+                                                                                                                original event
+                                                                                                                IDs
+
+  Browser                   Same as above; Web                    "Select the       Re-grant; or policy pre-    As above
+  restart                   Serial may need re-                   scanner           grant
+                            grant                                 again" if the
+                                                                  grant was lost
+
+
+
+
+                                                                                                                         Page 22 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+  Failure                   Detection                             Staff-facing      Recovery                     Data integrity
+                                                                  message                                        protection
+
+  Computer                  App start-up check                    Start-up          Kiosk auto-start; bridge     Server-side
+  restart (incl.                                                  checklist:        as auto-start service        storage meets
+  power cut)                                                      "Scan the test                                 the "survives
+                                                                  card"                                          restart"
+                                                                                                                 requirement;
+                                                                                                                 local outbox
+                                                                                                                 stored on disk,
+                                                                                                                 not in memory
+
+  Driver failure            COM port missing or                   "Scanner          Reinstall driver or switch   None needed
+                            open error                            driver            scanner to HID mode
+                                                                  problem. Use      temporarily
+                                                                  manual entry
+                                                                  and call
+                                                                  support."
+
+  OS update                 Post-update start-up                  Same start-up     Re-verify; re-grant          As above
+                            check                                 checklist         permissions if lost
+
+  Local bridge              Page sees no bridge                   "Scanner          Service auto-restart;        Bridge outbox
+  unavailable               heartbeat                             service           reinstall                    survives
+                                                                  stopped.                                       restart; events
+                                                                  Restarting… /                                  replay
+                                                                  Use manual                                     idempotently
+                                                                  entry."
+
+  Scanner                   New device ID / port                  "New scanner      Apply config barcode         Old device
+  replaced                                                        found. Scan       sheet; test card             kept in history
+                                                                  the test card
+                                                                  to activate."
+
+  Conflicting               Two events for one                    None to child     Server applies the first;    Per-student
+  events from               student within the                    beyond            later ones "already          lock; all raw
+  multiple                  repeat window                         normal            recorded"                    events
+  devices                                                         message;                                       retained for
+                                                                  staff see both                                 review
+                                                                  in audit
+
+
+Open sessions at day end. If a child leaves without scanning out (or a power cut prevents
+it), the session stays open. A scheduled job should close open sessions at a configured
+centre closing time with status "auto-closed, no departure scan" and no stay duration, for
+staff review the next day. The original event stays untouched; staff corrections are added
+as new history entries, as the brief requires.
+
+
+
+
+                                                                                                                         Page 23 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+15. Security Implications
+A barcode scanner is an untrusted keyboard: whatever is printed in a symbol is typed into
+the computer. The controls below keep scanner input from reaching places it should not,
+and keep student identifiers out of logs.
+
+
+  Risk                                           How it arises                      Practical control
+
+  Scanner input into                             Wedge input follows focus: a       Dedicated kiosk scan screen;
+  unintended fields                              staff login box, a search bar, a   capture at page level, not in a
+                                                 chat window or another app         text box; ignore bursts while
+                                                                                    an admin form has focus; staff
+                                                                                    work on a separate screen or
+                                                                                    PC where possible
+
+  Malformed or hostile                           A crafted QR code can              Strict allow-list pattern and
+  input                                          contain control characters,        maximum length before any
+                                                 very long strings or script-       processing; treat the value as
+                                                 like text; some scanners can       data only (parameterised
+                                                 emit key combinations              queries, output encoding);
+                                                                                    disable function-key/control-
+                                                                                    character output in scanner
+                                                                                    settings
+
+  Unauthorised device                            Any HID device can type;           Grant device access only to
+  access                                         WebHID/Web Serial grants           the attendance origin; use
+                                                 are per origin                     browser policy to pre-grant
+                                                                                    specific vendor/product IDs
+                                                                                    rather than "all devices"
+
+  Device impersonation                           A phone or second keyboard         Accept that scanning is
+                                                 can type a valid student ID;       identification, not
+                                                 IDs printed on paper are easy      authentication; show name
+                                                 to copy                            and photo for staff to notice
+                                                                                    mismatches; flag unusual
+                                                                                    patterns (same ID at two
+                                                                                    centres within minutes)
+
+  Local bridge abuse                             A listening localhost port can     Prefer no listening port (bridge
+                                                 be called by any website or        calls the server); if a port is
+                                                 local program                      needed, bind to loopback only,
+                                                                                    check Origin against an allow-
+                                                                                    list, require a per-install token,
+                                                                                    and expect Chrome's Local
+                                                                                    Network Access prompt
+
+
+
+
+                                                                                                               Page 24 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+  Risk                                           How it arises                      Practical control
+
+  Bridge supply chain                            Unsigned installers,               Code-signed installer and
+                                                 tampered updates                   updates over HTTPS; minimal
+                                                                                    privileges; no remote
+                                                                                    command execution
+
+  Browser permission drift                       Staff grant access to other        Managed browser profile on
+                                                 sites, or reset the profile        centre PCs where possible
+
+  Debug logs exposing                            Developers log raw scans           Log masked values (e.g. last 3
+  student identifiers                                                               characters) or a salted hash;
+                                                                                    keep raw values only in the
+                                                                                    attendance record; short
+                                                                                    retention for diagnostic logs
+
+  Shared workstation                             Staff remain logged in on the      Scan screen runs as a low-
+  sessions                                       kiosk PC                           privilege kiosk role that can
+                                                                                    only submit scans; admin
+                                                                                    actions need a separate,
+                                                                                    timed-out staff login
+
+
+Data-minimising log design. For each scan, keep: event ID, workstation ID, device ID,
+timestamps, result code (accepted, repeat, unknown, malformed) and a masked identifier.
+Do not keep the full identifier in application or bridge logs; it already exists, linked to the
+student, in the attendance record.
+
+
+
+16. Bangladesh Deployment and Support Considerations
+Power interruptions and uneven centre hardware are the two local conditions most likely
+to break scanning, more than the scanner itself. No BKL centre inventory was available, so
+every point below needs confirmation per centre.
+
+Locally available scanners. Corded 1D/2D imagers with both USB HID and USB VCP are
+stocked by national retailers at low cost, e.g. Sunlux RH10S at 2,850৳ and Winson WNI-
+6310g at 3,600৳, while Zebra and Honeywell enterprise models sell for roughly 15,000–
+26,000৳ (Honeywell Voyager 1950GSR 15,000৳, Zebra DS9908 25,800৳) (Star Tech listings,
+Zebra DS9908). Prices were retail listings when checked and are not quotations. Budget
+models often have thinner manuals and no Windows POS-mode support; enterprise
+models have published reference guides and appear on Microsoft's supported-device list
+(e.g. Zebra DS2208, Microsoft).
+
+
+
+
+                                                                                                              Page 25 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+Operating systems and browsers. Nationally, Windows carries 69.25% of desktop web
+traffic, and Windows 11 accounts for 73.61% of Windows desktop traffic versus 25.2% for
+Windows 10 (June 2026, Statcounter, Statcounter). BKL centre PCs may be older, shared
+or unlicensed; the inventory must be collected, not assumed.
+
+Power and UPS. 2026 has seen severe load shedding: Dhaka zone shortages around 500–
+640 MW against roughly 6,200–6,500 MW peak demand in August, and two to five hours
+of daily cuts in parts of Dhaka (Observer, Observer), with rural areas faring worse
+(bdnews24). Consequences:
+
+       A PC without UPS will reboot mid-session several times a week. The system must
+       survive this by design: server-side state, idempotent replay, auto-start of the scan
+       screen.
+       A small UPS per check-in PC and router is a strong recommendation; a USB-powered
+       scanner needs no separate supply.
+       Internet may drop with power; the offline decision (Section 12) matters more in
+       Bangladesh than in markets with stable power.
+
+USB ports. Older PCs may have few free ports already used by keyboard, mouse, printer
+and a USB modem. Confirm a free port near where children stand; avoid unpowered hubs.
+
+Installation and remote support. A browser-only setup can be installed remotely by
+sending a link and a scanner configuration sheet. A desktop app or bridge needs admin
+rights on each PC and a remote-support tool, plus someone at the centre who can follow
+instructions. Bangla instructions with photos are needed for every staff-facing step.
+
+Staff troubleshooting ability. Assume staff can re-plug a cable, scan a test card and
+switch to manual entry, and little more. Every recovery action in Section 14 is written to
+that level.
+
+Replacement logistics. Standardise on one or two scanner models available from national
+retailers, keep one spare per a small group of centres, and keep a printed configuration-
+barcode sheet with each spare so a replacement can be set up in minutes.
+
+
+17. Integration Approach Comparison Matrix
+Browser-only keyboard input wins on installation, flexibility and multi-centre rollout; it
+loses only on device-status detection, which Web Serial can partly restore without
+installing anything. Ratings are qualitative judgements from Sections 5–16, not
+measurements.
+
+
+
+
+                                                                                         Page 26 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+ Criterion            1. Browser-       2. Browser + Web Serial         3. Desktop app,   4. Web app +        5. Camera scanning in
+                      only USB          / WebHID                        direct device     local bridge        browser
+                      HID                                               access
+                      (wedge)
+
+ Reliability of       Medium:           High once port is open;         High              High                Medium: lighting, focus, child
+ capture              depends on        port re-grant risk                                                    technique
+                      focus and
+                      layout
+
+ Device-status        None              Presence + open state           Full presence     Full presence       Camera presence only
+ detection            (activity         + disconnect                    and identity      and identity
+                      only)
+
+ Installation         None              None; one-time port             Installer per     Installer per PC,   None; camera permission
+                                        grant per PC                    PC, admin         admin rights
+                                                                        rights
+
+ Security             Focus             Origin-scoped grants;           Native app        Bridge endpoint     Camera permission; images
+                      leakage into      HTTPS                           attack surface;   must be             stay local if decoded in page
+                      other fields                                      signing           secured; Local
+                                                                                          Network Access
+                                                                                          prompt
+
+ Browser/OS           Every             Chrome/Edge/Opera               Per-OS builds     Per-OS bridge       Any modern browser; native
+ compatibility        browser and       desktop only                                      builds; any         decoder only on
+                      OS                                                                  Chromium            Android/macOS/ChromeOS,
+                                                                                          browser for UI      library elsewhere
+
+ Child usability      Good if           Good                            Good              Good                Weaker: must hold sheet still
+                      focus is                                                                                in frame
+                      protected
+
+ Maintenance          Lowest            Low; browser updates            High: app         Medium: bridge      Low; decoder library updates
+                                        to watch                        updates, OS       updates
+                                                                        changes
+
+ Hardware             Any HID           Scanners with USB               Any mode the      Any mode the        Any webcam/phone; no
+ flexibility          scanner           VCP (or HID POS for             app supports      bridge supports     scanner needed
+                                        WebHID)
+
+ Cost drivers         Scanner           Scanner with VCP                Development +     Development +       Camera/tablet; decoder
+                      only              mode                            signing +         signing +           licence if commercial
+                                                                        support visits    support
+
+ Multi-centre         Easiest           Easy with a setup               Hardest           Moderate            Easy
+ deployment                             checklist or browser
+                                        policy
+
+
+
+Reading the matrix. Approach 2 is approach 1 plus a status layer, using the same scanner
+if it supports both modes, so they combine naturally. Approaches 3 and 4 are justified only
+by a requirement the browser cannot meet. Approach 5 is a fallback or a phone-based
+option, not the main check-in path for children.
+
+
+
+
+                                                                                                                                    Page 27 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+18. Recommended Integration Strategy
+Recommend a browser-first, layered integration: keyboard-wedge capture as the
+universal baseline, Web Serial status as an optional enhancement on Chromium, and a
+local bridge only if the pilot proves it necessary. This meets every verified requirement
+without committing BKL to installing and maintaining software on every centre PC.
+
+Tier 1 — Baseline (every centre)
+
+       Web application served over HTTPS; check-in screen opened full-screen or in kiosk
+       mode on a dedicated or shared PC.
+       Corded 2D imager on a stand (presentation mode), configured: correct keyboard
+       layout, unique prefix, Enter suffix, keystroke delay as needed, same-symbol timeout
+       set, batch modes off.
+       Page-level scan capture with burst detection, focus guard and a visible "Scan input
+       ready" indicator.
+       Readiness shown as "Receiving" (last scan time) and "Verified" (test card scanned
+       within the window) — never "Connected".
+       Manual staff check-in/out always available.
+
+Tier 2 — Status enhancement (centres on Chrome/Edge, scanner with USB VCP)
+
+       Switch the scanner to virtual COM mode and read it through Web Serial after a one-
+       time port grant.
+       Adds "Scanner detected / open / unplugged" from real connect/disconnect events
+       and removes focus dependence for capture.
+       If BKL manages browsers centrally, pre-grant the attendance origin for the chosen
+       vendor/product IDs.
+       Keyboard-wedge capture remains active as fallback if the port is lost.
+
+Tier 3 — Local bridge (only if triggered)
+
+Build a bridge only if the pilot shows any of: frequent loss of the Web Serial grant; a need
+for scanning with no browser open; mandated non-Chromium browsers; or a BKL
+requirement for central fleet-wide device monitoring. If built, it posts scans and health
+directly to the central API (Section 10).
+
+What is decided now versus after the pilot
+
+
+  Decide now                                                                    Decide after pilot
+
+  Server owns all attendance state;                                             Whether Tier 2 is enabled everywhere or
+  idempotent scan API                                                           only where it helps
+
+
+
+
+                                                                                                                     Page 28 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+  Decide now                                                                    Decide after pilot
+
+  Scan event envelope (event ID, workstation,                                   Repeat-scan window length
+  device, timestamps)
+
+  Keyboard-wedge baseline + manual fallback                                     Scanner model(s) to standardise
+
+  Honest readiness states (Section 11)                                          Whether a bridge is needed at all
+
+  Strict input validation by configurable                                       Identifier pattern itself (after real worksheet
+  pattern                                                                       samples)
+
+
+
+
+19. Pilot Testing and Validation Plan
+Run the pilot in three stages, each with a pass gate, before any scanner model or
+integration tier is written into the PRD as final. Durations and thresholds below are
+proposals for BKL to agree.
+
+   1. Bench test (Nimikh office, about 1 week)
+              Two or three candidate scanners (one budget HID+VCP model, one enterprise
+              model on Microsoft's POS list).
+              Real worksheet samples (Section 3) scanned in Notepad: exact output, length,
+              characters.
+              Layout tests: US English, any other layout found on centre PCs, Bangla input
+              method active, Caps Lock on.
+              Speed test: 200 consecutive scans; count truncated or corrupted frames at
+              default and with keystroke delay.
+              Web Serial on Chrome and Edge, Windows 10 and 11: port grant, unplug/replug
+              events, persistence after browser restart, PC restart and browser update.
+              Partial-scan test: unplug cable during a scan.
+              Gate: zero misreads on clean samples; every partial frame discarded; known
+              behaviour for every failure in Section 14.
+   2. Single-centre pilot (2–4 weeks)
+              One centre, real children, staff using the full flow including manual corrections.
+              Measure: scans per session, unknown/malformed rate, repeat-scan events,
+              manual entries, auto-closed sessions, time to check in.
+              Observe children: holding distance, sheet orientation, reaction to sounds/colours,
+              wandering off before acknowledgement.
+              Simulate: power cut mid-session, internet loss, scanner swap.
+
+
+
+
+                                                                                                                        Page 29 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+              Gate: agreed thresholds, e.g. manual entries below a target share of visits and no
+              lost or duplicated attendance events.
+   3. Multi-centre pilot (2–3 centres with different PCs)
+              Include the oldest PC and the weakest internet connection in the estate.
+              Test two workstations at one centre if any centre needs them.
+              Confirm remote setup by Nimikh using only the Bangla setup guide and
+              configuration-barcode sheet.
+              Gate: setup done remotely in under an agreed time; staff can complete every
+              recovery action unaided.
+
+Hardware test checklist (per candidate scanner)
+
+       Reads every real worksheet sample, including damaged ones
+       HID mode output correct on each centre layout
+       VCP mode works on Windows 10/11 without a vendor driver
+       Configurable prefix, suffix, keystroke delay, same-symbol timeout
+       Batch/store-and-forward mode can be disabled (wireless models)
+       Presentation-mode reading at child height without pressing a trigger
+       Survives a 1 m drop onto a hard floor (if BKL accepts this test)
+       Available from at least two Bangladeshi suppliers with a warranty
+
+
+20. Technical Requirements Register
+Thirty requirements cover the scanner integration; priority uses Must / Should / Could,
+and "Source" shows whether the requirement comes from the BKL brief or from this
+research.
+
+
+  ID             Requirement                                       Priority         Source     Verified by
+
+  SCN-           Accept scanner input in                           Must             Research   Bench test
+  01             USB HID keyboard mode on
+                 any supported browser
+
+  SCN-           Capture scans at page level                       Must             Research   Pilot
+  02             on a dedicated scan screen,
+                 not in an editable text field
+
+  SCN-           Detect end of scan by                             Must             Research   Bench test
+  03             configured terminator;
+                 discard frames without
+                 terminator after a timeout
+
+
+
+
+                                                                                                       Page 30 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+  ID             Requirement                                       Priority         Source             Verified by
+
+  SCN-           Strip configured                                  Must             Brief (reject      Unit + bench
+  04             prefix/suffix; validate                                            unknown) +
+                 against a configurable                                             research
+                 pattern (characters, length,
+                 check digit)
+
+  SCN-           Reject unknown or inactive                        Must             Brief              Acceptance
+  05             identifiers without creating                                                          test
+                 attendance
+
+  SCN-           Show distinct visual and                          Must             Research (child    Pilot
+  06             audio feedback for                                                 users)
+                 checked in, checked out,
+                 already recorded, not
+                 recognised, try again
+
+  SCN-           Never display "scanner                            Must             Brief + research   Review
+  07             connected" unless device
+                 presence is actually
+                 observed
+
+  SCN-           Show readiness states and                         Must             Brief              Acceptance
+  08             confidence per Section 11                                                             test
+
+  SCN-           Provide a staff "scan test                        Must             Research           Acceptance
+  09             card" check and record the                                                            test
+                 result
+
+  SCN-           Optional Web Serial                               Should           Research           Bench test
+  10             capture with
+                 connect/disconnect
+                 monitoring on Chromium
+                 browsers
+
+  SCN-           Fall back to keyboard-                            Should           Research           Bench test
+  11             wedge capture if the serial
+                 port is lost
+
+  SCN-           Assign a unique event ID at                       Must             Research           Unit test
+  12             capture; reuse it on every
+                 retry
+
+  SCN-           Server processes each                             Must             Brief              Unit test
+  13             event ID at most once                                              (duplicates)
+
+
+
+
+                                                                                                                Page 31 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+  ID             Requirement                                       Priority         Source             Verified by
+
+  SCN-           Repeat-scan window                                Must             Brief + research   Unit + pilot
+  14             enforced only on the
+                 server, configurable per
+                 deployment
+
+  SCN-           Repeat scans inside the                           Must             Research           Acceptance
+  15             window return "already                                                                test
+                 recorded" with the earlier
+                 time, never a silent drop
+
+  SCN-           Each event carries                                Must             Research           Unit test
+  16             workstation ID, device ID
+                 (or "wedge"), device time,
+                 server time, sequence
+
+  SCN-           Per-student serialisation of                      Must             Research           Concurrency
+  17             attendance decisions                                                                  test
+                 across workstations
+
+  SCN-           Flag events whose device                          Should           Research           Unit test
+  18             time differs from server
+                 time beyond tolerance
+
+  SCN-           Attendance state persisted                        Must             Brief              Restart test
+  19             server-side; survives PC,
+                 browser and app restart
+
+  SCN-           Any local outbox persisted                        Should (Must     Research           Restart test
+  20             to disk and replayed in                           if offline
+                 order after restart                               required)
+
+  SCN-           Auto-close open sessions                          Should           Research           Acceptance
+  21             at configured closing time,                                                           test
+                 flagged for review
+
+  SCN-           Manual staff check-in/out                         Must             Brief              Acceptance
+  22             always available and                                                                  test
+                 flagged as manual with
+                 staff identity
+
+  SCN-           Corrections add history;                          Must             Brief              Audit test
+  23             original scan event never
+                 altered
+
+
+
+
+                                                                                                               Page 32 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+  ID             Requirement                                       Priority         Source              Verified by
+
+  SCN-           Scan screen runs under a                          Should           Research            Security
+  24             kiosk role that can only                                                               review
+                 submit scans
+
+  SCN-           Logs store masked                                 Must             Research            Security
+  25             identifiers only                                                                       review
+
+  SCN-           Scanner configuration                             Must             Research            Pilot
+  26             sheet (layout, prefix, suffix,
+                 delay, timeout, batch off)
+                 maintained per approved
+                 model
+
+  SCN-           Scan screen auto-starts                           Should           Research            Restart test
+  27             after PC restart (kiosk
+                 shortcut or startup item)
+
+  SCN-           Staff-facing device                               Must             Research            Pilot
+  28             messages in Bangla and
+                 English with one
+                 recommended action
+
+  SCN-           If a bridge is built: no                          Must (if         Research            Security
+  29             inbound port by default;                          bridge)                              review
+                 signed installer; posts
+                 directly to central API
+
+  SCN-           Camera-based scanning                             Could            Research            Bench test
+  30             available as a fallback on
+                 supported devices
+
+
+
+
+21. Verified Facts
+Each fact below was read on the linked page on or before 1 December 2026.
+
+
+  #          Fact                                                                     Source
+
+  F1         WebHID is supported in Chrome and Edge 89+ and                           caniuse, Chrome
+             Opera on desktop; not in Firefox, Safari or mobile
+             browsers
+
+  F2         Chrome blocks sending and receiving reports in                           Chrome
+             top-level HID collections with protected usages
+             such as generic keyboard and mouse
+
+
+
+                                                                                                                Page 33 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+  #          Fact                                                                   Source
+
+  F3         The WebHID spec states it is not intended for                          WICG WebHID
+             devices already served by high-level APIs such as
+             KeyboardEvent
+
+  F4         Web Serial launched in Chrome 89 on desktop                            Chrome, MDN
+             platforms; requestPort() needs a user gesture;
+             connect / disconnect events are available after
+             permission
+
+  F5         Web Serial is secure-context only, experimental                        MDN
+             and not Baseline
+
+  F6         Mozilla's position on Web Serial is neutral and                        caniuse
+             WebKit's is opposed
+
+  F7         The serial Permissions-Policy default allowlist is                     MDN
+              self
+
+  F8         Browser policies exist to pre-grant sites access to                    Edge, Edge
+             specific serial and HID devices
+
+  F9         BarcodeDetector in Chrome is supported only on                         MDN compat data
+             ChromeOS and macOS on desktop (plus Android),
+             not Windows
+
+  F10        Chrome gates public-site requests to local and                         Chrome, blink-dev
+             loopback addresses behind a Local Network
+             Access permission; Chrome 145 splits it into local-
+             network and loopback-network
+
+  F11        Windows opens keyboard collections exclusively                         Microsoft
+             and barcode-scanner collections (0x8C/0x0002)
+             as shared
+
+  F12        Windows includes a class driver for USB HID POS                        Microsoft, Microsoft
+             scanners and supports Bluetooth SPP-SSI
+             scanners; Zebra DS2208 is on the supported list
+
+  F13        Windows Raw Input lets an application distinguish                      Microsoft
+             input from two devices of the same type
+
+  F14        Zebra scanners expose a same-symbol timeout of                         Zebra
+             0.0–9.9 s (default 0.5 s)
+
+  F15        Zebra wireless scanners offer out-of-range batch                       Zebra
+             modes that transmit stored scans on reconnection
+
+
+
+
+                                                                                                           Page 34 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+  #          Fact                                                                   Source
+
+  F16        Electron can grant Web Serial/WebHID device                            Electron
+             access programmatically via
+              setDevicePermissionHandler
+
+  F17        Bangladeshi retailer Star Tech lists 2D scanners                       Star Tech
+             with USB HID and USB VCP from 2,850৳
+
+  F18        Desktop browser share in Bangladesh, June 2026:                        Statcounter
+             Chrome 88.6%, Firefox 5.51%, Edge 3.38%
+
+  F19        Dhaka saw two to five hours of daily load shedding                     Observer
+             in parts of the city in August 2026
+
+  F20        BKL's website does not mention barcodes or                             brac-kumon.com.bd
+             identifiers on worksheets
+
+
+
+
+22. Industry Best Practices
+These are widely used engineering practices, not BKL-specific facts.
+
+       Program every scanner from a version-controlled configuration-barcode sheet, never
+       ad hoc, and label each unit with its configuration version.
+       Use a unique prefix plus a terminator so the application can separate scans from
+       typing.
+       Treat every scan as untrusted input: allow-list validation, length caps, parameterised
+       storage.
+       Make every client-to-server write idempotent with a client-generated key; retry with
+       the same key.
+       Keep business state (present/absent, durations) in one authoritative service; clients
+       send events, not state.
+       Separate firmware re-read suppression, transport de-duplication and business
+       repeat-scan rules.
+       Store both device and server timestamps; never rewrite original events, append
+       corrections.
+       Show application-level confirmation of success, not just the scanner's decode beep.
+       Provide a manual fallback that is fast enough to use every day, not only in
+       emergencies.
+       Run a test-barcode check at opening and after any hardware change.
+       Prefer corded presentation scanners on stands for unattended self-service points.
+
+
+
+
+                                                                                                        Page 35 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+       Standardise on few models available locally with warranty; keep spares pre-
+       configured.
+       Mask identifiers in logs and keep diagnostic logs short-lived.
+
+
+23. Informed Recommendations
+These are Nimikh's proposed positions, derived from the facts and practices above; each
+is open to BKL's decision.
+
+   1. Adopt the three-tier strategy in Section 18; commit to Tier 1 now, Tier 2 after bench
+       testing, Tier 3 only if triggered.
+   2. Specify a corded 2D imager with both USB HID and USB VCP and a stand; do not
+       specify a model until real worksheets are tested.
+   3. Standardise on Chrome or Edge on check-in PCs, so Tier 2 is possible everywhere.
+   4. Put all duplicate and state logic in the central service; keep the scanner layer thin.
+   5. Start the repeat-scan window short (minutes, not tens of minutes) and tune it from
+       pilot data.
+   6. Require a small UPS for each check-in PC and its router.
+   7. Build the readiness indicator around honest confidence levels and a daily test-card
+       scan.
+   8. Treat offline scanning as an explicit scope decision, not an assumption.
+   9. Do not use Bluetooth or 2.4 GHz scanners for child self-check-in unless a desk cannot
+       take a cable.
+ 10. Keep camera scanning as a fallback, not the primary child-facing path.
+ 11. Write all staff-facing device messages and setup guides in Bangla first.
+
+
+24. Assumptions
+The report rests on these assumptions; each one, if wrong, changes a recommendation.
+
+
+  #          Assumption                                                             If wrong
+
+  A1         Worksheets carry a machine-readable                                    BKL needs student cards or labels;
+             code that is unique per student                                        scanner choice may change
+
+  A2         Check-in PCs run Windows 10 or 11                                      Retest drivers and Web Serial on the
+                                                                                    actual OS
+
+  A3         Centres can use Chrome or Edge                                         Tier 2 unavailable; bridge more likely
+
+
+
+
+                                                                                                                         Page 36 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+  #          Assumption                                                             If wrong
+
+  A4         Each centre has a PC near the entrance                                 Need a dedicated low-cost PC, tablet, or
+             with a free USB port                                                   longer cable
+
+  A5         Centres have internet during opening                                   Offline outbox becomes a Must
+             hours most of the time
+
+  A6         Children scan their own worksheet                                      Staff-operated scanning changes UX and
+             without staff help                                                     duplicate risk
+
+  A7         One check-in point per centre is typical                               Multi-workstation tests move into the
+                                                                                    first pilot stage
+
+  A8         A real visit is never shorter than a few                               Repeat-scan window must be shorter
+             minutes
+
+  A9         Staff can scan a test card and re-plug a                               More remote support or simpler
+             cable                                                                  hardware needed
+
+  A10        Tracks 7–14 do not define conflicting                                  Align Section 13 with those tracks
+             duplicate or state rules
+
+
+
+
+25. Unknowns BKL Must Confirm
+Each item is Not found in available evidence and blocks a specific decision.
+
+
+  #          Question for BKL                                                             Blocks
+
+  U1         What exactly is printed on worksheets                                        Scanner choice, parser, A1
+             (symbology, content, sample images)? Is it
+             unique per student, and does it change by
+             level?
+
+  U2         May BKL read and store that identifier (Kumon                                Whether worksheets can be used
+             ownership/licensing)?                                                        at all
+
+  U3         How many centres, and what PC, OS, browser                                   Tier choice, rollout plan
+             and USB ports does each have?
+
+  U4         Who has admin rights on centre PCs, and are                                  Bridge feasibility; policy pre-
+             browsers centrally managed?                                                  grants
+
+  U5         Is internet available throughout opening hours?                              Offline outbox scope
+             Must scanning work offline?
+
+
+
+
+                                                                                                                            Page 37 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+  #          Question for BKL                                                       Blocks
+
+  U6         How many students arrive at peak, and is one                           Multi-workstation design
+             check-in point enough?
+
+  U7         Minimum realistic visit length; centre opening                         Repeat-scan window; auto-close
+             and closing times                                                      time
+
+  U8         Will children always scan unaided, and from                            Mounting height, feedback design
+             what age?
+
+  U9         Does BKL require a live "scanner connected"                            Whether Tier 2 or 3 is mandatory
+             indicator, or is "receiving + verified"
+             acceptable?
+
+  U10        Budget per centre for scanner, stand, UPS and                          Model selection
+             spares; preferred suppliers
+
+  U11        Who provides first-line support at centres, and                        Support model, bridge viability
+             expected response time
+
+  U12        Should a student be allowed to check in at a                           Cross-centre validation rule
+             centre other than their own?
+
+  U13        Language for child-facing and staff-facing                             UI copy
+             messages
+
+  U14        Any data-protection or retention rule BKL                              Log design, retention periods
+             applies to student data
+
+
+
+
+26. Decisions and Open Questions for the PRD/SDD
+A. Scanner integration approach and alternatives. Decision: browser-first, three tiers
+(Section 18). Alternatives kept: desktop app (rejected for phase one on maintenance
+grounds), camera scanning (fallback only).
+
+B. Browser-only versus desktop/local bridge. Decision: browser-only for phase one.
+Bridge is built only if a pilot trigger in Section 18 fires. Open: U4, U9.
+
+C. Required device permissions. HTTPS origin; for Tier 2, a one-time Web Serial port grant
+per PC (user gesture) or a managed-browser policy pre-grant for approved
+vendor/product IDs; serial Permissions-Policy limited to self. No permission needed for
+Tier 1.
+
+D. Input parsing requirements. Terminator-framed capture; configurable prefix/suffix
+strip; configurable pattern (characters, min/max length, optional check digit); one case
+rule; partial-frame timeout. Pattern values set after U1.
+
+
+
+                                                                                                                   Page 38 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+E. Duplicate and malformed-input protections. Firmware same-symbol timeout; client
+event ID as idempotency key; server-only repeat-scan window with visible "already
+recorded" message; allow-list validation before lookup; unknown IDs rejected with no
+record.
+
+F. Device readiness states. Unknown, Not detected, Detected, Open, Receiving, Verified,
+Degraded, Error, each with detection method and confidence (Section 11).
+
+G. Monitoring limitations. Keyboard-wedge mode cannot detect presence or
+disconnection; silence is not proof of failure; no mode can prove functional readiness
+without a scan. These limits must appear in the PRD so BKL does not expect a
+"connected" light in Tier 1.
+
+H. Multiple-device support. Any number of workstations per centre; server serialises per
+student; workstation ID always recorded, device ID where available. Open: U6, U12.
+
+I. Reconnection and recovery behaviour. Wedge: automatic via OS. Serial: reopen on
+ connect event, fall back to wedge meanwhile. App/PC restart: reload state from server,
+replay outbox with original IDs, prompt for test scan. Auto-close open sessions at closing
+time.
+
+J. Local workstation requirements. Windows 10/11 PC (pending U3), Chrome or Edge
+current version, one free USB port at the entrance, full-screen/kiosk shortcut that starts
+on login, small UPS for PC and router, speakers or sound on.
+
+K. Security requirements. Kiosk role limited to submitting scans; separate timed staff
+login; strict input validation; masked identifiers in logs; origin-scoped device grants;
+bridge (if any) with no inbound port by default and signed updates.
+
+L. Pilot hardware tests. Bench, single-centre and multi-centre stages with gates and the
+per-scanner checklist in Section 19.
+
+M. Functional requirements for the PRD
+
+       The child scans; the screen confirms check-in or check-out with name and a distinct
+       colour and sound within a short, agreed time.
+       Unknown or malformed scans show "not recognised" and create no attendance.
+       Repeat scans inside the window show "already recorded at <time>".
+       Staff see device status with confidence and one recommended action.
+       Staff can run a test-card check and record it.
+       Staff can check a student in or out manually; it is flagged and attributed.
+       Open sessions auto-close at closing time for review.
+       All device messages available in Bangla and English.
+
+N. Device, component and communication requirements for the SDD
+
+
+
+                                                                                     Page 39 of 40
+Track 15: Scanner and Device Integration Research — BKL Student Attendance System
+
+
+
+
+       Components: scan capture module (wedge + optional Web Serial), scan envelope
+       builder, client outbox, attendance API (idempotent POST /scan-events ), attendance
+       rules service, device-health service, staff UI.
+       Scan event schema: event ID, workstation ID, device ID or "wedge", device time,
+       sequence, normalised identifier, capture method, client version.
+       Device-health schema: as Section 11.
+       Communication: HTTPS to the central API only; no inbound ports on centre PCs in
+       Tiers 1–2.
+       Persistence: server database is the source of truth; client outbox on disk if offline
+       scope is approved.
+       Configuration: per-deployment identifier pattern, repeat window, silence threshold,
+       closing time, clock tolerance.
+
+O. Questions BKL must answer. U1–U14 in Section 25, with U1 (identifier format), U2
+(permission to use it), U3 (centre hardware) and U9 (status indicator expectation) needed
+before the PRD is finalised.
+
+
+
+
+                                                                                         Page 40 of 40
+

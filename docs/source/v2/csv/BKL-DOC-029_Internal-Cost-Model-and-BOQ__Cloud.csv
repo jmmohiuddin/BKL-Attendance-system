@@ -1,0 +1,14 @@
+Item (US$ per month),A,B,C
+Application server,12,24,48
+Server backups,3.6,7.2,14.4
+Staging server,0,6,12
+Load balancer,0,0,12
+Managed PostgreSQL,0,30.45,60.9
+Off-site backup storage (Backblaze B2),1,1,1
+Uptime monitoring (UptimeRobot),8,8,34
+Error tracking (Sentry),0,29,29
+Subtotal (US$),,,
+Subtotal (BDT),,,
+With buffer (BDT per month),,,
+Per year (BDT),,,
+Note,"Track 24 states B per year as BDT 181,296; the formula differs slightly because of rounding",,

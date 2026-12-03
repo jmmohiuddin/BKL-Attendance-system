@@ -1,0 +1,2937 @@
+<!-- SOURCE: 07-Requirement-Gap-and-Assumption-Analysis.pdf | Drive ID: 1ZGsxh5muUvDLuG-9slZY1yekm-s5I9Dg | Link: https://drive.google.com/file/d/1ZGsxh5muUvDLuG-9slZY1yekm-s5I9Dg/view | Converted: mechanical (pdftotext -layout) -->
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+Track 7 — Requirement Gap & Assumption
+Analysis
+BKL Student Attendance System · Nimikh Product Discovery Research
+
+  ​Dec 1, 2026 · ​Nimikh
+
+
+
+1. Executive summary
+Not yet. We understand what BKL wants well enough to write a phased proposal. We do
+not yet understand it well enough to write an accurate PRD or choose an architecture.
+Four things must happen first: answers to 19 priority questions, one centre visit, a site
+survey and a legal review by BKL's counsel.
+
+
+Readiness verdict
+
+  Deliverable                       Ready now?                                   What unlocks it
+
+  Commercial                        Yes, if phased and with stated               Assumptions AS-01 – AS-14 listed in
+  proposal                          assumptions                                  the proposal
+
+  PRD                               No                                           P1 answers (Section 14); centre
+                                                                                 observation; worksheet inspection
+
+  SDD /                             No                                           Deployment decision D4: offline
+  architecture                                                                   need, head-office visibility, data
+                                                                                 classification
+
+  Database design                   No                                           Field list, code model, custody,
+                                                                                 retention (Section 19 E)
+
+
+
+Most important findings
+       The brief is clear on the core loop and silent on almost everything around it. We
+       extracted 44 requirements (40 stated, 4 implied). Twelve categories were checked;
+       operational, reporting, security and data requirements are nearly absent.
+       The identifier may not work as described. Global Kumon students hand in completed
+       worksheets and take new ones home (Kumon FAQ). If BKL works the same way, a
+       code "on the worksheet" changes every visit, and "scan the same worksheet again" at
+       departure may be impossible. This is the top P1 item.
+       Centres are franchise-run (BKL franchise page). Who contracts, who holds the data
+       and who approves centre rules is unstated.
+
+
+
+                                                                                                                    Page 1 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+       Deployment is the largest open decision. The 2026 power cuts reached Dhaka
+       (Observer), so outage behaviour is a real requirement. BKL has not said whether
+       check-in must work offline or whether head office needs live data.
+       Child data carries legal duties. Commentary on the Personal Data Protection
+       Ordinance 2025 reports verifiable guardian consent and a prohibition on "monitoring"
+       children (Jural Acuity). Whether attendance logging is affected is a question for BKL's
+       counsel, not Nimikh.
+       "Scanner ready" is harder than it sounds. Most scanners act as keyboards, and
+       Chrome's WebHID blocks keyboard-class devices (Chrome docs). Meeting SB4 needs
+       a deliberate scanner choice.
+       The AB Report stays manual in phase one. With no IMS link, instructors still key
+       monthly data. An export helps, but BKL may expect more.
+
+
+Counts at a glance
+
+  Item                                                                           Count
+
+  Requirements extracted                                                         44
+
+  Ambiguities (P1)                                                               30 (23)
+
+  Missing requirements needed for pilot / production                             14 / 10
+
+  Conflicts and tensions                                                         14
+
+  Assumptions                                                                    14
+
+  Risks                                                                          14
+
+  Questions for BKL (P1)                                                         31 (19)
+
+
+
+Unresolved matters to raise first
+   1. Where the code is printed and what it contains (Q-01 – Q-04).
+   2. Who governs the system across franchised centres (Q-05).
+   3. Offline requirement and head-office visibility (Q-06, Q-15).
+   4. Legal review of child data and data location (Q-18, Q-23).
+
+
+2. Project scope and research methodology
+This analysis covers only the BKL attendance brief as restated in Nimikh's Track 7 prompt.
+The original BKL PDF and the Track 1–6 Gemini reports were not attached, so nothing here
+cites them. Research date: 1 December 2026.
+
+
+
+                                                                                           Page 2 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+Scope. We extract, test and structure BKL's requirements. This is not a PRD, SRS or SDD.
+We select no technology, write no code and draw no wireframes.
+
+
+Source material
+
+  Code          Source                                             Used for              Limitation
+
+  S1            BKL brief "BKL Student                             Baseline              Original PDF not seen;
+                Attendance System", as                             requirements          wording and section
+                restated in Track 7 prompt                                               numbers may differ
+                §1
+
+  S2            brac-kumon.com.bd and                              Business model,       No centre count, hours,
+                franchise page                                     programmes, ages      systems or infrastructure
+                                                                                         stated
+
+  S3            Bangladeshi press (Daily                           Centre and student    Press releases; figures
+                Star, Dhaka Tribune)                               counts                disagree with each other
+
+  S4            Kumon global pages                                 How Kumon centres     Global practice, not
+                (kumon.com)                                        usually run           confirmed for BKL
+
+  S5            Personal Data Protection                           Child-data and        Primary legal text not read;
+                Ordinance 2025 and 2026                            localisation duties   not legal advice
+                amendment, via secondary
+                commentary
+
+  S6            BTRC data (via BSS) and                            Connectivity and      National figures, not BKL
+                2026 power-sector                                  power context         centre conditions
+                reporting
+
+  S7            Chrome WebHID                                      Scanner connection    Browser-specific; no
+                documentation; open-                               detection             device tested
+                source scanner library
+
+
+
+Source codes for the brief
+The original section numbers are unknown, so S1 references use these codes:
+
+       CP current process · PS proposed solution · WF1–WF7 seven-step workflow · ST1–ST6
+       staff capabilities
+       UC user characteristic · SB1–SB8 system behaviour · RC recommendations requested ·
+       RP regional priority
+
+
+
+
+                                                                                                                  Page 3 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+Evidence labels used throughout
+
+  Label         Meaning
+
+  [C]           Client-confirmed: stated in the BKL brief
+
+  [R]           Research-supported fact, cited
+
+  [P]           Industry convention or best practice
+
+  [I]           Nimikh interpretation of the brief
+
+  [A]           Temporary assumption, must be validated
+
+  [U]           Unknown: BKL must confirm
+
+
+
+Method
+   1. Extract every statement in S1 into a numbered register (Section 3).
+   2. Classify by requirement type and test coverage per type (Section 4).
+   3. Test each requirement for ambiguity, completeness and consistency against Kumon
+        practice, Bangladesh conditions and attendance-system conventions (Sections 5–7).
+   4. Map decisions to stakeholders and compare alternatives (Sections 8–9).
+   5. Prioritise without hiding uncertainty, then plan verification (Sections 10–11).
+   6. Record assumptions, risks, questions and unknowns, then hand off to the PRD/SDD
+        (Sections 12–19).
+
+
+Limitations
+        No BKL interview, centre visit or worksheet inspection has happened.
+        IMS and the AB Report were not seen; no IMS API is assumed.
+        No legal review; Section 15 legal facts come from secondary sources.
+        Kumon practice cited is global and may differ at BKL centres.
+
+
+3. Baseline requirements extraction
+The brief yields 44 requirements. 40 are stated outright [C]. 4 are implied by the problem
+statement [I]. Nearly every one is confirmed in intent but undefined in detail, and Section
+5 lists those gaps.
+
+Status key: Confirmed = stated in the brief. Confirmed–undefined = stated but with no
+measurable meaning yet. Implied = follows from the brief and is not stated in it, so it
+needs BKL sign-off.
+
+
+
+                                                                                        Page 4 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+ ID         Requirement                    Category            Stakeholder       Purpose →               Source    Status
+            (faithful wording                                                    expected outcome
+            or interpretation)
+
+ BR-01      Replace manual                 Business            BKL ops,          Remove paper            CP, PS    Confirmed
+            record-book                                        instructors       process →
+            attendance with a                                                    attendance
+            digital system                                                       captured digitally at
+                                                                                 the point of visit
+
+ BR-        Give live (same-               Business            Instructors,      Fix "no live            CP        Implied
+ 02         day, real-time)                                    BKL ops           visibility" → staff
+            attendance                                                           see who is in the
+            visibility                                                           centre now
+
+ BR-        Preserve                       Business            Instructors,      Record of every         PS, WF7   Confirmed
+ 03         attendance history                                 BKL ops           visit → searchable
+                                                                                 history
+
+ BR-        Phase one is                   Business /          BKL mgmt,         Limit scope and risk    SB1       Confirmed
+ 04         standalone; no                 Integration         BKL IT            → system runs on its
+            connection to IMS                                                    own
+            or other BKL
+            systems
+
+ BR-        Later IMS                      Business /          BKL mgmt,         Protect investment    SB3         Confirmed–
+ 05         integration must               Future              BKL IT            → integration added               undefined
+            not require                                                          later as an extension
+            rebuilding the
+            product
+
+ BR-        Nimikh                         Business /          BKL mgmt,         Informed decision →     RC        Confirmed
+ 06         recommends                     Support             BKL IT            recommendations
+            hosting, database,                                                   in the proposal
+            scanner setup,
+            backup and API-
+            ready architecture
+
+ BR-        Apply Bangladesh               Business            All               Local fit → design      RP        Confirmed
+ 07         conditions first,                                                    reflects local
+            then global best                                                     constraints
+            practice
+
+ BR-        Reduce the AB                  Business            Instructors       Less double entry →     CP        Implied
+ 08         Report re-entry                                                      data ready for
+            burden                                                               monthly reporting
+            (instructors re-key
+            last month's
+            attendance into
+            IMS)
+
+
+
+
+                                                                                                                        Page 5 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+ ID         Requirement                    Category            Stakeholder       Purpose →             Source     Status
+            (faithful wording                                                    expected outcome
+            or interpretation)
+
+ UR-        Students (children             User                Students          Self-service check-   UC         Confirmed
+ 01         of different ages                                                    in → students
+            and abilities)                                                       record their own
+            physically operate                                                   arrival and
+            the scanner                                                          departure
+
+ UR-        Instructors and                User                Instructors,      Staff oversight →     UC         Confirmed
+ 02         other authorised                                   assistants        staff monitor and
+            centre staff use                                                     correct
+            the administrative
+            interface
+
+ UR-        Child-friendly user            User / NFR          Students          Children succeed      UC         Confirmed–
+ 03         experience                                                           unaided → low error              undefined
+                                                                                 rate at kiosk
+
+ UR-        Accessibility for              User / NFR          Students          Inclusion → every     UC         Confirmed–
+ 04         children of                                                          student can check                undefined
+            different abilities                                                  in
+
+ UR-        Physical safety of             User /              Students,         No injury → safe      UC         Confirmed–
+ 05         children using the             Hardware            guardians         placement, cables,               undefined
+            setup                                                                light
+
+ UR-        Design for real-               User                Students          Robustness →          UC         Confirmed–
+ 06         world child                                                          mistakes do not                  undefined
+            behaviour (repeat                                                    corrupt data
+            scans, play, haste)
+
+ FR-01      Identify the                   Functional          Students          Identification →      PS, WF2–   Confirmed–
+            student from a                                                       correct student       WF3        undefined
+            scannable                                                            matched
+            identifier printed
+            on the Kumon
+            worksheet
+
+ FR-        Record arrival time            Functional          Students,         Arrival evidence →    WF3        Confirmed
+ 02         on scan                                            instructors       timestamped arrival
+
+ FR-        Show the student               Functional          Instructors       Live roster →         WF4        Confirmed
+ 03         as currently                                                         student appears as
+            present after                                                        present
+            arrival
+
+ FR-        Scanning the same              Functional          Students          Departure evidence    WF5–WF6    Confirmed–
+ 04         worksheet again                                                      → timestamped                    undefined
+            before leaving                                                       departure
+            records departure
+
+ FR-        Calculate stay                 Functional          Instructors       Time-on-site →        WF6, ST4   Confirmed–
+ 05         duration                                                             duration per visit               undefined
+
+
+
+
+                                                                                                                       Page 6 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+ ID         Requirement                    Category            Stakeholder       Purpose →               Source     Status
+            (faithful wording                                                    expected outcome
+            or interpretation)
+
+ FR-        Save attendance                Functional          Instructors       No manual save →        WF7        Confirmed
+ 06         history                                                              records persist on
+            automatically                                                        each event
+
+ FR-        Staff can view                 Functional          Instructors       Oversight → arrival     ST1        Confirmed
+ 07         check-in/arrival                                                     list
+
+ FR-        Staff can view                 Functional          Instructors       Oversight →             ST2        Confirmed
+ 08         check-                                                               departure list
+            out/departure
+
+ FR-        Staff can see                  Functional          Instructors       Safety and              ST3        Confirmed
+ 09         students currently                                                   supervision →
+            present                                                              present list
+
+ FR-10      Staff can view stay            Functional          Instructors       Oversight →             ST4        Confirmed
+            duration                                                             duration visible
+
+ FR-11      Staff can review               Functional /        Instructors       Review → filterable     ST5        Confirmed–
+            attendance history             Reporting                             history                            undefined
+
+ FR-12      Authorised staff               Functional          Instructors       Fix errors →            ST6, SB7   Confirmed–
+            can manually                                                         corrected records                  undefined
+            correct missed or
+            incorrect
+            attendance
+
+ FR-13      Original record                Functional /        Instructors,      Accountability →        SB7        Confirmed–
+            remains accessible             Data                BKL ops           before/after visible               undefined
+            in correction
+            history after a
+            correction
+
+ FR-14      Interface clearly              Functional /        Students,         Avoid silent failure    SB4        Confirmed–
+            shows scanner                  Hardware            instructors       → status visible                   undefined
+            connection and
+            readiness, if a
+            scanner is used
+
+ FR-15      Accidental                     Functional          Students          Data integrity →    SB5            Confirmed–
+            repeated scans                                                       duplicates absorbed                undefined
+            must not create
+            incorrect
+            arrival/departure
+            records
+
+ FR-16      Unrecognised                   Functional          Students,         Integrity → rejection   SB6        Confirmed
+            codes create no                                    instructors       with message
+            attendance record
+            and show a clear
+            message
+
+
+
+
+                                                                                                                         Page 7 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+ ID         Requirement                    Category            Stakeholder       Purpose →              Source      Status
+            (faithful wording                                                    expected outcome
+            or interpretation)
+
+ FR-17      System maintains               Functional /        Instructors       Self-contained         SB2         Confirmed–
+            the student                    Data                                  identity → local                   undefined
+            information                                                          student list
+            needed for
+            attendance
+
+ NFR-       Saved attendance               Non-                Instructors       Durability → no loss   SB8         Confirmed
+ 01         data survives a                functional                            on reboot
+            centre-computer
+            restart
+
+ NFR-       Architecture is                Non-                BKL IT            Future integration →   SB3         Confirmed–
+ 02         API-ready                      functional /                          documented                         undefined
+                                           Integration                           interface
+
+ NFR-       Scan response fast             Non-                Students          Flow at the door →     UC          Implied
+ 03         enough for child               functional                            no queueing            (implied)
+            use
+
+ DR-        Store student                  Data                BKL ops           Identity data →        SB2         Confirmed–
+ 01         information                                                          student records                    undefined
+            needed for
+            attendance
+
+ DR-        Store attendance     Data                          Instructors       Evidence →             SB2         Confirmed
+ 02         records with arrival                                                 attendance table
+            and departure
+            times
+
+ DR-        Store attendance               Data                Instructors       Longitudinal record    SB2         Confirmed–
+ 03         history                                                              → retained history                 undefined
+
+ DR-        Store correction               Data                Instructors,      Audit → correction     SB2, SB7    Confirmed
+ 04         records                                            BKL ops           log
+
+ IR-01      No integration with            Integration         BKL IT            Scope control          SB1         Confirmed
+            IMS or other BKL
+            systems in phase
+            one
+
+ HW-        A scanner may be               Hardware            Students          Capture device →       SB4, WF2    Confirmed–
+ 01         used to read the                                                     code read                          undefined
+            worksheet code
+
+ HW-        A centre computer              Hardware            Instructors       Host device →          SB8         Implied
+ 02         runs or accesses                                                     system available at
+            the system                                                           centre
+
+ SP-01      Protect student                Security            Students,         Lawful, minimal        UC          Confirmed–
+            privacy                        and privacy         guardians         handling of child                  undefined
+                                                                                 data
+
+
+
+
+                                                                                                                         Page 8 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+ ID         Requirement                    Category            Stakeholder       Purpose →              Source      Status
+            (faithful wording                                                    expected outcome
+            or interpretation)
+
+ SP-        Only authorised                Security            Instructors,      Access control →       UC, SB7     Confirmed–
+ 02         staff may use the              and privacy         BKL ops           role-gated actions                 undefined
+            admin interface
+            and correct
+            records
+
+ SR-01      Nimikh's proposal              Support             BKL mgmt          Post-launch support    Project     Confirmed–
+            must cover                                                           model                  context     undefined
+            support                                                                                     (proposal
+                                                                                                        scope)
+
+
+The brief has no stated reporting, operational, retention, backup-restore or account-
+management requirements. These are treated as gaps in Section 6, not as requirements.
+
+
+4. Requirement classification
+The brief covers the core scan-in/scan-out loop well. Operational, reporting, security and
+data requirements are almost entirely absent. Four of twelve categories have one
+requirement or none.
+
+
+  Category                    Requirement IDs                       Count        Coverage             Most important gap
+
+  Business                    BR-01 – BR-08                         8            Intent clear         No success measures:
+                                                                                                      what "live" means,
+                                                                                                      adoption target, pilot
+                                                                                                      exit criteria
+
+  User                        UR-01 – UR-06                         6            Intent clear,        No age range, ability
+                                                                                 undefined            range, languages or
+                                                                                                      literacy level
+
+  Functional                  FR-01 – FR-17                         17           Core loop            Enrolment, deactivation,
+                                                                                 covered              session closure,
+                                                                                                      absence, accounts
+
+  Non-                        NFR-01 – NFR-03                       3            Thin                 Availability, offline
+  functional                  (plus UR-03, UR-04)                                                     behaviour, response
+                                                                                                      time, capacity,
+                                                                                                      supported browsers or
+                                                                                                      devices
+
+
+
+
+                                                                                                                          Page 9 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+  Category                    Requirement IDs                       Count        Coverage         Most important gap
+
+  Data                        DR-01 – DR-04                         4            Thin             Field list, identifier
+                                                                                                  format, retention,
+                                                                                                  custody between BKL
+                                                                                                  and franchisees
+
+  Integration                 IR-01, BR-04, BR-05,                  4            Direction only   No IMS data model, no
+                              NFR-02                                                              named API consumer, no
+                                                                                                  integration timeline
+
+  Hardware                    HW-01, HW-02, FR-                     4            Thin             Scanner is optional ("if a
+                              14, UR-05                                                           scanner is used"); no
+                                                                                                  computer spec; no
+                                                                                                  power backup
+
+  Security and                SP-01, SP-02                          2            Very thin        Guardian consent, roles,
+  privacy                                                                                         audit, encryption, legal
+                                                                                                  basis, data location
+
+  Operational                 —                                     0            Absent           Daily open/close routine,
+                                                                                                  fallback when the
+                                                                                                  system is down, who
+                                                                                                  fixes hardware
+
+  Reporting                   FR-11 (partial), BR-                  2            Very thin        No reports, exports, AB
+                              08                                                                  Report support or head-
+                                                                                                  office view
+
+  Support                     SR-01                                 1            Absent in        Hours, channels,
+                                                                                 detail           language, response
+                                                                                                  times, on-site vs remote
+
+  Future                      BR-05, NFR-02                         2            Direction only   Only IMS named; no
+                                                                                                  other future scope
+                                                                                                  stated
+
+
+Reading this table. A low count is not a defect in BKL's brief: the brief is an expectation
+document, not a specification [C]. It does mean the PRD cannot be written for
+operational, reporting, privacy or data topics without BKL input. Section 14 holds the
+questions.
+
+
+
+
+                                                                                                                      Page 10 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+5. Requirement ambiguity register
+30 ambiguities found. 23 are P1: they block the PRD or the data model. The worst is the
+identifier carrier. Global Kumon practice has students hand in completed worksheets and
+take new ones home (Kumon FAQ). If BKL works the same way, "scan the same worksheet
+again" may be physically impossible.
+
+Priority: P1 blocks PRD or data model · P2 needed before build · P3 can be settled during
+build.
+
+
+ ID          Ambiguous                          Possible                         Impact              Recommended           Priority
+             requirement                        interpretations                                      clarification
+
+ AMB-        Identifier "printed on             (a) on every                     Decides who         Inspect real BKL      P1
+ 01          the worksheet" (FR-                worksheet page; (b)              prints codes, how   worksheets and
+             01)                                on the cover of each             often, and          folders; ask who
+                                                worksheet set; (c)               whether codes       prints them and
+                                                on the student's                 change each visit   whether BKL may
+                                                folder or bag; (d) a                                 add codes to Kumon
+                                                sticker added by the                                 materials
+                                                centre
+
+ AMB-        "Scan the same                     (a) same physical                If worksheets are   Observe one centre    P1
+ 02          worksheet again" at                sheet; (b) any item              handed in for       session end to end
+             departure (FR-04)                  carrying the same                marking, the
+                                                student code                     student may not
+                                                                                 hold it at
+                                                                                 departure
+
+ AMB-        Code format and                    1D barcode or QR;                Decides scanner     Get a sample code;    P1
+ 03          content (FR-01, DR-                content = BKL ID,                type and privacy    agree content rules
+             01)                                IMS ID, or opaque                exposure (a QR
+                                                token; name                      with a name is
+                                                encoded or not                   readable by any
+                                                                                 phone)
+
+ AMB-        One identifier per                 One per student;                 Changes the data    Ask BKL; inspect      P1
+ 04          student or several                 one per subject                  model (student-     both programmes'
+                                                (Maths, English);                to-code link)       worksheets
+                                                new code per print
+                                                run; replacement
+                                                codes
+
+ AMB-        Does a code always                 Permanent; reissued              Reuse could         Confirm code          P1
+ 05          mean the same                      after a student                  attach visits to    lifecycle
+             student                            leaves; changes on               the wrong child
+                                                level-up
+
+
+
+
+                                                                                                                           Page 11 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+ ID          Ambiguous                          Possible                         Impact                  Recommended            Priority
+             requirement                        interpretations                                          clarification
+
+ AMB-        What counts as                     First scan of the day;           Arrival time            Define in PRD          P2
+ 06          "arrival"                          scan at the door;                meaning and             business rules
+                                                scan at the desk;                reports
+                                                only scans inside
+                                                class hours
+
+ AMB-        Does scanning                      (a) toggle on open               Core interaction        Decide with BKL        P1
+ 07          alternate                          session; (b) student             design and error        after prototype test
+             arrival/departure                  chooses "In" or                  rate                    (Section 9)
+             automatically                      "Out"; (c) staff
+                                                confirm
+
+ AMB-        Scan when a session                Departure; duplicate             Wrong departures        Set a minimum-stay     P1
+ 08          is already open                    to ignore; depends               if a child re-scans     or confirmation rule
+                                                on time since arrival            early
+
+ AMB-        More than one visit                Never; leave-and-                Session model and       Ask BKL how visits     P1
+ 09          per day                            return; Maths and                duration totals         are scheduled
+                                                English at different
+                                                times
+
+ AMB-        What "currently                    Open session today;              A safety list that is   Define, plus end-of-   P1
+ 10          present" means                     includes children                wrong is worse          day handling
+                                                who forgot to scan               than none
+                                                out; cleared at
+                                                closing
+
+ AMB-        Stay duration: live or             Running timer for                Display and             Confirm; define        P2
+ 11          after departure only               present students;                reporting               units and rounding
+                                                final value only;
+                                                rounding rule
+
+ AMB-        Student forgets to                 Auto-close at                    Data quality and        Define closure rule    P1
+ 12          scan in or out                     closing time; flag for           staff workload          and staff review
+                                                staff; leave open;
+                                                duration blank
+
+ AMB-        "Accidental repeated               Same code within N               Duplicate logic         Agree a time           P1
+ 13          scans" (FR-15)                     seconds; any second              and feedback to         window and the
+                                                scan within the                  the child               message shown
+                                                same visit; scans
+                                                from two devices
+
+ AMB-        "Unrecognised code"                Never registered;                Message wording         List each case and     P2
+ 14          (FR-16)                            deactivated student;             and whether             its response
+                                                another centre's                 attempts are
+                                                student; bad read;               logged
+                                                non-Kumon barcode
+
+ AMB-        Who is an "authorised              Owner-instructor                 Role model and          Ask per centre and     P1
+ 15          staff member"                      only; assistants too;            accounts                for head office
+                                                BKL head office
+
+
+
+
+                                                                                                                                Page 12 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+ ID          Ambiguous                          Possible                         Impact                Recommended           Priority
+             requirement                        interpretations                                        clarification
+
+ AMB-        Who can correct, with              Any staff; instructor            Correction            Choose an option in   P1
+ 16          what controls                      only; with                       workflow and          Section 9
+                                                mandatory reason;                audit
+                                                with approval
+
+ AMB-        "Original record                   Append-only event                Data design, audit    Define audit          P1
+ 17          remains accessible"                log; versioned                   and storage           retention and
+             (FR-13)                            record; viewable by                                    visibility
+                                                whom; can a
+                                                correction be
+                                                reversed
+
+ AMB-        Scanner "ready"                    Device plugged in;               Detection method      Decide scanner        P1
+ 18                                             configured; scan                 differs by scanner    mode first (Section
+                                                field focused; recent            mode                  9)
+                                                successful scan
+
+ AMB-        "If a scanner is used"             Dedicated scanner;               The capture           Ask whether BKL       P1
+ 19          (FR-14)                            webcam or tablet                 device is not fixed   has a preferred
+                                                camera; manual                                         device
+                                                code entry
+
+ AMB-        "Saved after the                   Planned reboot;                  Where data lives      Define the failure    P1
+ 20          computer restarts"                 power cut mid-scan;              and what is           cases that must not
+             (NFR-01)                           cleared browser                  covered               lose data
+                                                data; disk failure
+
+ AMB-        Is offline operation               Must work without                Single biggest        Ask directly; check   P1
+ 21          required                           internet; may stop               architecture          centre internet
+                                                and use paper                    driver
+                                                fallback; never
+                                                offline
+
+ AMB-        Meaning of                         No integration only;             Centralised vs        Ask directly          P1
+ 22          "standalone" (SB1)                 local install per                local deployment
+                                                centre; separate
+                                                product from IMS
+
+ AMB-        How student                        Manual entry; file               Onboarding effort     Ask; request a        P1
+ 23          information enters the             import from IMS;                 and data quality      sample IMS export
+             system                             head-office upload
+
+ AMB-        Who maintains                      Centre staff; BKL                Permissions and       Ask                   P1
+ 24          student information                head office; both                data ownership
+             after enrolment
+
+ AMB-        "Live visibility" for              Centre staff only;               Central server        Ask                   P1
+ 25          whom                               also BKL head office             needed or not
+
+
+
+
+                                                                                                                             Page 13 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+ ID          Ambiguous                          Possible                         Impact              Recommended          Priority
+             requirement                        interpretations                                      clarification
+
+ AMB-        "Data ownership"                   System holds its                 Contracts, access   Agree custody        P1
+ 26          (SB2)                              own copy; BKL owns               and law: the 2025   model with BKL and
+                                                data; franchisee                 Ordinance treats    its counsel
+                                                owns data                        entities as
+                                                                                 custodians, not
+                                                                                 owners (TBS)
+
+ AMB-        "Child-friendly",                  Undefined                        Untestable          Agree measurable     P2
+ 27          "accessible", "physical            standards                        acceptance          criteria after
+             safety"                                                                                 observation
+
+ AMB-        Attendance per visit               One record per visit;            Duration and        Ask                  P2
+ 28          or per subject                     one per subject                  reports
+
+ AMB-        Scope of correction                Edit times; add a                Permissions and     Ask                  P2
+ 29                                             missed visit; void a             audit
+                                                false visit; delete
+
+ AMB-        Time source                        Centre PC clock;                 Wrong clock =       Decide with          P3
+ 30                                             server clock                     wrong times and     architecture
+                                                                                 durations
+
+
+
+
+scan loop as described in the brief · 3 decisions, 5 outcomes, open questions marked
+
+The flow follows the brief's seven steps (WF1–WF7, SB5–SB6). Every box carries at least
+one open question, so no rule in this loop can be written into the PRD until BKL answers
+Section 14.
+
+
+
+
+                                                                                                                          Page 14 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+6. Missing requirements
+The pilot cannot run without 14 requirements that the brief does not mention. They
+include enrolment, deactivation, code assignment, session closure, roles, a paper fallback
+and guardian consent. Another 10 are needed before production. 6 are not justified by
+current evidence and should stay out.
+
+Every row is a Nimikh proposal [I], not a BKL requirement, until BKL approves it.
+
+
+Needed for a working pilot
+
+  ID           Missing area                                  Why it is needed            Consequence if omitted
+
+  MR-          Student enrolment                             SB2 needs student data      Every first scan is
+  01           (create record, link code)                    to exist before the first   "unknown code"
+                                                             scan
+
+  MR-          Student deactivation and                      Students leave or pause;    Departed students can
+  02           pause                                         codes stay in circulation   still check in; roster bloats
+
+  MR-          Staff accounts (create,                       SP-02 requires              Shared logins; no
+  05           disable, reset password)                      "authorised" staff          accountability for
+                                                                                         corrections
+
+  MR-          Roles and permissions                         Corrections must be         Anyone at the PC can alter
+  06           (minimum two: staff,                          restricted (SB7)            records
+               instructor)
+
+  MR-          Code assignment, reprint                      FR-01 depends on a          Lost worksheet or folder =
+  07           and lost-code                                 reliable student-to-code    student cannot check in
+               replacement                                   link
+
+  MR-          Attendance states (open,                      Needed to define            Present list and history
+  08           closed, auto-closed,                          "present" and corrections   cannot be trusted
+               corrected, voided)
+
+  MR-          End-of-day session                            Children forget to scan     Students appear present
+  09           closure rule                                  out (AMB-12)                overnight; durations
+                                                                                         wrong
+
+  MR-          Audit log of corrections                      SB7 requires originals to   Correction history cannot
+  12           (minimum)                                     remain accessible           be proven
+
+  MR-          Error handling: scanner,                      Children cannot diagnose    Silent data loss at the door
+  15           network, storage, clock                       faults
+
+
+
+
+                                                                                                               Page 15 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+  ID           Missing area                                  Why it is needed                Consequence if omitted
+
+  MR-          Manual fallback (paper                        Load-shedding reached           No record for the outage
+  21           sheet plus back-entry)                        Dhaka in 2026 at 2–5            period
+                                                             hours a day in some areas
+                                                             (Observer)
+
+  MR-          Guardian consent and                          Commentary on the 2025          Processing child data
+  22           privacy notice                                Ordinance reports               without a confirmed
+                                                             verifiable parental             lawful basis
+                                                             consent for child data
+                                                             (Jural Acuity)
+
+  MR-          Interface language                            Brief is silent; youngest       Children cannot follow
+  24           (Bangla, English, icons,                      Kumon learners may not          messages
+               sound)                                        read (BKL site groups
+                                                             learners from ages 4–5)
+
+  MR-          Kiosk lock-down                               Children operate the            Child closes the app;
+  25                                                         screen (UC)                     scanning stops silently
+
+  MR-          Basic export of history                       Phase one has no IMS            Instructors re-type from
+  11a          (file)                                        link, so the monthly AB         screen, so the paper
+                                                             Report is still keyed by        burden barely falls
+                                                             hand (CP, SB1)
+
+
+
+Needed before production
+
+  ID             Missing area                                    Why it is needed                Consequence if
+                                                                                                 omitted
+
+  MR-            Student transfer between                        Only if one shared system       Duplicate students;
+  03             centres                                         covers many centres             broken history
+
+  MR-            Centre setup (name,                             Needed once there is more       Cannot onboard
+  04             hours, staff)                                   than one centre                 centre two
+
+  MR-            Bulk import (CSV or Excel)                      Press reports nearly 10,000     Weeks of typing;
+  10                                                             BKL students (Daily Star);      errors
+                                                                 manual entry may suit one
+                                                                 pilot centre only
+
+  MR-            Reports: daily, monthly per                     BR-08 (implied)                 Value limited to a
+  11b            student, AB-Report-ready                                                        digital record book
+
+  MR-            Audit log of all admin                          Best practice for child data    Cannot investigate
+  12b            actions                                         [P]                             misuse
+
+
+
+                                                                                                                  Page 16 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+  ID             Missing area                                    Why it is needed                      Consequence if
+                                                                                                       omitted
+
+  MR-            Retention and deletion                          Ordinance commentary                  Data kept forever or
+  13             rules                                           lists retention duties                deleted too soon
+                                                                 (Sections 18–19)
+
+  MR-            Backup restore, tested                          BKL asked for backup                  Backups that cannot
+  14                                                             advice (RC), not restore              be restored
+
+  MR-            Computer and scanner                            Hardware fails; local data            Long outage; possible
+  16/17          replacement procedure                           must move                             data loss
+
+  MR-            Update and release                              Many centres need the                 Version drift; support
+  18             process                                         same version                          cost
+
+  MR-            Data export at contract                         Portability right in the              BKL locked in
+  30             end                                             Ordinance (Section 11 per
+                                                                 commentary); vendor exit
+
+
+
+Later, if BKL confirms
+       MR-19 Centre expansion workflow — the franchise page lists 26 target locations
+       (BKL franchise page).
+       MR-20 Multi-device per centre — only if a centre has two entrances or staff watch
+       from another device.
+       MR-27 Head-office dashboard — depends on AMB-25.
+       MR-29 Staff training material — can be part of the support offer.
+
+
+Not justified by current evidence
+
+  ID             Feature                                                         Why it stays out
+
+  MR-            Absence tracking against a                                      Brief records presence only; needs a class
+  23             schedule                                                        schedule BKL has not described
+
+  MR-            Guardian SMS on arrival or                                      Not requested; adds consent, cost and
+  26             departure                                                       message-provider dependency
+
+  MR-31          Biometric or face check-in                                      Not requested; biometric data is sensitive
+                                                                                 under the Ordinance (per commentary)
+
+  MR-            Learning progress or worksheet                                  Outside attendance; overlaps IMS
+  32             scores
+
+
+
+
+                                                                                                                         Page 17 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+  ID             Feature                                                         Why it stays out
+
+  MR-            Fees and billing                                                Outside attendance; overlaps IMS
+  33
+
+  MR-            Parent or student mobile app                                    Not requested
+  34
+
+
+
+
+7. Requirement conflict analysis
+We found 14 tensions. Three can only be resolved by BKL or its counsel, not by design: the
+franchise operating model (CF-10), the Ordinance's child-monitoring language (CF-12)
+and data localisation (CF-14). None is resolved silently here.
+
+
+  ID          Tension                              Possible                             Decision required     Owner
+                                                   interpretations
+
+  CF-         Standalone (SB1) vs                  (a) standalone = no                  Deployment model      BKL mgmt +
+  01          future central                       integration, central                 (Section 9, D4)       BKL IT
+              management and                       server allowed; (b)
+              IMS integration                      standalone = local
+              (SB3)                                install per centre
+
+  CF-         Live visibility (BR-                 Live at the centre                   Who needs live        BKL ops
+  02          02) vs offline                       only, which works                    data, and how much
+              operation (AMB-21)                   offline; live at head                delay is acceptable
+                                                   office, which needs
+                                                   connectivity
+
+  CF-         Automatic                            Corrections rare                     Precedence when a     BKL ops +
+  03          scanning vs manual                   (exceptions);                        staff edit and a      instructors
+              correction                           corrections routine                  scan touch the
+                                                   (automation fails)                   same session; an
+                                                                                        acceptable
+                                                                                        correction rate
+
+  CF-         Same code for in                     A second scan is a                   Time window,          BKL ops, after
+  04          and out (FR-04) vs                   departure; a second                  minimum stay, or      prototype test
+              duplicate                            scan is a mistake                    explicit In/Out
+              protection (FR-15)                                                        choice
+
+  CF-         Fast child                           One message for all;                 Two-level feedback    Instructors +
+  05          interaction vs clear                 simple feedback for                  design                Nimikh UX
+              error messages                       the child plus detail
+              (FR-16)                              for staff
+
+
+
+                                                                                                                        Page 18 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+  ID          Tension                              Possible                      Decision required     Owner
+                                                   interpretations
+
+  CF-         Preserve original                    Overwrite plus log;           Audit model;          BKL ops
+  06          (SB7) vs correct                     append-only events            whether
+              the record (SB7)                     with a "current view"         corrections can be
+                                                                                 reversed
+
+  CF-         Local operation vs                   Local database per            Where the system      BKL mgmt +
+  07          central reporting                    centre with sync;             of record lives       BKL IT
+                                                   one central database
+
+  CF-         Minimal data vs                      Code holds the                Field list and code   BKL ops +
+  08          reliable                             student ID or name;           content               counsel
+              identification                       code is an opaque
+                                                   token
+
+  CF-         Completed                            Same physical sheet;          What the code is      BKL ops
+  09          worksheets may be                    any item with the             printed on            (observe a
+              handed in vs "scan                   same code                                           session)
+              the same
+              worksheet" at
+              departure
+
+  CF-         Brief speaks for                     BKL runs the system           Who is custodian,     BKL mgmt
+  10          BKL; public pages                    for all centres; each         who signs, who
+              describe                             franchisee runs its           pays for hardware,
+              franchisee-run                       own                           who approves
+              centres (BKL                                                       centre rules
+              franchise page)
+
+  CF-         "Data ownership"                     Business wording              Contract wording      BKL counsel
+  11          (SB2) vs the                         only; a legal claim           on custody,
+              Ordinance, which                                                   processing and
+              treats                                                             access
+              organisations as
+              custodians or
+              processors, not
+              owners (TBS)
+
+
+
+
+                                                                                                                 Page 19 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+  ID          Tension                              Possible                      Decision required       Owner
+                                                   interpretations
+
+  CF-         Attendance                           Attendance for                Legal opinion           BKL counsel
+  12          tracking vs                          service delivery is           before build; not for
+              reported                             permitted; it is              Nimikh to decide
+              prohibition on                       restricted
+              "tracking, profiling,
+              monitoring" of
+              children (Section 9,
+              per Jural Acuity)
+
+  CF-         Public figures                       Different dates;              Use neither for         BKL ops
+  13          disagree: 32                         different counting            sizing; get BKL's
+              centres (Daily Star)                                               figure
+              vs 35 (Daily Star)
+
+  CF-         Cloud hosting vs                     Attendance data is            Data classification,    BKL counsel,
+  14          data localisation:                   restricted or                 then hosting            then Nimikh
+              the 2026                             confidential; it is           location                architect
+              amendment                            internal
+              requires a
+              synchronised in-
+              country copy for
+              restricted data, per
+              commentary (Jural
+              Acuity)
+
+
+
+
+8. Stakeholder and approval matrix
+BKL management must approve 7 of the 13 decisions below. BKL's legal counsel must
+approve every child-data decision. Franchisee owner-instructors are the users who
+matter most. They may also be a separate contracting party, so their approval route is an
+open question.
+
+
+Stakeholders
+
+  Stakeholder                                   Role in this project                    Exists at BKL?
+
+  BKL management                                Sponsor; scope, budget,                 Yes [R]
+                                                contract
+
+  BKL operations                                Centre rules, processes,                Assumed [A]
+                                                rollout
+
+
+
+                                                                                                                   Page 20 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+  Stakeholder                                   Role in this project                       Exists at BKL?
+
+  Owner-instructor                              Runs the centre day to day;                Yes: owners must run daily
+  (franchisee)                                  primary admin user                         operations (BKL franchise
+                                                                                           page) [R]
+
+  Assistant instructors                         Supervise students; likely                 Owners decide how many to
+                                                kiosk helpers                              hire [R]; roles unknown [U]
+
+  Centre manager / centre                       Named in the Track 7 prompt                Unknown whether distinct
+  administrator                                                                            from the owner-instructor [U]
+
+  BKL IT                                        IMS, hosting, security,                    Unknown size [U]
+                                                integration
+
+  BKL counsel or data-                          Lawful basis, consent,                     Unknown [U]
+  protection lead                               retention, localisation
+
+  Students                                      Operate the scanner                        Yes
+
+  Guardians                                     Give consent; drop off and                 Yes
+                                                collect
+
+  Kumon Institute (Japan)                       Owner of worksheet                         Relationship unknown [U]
+                                                materials, if codes must be
+                                                added to them
+
+  Nimikh support                                Installation, training, incident           Yes
+                                                response
+
+
+
+Who provides, approves and validates each decision
+
+  #          Decision                            Provides                        Approves              Validates
+                                                 information
+
+  1          Phase-one scope                     BKL ops, Nimikh                 BKL mgmt              BKL mgmt
+             and pilot exit                                                                            (written sign-off)
+             criteria
+
+  2          Identifier carrier,                 BKL ops, owner-                 BKL mgmt; Kumon       Worksheet
+             format and                          instructors                     Institute if its      inspection and
+             printing                                                            materials change      scanner test
+                                                                                 [U]
+
+  3          Scan rules: toggle,                 Owner-instructors,              BKL ops               Prototype test
+             duplicate window,                   assistants,                                           with children
+             closure                             observed students
+
+
+
+
+                                                                                                                   Page 21 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+  #          Decision                            Provides                        Approves               Validates
+                                                 information
+
+  4          Correction policy                   Owner-instructors,              BKL ops                Acceptance test
+             and roles                           BKL ops
+
+  5          Deployment,                         BKL IT, owner-                  BKL mgmt + BKL IT      Site survey;
+             hosting and offline                 instructors (site                                      outage test
+             behaviour                           conditions), Nimikh
+
+  6          Data fields,                        BKL ops, BKL                    BKL counsel + BKL      Legal review
+             custody, retention,                 counsel                         mgmt; franchisees
+             consent                                                             if they are
+                                                                                 custodians
+
+  7          Student data                        BKL IT (IMS                     BKL ops                Trial import
+             import and upkeep                   export), owner-
+                                                 instructors
+
+  8          Hardware choice,                    Owner-instructors,              BKL ops;               Centre walk-
+             placement and                       Nimikh                          franchisee if paying   through;
+             child safety                                                                               hardware test
+
+  9          Reports and head-                   BKL ops, owner-                 BKL mgmt; BKL          Report review
+             office access                       instructors                     counsel for access     with sample data
+
+  10         Interface language                  Owner-instructors,              BKL ops                Usability test
+             and child UX                        guardians,
+                                                 students
+
+  11         Support model and                   Nimikh support,                 BKL mgmt               Contract
+             service levels                      BKL IT
+
+  12         Future IMS                          BKL IT                          BKL mgmt               API review (later
+             integration scope                                                                          phase)
+
+  13         Guardian notice                     BKL counsel                     BKL counsel            Guardians sign
+             and consent
+             wording
+
+
+Open question: does a franchisee approve centre-level rules (decisions 3, 4, 8), or does
+BKL set them for all centres? (Q-05 in Section 14.)
+
+
+
+
+                                                                                                                       Page 22 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+9. Alternative analysis
+None of the seven decision areas can be closed on today's evidence. Two lean one way: an
+opaque attendance code rather than an internal ID (D1), and correction with a mandatory
+reason (D5). Deployment (D4) is the decision with the largest consequences. It waits on
+three BKL answers: offline need, head-office visibility and data classification.
+
+Cost. No price evidence was collected in this track. Every cost note below is relative
+(lower or higher than the other options), not a figure. Hardware and hosting prices belong
+to the hardware and hosting tracks.
+
+
+D1 — Student identification
+Two separate choices: what the code contains (1a or 1b) and what it is printed on (1c or
+1d).
+
+
+  Option                      Advantages                   Disadvantages         Consequences        Dependencies
+                                                           and risks
+
+  1a Existing                 One identity;                Exposes an            Needs IMS ID list   IMS ID format
+  BKL or IMS                  simple future                internal ID to        at enrolment        [U]
+  student ID in               IMS link                     anyone with a
+  the code                                                 phone camera;
+                                                           format unknown;
+                                                           a lost code
+                                                           cannot be
+                                                           revoked without
+                                                           changing the ID
+
+  1b Custom                   Revocable;                   Mapping table to      Enrolment step      Printing route
+  opaque                      reveals                      maintain; reprint     creates the
+  attendance                  nothing;                     on loss               token
+  token                       independent
+  mapped to                   of IMS
+  the student
+
+  1c Printed on               Matches the                  Code must be on       Depends on who      Worksheet
+  the                         brief; no extra              every worksheet       prints              inspection;
+  worksheet                   item to carry                set; completed        worksheets and      Kumon
+  (as in the                                               sheets may be         how often           permission [U]
+  brief)                                                   handed in (CF-
+                                                           09); Kumon
+                                                           materials may
+                                                           not be ours to
+                                                           alter
+
+
+
+
+                                                                                                               Page 23 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+  Option                      Advantages                   Disadvantages           Consequences        Dependencies
+                                                           and risks
+
+  1d Another                  Durable; same                Can be                  Needs a reprint     BKL approval
+  carrier: folder             item every                   forgotten; extra        process
+  sticker, card               visit; easy                  cost; departs
+  or tag                      reprint                      from the brief
+
+
+Status: undecided. Leaning: 1b content on whichever carrier BKL confirms after
+inspection [I]. Ask BKL: Q-01, Q-02, Q-03.
+
+
+D2 — Enrolment
+
+  Option                         Advantages                  Disadvantages           Consequences       Dependencies
+                                                             and risks
+
+  2a Individual                  Simple;                     Slow at scale;          Staff time per     Staff accounts
+  entry by centre                enough for                  typing errors           student
+  staff                          one pilot
+                                 centre
+
+  2b Bulk CSV or                 Fast                        Needs a clean           Import tool and    A sample
+  Excel import                   onboarding                  source file;            error report       export [U]
+                                                             validation and
+                                                             duplicate
+                                                             handling
+
+  2c Head-office                 Central                     Needs head-             Central role       D6 choice
+  administrative                 control and                 office role; slower     required
+  import                         consistency                 for new joiners
+
+  2d Future IMS                  No double                   Not in phase one        Data model         IMS capability
+  integration                    entry                       (SB1); no IMS API       must allow it      [U]
+                                                             known
+
+
+Status: 2a for the pilot is low-risk; 2b or 2c before rollout, pending a sample file [I]. Ask
+BKL: Q-12, Q-13.
+
+
+
+
+                                                                                                                Page 24 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+D3 — Attendance interaction
+
+  Option                      Advantages                   Disadvantages          Consequences         Dependencies
+                                                           and risks
+
+  3a Automatic                Matches brief;               Accidental             Needs a duplicate    AMB-08,
+  toggle: first               one action;                  second scan can        window and           AMB-13
+  scan = arrival,             fastest for                  end a visit early      minimum-stay
+  next =                      children                     (CF-04)                rule
+  departure
+
+  3b Child picks              Intent is                    Two steps;             Kiosk screen         Prototype test
+  "Arrive" or                 explicit; fewer              youngest children      design; icon and
+  "Leave" (big                false                        may pick wrongly       sound language
+  icons), then                departures
+  scans
+
+  3c Staff-                   Handles lost                 Uses staff time        Staff panel needs    Roles (D6)
+  assisted                    codes, faults,                                      quick check-in by
+  exception                   very young                                          name
+  process                     children
+
+
+Status: test 3a against 3b with real children before choosing; 3c is needed in every option
+[I]. Ask BKL: Q-07, Q-08, Q-09.
+
+
+D4 — Deployment
+
+  Option                       Advantages                  Disadvantages         Consequences         Dependencies
+                                                           and risks
+
+  4a                           One version;                Stops when            Paper fallback       Centre internet
+  Centralised:                 central                     centre internet       mandatory;           [U]; data
+  one server,                  backup; head-               or power fails;       hosting location     classification
+  browser at                   office view;                localisation rules    matters              (CF-14)
+  each centre                  easiest IMS                 may apply to the
+                               link later                  host
+
+  4b Centre-                   Works                       Backup, updates       Per-centre           PC spec [U];
+  local: installed             without                     and PC                support visits       backup routine
+  on the centre                internet; data              replacement per
+  PC                           on site                     centre; no
+                                                           central view;
+                                                           data lost if the
+                                                           disk fails and
+                                                           backup fails
+
+
+
+                                                                                                                Page 25 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+  Option                       Advantages                  Disadvantages         Consequences      Dependencies
+                                                           and risks
+
+  4c Hybrid:                   Works                       Most complex;         Conflict rules;   AMB-21; AMB-
+  local store                  through                     sync conflicts;       clear "last       25
+  that syncs to a              outages;                    higher build and      synced"
+  central server               central view                test cost             indicator
+                               when online
+
+
+Status: undecided; the highest-impact decision. Power cuts in Dhaka during 2026 make
+outage behaviour a real requirement, not an edge case (Observer) [R]. Ask BKL: Q-15, Q-
+16, Q-17, Q-18.
+
+
+D5 — Staff correction
+
+  Option                      Advantages                   Disadvantages         Consequences      Dependencies
+                                                           and risks
+
+  5a Immediate                Fast                         No reason             Audit shows       Roles
+  correction                                               recorded; weak        what, not why
+                                                           accountability
+
+  5b Correction               Accountable;                 Reasons may           Reason list       BKL reason list
+  with                        light workload               become                must be agreed
+  mandatory                                                boilerplate
+  reason (pick-
+  list plus note)
+
+  5c Approval                 Strong control               Slower; needs an      Pending state     Approver exists
+  for selected                over sensitive               approver role         for corrections   at centre or
+  actions (e.g.               changes                      and notification                        head office [U]
+  voiding a visit,
+  editing a
+  closed
+  month)
+
+
+Status: 5b as default, with 5c only for actions BKL names [I]. Ask BKL: Q-10, Q-11.
+
+
+
+
+                                                                                                             Page 26 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+D6 — User access
+
+  Option                          Advantages                Disadvantages        Consequences       Dependencies
+                                                            and risks
+
+  6a Centre-                      Simple; data              No BKL               Each centre        CF-10
+  specific staff                  stays in the              oversight            separate
+  only                            centre
+
+  6b Central                      Strong                    Centres depend       Bottleneck         BKL staffing [U]
+  administrators                  control                   on head office
+  only                                                      for every change
+
+  6c Multi-role:                  Fits a                    More roles to        Access rules       Legal approval
+  centre roles                    franchise                 define and test      per role and per   for head-office
+  plus head-office                network                                        centre             access to child
+  roles                                                                                             data
+
+
+Status: depends on CF-10 and AMB-25. Ask BKL: Q-05, Q-06.
+
+
+D7 — Reporting
+
+  Option                      Advantages                     Disadvantages        Consequences       Dependencies
+                                                             and risks
+
+  7a Centre-                  Meets                          No network view      Export for AB      Report formats
+  level reports               instructor and                                      Report             [U]
+                              AB Report
+                              needs
+
+  7b Head-                    Network                        Needs central        Central or         D4, D6
+  office reports              oversight                      data and approval    synced data
+
+  7c Both,                    Complete                       Larger scope         Role-aware         Legal approval
+  subject to                                                                      reports
+  data-access
+  approval
+
+
+Status: 7a is the minimum that delivers BR-08; 7b and 7c only if BKL confirms head-office
+need [I]. Ask BKL: Q-19, Q-20.
+
+
+
+
+                                                                                                              Page 27 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+10. Requirements prioritisation
+All 40 stated requirements are Must or Should, because BKL asked for them. Every added
+requirement keeps the label Proposed, so its priority is Nimikh's view until BKL agrees. A
+Must marked Proposed is still unconfirmed.
+
+Release key: Pilot = one centre, supervised · Prod = rollout to further centres · Later =
+after rollout · Out = not justified now.
+
+
+ ID(s)             Requirement                     MoSCoW                    Release         Confirmation   Reasoning
+
+ BR-01, FR-        Scan to identify;               Must                      Pilot           Confirmed      The core loop of
+ 01 – FR-06        record arrival,                                                           (details       the brief
+                   departure, duration;                                                      undefined)
+                   save automatically
+
+ FR-07 –           Staff see arrivals,             Must                      Pilot           Confirmed      Brief lists them as
+ FR-10             departures, present                                                                      staff musts
+                   list, durations
+
+ FR-11             Review attendance               Must                      Pilot           Confirmed      Brief; filters
+                   history                                                                                  undefined
+
+ FR-12, FR-        Manual correction               Must                      Pilot           Confirmed      Brief SB7
+ 13, DR-04         with original kept                                                        (policy
+                                                                                             undefined)
+
+ FR-15, FR-        Duplicate                       Must                      Pilot           Confirmed      Brief SB5, SB6;
+ 16                protection;                                                               (rules         children will mis-
+                   unknown-code                                                              undefined)     scan
+                   rejection
+
+ FR-14             Scanner connection              Must, if a                Pilot           Confirmed–     Brief SB4 says "if a
+                   and readiness                   scanner is used                           conditional    scanner is used"
+                   indicator
+
+ FR-17, DR-        Local student data              Must                      Pilot           Confirmed      Brief SB2
+ 01 – DR-03        and attendance                                                            (fields
+                   history                                                                   undefined)
+
+ NFR-01            Data survives                   Must                      Pilot           Confirmed      Brief SB8
+                   restart
+
+ BR-04, IR-        No IMS connection               Must                      Pilot           Confirmed      Brief SB1
+ 01                in phase one                    (constraint)
+
+ BR-05,            API-ready for later             Must (design),            Pilot design;   Confirmed–     Brief SB3 requires
+ NFR-02            IMS link                        Won't (build              integration     undefined      readiness, not
+                                                   integration)              Later                          integration
+
+ UR-01 –           Child-friendly,                 Must                      Pilot           Confirmed–     Brief UC;
+ UR-06             accessible, safe,                                                         undefined      acceptance
+                   robust to child                                                                          criteria needed
+                   behaviour
+
+
+
+
+                                                                                                                         Page 28 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+ ID(s)             Requirement                     MoSCoW                    Release   Confirmation   Reasoning
+
+ SP-01, SP-        Privacy; authorised-            Must                      Pilot     Confirmed–     Brief UC, SB7
+ 02                staff access                                                        undefined
+
+ BR-02             Live visibility at the          Must                      Pilot     Implied        Core problem in
+                   centre                                                                             CP
+
+ BR-02             Live visibility at head Could                             Later     Unconfirmed    Depends on AMB-
+ (head             office                                                                             25
+ office)
+
+ BR-08,            History export for              Should                    Pilot     Implied /      Main time saving
+ MR-11a            the AB Report                                                       Proposed       while no IMS link
+                                                                                                      exists
+
+ NFR-03            Fast scan feedback              Must                      Pilot     Implied        Queue at the door;
+                                                                                                      target to agree
+
+ MR-01,            Enrol, deactivate,              Must                      Pilot     Proposed       Loop cannot run
+ MR-02,            assign and replace                                                                 without them
+ MR-07             codes
+
+ MR-05,            Staff accounts, two             Must                      Pilot     Proposed       Needed to meet
+ MR-06,            roles, correction                                                                  SP-02 and SB7
+ MR-12             audit
+
+ MR-08,            Attendance states;              Must                      Pilot     Proposed       Present list is
+ MR-09             end-of-day closure                                                                 wrong without
+                                                                                                      them
+
+ MR-15,            Error handling,                 Must                      Pilot     Proposed       Child-operated
+ MR-21,            paper fallback, kiosk                                                              device in outage-
+ MR-25             lock-down                                                                          prone conditions
+
+ MR-22             Guardian consent                Must (subject             Pilot     Proposed       Ordinance child-
+                   and notice                      to legal advice)                                   data rules per
+                                                                                                      commentary
+
+ MR-24             Bangla/English                  Should                    Pilot     Proposed       Young users;
+                   interface with icons                                                               language
+                   and sound                                                                          undecided
+
+ MR-10,            Bulk import; centre             Should                    Prod      Proposed       Needed beyond
+ MR-04             setup                                                                              one centre
+
+ MR-11b            Monthly and daily               Should                    Prod      Proposed       BR-08 value
+                   reports
+
+ MR-12b,           Full audit, retention,          Must                      Prod      Proposed       Operating child
+ MR-13,            tested restore                                                                     data at scale
+ MR-14
+
+ MR-16,            Replacement,                    Should                    Prod      Proposed       Support cost and
+ MR-17,            updates, exit export                                                               lock-in
+ MR-18,
+ MR-30
+
+
+
+
+                                                                                                                  Page 29 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+ ID(s)             Requirement                     MoSCoW                    Release     Confirmation    Reasoning
+
+ MR-03             Transfer between                Could                     Prod        Proposed        Only if centralised
+                   centres                                                                               (D4)
+
+ MR-19,            Expansion workflow,             Could                     Later       Proposed        No evidence yet
+ MR-20,            multi-device, head-                                                                   of need
+ MR-27,            office dashboard,
+ MR-29             training kit
+
+ MR-23,            Absence, SMS,                   Won't (initial            Out         Not requested   Not justified by
+ MR-26,            biometrics, scores,             release)                                              evidence
+ MR-31 –           fees, app
+ MR-34
+
+
+
+Summary by release
+       Essential for a working pilot: the core loop, staff views, correction with audit,
+       duplicate and unknown-code handling, restart durability, enrolment, deactivation,
+       codes, roles, closure, fallback, kiosk lock-down, consent.
+       Essential for production: bulk import, reports, full audit, retention, tested restore,
+       replacement and update procedures.
+       Later releases: head-office dashboard, multi-device, expansion workflow, IMS
+       integration.
+       Not justified now: absence tracking, guardian SMS, biometrics, learning data, fees,
+       mobile app.
+
+
+
+11. Requirements verification plan
+Three checks must happen before the PRD is written: a worksheet inspection, the
+observation of one full centre session, and a legal review of child data. Everything else can
+be verified at prototype or pilot stage.
+
+Stages: Discovery (before PRD) → Design (before SDD) → Prototype → Pilot acceptance.
+
+
+  Requirement                      Method                          Evidence that it is       Who              Stage
+  group                                                            understood or met
+
+  Identifier and                   Physical                        Photographed              Nimikh BA,       Discovery
+  worksheet flow                   worksheet and                   samples; signed           owner-
+  (FR-01, FR-04,                   folder                          decision on carrier       instructor
+  AMB-01 – 05)                     inspection;                     and code content
+                                   observe arrival,
+                                   hand-in and
+                                   departure
+
+
+
+
+                                                                                                                     Page 30 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+  Requirement                      Method                          Evidence that it is     Who          Stage
+  group                                                            understood or met
+
+  Scanner and                      Hardware test of                Test log; agreed time   Nimikh       Prototype
+  code readability                 sample codes                    for the indicator to    engineer
+  (HW-01, FR-14)                   with candidate                  show a fault
+                                   scanners or
+                                   cameras: unplug,
+                                   replug, sleep,
+                                   wrong mode,
+                                   worn or folded
+                                   code
+
+  Scan rules (FR-                  Prototype test                  Observed error rate     Nimikh UX,   Prototype
+  02 – 06, FR-15,                  with children                   and time per scan;      BKL ops
+  AMB-07 – 13)                     from the                        BKL-approved rule
+                                   youngest and                    sheet
+                                   oldest groups;
+                                   scripted cases:
+                                   double scan,
+                                   early re-scan,
+                                   forgotten scan-
+                                   out
+
+  Present list and                 Parallel run                    Daily match between     Owner-       Pilot
+  duration (FR-03,                 against the                     system and paper;       instructor
+  FR-09, FR-10)                    paper register                  mismatch log
+                                   during the pilot
+
+  Corrections and                  Interview on                    Passed test script      BKL ops      Design,
+  audit (FR-12, FR-                current                                                              Pilot
+  13, MR-12)                       correction
+                                   practice;
+                                   acceptance test:
+                                   correct a record,
+                                   check the reason
+                                   and that the
+                                   original is still
+                                   visible
+
+
+
+
+                                                                                                                Page 31 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+  Requirement                      Method                          Evidence that it is     Who           Stage
+  group                                                            understood or met
+
+  Unknown code                     Acceptance test                 No record created;      Nimikh QA     Pilot
+  (FR-16)                          with                            correct message for
+                                   unregistered,                   each case
+                                   deactivated,
+                                   other-centre and
+                                   non-Kumon
+                                   codes
+
+  Restart                          Planned restart;                Record counts match     Nimikh QA     Prototype,
+  durability (NFR-                 pull power during               before and after                      Pilot
+  01)                              a scan; clear
+                                   browser data if
+                                   web-based
+
+  Deployment and                   Site survey:                    Survey sheet per        Nimikh        Discovery,
+  outage (AMB-                     internet, power                 centre; agreed          engineer,     Pilot
+  20, AMB-21)                      backup, PC,                     outage behaviour        owner-
+                                   desk, socket;                   demonstrated            instructor
+                                   outage
+                                   simulation
+
+  Child UX,                        Observation;                    Measurable criteria     Nimikh UX,    Prototype
+  accessibility,                   usability test;                 agreed, then met        owner-
+  safety (UR-03 –                  safety walk-                                            instructor
+  06)                              through (cables,
+                                   height,
+                                   mounting, screen
+                                   glare)
+
+  Privacy, consent,                Legal review by                 Counsel's memo;         BKL counsel   Discovery
+  custody (SP-01,                  BKL counsel;                    approved field list
+  MR-22, CF-11,                    written approval                and notice
+  CF-12, CF-14)                    of the field list
+
+  Enrolment and                    Trial import of a               Row counts reconcile;   BKL IT,       Design,
+  import (MR-01,                   real sample file                error report reviewed   Nimikh        Pilot
+  MR-10)
+
+  AB Report                        Instructor builds               Instructor confirms     Owner-        Pilot
+  export (BR-08,                   one real month's                the export is enough    instructor
+  MR-11a)                          AB Report from
+                                   the export
+
+
+
+
+                                                                                                                 Page 32 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+  Requirement                      Method                          Evidence that it is                Who             Stage
+  group                                                            understood or met
+
+  API readiness                    Review of the                   Written                            BKL IT          Design
+  (NFR-02)                         interface                       acknowledgement
+                                   description by
+                                   BKL IT
+
+  Scope and                        Walk-through of                 Written client                     BKL mgmt        End of
+  priorities                       this register with              approval                                           discovery
+  (Sections 3, 6,                  BKL
+  10)
+
+
+Pilot exit criteria are not defined by BKL. The duration of the parallel run and the
+acceptable mismatch rate must be agreed with BKL (Q-25), not assumed.
+
+
+12. Assumption register
+The proposal and early design work need 14 temporary assumptions. Every one is labelled
+[A] and must be validated. AS-03 (codes can be added to worksheets) and AS-10 (BKL,
+not each franchisee, sets common rules) are the most dangerous if wrong.
+
+
+ ID         Assumption [A]                      Why it is needed             Risk if wrong              How to        Owner
+                                                now                                                     validate
+
+ AS-01      Each centre has a                   To scope                     Extra hardware cost;       Site survey   BKL ops
+            computer that can be                hardware in the              new device class
+            given to (or shared                 proposal
+            with) the scan station
+
+ AS-        One student has one                 To sketch the                Data model rework          Q-04          BKL ops
+ 02         identity across Maths               data model
+            and English
+
+ AS-        BKL or centres may                  To keep option 1c            Carrier unusable;          Q-02          BKL mgmt
+ 03         print or attach codes               open                         switch to 1d
+            on the chosen carrier
+            without Kumon
+            Institute approval
+
+ AS-        One visit per day per               To define the                Toggle logic fails for     Q-08;         BKL ops
+ 04         student, roughly twice              session model                multi-visit days           observation
+            a week, as in global
+            Kumon practice
+            (Kumon)
+
+ AS-        A staff member can                  For safety and               Unsupervised child at      Observation   Owner-
+ 05         see the scan station                exceptions                   a device; errors                         instructor
+            during opening hours                                             unnoticed
+
+
+
+
+                                                                                                                          Page 33 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+ ID         Assumption [A]                      Why it is needed             Risk if wrong              How to        Owner
+                                                now                                                     validate
+
+ AS-        Attendance is                       To define                    Reports wrong              Q-09          BKL ops
+ 06         recorded per visit, not             duration
+            per subject
+
+ AS-        The pilot runs at one               To size pilot effort         Larger pilot cost and      Q-24          BKL mgmt
+ 07         centre                                                           support
+
+ AS-        Staff can use a simple              To size training             Training cost; adoption    Q-22;         BKL ops
+ 08         English or Bangla                                                                           observation
+            admin screen after
+            short training
+
+ AS-        Name, student number                To keep data                 Missing fields later; or   Q-14; legal   BKL ops +
+ 09         and centre are enough               minimal                      over-collection now        review        counsel
+            data for phase one
+
+ AS-10      BKL is the contracting              Approval routing             Each franchisee            Q-05          BKL mgmt
+            party and sets common                                            negotiates separately
+            rules for all centres
+
+ AS-11      The AB Report stays a               Value                        BKL expects                Q-19          BKL ops
+            manual IMS step in                  expectation                  automatic AB Reports
+            phase one
+
+ AS-12      Bangladesh Standard                 Duration                     Wrong times                Design        Nimikh
+            Time on a trusted clock             accuracy                                                decision
+            is the time of record
+
+ AS-13      Hardware is bought                  Commercial                   Proposal price misread     Q-26          BKL mgmt
+            separately from                     structure
+            Nimikh's development
+            fee
+
+ AS-14      For a centralised                   To keep 4a viable            BKL rejects → hybrid       Q-15          BKL ops
+            option, paper fallback                                           (4c) needed
+            during outages is
+            acceptable for the pilot
+
+
+
+
+13. Risk and dependency register
+Three risks are high-impact and can be reduced before any code is written: an unworkable
+code carrier (RK-01), outage-driven downtime (RK-03) and an unconfirmed legal basis for
+child data (RK-04). Likelihood is marked Unknown where no evidence exists. It is not
+guessed.
+
+
+
+
+                                                                                                                          Page 34 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+Risks
+
+ ID         Risk                          Cause                         Likelihood   Impact    Mitigation             Linked
+
+ RK-01      The code carrier              Worksheets                    Unknown      High      Inspect before         AMB-01,
+            does not work in              handed in or                                         PRD; keep the          CF-09
+            practice                      changed each visit;                                  design carrier-
+                                          materials not BKL's                                  agnostic
+                                          to alter
+
+ RK-        Children trigger              Toggle logic; play;           Unknown      Medium    Prototype test of      FR-15,
+ 02         false departures              haste                                                3a vs 3b; duplicate    D3
+            or duplicates                                                                      window; staff
+                                                                                               review
+
+ RK-        Outages stop                  Load-shedding                 High (2026   High      UPS for PC, router D4, MR-
+ 03         check-in                      reached Dhaka in              evidence)              and scanner; paper 21
+                                          2026 (Dhaka                                          fallback; consider
+                                          Tribune); internet                                   hybrid
+                                          loss
+
+ RK-        Child-data                    Ordinance consent             Unknown      High      BKL counsel            CF-12,
+ 04         processing lacks a            and monitoring                                       review before          MR-22
+            confirmed lawful              provisions (per                                      build; consent at
+            basis                         commentary)                                          enrolment
+
+ RK-        Hosting location              Data classification           Unknown      Medium–   Classify data first;   CF-14
+ 05         breaches                      unknown; 2026                              High      keep an in-country
+            localisation                  amendment                                            hosting option
+
+ RK-        Slow or                       Franchise model               Unknown      Medium    Agree a single         CF-10
+ 06         inconsistent                                                                       approval route (Q-
+            approvals across                                                                   05)
+            franchisees
+
+ RK-        Scope creep from              Industry                      Medium       Medium    Signed MoSCoW;         Section
+ 07         "standard"                    expectations (SMS,                                   change control         10
+            features                      dashboards)
+
+ RK-        Scanner readiness             Keyboard-mode                 Medium       Medium    Choose a scanner       FR-14
+ 08         cannot be                     scanners look like                                   with a non-
+            detected                      keyboards;                                           keyboard mode, a
+                                          Chrome's WebHID                                      local helper, or a
+                                          blocks keyboard-                                     "last good scan"
+                                          class devices                                        heartbeat
+                                          (Chrome docs)
+
+ RK-        Data loss on a                Local deployment;             Unknown      High      Automatic off-site     D4, MR-
+ 09         centre PC                     disk failure; no off-                                backup; tested         14
+                                          site backup                                          restore
+
+ RK-10      BKL expects                   Implied benefit; no           Medium       Medium    State clearly in       BR-08
+            automatic AB                  IMS link in phase                                    proposal (AS-11)
+            Reports                       one
+
+
+
+
+                                                                                                                       Page 35 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+ ID         Risk                          Cause                         Likelihood    Impact       Mitigation             Linked
+
+ RK-11      Instructors resist            Paper plus system             Unknown       Medium       Short, defined         Section
+            double work                                                                            parallel run; quick    11
+            during the parallel                                                                    correction tools
+            run
+
+ RK-12      Poor student data             Unclean source                Unknown       Medium       Validation report;     MR-10
+            at import                     files                                                    trial import
+
+ RK-13      Lost or forgotten             Children forget               Unknown       Low–         Staff quick check-     D3 (3c),
+            codes create                  items                                       Medium       in by name; reprint    MR-07
+            queues
+
+ RK-14 Later IMS                          No IMS API                    Unknown       Medium       Stable internal IDs;   NFR-02
+       integration costs                  confirmed                                                documented API;
+       more than                                                                                   ask BKL IT early
+       expected
+
+
+
+Dependencies
+
+  ID              Dependency                                                     Needed for              Provided by
+
+  DEP-            Real worksheet and folder samples,                             D1, AMB-01 – 05         BKL ops
+  01              both programmes
+
+  DEP-            Observation of one full centre session                         AMB-02, AMB-06          Owner-instructor
+  02                                                                             – 12
+
+  DEP-            Sample student export (fields only,                            D2, AMB-23              BKL IT
+  03              dummy values)
+
+  DEP-            Legal opinion on child data,                                   CF-11, CF-12, CF-14     BKL counsel
+  04              monitoring and localisation
+
+  DEP-            Site survey: PC, internet, power                               D4, HW-02               Nimikh + owner-
+  05              backup, space                                                                          instructor
+
+  DEP-            Scanner selection and test (hardware                           FR-14, RK-08            Nimikh
+  06              track)
+
+  DEP-            Hosting and backup recommendation                              D4, RC                  Nimikh
+  07              (hosting track)
+
+  DEP-            Tracks 1–6 findings                                            Cross-check this        Nimikh research
+  08                                                                             register
+
+  DEP-            Pilot centre nominated                                         AS-07, Section 11       BKL mgmt
+  09
+
+
+
+
+                                                                                                                           Page 36 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+14. Questions for BKL
+The questionnaire has 31 questions. The 19 marked P1 must be answered before the PRD.
+Ask Q-01, Q-05, Q-15 and Q-23 first: they decide the identifier, governance, deployment
+and legal basis.
+
+
+P1 — before the PRD
+
+ #          Exact question                          Reason              Decision       If unanswered           Ask
+                                                                        affected
+
+ Q-01       Can you show us a                       AMB-01              D1 carrier     Identification cannot   BKL ops, owner-
+            current Maths and                                                          be designed             instructor
+            English worksheet set,
+            and the folder or bag
+            students carry? Where
+            exactly should the code
+            be printed?
+
+ Q-02       Who prints the                          AMB-01,             D1 carrier     The chosen carrier      BKL mgmt
+            worksheets, and may BKL                 AS-03                              may be unusable
+            or centres add a code or
+            sticker without Kumon
+            Institute approval?
+
+ Q-03       Should the code contain                 AMB-03              D1 content,    Privacy exposure or     BKL ops, BKL IT
+            an existing BKL or IMS                                      data model     rework
+            student number, or a
+            separate attendance
+            code? What does the
+            student number look like?
+
+ Q-04       Does a student have one                 AMB-04,             Data model     Visits attached to      BKL ops
+            code for both Maths and                 AMB-05                             the wrong child
+            English? What happens
+            when a code is lost or a
+            student re-enrols?
+
+ Q-05       Who contracts for and                   CF-10, AS-          Approvals,     Stalled or              BKL mgmt
+            governs the system: BKL                 10                  data custody   inconsistent
+            centrally, or each                                                         approvals
+            franchisee? Who sets
+            centre-level rules?
+
+ Q-06       Should head office see                  AMB-25              D4, D6, D7     Wrong deployment        BKL mgmt
+            attendance for all                                                         model
+            centres? If so, which data,
+            and how soon after a
+            scan?
+
+
+
+
+                                                                                                                         Page 37 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+ #          Exact question                          Reason              Decision        If unanswered         Ask
+                                                                        affected
+
+ Q-07       Walk us through a typical               AMB-02,             D3, D1          Departure scan may    Owner-
+            visit. At departure, does               CF-09                               be impossible         instructor
+            the student still hold the
+            item scanned at arrival?
+
+ Q-08       Can a student visit more                AMB-09,             Session model   Toggle logic fails    BKL ops
+            than once a day? Which                  AS-04
+            days and hours are
+            centres open?
+
+ Q-10       Who may correct                         AMB-15,             D5, roles       Weak audit or         BKL ops
+            attendance? Must they                   AMB-16                              blocked staff
+            give a reason? Should any
+            correction need approval,
+            and by whom?
+
+ Q-12       Where will the first                    AMB-23              D2              Onboarding effort     BKL IT
+            student list come from?                                                     unknown
+            Can you share the column
+            headings with dummy
+            data?
+
+ Q-13       After launch, who adds                  AMB-24              Roles           Stale roster          BKL ops
+            new students,
+            deactivates leavers and
+            updates details?
+
+ Q-14       Which student fields are                AS-09, CF-          Database        Over- or under-       BKL ops, BKL
+            needed (name, number,                   08                  design          collection            counsel
+            programme, level, photo,
+            guardian contact)? Which
+            must not be stored?
+
+ Q-15       Must check-in keep                      AMB-21,             D4              Architecture cannot   BKL ops
+            working when the                        AS-14                               be chosen
+            internet is down? If not, is
+            a paper sheet acceptable
+            during outages?
+
+ Q-16       Do all centres have                     D4                  D4              Outage behaviour      Owner-
+            reliable internet? What                                                     unknown               instructors, BKL
+            type (fibre broadband or                                                                          IT
+            mobile)?
+
+ Q-17       What computers does                     AS-01, HW-          Hardware, D4    Hardware scope        Owner-
+            each centre have                        02                                  unknown               instructors
+            (operating system, age)?
+            Can one serve the scan
+            station? Is there a UPS or
+            IPS backup?
+
+
+
+
+                                                                                                                        Page 38 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+ #          Exact question                          Reason              Decision          If unanswered            Ask
+                                                                        affected
+
+ Q-18       Does BKL have a hosting                 CF-14               Hosting           Possible breach of       BKL IT, BKL
+            preference or policy?                                                         localisation rules       counsel
+            Must data stay in
+            Bangladesh?
+
+ Q-19       What attendance                         BR-08, AS-          D7                Main benefit             BKL ops
+            information goes into the               11                                    undelivered
+            monthly AB Report today,
+            and in what format?
+            Should the system export
+            it?
+
+ Q-21       What are the youngest                   UR-01 – 04,         Child UX          UX fails for some        BKL ops
+            and oldest students'                    MR-24                                 children
+            ages? Do any students
+            need adapted check-in?
+            Which language do the
+            youngest read, if any?
+
+ Q-23       Has BKL's legal team                    RK-04, CF-          Legal basis       Unlawful processing      BKL counsel
+            reviewed child data under               12, MR-22                             risk
+            the Personal Data
+            Protection Ordinance?
+            Who gives the guardian
+            notice and collects
+            consent?
+
+
+
+P2 — before build
+
+ #          Exact question                              Reason             Decision        If unanswered             Ask
+                                                                           affected
+
+ Q-09       Should attendance be one                    AMB-28             Duration,       Reports misleading        BKL ops
+            record per visit or one per                                    reports
+            subject?
+
+ Q-11       Which corrections happen                    AMB-17,            D5, audit       Correction tools miss     Owner-
+            today (missed scan-out,                     AMB-29                             real cases                instructors
+            wrong time, wrong student,
+            missing visit)? Should
+            records ever be deleted?
+
+ Q-20       Which reports do centre                     D7                 Reports         Wrong reports built       BKL ops
+            staff and head office need?
+
+ Q-22       Which language should staff                 AS-08              UI, training    Adoption problems         Owner-
+            screens use? How                                                                                         instructors
+            comfortable are staff with
+            computers?
+
+
+
+
+                                                                                                                             Page 39 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+ #          Exact question                              Reason             Decision           If unanswered             Ask
+                                                                           affected
+
+ Q-24       Which centre will run the                   AS-07              Plan               Timeline slips            BKL mgmt
+            pilot, and when?
+
+ Q-25       What results would make                     Section 11         Acceptance         No agreed finish line     BKL mgmt
+            the pilot a success (parallel-
+            run length, acceptable
+            mismatch)?
+
+ Q-26       Will BKL, the franchisee or                 AS-13              Proposal           Price misunderstood       BKL mgmt
+            Nimikh buy the hardware? Is
+            there a budget range?
+
+ Q-27       What support do you                         SR-01              Support            Support cost mis-         BKL mgmt,
+            expect: hours, response                                        model              priced                    BKL IT
+            time, on-site visits,
+            language, channel?
+
+ Q-28       Roughly how many students                   NFR-03             Capacity,          Station under-sized       Owner-
+            attend a centre per day, and                                   queues                                       instructors
+            at the busiest hour?
+
+ Q-30       How long should attendance                  MR-13              Retention          Kept forever or lost      BKL counsel
+            and correction records be                                                         early
+            kept?
+
+
+
+P3 — can be settled during build
+
+ #          Exact question                                     Reason            Decision        If unanswered           Ask
+                                                                                 affected
+
+ Q-29       Does IMS offer an API or file                      BR-05,            API design      Later integration       BKL IT
+            import/export today? When                          RK-14                             costs more
+            might integration happen?
+
+ Q-31       Should the screen show the                         CF-05,            Kiosk UX,       Privacy or usability    BKL ops,
+            student's name or photo on scan,                   CF-08             privacy         issue                   counsel
+            given other children nearby?
+
+
+
+
+15. Verified facts
+Fifteen facts are supported by sources. Four bear directly on requirements: centres are
+franchise-run (F-04), global Kumon students hand in worksheets (F-07), the 2025
+Ordinance has child-data duties (F-10) and Dhaka faced power cuts in 2026 (F-13). Where
+sources disagree, both are shown.
+
+
+
+
+                                                                                                                               Page 40 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+  #           Fact                                              Source                   Relevance
+
+  F-01        BRAC partnered with                               BRAC; Daily Star         Context
+              Kumon Institute in 2014;
+              BKL began centre
+              operations in September
+              2017
+
+  F-          BKL offers Maths and                              BKL site; Daily Star     Child UX; very young
+  02          English; its site groups                                                   users (UR-01)
+              learners as ages 4–5, 6–12
+              and 12+ (a 2018 report said
+              ages 4–14)
+
+  F-          BKL describes study as                            BKL site                 Visit length; duration
+  03          about 30 minutes per day                                                   expectations
+              per subject, at home or in
+              the centre
+
+  F-          Centres are franchise-                            BKL franchise page       Governance and custody
+  04          operated; owners must run                                                  (CF-10)
+              daily operations, decide
+              how many assistants to hire,
+              and complete 10-day
+              instructor training
+
+  F-          The franchise page lists 26                       BKL franchise page       Expansion (MR-19)
+  05          target locations for new
+              centres: 17 Dhaka, 5
+              Chattogram Division, 4
+              other cities
+
+  F-          Press figures conflict: "35                       Daily Star (35); Daily   Do not use for sizing (CF-
+  06          centres … nearly 10,000                           Star (32)                13)
+              students" vs "32 centers"
+              and "over 10,000 students"
+
+  F-          Globally, most Kumon                              Kumon FAQ; Kumon         Identifier carrier (CF-09);
+  07          students attend a centre                                                   not verified for BKL
+              twice a week; completed
+              work is handed in for
+              marking, and students leave
+              with home assignments
+
+
+
+
+                                                                                                              Page 41 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+  #           Fact                                              Source                     Relevance
+
+  F-          BKL's site links to a student                     BKL site                   IMS unknown
+  08          "Portal" login; no IMS details
+              are public
+
+  F-          The Personal Data                                 Jagonews; BSS; Digital     Applicable law; current
+  09          Protection Ordinance 2025                         Policy Alert; DigiBangla   status needs counsel
+              was approved on 9 Oct 2025
+              and promulgated in
+              November 2025; reported
+              dates differ (6 or 9 Nov). It
+              was amended by Ordinance
+              No. 23 of 2026 on 5 Feb
+              2026, and was reported
+              adopted by Parliament in
+              April 2026
+
+  F-10        Per commentary, the                               Jural Acuity               MR-22, CF-12, MR-13, MR-
+              Ordinance treats data on                                                     30; secondary source
+              under-18s as child data and
+              requires verifiable guardian
+              consent. It prohibits
+              tracking, profiling,
+              monitoring and targeted
+              advertising of children (s.9),
+              and covers retention (ss.18–
+              19), breach notification
+              (s.20) and portability (s.11)
+
+  F-11        Per commentary, the                               Jural Acuity               Hosting (CF-14)
+              amended s.29(7)(b)
+              requires at least one
+              synchronised copy in
+              Bangladesh for restricted
+              data and critical-
+              infrastructure data
+
+  F-12        The Ordinance treats                              TBS                        SB2 wording (CF-11)
+              organisations as custodians
+              or processors of personal
+              data, not owners
+
+
+
+
+                                                                                                                 Page 42 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+  #           Fact                                              Source                           Relevance
+
+  F-13        In August 2026 Dhaka had                          Observer; bdnews24               Outage behaviour (D4,
+              2–5 hours of load-shedding                                                         MR-21)
+              a day depending on area; an
+              October 2026 grid collapse
+              cut power across parts of
+              Dhaka and Chattogram for
+              about six hours
+
+  F-14        BTRC: 15.40 million                               BSS                              National only; centre
+              broadband and 122.26                                                               internet still unknown
+              million mobile internet
+              subscribers in August 2026
+
+  F-15        WebHID works in Chrome                            Chrome docs; scanner             Scanner readiness (FR-14,
+              and Edge 89+, not Firefox or                      library                          RK-08)
+              Safari, and blocks keyboard-
+              class devices. Some
+              scanners offer a non-
+              keyboard "HID POS" mode
+              readable through WebHID
+
+
+Not found: BKL's current centre count from BKL itself; centre hours; visit frequency at
+BKL; worksheet code format; IMS capabilities; centre computer or internet specifications.
+These remain in Section 18.
+
+
+16. Industry best practices
+These are established conventions [P]. None is a BKL requirement until BKL adopts it.
+Each row names the brief requirement it would help satisfy, so the PRD can cite it as a
+design approach rather than a client demand.
+
+
+  Practice                                 What it means here                    Helps satisfy           Status
+
+  Append-only event                        Scans and corrections                 FR-13, SB7              Recommended
+  log                                      are stored as events;                                         approach
+                                           the "current" record is
+                                           derived; corrections
+                                           add entries and never
+                                           overwrite
+
+
+
+
+                                                                                                                     Page 43 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+  Practice                                 What it means here                    Helps satisfy       Status
+
+  Correction metadata                      Every correction stores               FR-12, MR-12        Recommended
+                                           who, when, why and                                        approach
+                                           the before/after values
+
+  Debounce and                             Repeat reads of the                   FR-15               Window to agree
+  idempotent scans                         same code inside a                                        with BKL
+                                           short window are
+                                           absorbed and logged,
+                                           not recorded
+
+  Immediate multi-                         Distinct sound, colour                UR-03, FR-16, CF-   Recommended
+  sensory feedback                         and icon for arrival,                 05                  approach
+                                           departure, duplicate
+                                           and unknown
+
+  Two-level messages                       The child sees simple                 CF-05               Recommended
+                                           feedback; staff see the                                   approach
+                                           detailed reason on
+                                           their screen
+
+  Opaque, revocable                        Codes carry a random                  SP-01, CF-08        Leaning (D1)
+  codes                                    token, not a name or
+                                           internal ID
+
+  Data minimisation and                    Collect only what                     SP-01; Ordinance    Recommended
+  purpose limitation                       attendance needs; no                  s.16 per            approach
+                                           reuse for other                       commentary
+                                           purposes
+
+  Least-privilege role-                    Named accounts; no                    SP-02               Recommended
+  based access                             shared logins;                                            approach
+                                           corrections limited by
+                                           role
+
+  Staff-assisted                           Staff can check a child               D3 (3c)             Recommended
+  fallback for every self-                 in by name when a                                         approach
+  service step                             code fails
+
+  Kiosk lock-down                          The scan station runs                 UR-06, MR-25        Recommended
+                                           one app only; children                                    approach
+                                           cannot exit or browse
+
+  Power protection                         UPS for PC, router and                NFR-01, RK-03       Recommended
+                                           scanner where outages                                     approach
+                                           are common
+
+
+
+
+                                                                                                                Page 44 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+  Practice                                 What it means here                    Helps satisfy      Status
+
+  Trusted time source                      Clock synchronised                    FR-02, FR-05       Recommended
+                                           automatically; manual                                    approach
+                                           changes logged
+
+  Backup with tested                       Several copies, one off-              RC (backup), MR-   Recommended
+  restore                                  site, with restores                   14                 approach
+                                           rehearsed on a
+                                           schedule
+
+  Offline indicator and                    If any offline mode                   D4 (4c)            Only if offline is
+  sync status                              exists, show "offline"                                   required
+                                           and "last synced"
+                                           clearly
+
+  Versioned,                               Integration-ready                     NFR-02, BR-05      Recommended
+  documented API on                        without exposing the                                     approach
+  stable internal IDs                      database
+
+  Parallel run before                      Paper and system run                  BR-01              Recommended
+  cut-over                                 together until results                                   approach
+                                           match
+
+  Accessibility                            Contrast, target size,                UR-04              Criteria to agree
+  guidelines (e.g.                         non-text cues, no
+  WCAG)                                    reliance on reading
+
+  Physical safety review                   Cable routing,                        UR-05              Checklist at site
+                                           mounting at child                                        survey
+                                           height, stable stand,
+                                           aiming light kept away
+                                           from eye level
+
+
+
+
+17. Informed recommendations
+Our recommendation is to propose a paid discovery-and-pilot phase now and keep rollout
+pricing provisional. Do not write the PRD until one centre visit and the P1 answers are in.
+These are Nimikh's recommendations [I], not BKL decisions.
+
+   1. Run a one-day discovery visit at one centre before the PRD. Inspect worksheets and
+      folders for both programmes (DEP-01). Observe a full session from arrival to
+       departure (DEP-02). Complete a site survey covering the PC, internet, power backup,
+       space and safety (DEP-05).
+
+
+
+
+                                                                                                                 Page 45 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+   2. Send the 19 P1 questions in writing ahead of the visit. Lead with Q-01 (code carrier),
+       Q-05 (governance), Q-15 (offline) and Q-23 (legal basis).
+   3. Ask BKL to obtain its own legal review of child data. Nimikh should not give a legal
+       opinion. Offer a draft data inventory (fields, purpose, retention, location) to speed the
+       review.
+   4. Structure the proposal in phases. Price discovery and a one-centre pilot firmly, and
+       rollout as an estimate. List the exclusions: IMS integration, automatic AB Reports,
+       guardian SMS, head-office dashboard. List assumptions AS-01 to AS-14 explicitly.
+   5. Keep identification carrier-agnostic. Recommend an opaque, revocable attendance
+      token (D1, 1b) and decide where it is printed only after inspection.
+   6. Present deployment as three options, not one answer. Show D4's consequences and
+       let BKL choose after Q-06 and Q-15 to Q-18.
+   7. Prototype the scan interaction with real children before freezing the rules. Test
+       automatic toggle (3a) against explicit Arrive/Leave (3b). Include staff-assisted check-
+       in (3c) either way.
+   8. Meet SB4 deliberately. In the hardware track, prefer scanners with a non-keyboard
+       mode, or plan a small local helper. Otherwise "scanner ready" cannot be shown reliably
+       in a browser (F-15).
+   9. Plan for outages in every option. A UPS for the scan station and a paper fallback with
+       back-entry belong in the pilot, whatever the deployment.
+10. Reword "data ownership" as custody and access in the proposal and contract, and
+       let counsel settle the roles of BKL and franchisees (CF-10, CF-11).
+11. Get written sign-off on this register and the MoSCoW as the requirements baseline,
+    then manage changes formally.
+12. Re-run this register against Tracks 1–6 when those reports are available, and record
+    any contradictions rather than merging them silently.
+
+
+18. Unknowns requiring BKL confirmation
+We have 40 material unknowns in nine areas. Each maps to a question in Section 14. None
+has been filled with an estimate.
+
+
+  Area                        Unknown [U]                                        Question
+
+  Governance                  Contracting party: BKL or each franchisee          Q-05
+
+  Governance                  Who approves centre-level rules                    Q-05
+
+  Governance                  Whether head office needs access, and to what      Q-06
+
+
+
+
+                                                                                            Page 46 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+  Area                        Unknown [U]                                         Question
+
+  Governance                  Whether Kumon Institute must approve changes to     Q-02
+                              materials
+
+  Governance                  Whether "centre manager" and "centre                Q-13
+                              administrator" are distinct roles from the owner-
+                              instructor
+
+  Scale                       Centres operating today, according to BKL itself    Q-28
+                              (press says 32 or 35)
+
+  Scale                       Students per centre, daily visits, busiest hour     Q-28
+
+  Scale                       Timing of new-centre openings                       Q-24
+
+  Students                    Youngest and oldest ages                            Q-21
+
+  Students                    Accessibility needs                                 Q-21
+
+  Students                    Reading language of the youngest students           Q-21
+
+  Students                    Visit frequency, opening days and hours             Q-08
+
+  Students                    Multiple visits per day                             Q-08
+
+  Students                    Per-visit or per-subject attendance                 Q-09
+
+  Identifiers                 Who prints worksheets and how often                 Q-02
+
+  Identifiers                 Where the code goes; what students hold at          Q-01, Q-07
+                              departure
+
+  Identifiers                 Code content and the student-number format          Q-03
+
+  Identifiers                 One code or several; lost-code and re-enrolment     Q-04
+                              handling
+
+  Operations                  Current correction practice; whether deletion is    Q-10, Q-11
+                              allowed
+
+  Operations                  Who maintains the roster                            Q-13
+
+  Operations                  Supervision of the scan station                     Q-07
+
+  Operations                  Pilot success criteria                              Q-25
+
+  Infrastructure              Centre PCs: number, operating system, age           Q-17
+
+  Infrastructure              Internet type and reliability per centre            Q-16
+
+  Infrastructure              UPS or IPS backup                                   Q-17
+
+
+
+
+                                                                                               Page 47 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+  Area                        Unknown [U]                                        Question
+
+  Infrastructure              Number of entrances; space for a station           Q-17
+
+  Systems                     IMS export, import or API capability               Q-12, Q-29
+
+  Systems                     AB Report fields and format                        Q-19
+
+  Systems                     Required reports                                   Q-20
+
+  Systems                     Staff screen language and computer skills          Q-22
+
+  Legal and data              Whether BKL counsel has reviewed child data        Q-23
+                              under the Ordinance
+
+  Legal and data              Consent process and who runs it                    Q-23
+
+  Legal and data              Data classification and hosting location rules     Q-18
+
+  Legal and data              Required field list and fields to exclude          Q-14
+
+  Legal and data              Retention periods                                  Q-30
+
+  Legal and data              Whether names or photos may show on the kiosk      Q-31
+
+  Commercial                  Hardware purchaser and budget                      Q-26
+
+  Commercial                  Support expectations                               Q-27
+
+  Commercial                  Pilot centre and date                              Q-24
+
+  Commercial                  Whether offline operation is required              Q-15
+
+
+
+
+19. Decisions and open questions for the PRD/SDD
+The PRD can already state the intent of the core loop. It cannot yet state a single business
+rule with numbers. The SDD cannot start until deployment (D4) and data classification are
+settled.
+
+
+A. Requirements that can be treated as confirmed (intent)
+       BR-01 replace the paper record; BR-03 keep history; BR-04 / IR-01 no IMS connection
+       in phase one; BR-06 recommendations deliverable; BR-07 Bangladesh first.
+       FR-02, FR-03, FR-06 – FR-10 record arrival, show present, save automatically, staff
+       views.
+       FR-16 unknown codes create no record and show a message.
+       NFR-01 data survives restart; DR-02 and DR-04 store attendance times and
+       corrections.
+
+
+
+                                                                                              Page 48 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+       Their details still depend on Section 14 answers.
+
+
+B. Requirements needing BKL approval
+       Every Implied item: BR-02, BR-08, NFR-03, HW-02.
+       Every Confirmed–undefined item once defined: FR-01, FR-04, FR-05, FR-11 – FR-15,
+       FR-17, UR-03 – UR-06, SP-01, SP-02, NFR-02.
+       Every Proposed item in Section 6, and the MoSCoW in Section 10.
+
+
+C. Business rules the PRD must define
+   1. What counts as arrival (AMB-06).
+   2. Toggle or explicit In/Out (AMB-07).
+   3. Duplicate window and minimum stay (AMB-08, AMB-13).
+   4. Multiple visits per day (AMB-09).
+   5. "Currently present" and end-of-day closure: time and resulting state (AMB-10, AMB-
+       12).
+   6. Duration: live or final, units, rounding (AMB-11).
+   7. Unknown-code cases and the message for each (AMB-14).
+   8. Correction types, reasons, approvals, reversal (AMB-16, AMB-17, AMB-29).
+   9. Effect of deactivating a student on codes and history (MR-02).
+10. Lost-code replacement and code reissue (MR-07).
+11. Paper-fallback back-entry rules (MR-21).
+12. Time of record (AMB-30).
+
+
+D. Architecture decisions for the SDD
+       Deployment model and offline behaviour (D4, AMB-21).
+       System of record and sync, if hybrid (CF-07).
+       Scanner integration mode and readiness detection (FR-14, F-15).
+       Scan-station platform and lock-down (MR-25).
+       Hosting location against data classification (CF-14).
+       Backup, restore and update mechanisms (MR-14, MR-18).
+       API style, versioning and stable internal IDs (NFR-02).
+       Authentication and multi-centre separation (D6).
+       Time synchronisation and audit storage.
+
+
+
+
+                                                                                   Page 49 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+E. Data decisions before database design
+       Student field list and excluded fields (Q-14).
+       Code content and the student-to-code relationship: one-to-one or one-to-many (Q-
+       03, Q-04).
+       Centre entity, if more than one centre is in scope.
+       Visit model: per visit or per subject (Q-09).
+       Event log or record versioning for corrections (AMB-17).
+       Retention and deletion (Q-30).
+       Custody: BKL, franchisee or both (CF-10).
+       Import file format (Q-12).
+
+
+F. Security and privacy decisions
+       Lawful basis, guardian notice and consent route (Q-23).
+       Role set and head-office access (D6).
+       Encryption in transit and at rest; access logging.
+       Kiosk privacy: names or photos on screen (Q-31).
+       Data localisation (Q-18).
+       Breach-response procedure (Ordinance s.20, per commentary).
+       Staff account lifecycle (MR-05).
+
+
+G. Dependencies on other research tracks
+Track numbers for these topics were not supplied, so dependencies are stated by topic.
+Map them to Tracks 1–6 when those reports arrive.
+
+       Hardware and scanner: device choice and readiness detection (DEP-06).
+       Hosting, database and backup: hosting location, backup and restore (DEP-07).
+       Child UX and accessibility: kiosk interaction, feedback, language.
+       Bangladesh legal and infrastructure: Ordinance status, power and internet at
+       centres.
+       IMS and integration: API readiness (Q-29).
+
+
+H. Decisions that should stay deferred
+       Building the IMS integration (only readiness now).
+       Automatic AB Report generation.
+       Head-office dashboard, unless Q-06 says it is needed now.
+
+
+
+
+                                                                                      Page 50 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+       Multi-device per centre, absence tracking, guardian SMS, biometrics, mobile app,
+       learning or fee data.
+       Transfers between centres, if deployment is per centre.
+
+
+20. Sources and research confidence
+We are confident that the gaps exist. We are not confident about how BKL will close them.
+The weakest evidence covers BKL's own centre practice and the current legal position, so
+both have to come from BKL and its counsel.
+
+
+Confidence by area
+
+  Area                                                   Confidence              Why
+
+  Extraction of the brief                                Medium                  Based on the Track 7
+                                                                                 restatement, not the original
+                                                                                 PDF
+
+  Existence of the gaps and                              High                    Each traces to brief wording or
+  ambiguities                                                                    a missing topic
+
+  BKL business model                                     Medium–High             BKL's own website
+  (franchise, programmes, ages)
+
+  Centre and student counts                              Low                     Press releases disagree; no BKL
+                                                                                 figure
+
+  BKL centre practice (visits,                           Low                     Only global Kumon sources
+  worksheets)                                                                    found
+
+  Data-protection law                                    Low–Medium              Secondary commentary; dates
+                                                                                 differ; post-Parliament status
+                                                                                 unclear
+
+  Power and connectivity                                 Medium (national),      2026 reporting and BTRC data;
+                                                         Low (per centre)        no centre survey
+
+  Scanner and browser                                    High (browser), Low     Chrome documentation; no
+  behaviour                                              (devices)               device tested
+
+
+
+Sources opened
+Client and company
+
+       BRAC Kumon Limited website
+
+
+
+
+                                                                                                           Page 51 of 52
+Track 7 — Requirement Gap & Assumption Analysis: BKL Student Attendance System
+
+
+
+
+       BRAC Kumon franchise details
+       BRAC — BRAC Kumon Ltd
+
+Press on BKL
+
+       Daily Star — BRAC Kumon honours over 3,400 advanced students
+       Daily Star — BRAC Kumon opens new center at Baridhara DOHS
+       Daily Star — BRAC Kumon Bangladesh celebrates one year
+
+Kumon practice (global)
+
+       Kumon — Frequently asked questions
+       Kumon — What is Kumon?
+
+Law
+
+       Jural Acuity — Personal Data Protection Ordinance
+       TBS — Govt issues gazettes of 2 landmark ordinances
+       Jagonews — Cabinet nods Personal Data Protection Ordinance 2025
+       BSS — Gazettes issued, 9 Nov 2025
+       Digital Policy Alert — Amendment Ordinance No. 23 of 2026
+       DigiBangla — Parliament passes Cyber Security Bill 2026
+
+Infrastructure
+
+       Observer — Power cuts in the capital, 28 Aug 2026
+       Dhaka Tribune — Load shedding reaches Dhaka
+       bdnews24 — PGCB investigates grid collapse
+       BSS — Internet base widens, 24 Sep 2026
+
+Technology
+
+       Chrome for Developers — Connect to uncommon HID devices
+       npm — @point-of-sale/webhid-barcode-scanner
+
+Not available for this track: the original BKL brief PDF and the Track 1–6 Gemini reports.
+
+
+
+
+                                                                                     Page 52 of 52
+

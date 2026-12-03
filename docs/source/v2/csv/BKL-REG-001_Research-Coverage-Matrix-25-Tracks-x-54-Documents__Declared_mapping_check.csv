@@ -1,0 +1,56 @@
+<!-- SOURCE: BKL-REG-001_Research-Coverage-Matrix-25-Tracks-x-54-Documents.xlsx | Drive ID: 1v8igrOXfhlXQdxR6op3AcxC-vLPFLcp9 | Link: https://drive.google.com/file/d/1v8igrOXfhlXQdxR6op3AcxC-vLPFLcp9/view | Converted: mechanical (python openpyxl data_only) -->
+Document,Title,Declared tracks,Tracks cited,Declared but not cited,Declared but not substantive,Additional tracks cited
+DOC-001,Client-Facing Technical and Commercial Proposal,"1, 4, 5, 6, 7, 11, 16, 19, 20, 22, 23, 24, 25","1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25",None,None,"2, 3, 8, 9, 12, 13, 14, 15, 17, 18, 21"
+DOC-002,Product Charter and Product Strategy,"1, 2, 4, 7, 8, 9, 10, 11, 12, 23, 25","1, 2, 3, 4, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 23, 24, 25",None,None,"3, 13, 14, 16, 17, 18, 19, 20, 21, 24"
+DOC-003,Product Requirements Document (PRD),"1, 2, 3, 7, 8, 9, 10, 11, 12, 13, 14, 19, 20, 25","1, 2, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25",None,None,"15, 16, 17, 18, 21, 22, 23, 24"
+DOC-004,Software Requirements Specification (SRS),"7, 8, 9, 10, 12, 15, 17, 18, 19, 20, 21, 25","2, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24, 25",None,None,"2, 13, 14, 16, 24"
+DOC-005,Business Rules and Attendance State Specification,"7, 8, 9, 10, 12, 17, 25","7, 8, 9, 10, 12, 13, 14, 17, 20, 25",None,None,"13, 14, 20"
+DOC-006,"App Workflow, User Flows and Service Blueprint","1, 2, 8, 9, 10, 13, 14, 23, 25","1, 2, 3, 8, 9, 10, 12, 13, 14, 16, 19, 20, 21, 22, 23, 25",None,None,"3, 12, 16, 19, 20, 21, 22"
+DOC-007,Product and UX Design Document (PDD),"2, 3, 11, 12, 13, 14, 25","2, 3, 8, 9, 11, 12, 13, 14, 15, 20, 21, 23, 25",None,None,"8, 9, 15, 20, 21, 23"
+DOC-008,Information Architecture and Navigation,"2, 3, 12, 13, 14, 25","2, 3, 8, 12, 13, 14, 17, 19, 20, 25",None,None,"8, 17, 19, 20"
+DOC-009,Wireframing Document (Wireframes),"2, 3, 12, 13, 14, 25","2, 3, 12, 13, 14, 20, 25",None,None,20
+DOC-010,UI Design System and Interaction Specification,"2, 3, 13, 14, 25","2, 3, 12, 13, 14, 20, 25",None,None,"12, 20"
+DOC-011,System Design Document (SDD),"5, 6, 8, 9, 10, 15, 16, 17, 18, 19, 20, 22, 25","5, 6, 8, 9, 10, 15, 16, 17, 18, 19, 20, 22, 24, 25",None,None,24
+DOC-012,Technical Requirements Document (TRD),"5, 6, 15, 16, 19, 20, 22, 25","5, 6, 7, 13, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25",None,None,"7, 13, 17, 21, 23, 24"
+DOC-013,Database Design and Entity Relationship Document,"8, 9, 12, 17, 18, 19, 25","8, 9, 12, 14, 15, 16, 17, 18, 19, 20, 25",None,None,"14, 15, 16, 20"
+DOC-014,Data Dictionary and Data Governance,"6, 8, 17, 19, 25","6, 8, 9, 12, 14, 15, 16, 17, 18, 19, 20, 25",None,None,"9, 12, 14, 15, 16, 18, 20"
+DOC-015,API Specification,"7, 8, 9, 16, 17, 18, 19, 25","7, 8, 9, 15, 16, 17, 18, 19, 20, 21, 24, 25",None,None,"15, 20, 21, 24"
+DOC-016,Scanner and Hardware Integration Specification,"3, 5, 10, 13, 15, 16, 20, 22, 25","3, 5, 7, 10, 13, 15, 16, 20, 21, 22, 24, 25",None,None,"7, 21, 24"
+DOC-017,"Security, Privacy and Child Protection Specification","2, 3, 6, 8, 14, 17, 19, 20, 25","2, 3, 6, 8, 13, 14, 15, 17, 18, 19, 20, 22, 25",None,None,"13, 15, 18, 22"
+DOC-018,Non-Functional Requirements Specification,"5, 6, 10, 15, 16, 17, 19, 20, 22, 25","5, 6, 10, 15, 16, 17, 19, 20, 22, 24, 25",None,None,24
+DOC-019,Reporting and Dashboard Requirements,"1, 2, 7, 9, 11, 12, 14, 17, 25","1, 2, 7, 9, 11, 12, 14, 15, 17, 19, 20, 21, 25",None,None,"15, 19, 20, 21"
+DOC-020,QA Strategy and Test Plan,"3, 7, 9, 10, 13, 14, 15, 16, 17, 18, 19, 20, 21, 25","3, 7, 9, 10, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 25",None,None,23
+DOC-021,Test Case Catalogue and Requirements Traceability Matrix,"7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 25","5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 25",None,None,"5, 22"
+DOC-022,Deployment and Infrastructure Plan,"5, 6, 15, 16, 19, 20, 22, 24, 25","5, 6, 13, 15, 16, 19, 20, 21, 22, 23, 24, 25",None,None,"13, 21, 23"
+DOC-023,Backup and Disaster Recovery Plan,"6, 10, 16, 17, 19, 20, 22, 25","6, 10, 16, 17, 19, 20, 22, 24, 25",None,None,24
+DOC-024,"DevOps, Monitoring, Maintenance and Operations Runbook","5, 6, 15, 16, 19, 20, 21, 22, 25","5, 6, 14, 15, 16, 19, 20, 21, 22, 25",None,None,14
+DOC-025,"Support Model, SLA and Responsibility Matrix","1, 7, 19, 20, 22, 23, 24, 25","1, 7, 13, 19, 20, 21, 22, 23, 24, 25",None,None,"13, 21"
+DOC-026,"Pilot, Rollout and Change-Management Plan","1, 2, 3, 7, 10, 13, 14, 15, 20, 21, 22, 23, 25","1, 2, 3, 7, 10, 13, 14, 15, 20, 21, 22, 23, 24, 25",None,None,24
+DOC-027,User Training and Operating Manuals,"1, 2, 13, 14, 15, 22, 23, 25","1, 2, 5, 13, 14, 15, 20, 22, 23, 25",None,None,"5, 20"
+DOC-028,Project Implementation Plan,"7, 11, 16, 20, 21, 22, 23, 24, 25","1, 7, 8, 11, 12, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25",None,None,"1, 8, 12, 15, 17, 18, 19"
+DOC-029,Internal Cost Model and Bill of Quantities (BOQ),"5, 6, 11, 15, 16, 19, 20, 22, 23, 24, 25","5, 6, 11, 15, 16, 19, 20, 21, 22, 23, 24, 25",None,None,21
+DOC-030,"Master Risk, Assumption, Dependency, Decision and Open-Question Register","1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25","1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25",None,None,-
+DOC-031,Scope and Change-Control Plan,"7, 11, 19, 20, 22, 23, 24, 25","7, 11, 18, 19, 20, 21, 22, 23, 24, 25",None,None,"18, 21"
+DOC-032,BKL Requirement Clarification and Client Decision Pack,"1, 7, 8, 9, 10, 12, 14, 16, 17, 18, 19, 20, 22, 23, 24, 25","1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25",None,None,"2, 3, 5, 6, 11, 13, 15, 21"
+DOC-033,Client Executive Presentation,"1, 2, 4, 11, 16, 19, 20, 23, 24, 25","1, 2, 4, 11, 13, 14, 16, 19, 20, 23, 24, 25",None,None,"13, 14"
+DOC-034,Software Quality Assurance (SQA) Plan,"7, 19, 20, 21, 22, 25","7, 14, 16, 17, 18, 19, 20, 21, 22, 23, 25",None,None,"14, 16, 17, 18, 23"
+DOC-035,Test Environment and Test Data Management Plan,"5, 6, 8, 15, 16, 17, 19, 20, 21, 25","5, 6, 8, 13, 15, 16, 17, 19, 20, 21, 22, 23, 25",None,None,"13, 22, 23"
+DOC-036,Smoke and Sanity Test Checklist,"7, 9, 10, 15, 16, 20, 21, 25","7, 9, 10, 14, 15, 16, 20, 21, 22, 25",None,None,"14, 22"
+DOC-037,Regression Testing Plan,"7, 9, 10, 11, 15, 16, 17, 18, 19, 20, 21, 25","7, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 25",None,None,"13, 14, 22"
+DOC-038,User Acceptance Testing (UAT) Plan and Scripts,"1, 2, 7, 9, 10, 11, 12, 13, 14, 20, 21, 23, 25","1, 2, 7, 9, 10, 11, 12, 13, 14, 20, 21, 23, 25",None,None,-
+DOC-039,Performance and Load Testing Plan,"6, 12, 16, 17, 20, 21, 25","6, 12, 14, 16, 17, 18, 20, 21, 25",None,None,"14, 18"
+DOC-040,Security Testing Plan,"3, 6, 8, 15, 16, 17, 18, 19, 20, 21, 25","3, 6, 8, 12, 15, 16, 17, 18, 19, 20, 21, 25",None,None,12
+DOC-041,Child Usability Testing Plan and Findings Template,"2, 3, 13, 20, 21, 23, 25","2, 3, 13, 20, 21, 23, 25",None,None,-
+DOC-042,Accessibility Testing Plan,"2, 3, 13, 14, 20, 21, 25","2, 3, 13, 14, 20, 21, 23, 25",None,None,23
+DOC-043,Scanner Hardware Bench-Test Protocol,"5, 10, 13, 15, 20, 21, 22, 25","3, 5, 10, 13, 15, 17, 20, 21, 22, 24, 25",None,None,"3, 17, 24"
+DOC-044,"Offline, Network, Power-Loss and Restart Resilience Test Plan","5, 6, 10, 15, 16, 17, 20, 21, 22, 25","5, 6, 9, 10, 15, 16, 17, 20, 21, 22, 23, 25",None,None,"9, 23"
+DOC-045,Backup Restoration and Disaster-Recovery Drill Runbook,"6, 10, 16, 17, 19, 20, 21, 22, 25","6, 10, 16, 17, 19, 20, 21, 22, 25",None,None,-
+DOC-046,"Student Data Import, Migration and Reconciliation Plan","7, 8, 11, 17, 19, 21, 23, 25","7, 8, 9, 11, 14, 17, 18, 19, 20, 21, 23, 25",None,None,"9, 14, 18, 20"
+DOC-047,Defect Management and Severity Policy,"7, 10, 20, 21, 22, 23, 25","7, 10, 20, 21, 22, 23, 25",None,None,-
+DOC-048,Release and Go-Live Readiness Checklist,"7, 11, 20, 21, 22, 23, 24, 25","7, 11, 17, 20, 21, 22, 23, 24, 25",None,None,17
+DOC-049,"Test Execution, Test Summary and QA Sign-Off Templates","7, 20, 21, 23, 25","7, 20, 21, 23, 25",None,None,-
+DOC-050,Privacy Impact Assessment and Child Data Protection Impact Assessment,"2, 3, 6, 8, 17, 19, 20, 25","2, 3, 4, 6, 8, 13, 16, 17, 18, 19, 20, 22, 25",None,None,"4, 13, 16, 18, 22"
+DOC-051,API Consumer and Future IMS Integration Guide,"8, 16, 17, 18, 19, 25","6, 8, 16, 17, 18, 19, 20, 22, 25",None,None,"6, 20, 22"
+DOC-052,Bangla Localization and UX Content Specification,"2, 3, 13, 14, 20, 25","2, 3, 5, 8, 12, 13, 14, 17, 19, 20, 25",None,None,"5, 8, 12, 17, 19"
+DOC-053,UX Research Synthesis and Usability Findings Report,"1, 2, 3, 4, 11, 12, 13, 14, 23, 25","1, 2, 3, 4, 9, 11, 12, 13, 14, 20, 23, 25",None,None,"9, 20"
+DOC-054,Incident Response and Security Incident Playbook,"6, 10, 16, 17, 19, 20, 22, 25","6, 10, 16, 17, 19, 20, 22, 23, 25",None,None,23
