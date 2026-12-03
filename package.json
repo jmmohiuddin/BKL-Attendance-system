@@ -1,0 +1,30 @@
+{
+  "name": "bkl-attendance-system",
+  "private": true,
+  "version": "0.1.0",
+  "description": "BKL Student Attendance System - standalone attendance capture, live presence, corrections and reporting for BRAC Kumon Limited centers",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "pnpm -r test",
+    "dev:api": "pnpm --filter @bkl/api dev",
+    "dev:web": "pnpm --filter @bkl/web dev"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.20.7",
+    "eslint": "10.16.0",
+    "prettier": "3.10.2",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}
