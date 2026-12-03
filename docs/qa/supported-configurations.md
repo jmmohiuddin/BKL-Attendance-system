@@ -55,19 +55,19 @@ Sources: DOC-035 (pairwise compatibility), DOC-036, DOC-048, `docs/station/pc-se
 
 ## 3. Staff app configurations
 
-| ID     | Dimension        | Value                                                    | Status                                    | How verified                                                 |
-| ------ | ---------------- | -------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------ |
-| SF-BR1 | Browser          | Chrome current stable (Windows, Android)                 | Supported (reference)                     | _auto_ all journeys                                          |
-| SF-BR2 | Browser          | Edge current stable (Windows)                            | Supported                                 | _bench_ / manual release check                               |
-| SF-BR3 | Browser          | Safari on iPhone/iPad (current iOS), Firefox current     | Best effort, not part of the release gate | manual spot check; OQ-023 decides whether it is required     |
-| SF-SC1 | Screen           | 1366x768 laptop (NFR-079 target)                         | Supported                                 | _auto_ `configurations.spec.ts`                              |
-| SF-SC2 | Screen           | 1920x1080 desktop                                        | Supported                                 | _auto_                                                       |
-| SF-SC3 | Screen           | 10-inch tablet, landscape 1280x800 and portrait 800x1280 | Supported (NFR-079 target)                | _auto_                                                       |
-| SF-SC4 | Screen           | Phone 390x844 (bottom navigation, DOC-010 §17)           | Supported for Today / Students / Reports  | _auto_; **open defect D-2** (Today can scroll 4 px sideways) |
-| SF-LN1 | Language         | Bangla (default) and English, remembered per user        | Supported                                 | _auto_ `language.spec.ts`                                    |
-| SF-ZM1 | Zoom / text size | Browser zoom 200% at 1366x768 (WCAG 1.4.4 / 1.4.10)      | Supported                                 | e2e/a11y suite (WP-A1) - not in this suite                   |
-| SF-AT1 | Assistive tech   | NVDA + Chrome or Edge on Windows                         | Supported                                 | manual audit (docs/qa/accessibility-report.md)               |
-| SF-NW1 | Network          | Online; short drops show "Delayed" / "Stale" / "Offline" | Supported (TC-STF-002)                    | _auto_ `smoke.spec.ts` SMK-09                                |
+| ID     | Dimension        | Value                                                    | Status                                    | How verified                                                |
+| ------ | ---------------- | -------------------------------------------------------- | ----------------------------------------- | ----------------------------------------------------------- |
+| SF-BR1 | Browser          | Chrome current stable (Windows, Android)                 | Supported (reference)                     | _auto_ all journeys                                         |
+| SF-BR2 | Browser          | Edge current stable (Windows)                            | Supported                                 | _bench_ / manual release check                              |
+| SF-BR3 | Browser          | Safari on iPhone/iPad (current iOS), Firefox current     | Best effort, not part of the release gate | manual spot check; OQ-023 decides whether it is required    |
+| SF-SC1 | Screen           | 1366x768 laptop (NFR-079 target)                         | Supported                                 | _auto_ `configurations.spec.ts`                             |
+| SF-SC2 | Screen           | 1920x1080 desktop                                        | Supported                                 | _auto_                                                      |
+| SF-SC3 | Screen           | 10-inch tablet, landscape 1280x800 and portrait 800x1280 | Supported (NFR-079 target)                | _auto_                                                      |
+| SF-SC4 | Screen           | Phone 390x844 (bottom navigation, DOC-010 §17)           | Supported for Today / Students / Reports  | _auto_; D-2 (Today scrolled 4 px sideways) fixed in wave 10 |
+| SF-LN1 | Language         | Bangla (default) and English, remembered per user        | Supported                                 | _auto_ `language.spec.ts`                                   |
+| SF-ZM1 | Zoom / text size | Browser zoom 200% at 1366x768 (WCAG 1.4.4 / 1.4.10)      | Supported                                 | e2e/a11y suite (WP-A1) - not in this suite                  |
+| SF-AT1 | Assistive tech   | NVDA + Chrome or Edge on Windows                         | Supported                                 | manual audit (docs/qa/accessibility-report.md)              |
+| SF-NW1 | Network          | Online; short drops show "Delayed" / "Stale" / "Offline" | Supported (TC-STF-002)                    | _auto_ `smoke.spec.ts` SMK-09                               |
 
 ## 4. Pairwise set for the station bench (DOC-035)
 

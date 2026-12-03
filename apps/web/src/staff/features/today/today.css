@@ -147,9 +147,27 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/*
+ * D-2 (NFR-079, WCAG 1.4.10): a station line ("<label>: <status> · last scan <time>") or a status
+ * badge can be longer than a 320-390 px phone row. Badges are `nowrap` by default, so in the strip
+ * they may wrap inside the row instead of pushing the page sideways.
+ */
+.tdy-strip__stations li,
+.tdy-strip__item {
+  max-width: 100%;
+}
+
+.tdy-strip .bkl-badge {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .tdy-strip__stations-label {

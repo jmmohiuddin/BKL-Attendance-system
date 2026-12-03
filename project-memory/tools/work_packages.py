@@ -103,7 +103,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         "Business-level IDs are accepted through UAT/pilot evidence, not unit tests."),
     WorkPackage(
         "WP-A2", "A", "Bangla/English content catalogue and formats", "UX Writer / Localisation Engineer", "1",
-        "Planned", ids("FR-106", "FR-107", "FR-108", "UX-009", "UX-016", "UX-017", "UX-027", "UX-028", "NFR-077"),
+        "Partial (wave 10): glossary, style guide, i18n audit (0 blocking) and TC-UX-003/004/009 conformance tests done; most Bangla strings are drafts awaiting native review (LOC-04); export ISO 8601 test belongs to reporting", ids("FR-106", "FR-107", "FR-108", "UX-009", "UX-016", "UX-017", "UX-027", "UX-028", "NFR-077"),
         ids("BR-ATT-035", "FR-031", "UX-029"), [], ["shared (i18n)", "station"],
         ["packages/contracts/src/i18n/", "apps/web/src/shared/i18n/", "apps/web/src/shared/format/"],
         ["WP-F3"], ["DOC-052", "DOC-010", "DOC-007", "DOC-027"],
@@ -334,7 +334,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["WP-F3", "WP-F1", "WP-C8", "WP-C12", "WP-C15"], ["DOC-008", "DOC-009", "DOC-017", "DOC-016"],
         ["Per-center settings edit within HQ limits, versioned; device enrolment shows pairing code once"]),
     WorkPackage(
-        "WP-D9", "D", "Accessibility and responsive conformance (WCAG 2.2 AA, Bangla at 200%)", "Frontend Accessibility Engineer", "3", "Planned",
+        "WP-D9", "D", "Accessibility and responsive conformance (WCAG 2.2 AA, Bangla at 200%)", "Frontend Accessibility Engineer", "3", "Partial (wave 10): axe WCAG A/AA, keyboard, reflow and Bangla shaping automated on 75 screen states (e2e/a11y), 0 violations; NVDA pass (TC-ACC-007), manual checks and inner History/Corrections/Paper/Reports panels (A11Y-06) outstanding",
         ids("NFR-080", "NFR-086"), ids(R("UX", 18, 20), "UX-026", "UX-027", "NFR-079", "NFR-081", "NFR-083", "NFR-085"), [], ["(all staff features)", "station"],
         ["apps/web/src/shared/ui/ (a11y fixes, with WP-F3)"], ["WP-F3"], ["DOC-042", "DOC-010", "DOC-052"],
         ["axe-core zero A/AA violations; manual keyboard and NVDA review; Bangla correct at 200% zoom"]),
@@ -381,7 +381,7 @@ WORK_PACKAGES: List[WorkPackage] = [
          "Core suites (arrival, departure, duplicate, unknown, correction, audit, restart, permission) on every build",
          "Tests of unconfirmed rules marked 'Blocked - BKL decision pending' where expected results depend on BKL"]),
     WorkPackage(
-        "WP-G2", "G", "End-to-end suites (Playwright): station and staff journeys", "QA Engineer (E2E)", "3", "Planned",
+        "WP-G2", "G", "End-to-end suites (Playwright): station and staff journeys", "QA Engineer (E2E)", "3", "Partial (wave 10): 19 journeys pass on CI Chromium with keyboard-wedge emulation (e2e/journeys); the HIL bench with a real scanner and a Windows power-cycle restart (TC-E2E-001/006/007), two leftover children plus the nightly close job (TC-E2E-004) and a month of history (TC-E2E-008) remain for staging",
         [], ids("BIZ-001", "BIZ-002", "BIZ-003", "BIZ-008", "FR-001", "FR-018", "FR-020", "FR-036", "FR-037"), [], ["station", "today", "history", "corrections", "reports"],
         ["e2e/station/", "e2e/staff/"], ["WP-D1", "WP-D2", "WP-D4", "WP-D5"], ["DOC-021", "DOC-020", "DOC-038", "DOC-009"],
         ["TC-E2E-* and journey TCs (ARR, DEP, DUP, UNK, COR) automated against a real API + PostgreSQL"]),
@@ -396,7 +396,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["e2e/resilience/"], ["WP-D2", "WP-C4"], ["DOC-044", "DOC-018", "DOC-021"],
         ["Power cut during write and within 1 s after confirmation, each >= 20 times; zero confirmed-but-missing events"]),
     WorkPackage(
-        "WP-G5", "G", "Accessibility testing (automated and manual)", "QA Engineer (accessibility)", "3", "Planned",
+        "WP-G5", "G", "Accessibility testing (automated and manual)", "QA Engineer (accessibility)", "3", "Partial (wave 10): automated suite done (16 specs); not yet wired into CI (TEST-010); NVDA and manual DOC-042 checklist (report section 8) need a person",
         ids("TEST-010"), ids("NFR-080", "NFR-083", "NFR-085", "NFR-086"), [], ["(all staff features)"], ["e2e/a11y/"], ["WP-D9"], ["DOC-042", "DOC-021"],
         ["axe-core (@axe-core/playwright) in CI with zero A/AA violations; manual checklist recorded"]),
     WorkPackage(
@@ -405,13 +405,13 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["WP-D1", "WP-D4"], ["DOC-041", "DOC-053", "DOC-038", "DOC-042"],
         ["Two rounds each with written guardian permission and child assent; findings never invented (DOC-041/053 empty until run)"]),
     WorkPackage(
-        "WP-G7", "G", "UAT scripts, pilot reconciliation tooling and parallel paper record", "QA Lead (UAT)", "4", "Planned",
+        "WP-G7", "G", "UAT scripts, pilot reconciliation tooling and parallel paper record", "QA Lead (UAT)", "4", "Partial (wave 10): UAT scripts, paper register, reconciliation and peak-interval tools ready (tools/pilot); running UAT/pilot (TC-UAT-001, TC-PIL-001, NFR-072/TC-HW-006) needs BKL testers (OQ-043), the pilot month and the HIL bench",
         ids("TEST-014", "TEST-015", "OPS-028", "NFR-072"), ids("NFR-015", R("BIZ", 1, 12)), [], [], ["docs/qa/uat/", "apps/api/scripts/reconciliation/"],
         ["WP-C13", "WP-C14"], ["DOC-038", "DOC-026", "DOC-049", "DOC-047"],
         ["UAT executed by BKL users with signed approval per role (G5 evidence)",
          "Daily system-vs-paper reconciliation for two weeks, then weekly and at month end"]),
     WorkPackage(
-        "WP-G8", "G", "Smoke/sanity checklists and supported-configuration matrix", "QA Engineer (release)", "4", "Planned",
+        "WP-G8", "G", "Smoke/sanity checklists and supported-configuration matrix", "QA Engineer (release)", "4", "Partial (wave 10): smoke SMK-01..10 automated, matrix automated rows pass (D-2 phone overflow fixed); NFR-087 needs the 9 pairwise hardware-bench runs and the device survey (OQ-023); SMK-11/12 manual",
         ids("NFR-087"), ids("NFR-092", "NFR-094"), [], [], ["e2e/smoke/", "docs/qa/smoke/"], ["WP-I1", "WP-HI2"], ["DOC-036", "DOC-035", "DOC-048", "DOC-037"],
         ["Smoke suite runs after every deployment; compatibility matrix after device survey (OQ-023)"]),
     # ------------------------------------------------------------------ H Security and Reliability

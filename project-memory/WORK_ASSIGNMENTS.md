@@ -18,7 +18,7 @@ Rules for every WP (from INTEGRATION_CONTRACTS.md and ARCHITECTURE_DECISIONS.md)
 |---|---|---|---|---|---|---|---|---|
 | WP-K1 | A | Knowledge base and requirements registers | Requirements Engineer / Documentation | 0 (foundation) | Done (this delivery) | 0 | 0 | - |
 | WP-A1 | A | Product acceptance, BKL decision log and change control | Product Manager | 1 | Partial (wave 8): docs/product/ done; BIZ-001..012 acceptance needs UAT (OQ-043), pilot (OQ-009), thresholds (OQ-044) and load tests (WP-G3); no open question answered yet | 12 | 16 | WP-K1 |
-| WP-A2 | A | Bangla/English content catalogue and formats | UX Writer / Localisation Engineer | 1 | Planned | 9 | 9 | WP-F3 |
+| WP-A2 | A | Bangla/English content catalogue and formats | UX Writer / Localisation Engineer | 1 | Partial (wave 10): glossary, style guide, i18n audit (0 blocking) and TC-UX-003/004/009 conformance tests done; most Bangla strings are drafts awaiting native review (LOC-04); export ISO 8601 test belongs to reporting | 9 | 9 | WP-F3 |
 | WP-F1 | B | API core, database foundation, access and centers | Backend Platform Engineer | 0 (foundation) | Partial (wave 13): foundation done; wave 13 added DATA-013/SEC-020 RLS, view and definer-function guards, NFR-065 center_id, DATA-002 immutable UUIDv7 keys, DATA-020 version/updated_at, NFR-025 synchronous commit, FR-076 breached-password list, FR-106 per-center staff default language and the NFR-046 account audit; NFR-046 MFA for hq_viewer not enforced (requirement Proposed, awaits BKL); schema guard fails until migration 0160 (W9) classifies its two audit chain tables | 41 | 36 | - |
 | WP-F2 | B | Domain rules engine (packages/domain) | Domain Engineer | 0 (foundation) | Done (foundation wave) | 24 | 25 | - |
 | WP-B1 | B | API contract governance (OpenAPI, versioning, resource inventory) | API Architect | 1 | Partial (wave 8): docs gate not yet in CI (WP-I1); API-009 Deprecation/Sunset headers not needed until the first deprecation; NFR-088 contract gaps (instant digits, heartbeat detail) need packages/contracts | 5 | 6 | WP-F1 |
@@ -48,20 +48,20 @@ Rules for every WP (from INTEGRATION_CONTRACTS.md and ARCHITECTURE_DECISIONS.md)
 | WP-D6 | D | Staff students, codes and import UI | Frontend Engineer (staff) | 2 | Done (wave 15): wave 15 added the FR-034 personal symbol picker in Add student / Edit details and the profile (provisional set, OQ-021; sym.* Bangla drafts LOC-04); UX-023 timings not measured, transfer/merge/program dialogs have no component tests, staff-admin Bangla drafts need native review (LOC-04) | 0 | 0 | WP-F3, WP-C5, WP-C6, WP-C7 |
 | WP-D7 | D | Staff reports and exports UI | Frontend Engineer (staff) | 3 | Partial (wave 11): all six reports, print view, exports, export log, DOC-019 s.12 program filter and FR-090 changed-after-reporting list with student name/number and bounded export done; TC-E2E-008 and TC-COR-006 E2E need staging; rpt.* Bangla drafts need native review (LOC-04) | 0 | 0 | WP-F3, WP-C13, WP-C14 |
 | WP-D8 | D | Staff administration UI: center settings, users and roles, devices, audit, privacy | Frontend Engineer (staff admin) | 2 | Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device screens FR-078..083 done (wave 6, hardware-bench TC-HW-013/TC-STF-006 not run); audit viewer FR-104 (filters, MFA export, chain verification, digests) done (wave 7); privacy screen FR-113 (requests, consent check, retention panel) and the Operations screen done (wave 9); FR-074 left to the app shell; NFR-046 account review tab and the named allowed_student_symbols editor done (wave 15; hq_viewer MFA enforcement awaits BKL, usr.audit.* Bangla drafts LOC-04) | 0 | 0 | WP-F3, WP-F1, WP-C8, WP-C12, WP-C15 |
-| WP-D9 | D | Accessibility and responsive conformance (WCAG 2.2 AA, Bangla at 200%) | Frontend Accessibility Engineer | 3 | Planned | 2 | 5 | WP-F3 |
+| WP-D9 | D | Accessibility and responsive conformance (WCAG 2.2 AA, Bangla at 200%) | Frontend Accessibility Engineer | 3 | Partial (wave 10): axe WCAG A/AA, keyboard, reflow and Bangla shaping automated on 75 screen states (e2e/a11y), 0 violations; NVDA pass (TC-ACC-007), manual checks and inner History/Corrections/Paper/Reports panels (A11Y-06) outstanding | 2 | 5 | WP-F3 |
 | WP-E1 | E | Data integrity, migrations governance, indexing and capacity review | Database Engineer | 2 | Partial (wave 5): DATA-011 and OPS-003 done (schema-compat check per migration, rollback reads newer schema); NFR-066 thresholds Blocked - BKL decision pending | 3 | 4 | WP-F1 |
 | WP-E2 | E | Synthetic test data and large-scenario data sets | Test Data Engineer | 1 | Done (wave 5); H-1..H-6 volumes hypothetical until BKL confirms them; NFR-010 soak not run | 3 | 3 | WP-F1 |
 | WP-HI1 | F | Scanner bench test, configuration sheets and approved-configuration record | Hardware Integration Engineer | 2 | Blocked (DEP-001, DEP-006) | 8 | 18 | WP-D1, WP-D3 |
 | WP-HI2 | F | Station PC set-up, kiosk hardening, placement and replacement procedure | Field Integration Engineer | 2 | Partial (wave 8): procedures written (docs/station/); bench/HIL verification needs scanner model and PCs (DEP-001, DEP-006, OQ-023), drills need a pilot center (OQ-009), SEC-025 at-rest deviation needs BKL acceptance (XB-10) | 18 | 19 | WP-D1, WP-D2 |
 | WP-HI3 | F | Companion device agent (deferred, phase 3 trigger only) | Hardware Integration Engineer | Deferred | Deferred (P3) | 1 | 1 | WP-HI1 |
 | WP-G1 | G | Test strategy, RTM automation and core regression suite | QA Lead (automation) | 1 | Partial (wave 12): NFR-097 gate wired in ci.yml (rtm-evidence job, merge_group trigger, validated baseline) and passing locally (1534/1534 tests, 0 lost IDs); no green CI run yet; TEST-003 restart 10/19 and permission 3/4 core cases; TEST-004 HIL evidence manual | 5 | 5 | WP-K1, WP-F1 |
-| WP-G2 | G | End-to-end suites (Playwright): station and staff journeys | QA Engineer (E2E) | 3 | Planned | 0 | 0 | WP-D1, WP-D2, WP-D4, WP-D5 |
+| WP-G2 | G | End-to-end suites (Playwright): station and staff journeys | QA Engineer (E2E) | 3 | Partial (wave 10): 19 journeys pass on CI Chromium with keyboard-wedge emulation (e2e/journeys); the HIL bench with a real scanner and a Windows power-cycle restart (TC-E2E-001/006/007), two leftover children plus the nightly close job (TC-E2E-004) and a month of history (TC-E2E-008) remain for staging | 0 | 0 | WP-D1, WP-D2, WP-D4, WP-D5 |
 | WP-G3 | G | Performance and load testing | Performance Engineer | 3 | Partial (wave 14): F-1 fixed (Today p95 52 ms), F-2/R-1/R-2 fixed (503 database_unavailable/database_busy with Retry-After, read acquire budget), F-3 fixed (per-center audit chains; advisory-lock waits 0); the 500-simultaneous case still fails NFR-003 (p95 about 2.5 s), history 12 months p95 about 210-220 ms (target 200); NFR-004 needs pg_stat_statements on a separate cluster; NFR-063/TC-PERF-007/008 only 25 centers x 12 months; NFR-007 INP and PERF-10 slow network not measured; soak shortened to 15 min | 3 | 4 | WP-E2, WP-C1, WP-C9 |
 | WP-G4 | G | Resilience testing: offline, network, power loss, restart | QA Engineer (resilience) | 3 | Partial (wave 9): e2e/resilience suite done in lab (50 power-cut trials, 30 cut before confirmation, 0 confirmed-but-missing); hardware power-loss bench (TEST-006 HIL, TC-HW-016) pending; NFR-030 2-hour outage not run (OQ-004); API-002 503+Retry-After on DB loss not fixed (foundation core/errors) | 1 | 2 | WP-D2, WP-C4 |
-| WP-G5 | G | Accessibility testing (automated and manual) | QA Engineer (accessibility) | 3 | Planned | 1 | 1 | WP-D9 |
+| WP-G5 | G | Accessibility testing (automated and manual) | QA Engineer (accessibility) | 3 | Partial (wave 10): automated suite done (16 specs); not yet wired into CI (TEST-010); NVDA and manual DOC-042 checklist (report section 8) need a person | 1 | 1 | WP-D9 |
 | WP-G6 | G | Child and staff usability study protocols and instrumentation | UX Researcher | 4 | Blocked (needs BKL centers, guardian permission) | 5 | 17 | WP-D1, WP-D4 |
-| WP-G7 | G | UAT scripts, pilot reconciliation tooling and parallel paper record | QA Lead (UAT) | 4 | Planned | 4 | 3 | WP-C13, WP-C14 |
-| WP-G8 | G | Smoke/sanity checklists and supported-configuration matrix | QA Engineer (release) | 4 | Planned | 1 | 1 | WP-I1, WP-HI2 |
+| WP-G7 | G | UAT scripts, pilot reconciliation tooling and parallel paper record | QA Lead (UAT) | 4 | Partial (wave 10): UAT scripts, paper register, reconciliation and peak-interval tools ready (tools/pilot); running UAT/pilot (TC-UAT-001, TC-PIL-001, NFR-072/TC-HW-006) needs BKL testers (OQ-043), the pilot month and the HIL bench | 4 | 3 | WP-C13, WP-C14 |
+| WP-G8 | G | Smoke/sanity checklists and supported-configuration matrix | QA Engineer (release) | 4 | Partial (wave 10): smoke SMK-01..10 automated, matrix automated rows pass (D-2 phone overflow fixed); NFR-087 needs the 9 pairwise hardware-bench runs and the device survey (OQ-023); SMK-11/12 manual | 1 | 1 | WP-I1, WP-HI2 |
 | WP-H1 | H | Application security hardening and security test suite | Application Security Engineer | 3 | Partial (wave 6): suite done (222 tests); SEC-028 alert rules missing (ops, O-06); NFR-052 dependency findings D-01 zod / D-02 uuid need package updates; SEC-032/NFR-054 external pen test; TEST-013 no SAST/DAST tool; SEC-023 edge rate limiting is infrastructure | 17 | 16 | WP-F1 |
 | WP-H2 | H | Authorization matrix test (role x endpoint x own/other center) | Security Test Engineer | 2 | Done (wave 6) | 1 | 1 | WP-F1, WP-C8 |
 | WP-H3 | H | Privacy and child-protection compliance pack (DPIA support, notices, consent, hosting approval) | Privacy Engineer | 3 | Partial (wave 8): docs/privacy/ pack done (DPIA inventory covers every migration table); SEC-031/035/036/040/041/044, NFR-057/062 blocked on counsel/BKL decisions XB-01..XB-11 | 9 | 8 | WP-C15 |
@@ -160,7 +160,7 @@ Reading list:
 |---|---|
 | Owner role | UX Writer / Localisation Engineer |
 | Group lead | LEAD-A (Product Lead (Head of Product)) |
-| Wave / status | 1 / Planned |
+| Wave / status | 1 / Partial (wave 10): glossary, style guide, i18n audit (0 blocking) and TC-UX-003/004/009 conformance tests done; most Bangla strings are drafts awaiting native review (LOC-04); export ISO 8601 test belongs to reporting |
 | Primary requirements | FR-106, FR-107, FR-108, UX-009, UX-016, UX-017, UX-027, UX-028, NFR-077 |
 | Deferred among them | - |
 | Supporting requirements | BR-ATT-035, FR-031, UX-029 |
@@ -969,7 +969,7 @@ Reading list:
 |---|---|
 | Owner role | Frontend Accessibility Engineer |
 | Group lead | LEAD-D (Head of Frontend Engineering) |
-| Wave / status | 3 / Planned |
+| Wave / status | 3 / Partial (wave 10): axe WCAG A/AA, keyboard, reflow and Bangla shaping automated on 75 screen states (e2e/a11y), 0 violations; NVDA pass (TC-ACC-007), manual checks and inner History/Corrections/Paper/Reports panels (A11Y-06) outstanding |
 | Primary requirements | NFR-080, NFR-086 |
 | Deferred among them | - |
 | Supporting requirements | UX-018, UX-019, UX-020, UX-026, UX-027, NFR-079, NFR-081, NFR-083, NFR-085 |
@@ -1165,7 +1165,7 @@ Reading list:
 |---|---|
 | Owner role | QA Engineer (E2E) |
 | Group lead | LEAD-G (QA Architect) |
-| Wave / status | 3 / Planned |
+| Wave / status | 3 / Partial (wave 10): 19 journeys pass on CI Chromium with keyboard-wedge emulation (e2e/journeys); the HIL bench with a real scanner and a Windows power-cycle restart (TC-E2E-001/006/007), two leftover children plus the nightly close job (TC-E2E-004) and a month of history (TC-E2E-008) remain for staging |
 | Primary requirements | - (coordination package) |
 | Deferred among them | - |
 | Supporting requirements | BIZ-001, BIZ-002, BIZ-003, BIZ-008, FR-001, FR-018, FR-020, FR-036, FR-037 |
@@ -1243,7 +1243,7 @@ Reading list:
 |---|---|
 | Owner role | QA Engineer (accessibility) |
 | Group lead | LEAD-G (QA Architect) |
-| Wave / status | 3 / Planned |
+| Wave / status | 3 / Partial (wave 10): automated suite done (16 specs); not yet wired into CI (TEST-010); NVDA and manual DOC-042 checklist (report section 8) need a person |
 | Primary requirements | TEST-010 |
 | Deferred among them | - |
 | Supporting requirements | NFR-080, NFR-083, NFR-085, NFR-086 |
@@ -1295,7 +1295,7 @@ Reading list:
 |---|---|
 | Owner role | QA Lead (UAT) |
 | Group lead | LEAD-G (QA Architect) |
-| Wave / status | 4 / Planned |
+| Wave / status | 4 / Partial (wave 10): UAT scripts, paper register, reconciliation and peak-interval tools ready (tools/pilot); running UAT/pilot (TC-UAT-001, TC-PIL-001, NFR-072/TC-HW-006) needs BKL testers (OQ-043), the pilot month and the HIL bench |
 | Primary requirements | TEST-014, TEST-015, OPS-028, NFR-072 |
 | Deferred among them | - |
 | Supporting requirements | NFR-015, BIZ-001, BIZ-002, BIZ-003, BIZ-004, BIZ-005, BIZ-006, BIZ-007, BIZ-008, BIZ-009, BIZ-010, BIZ-011, BIZ-012 |
@@ -1323,7 +1323,7 @@ Reading list:
 |---|---|
 | Owner role | QA Engineer (release) |
 | Group lead | LEAD-G (QA Architect) |
-| Wave / status | 4 / Planned |
+| Wave / status | 4 / Partial (wave 10): smoke SMK-01..10 automated, matrix automated rows pass (D-2 phone overflow fixed); NFR-087 needs the 9 pairwise hardware-bench runs and the device survey (OQ-023); SMK-11/12 manual |
 | Primary requirements | NFR-087 |
 | Deferred among them | - |
 | Supporting requirements | NFR-092, NFR-094 |

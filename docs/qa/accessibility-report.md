@@ -55,18 +55,18 @@ passes in section 6 are still required before the pilot.
 
 ## 3. Coverage
 
-| Area                                             | States audited (each in Bangla and English unless noted)                                                                                           |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sign-in                                          | form; wrong-password error banner                                                                                                                  |
-| Today (center lead)                              | dashboard; close-the-day panel; stations status (technical admin)                                                                                  |
-| Today on a phone (390x844, center staff, Bangla) | Today; Students                                                                                                                                    |
-| Students                                         | list; add-student panel; student detail                                                                                                            |
-| Stations (devices)                               | list; enrol-station panel; station detail                                                                                                          |
-| Imports (HQ admin)                               | upload screen                                                                                                                                      |
-| Settings                                         | center settings; global settings tab; centers tab                                                                                                  |
-| Users (HQ admin)                                 | list; create-user panel; user panel; break-glass tab                                                                                               |
-| Help, not-found                                  | both                                                                                                                                               |
-| Station (Bangla primary, bilingual)              | enrolment; S1 ready, S3 arrival, S4 departure, S5 already, S6 ask teacher at 1280, 640 and 320 px; S3 while offline; staff PIN dialog; staff panel |
+| Area                                             | States audited (each in Bangla and English unless noted)                                                                                                                                       |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in                                          | form; wrong-password error banner                                                                                                                                                              |
+| Today (center lead)                              | dashboard; close-the-day panel; stations status (technical admin)                                                                                                                              |
+| Today on a phone (390x844, center staff, Bangla) | Today; Students                                                                                                                                                                                |
+| Students                                         | list; add-student panel; student detail                                                                                                                                                        |
+| Stations (devices)                               | list; enrol-station panel; station detail                                                                                                                                                      |
+| Imports (HQ admin)                               | upload screen                                                                                                                                                                                  |
+| Settings                                         | center settings; global settings tab; centers tab                                                                                                                                              |
+| Users (HQ admin)                                 | list; create-user panel; user panel; break-glass tab                                                                                                                                           |
+| Help, not-found                                  | both                                                                                                                                                                                           |
+| Station (Bangla primary, bilingual)              | enrolment; S1 ready, S3 arrival, S4 departure, S5 already, S6 ask teacher at 1280, 640 and 320 px; S3 while offline; staff sign-in dialog (password and authenticator-code steps); staff panel |
 
 | Record screens (review addition, `staff-records.a11y.ts`) | History, Corrections, Reports, Audit log (center lead); Privacy, Operations (HQ admin): landing screen of each |
 

@@ -90,6 +90,10 @@ span.bkl-badge right=394` (4 px wider than the 390 px viewport, after the layout
   ActivityFeed) does not let the row wrap or shrink, so a long badge pushes the row past 390 px.
 - **Expected**: no horizontal scroll at 390 px (the badge wraps or the row wraps under the name).
 - **Owner**: web (WP-D4). The test is left strict on purpose; it is not weakened.
+- **Status**: fixed in the wave-10 integration check. The failing element chain `ul > li > span.bkl-badge`
+  is the Today status strip (`StatusStrip.tsx`, both lists are `ul`); `today.css` now lets strip badges
+  wrap (`white-space: normal`, `max-width: 100%`) and the stations list shrink. Measured at 390 px with a
+  long station line: page width 568 px before, 390 px after; `configurations` + `smoke` re-run 5/5 passed.
 
 ### Observations (not defects)
 
