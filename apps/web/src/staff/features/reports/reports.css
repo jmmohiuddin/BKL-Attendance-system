@@ -1,0 +1,356 @@
+/*
+ * Reports and exports (WP-D7; DOC-009 W19, DOC-010). Built only on the DOC-010 design tokens; no new
+ * colours. Layouts reflow to one column on phones (< 768 px; the shared table turns rows into
+ * cards) and stay usable at 200 % text zoom (WCAG 1.4.4, 1.4.10).
+ *
+ * The print stylesheet (A4) hides the staff shell (header, sidebar, bottom bar, skip link) and every
+ * on-screen control, only while a report print view is on the page (scoped with :has), so printing
+ * other staff pages is unchanged.
+ */
+
+.rpt-panel,
+.rpt-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.rpt-muted {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  margin: 0;
+}
+
+.rpt-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.rpt-actions,
+.rpt-status,
+.rpt-print__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.rpt-actions a.bkl-button,
+.rpt-print a.bkl-button,
+.rpt-ready a.bkl-button,
+.bkl-page-header a.bkl-button {
+  text-decoration: none;
+}
+
+.rpt-status {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+/* ---- Filters ---------------------------------------------------------------------------------- */
+
+.rpt-filters__set {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  margin: 0;
+  min-width: 0;
+}
+
+.rpt-filters__legend {
+  font-weight: var(--font-weight-bold);
+  padding: 0 var(--space-1);
+}
+
+.rpt-filters__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.rpt-filters__row > .bkl-field {
+  flex: 1 1 12rem;
+  max-width: 20rem;
+  min-width: 0;
+}
+
+.rpt-filters__actions {
+  margin-top: var(--space-3);
+}
+
+.rpt-name-filter,
+.rpt-revision {
+  max-width: 24rem;
+}
+
+/* ---- Totals ----------------------------------------------------------------------------------- */
+
+.rpt-totals__title {
+  font-size: var(--text-md);
+  margin: 0 0 var(--space-2);
+}
+
+.rpt-totals__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.rpt-totals__item {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  padding: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+.rpt-totals__item dt {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.rpt-totals__item dd {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Cells ------------------------------------------------------------------------------------ */
+
+.rpt-student {
+  display: inline-flex;
+  flex-direction: column;
+}
+
+.rpt-student__number {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-regular);
+}
+
+.rpt-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rpt-values {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+  font-size: var(--text-sm);
+}
+
+.rpt-values > div {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}
+
+.rpt-values dt {
+  color: var(--color-muted);
+}
+
+.rpt-values dt::after {
+  content: ':';
+}
+
+.rpt-values dd {
+  margin: 0;
+}
+
+.rpt-code {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+/* ---- Legend ----------------------------------------------------------------------------------- */
+
+.rpt-legend {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+}
+
+.rpt-legend summary {
+  cursor: pointer;
+  font-weight: var(--font-weight-bold);
+  min-height: var(--target-min);
+  display: flex;
+  align-items: center;
+}
+
+.rpt-legend__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+}
+
+.rpt-legend__body h3 {
+  font-size: var(--text-sm);
+  margin: 0 0 var(--space-1);
+}
+
+/* ---- Export dialog ---------------------------------------------------------------------------- */
+
+.rpt-dialog,
+.rpt-ready {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.rpt-ready p {
+  margin: 0;
+}
+
+.rpt-filename__label {
+  font-weight: var(--font-weight-bold);
+  margin: 0 0 var(--space-1);
+}
+
+.rpt-filename__value {
+  margin: 0 0 var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.rpt-notes {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+/* ---- Print view (on screen) ------------------------------------------------------------------- */
+
+.rpt-print {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 60rem;
+}
+
+.rpt-print__header p {
+  margin: 0;
+}
+
+.rpt-print__org {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.rpt-print__title {
+  font-size: var(--text-xl);
+  margin: var(--space-1) 0 var(--space-2);
+}
+
+.rpt-print__status {
+  margin-top: var(--space-2) !important;
+}
+
+.rpt-print__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.rpt-print__table caption {
+  text-align: left;
+  font-weight: var(--font-weight-bold);
+  padding-bottom: var(--space-2);
+}
+
+.rpt-print__table th,
+.rpt-print__table td {
+  border: 1px solid var(--color-border);
+  padding: var(--space-1) var(--space-2);
+  text-align: left;
+  vertical-align: top;
+}
+
+.rpt-print__table thead th {
+  background: var(--color-surface-sunken);
+}
+
+.rpt-print__table .is-end {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.rpt-print__signature {
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+/* ---- Print (A4) ------------------------------------------------------------------------------- */
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  .bkl-shell:has(.rpt-print) .bkl-header,
+  .bkl-shell:has(.rpt-print) .bkl-sidebar,
+  .bkl-shell:has(.rpt-print) .bkl-bottom-bar,
+  .bkl-shell:has(.rpt-print) .bkl-skip-link,
+  .bkl-shell:has(.rpt-print) .bkl-shell__scrim,
+  .rpt-no-print {
+    display: none !important;
+  }
+
+  .bkl-shell:has(.rpt-print),
+  .bkl-shell:has(.rpt-print) .bkl-main {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+    overflow: visible !important;
+    background: #fff;
+  }
+
+  .rpt-print {
+    max-width: none;
+    color: #000;
+  }
+
+  .rpt-print .bkl-badge {
+    border: 1px solid #000;
+    background: none;
+    color: #000;
+  }
+
+  .rpt-print .rpt-totals__list {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .rpt-print__table thead {
+    display: table-header-group; /* repeat the column headers on every page */
+  }
+
+  .rpt-print__table tr,
+  .rpt-totals__item {
+    break-inside: avoid;
+  }
+
+  .rpt-print__table th,
+  .rpt-print__table td {
+    border-color: #000;
+  }
+
+  .rpt-print__table thead th {
+    background: none;
+  }
+}

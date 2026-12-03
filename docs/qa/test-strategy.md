@@ -94,8 +94,14 @@ pnpm -r typecheck
 npx eslint . && npx prettier --check .
 BKL_TEST_NS=ci node tools/rtm/src/cli.ts         # runs every workspace's Vitest with JSON output + tools
 npx playwright test -c e2e/playwright.config.ts  # E2E (needs PostgreSQL and Chromium)
-node tools/rtm/src/cli.ts --skip-run             # re-join, now including Playwright results
+node tools/rtm/src/cli.ts --skip-run --gate      # re-join with Playwright results; fail the build on a gap
 ```
+
+`--gate` exits 1 unless every in-scope requirement has a REG-002 test case (TEST-001), every core
+suite has at least one passing test and none failing (TEST-003), and no automated test failed. Each
+run deletes a project's previous JSON report before running it, and a project that writes no report
+(crash before reporting) fails the run, so stale results never count as evidence; the evidence file
+lists every report with its timestamp.
 
 Package-script hooks (`"test:rtm"`, `"test:e2e"`) are intentionally not added here: `package.json`
 is orchestrator-owned. Suggested entries: `"rtm": "node tools/rtm/src/cli.ts"`,

@@ -252,6 +252,27 @@ export function coreSuites(reg: Registry, tests: readonly TestRecord[]): CoreSui
   });
 }
 
+/**
+ * Release-gate checks (`--gate`; TEST-001, TEST-003, NFR-097, DOC-020 gates): every in-scope
+ * requirement has at least one REG-002 test case, every core regression suite has at least one
+ * passing automated test case, and nothing failed. Returns the problems (empty = gate passes).
+ */
+export function gateProblems(m: Matrix, core: readonly CoreSuiteStatus[]): string[] {
+  const problems: string[] = [];
+  for (const r of m.rows) {
+    if (inScope(r.requirement) && r.testCases.length === 0) {
+      problems.push(`TEST-001: ${r.requirement.id} has no test case in REG-002`);
+    }
+  }
+  for (const c of core) {
+    if (c.passed === 0) problems.push(`TEST-003: core suite "${c.suite}" has no passing test`);
+    if (c.failed > 0)
+      problems.push(`TEST-003: core suite "${c.suite}" has ${c.failed} failing test(s)`);
+  }
+  if (m.totals.failed > 0) problems.push(`${m.totals.failed} automated test(s) failed`);
+  return problems;
+}
+
 // --- markdown -------------------------------------------------------------------------------------
 
 const STATUS_LABEL: Record<CoverageStatus, string> = {

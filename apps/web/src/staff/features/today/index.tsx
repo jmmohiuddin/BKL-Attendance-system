@@ -1,16 +1,39 @@
+import { Route, Routes } from 'react-router';
+import { useAuth } from '../../../app/providers/AuthProvider.tsx';
+import { useCenter } from '../../../app/providers/CenterProvider.tsx';
+import { NotFoundPage } from '../../../app/pages/SystemPages.tsx';
 import { useT } from '../../../shared/i18n/index.ts';
 import { EmptyState, PageHeader } from '../../../shared/ui/index.ts';
+import { CloseDayPage } from './CloseDayPage.tsx';
+import { StationsStatusOnly } from './StationsStatusOnly.tsx';
+import { TodayRoute } from './TodayScreen.tsx';
 
 /**
- * Routed page skeleton for /staff/today/* created by the web foundation (WP-F3).
- * The feature agent that owns src/staff/features/today/ replaces this module.
+ * /staff/today/* (S-02 Today, S-03 Close the day; WP-D4). Users with `today.view` get the four
+ * zones; roles with station status only (`stations.status`, DOC-008 §8) get the status strip.
  */
-export default function TodayPage() {
+function TodayHome() {
   const t = useT();
+  const { hasPermission } = useAuth();
+  const { center } = useCenter();
+  if (hasPermission('today.view')) return <TodayRoute />;
+  if (!center) {
+    return (
+      <>
+        <PageHeader title={t('stf.nav.today')} />
+        <EmptyState icon="building" title={t('shell.no_center')} />
+      </>
+    );
+  }
+  return <StationsStatusOnly key={center.center_id} centerId={center.center_id} />;
+}
+
+export default function TodayPage() {
   return (
-    <>
-      <PageHeader title={t('stf.nav.today')} />
-      <EmptyState icon="today" title={t('page.empty_title')} body={t('page.empty_body')} />
-    </>
+    <Routes>
+      <Route index element={<TodayHome />} />
+      <Route path="close-day" element={<CloseDayPage />} />
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
   );
 }

@@ -61,3 +61,20 @@ export async function authenticateDevice(
     ip: request.ip,
   };
 }
+
+/** Read-only re-check that a station credential is still usable (long-lived connections). */
+export async function deviceStillActive(db: Db, deviceId: string): Promise<boolean> {
+  return withTransaction(
+    db,
+    SYSTEM_SCOPE,
+    async (tx) =>
+      (
+        await tx.query(
+          `SELECT 1 FROM device d JOIN center c ON c.center_id = d.center_id
+            WHERE d.device_id = $1 AND d.status = 'active' AND c.status = 'active'`,
+          [deviceId],
+        )
+      ).rowCount === 1,
+    { readOnly: true },
+  );
+}

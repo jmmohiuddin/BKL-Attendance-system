@@ -14,7 +14,7 @@ import { writeAudit } from '../audit/writer.ts';
 import { computeAccess } from '../rbac/authorize.ts';
 import { unauthenticated } from '../errors/problem.ts';
 import type { SettingsService } from '../settings/service.ts';
-import type { ActiveBreakGlass, ActiveRole, UserPrincipal } from './types.ts';
+import type { AccessScope, ActiveBreakGlass, ActiveRole, UserPrincipal } from './types.ts';
 
 /**
  * Server-side staff sessions (IMP-006, API-007, FR-074, FR-075, SEC-007, SEC-013).
@@ -296,4 +296,39 @@ export async function authenticateSession(
   );
   if (!outcome.ok) throw unauthenticated(outcome.code);
   return outcome.principal;
+}
+
+/**
+ * Read-only re-check of the session behind a long-lived connection (SSE live stream, SEC-008 /
+ * FR-074 / FR-075, DOC-040 AC-S5 and AC-S8). Unlike authenticateSession it neither touches
+ * last_seen_at (an open stream must not keep an unattended session alive) nor ends the session (the
+ * next REST request does that and audits it). Returns false when the session has ended, has passed
+ * its idle or absolute limit, the user is deactivated, or `stillAllowed` no longer holds for the
+ * principal's current roles and break-glass grant.
+ */
+export async function sessionStillAuthorised(
+  db: Db,
+  principal: Pick<UserPrincipal, 'sessionId' | 'userId' | 'idleTimeoutSeconds'>,
+  stillAllowed: (access: AccessScope) => boolean,
+): Promise<boolean> {
+  return withTransaction(
+    db,
+    SYSTEM_SCOPE,
+    async (tx) => {
+      const { rows } = await tx.query<{ ok: boolean }>(
+        `SELECT (s.ended_at IS NULL AND u.status = 'active' AND now() < s.absolute_expires_at
+                 AND now() - s.last_seen_at < make_interval(secs => $2)) AS ok
+           FROM staff_session s JOIN staff_user u ON u.user_id = s.user_id
+          WHERE s.session_id = $1 AND s.user_id = $3`,
+        [principal.sessionId, principal.idleTimeoutSeconds, principal.userId],
+      );
+      if (!rows[0]?.ok) return false;
+      const roles = await loadActiveRoles(tx, principal.userId);
+      const breakGlass = roles.some((r) => r.role === 'technical_admin')
+        ? await loadActiveBreakGlass(tx, principal.userId)
+        : null;
+      return stillAllowed(computeAccess(roles, breakGlass));
+    },
+    { readOnly: true },
+  );
 }

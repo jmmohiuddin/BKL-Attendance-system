@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { migrate } from '../../apps/api/src/core/db/migrate.ts';
 import { Db } from '../../apps/api/src/core/db/pool.ts';
 import { generateRun } from '../../tools/testdata/src/generate.ts';
-import { assertSafeTarget } from '../../tools/testdata/src/safety.ts';
+import { assertSafeTarget, isScratchDatabase } from '../../tools/testdata/src/safety.ts';
 import { scenario } from '../../tools/testdata/src/scenarios.ts';
 import { apiUrl, e2eEnv, REPO_ROOT, RUN_DIR, webUrl } from './env.ts';
 
@@ -19,6 +19,13 @@ async function prepareDatabase(url: string): Promise<void> {
   const name = decodeURIComponent(target.pathname.replace(/^\//, ''));
   if (!/^[a-z_][a-z0-9_]*$/.test(name))
     throw new Error('scratch database name must be a plain identifier');
+  // The database is DROPPED: a "test" or "staging" marker is not enough (bkl_test is the shared test
+  // server's maintenance database, staging holds UAT data). Only a database named as scratch.
+  if (!isScratchDatabase(name)) {
+    throw new Error(
+      `E2E_DATABASE_URL must name a scratch database (e.g. bkl_e2e_scratch): ${name}`,
+    );
+  }
   const admin = new URL(url);
   admin.pathname = '/postgres';
   const db = new Db({

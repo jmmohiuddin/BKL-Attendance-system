@@ -148,8 +148,8 @@ describe('TC-OPS-003 OPS-003 capacity-review migrations are expand-only', () => 
   });
 });
 
-describe('TC-NFR-029 NFR-004 hot scan query index (finding F-1)', () => {
-  it('TC-NFR-029 NFR-004 the last-Closed-session lock reads one index entry, no sort', async () => {
+describe('TC-NFR-002 NFR-004 hot scan query index (finding F-1)', () => {
+  it('TC-NFR-002 NFR-004 the last-Closed-session lock reads one index entry, no sort', async () => {
     const q04 = HOT_QUERIES.find((q) => q.id === 'Q04')!;
     const { rows } = await db.query<{ student_id: string; center_id: string }>(
       `SELECT student_id, center_id FROM attendance_session WHERE state = 'closed'

@@ -1,16 +1,17 @@
-import { useT } from '../../../shared/i18n/index.ts';
-import { EmptyState, PageHeader } from '../../../shared/ui/index.ts';
+import { Route, Routes } from 'react-router';
+import { NotFoundPage } from '../../../app/pages/SystemPages.tsx';
+import { AuditPage } from './AuditPage.tsx';
 
 /**
- * Routed page skeleton for /staff/audit/* created by the web foundation (WP-F3).
- * The feature agent that owns src/staff/features/audit/ replaces this module.
+ * Audit feature (WP-D8 audit viewer; FR-102..FR-104), mounted at /staff/audit/*: search with
+ * filters, entry detail with masked before/after, CSV export (audit.export with MFA), hash-chain
+ * verification and stored digests (audit.verify).
  */
-export default function AuditPage() {
-  const t = useT();
+export default function AuditFeature() {
   return (
-    <>
-      <PageHeader title={t('stf.nav.audit')} />
-      <EmptyState icon="audit" title={t('page.empty_title')} body={t('page.empty_body')} />
-    </>
+    <Routes>
+      <Route index element={<AuditPage />} />
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
   );
 }

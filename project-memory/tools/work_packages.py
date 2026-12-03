@@ -315,7 +315,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["Missed scan corrected in <= 30 s and <= 5 actions; 10 s undo; confirmations for risky changes",
          "Original evidence shown beside every correction"]),
     WorkPackage(
-        "WP-D6", "D", "Staff students, codes and import UI", "Frontend Engineer (staff)", "2", "Planned",
+        "WP-D6", "D", "Staff students, codes and import UI", "Frontend Engineer (staff)", "2", "Done (wave 5); UX-023 timings not measured, transfer/merge/program dialogs have no component tests, staff-admin Bangla drafts need native review (LOC-04)",
         [], ids(R("FR", 57, 68), R("FR", 92, 95), "UX-023"), [], ["students", "imports"],
         ["apps/web/src/staff/features/students/", "apps/web/src/staff/features/imports/"], ["WP-F3", "WP-C5", "WP-C6", "WP-C7"],
         ["DOC-009", "DOC-046", "DOC-008", "DOC-052"],
@@ -327,7 +327,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["DOC-019", "DOC-009", "DOC-052"],
         ["Each report shows numerator/denominator, 'Provisional' flag and filters within scope; export MFA step-up"]),
     WorkPackage(
-        "WP-D8", "D", "Staff administration UI: center settings, users and roles, devices, audit, privacy", "Frontend Engineer (staff admin)", "2", "Planned",
+        "WP-D8", "D", "Staff administration UI: center settings, users and roles, devices, audit, privacy", "Frontend Engineer (staff admin)", "2", "Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device, audit and privacy screens (FR-078, FR-079, FR-081..083, FR-104, FR-113) not built; FR-074 left to the app shell",
         [], ids(R("FR", 69, 79), R("FR", 81, 83), "FR-104", "FR-113"), [], ["settings", "users", "devices", "audit", "privacy"],
         ["apps/web/src/staff/features/settings/", "apps/web/src/staff/features/users/", "apps/web/src/staff/features/devices/",
          "apps/web/src/staff/features/audit/", "apps/web/src/staff/features/privacy/"],
@@ -340,7 +340,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["axe-core zero A/AA violations; manual keyboard and NVDA review; Bangla correct at 200% zoom"]),
     # ------------------------------------------------------------------ E Database
     WorkPackage(
-        "WP-E1", "E", "Data integrity, migrations governance, indexing and capacity review", "Database Engineer", "2", "Planned",
+        "WP-E1", "E", "Data integrity, migrations governance, indexing and capacity review", "Database Engineer", "2", "Partial (wave 5): DATA-011 and OPS-003 done (schema-compat check per migration, rollback reads newer schema); NFR-066 thresholds Blocked - BKL decision pending",
         ids("DATA-011", "OPS-003", "NFR-066"), ids("DATA-012", "DATA-013", "NFR-005", "NFR-008", "OPS-021"), ["(migrations)"], [],
         ["apps/api/migrations/ (review of new numbered files)", "apps/api/src/core/db/ (with WP-F1)"], ["WP-F1"],
         ["DOC-013", "DOC-014", "DOC-012", "DOC-039", "T17"],
@@ -348,7 +348,7 @@ WORK_PACKAGES: List[WorkPackage] = [
          "Expand-then-contract policy enforced; previous artifact deployable against new schema",
          "Index plan meets NFR-005/NFR-008 at the large scenario"]),
     WorkPackage(
-        "WP-E2", "E", "Synthetic test data and large-scenario data sets", "Test Data Engineer", "1", "Planned",
+        "WP-E2", "E", "Synthetic test data and large-scenario data sets", "Test Data Engineer", "1", "Done (wave 5); H-1..H-6 volumes hypothetical until BKL confirms them; NFR-010 soak not run",
         ids("TEST-011", "TEST-016", "SEC-042"), ids("NFR-005", "NFR-008", "NFR-010"), [], [], ["apps/api/src/core/testing/ (factories, with WP-F1)", "e2e/fixtures/", "apps/api/scripts/synthetic-data/"],
         ["WP-F1"], ["DOC-035", "DOC-039", "DOC-046"],
         ["Only synthetic data outside pilot/production; workloads H-1..H-6 reproducible from a seed",
@@ -374,7 +374,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["Built only if the pilot shows a trigger listed in HW-018"], "Not in phase-one scope (IMP-020)."),
     # ------------------------------------------------------------------ G QA
     WorkPackage(
-        "WP-G1", "G", "Test strategy, RTM automation and core regression suite", "QA Lead (automation)", "1", "Planned",
+        "WP-G1", "G", "Test strategy, RTM automation and core regression suite", "QA Lead (automation)", "1", "Partial (wave 5): RTM --gate done; TEST-003 restart 9/19 and permission 3/4 core cases, NFR-097 gate not yet in ci.yml, TEST-004 HIL evidence manual",
         ids(R("TEST", 1, 4), "NFR-097"), ids("TEST-002"), [], [], ["e2e/ (structure, helpers)", "project-memory/tools/ (RTM grep, with WP-K1)"], ["WP-K1", "WP-F1"],
         ["DOC-020", "DOC-021", "DOC-034", "DOC-037", "DOC-036"],
         ["Every requirement has >= 1 test before G1; test names carry TC/requirement IDs",

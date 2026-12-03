@@ -248,8 +248,7 @@ export const bnStaffLive: Record<keyof typeof enStaffLive, string> = {
   'dev.edit_save': 'সংরক্ষণ করুন',
   'dev.edited': 'স্টেশন হালনাগাদ হয়েছে',
   'dev.nothing_changed': 'কিছুই বদলানো হয়নি।',
-  'dev.conflict':
-    'অন্য কেউ এই স্টেশন বদলেছেন। সর্বশেষ সংস্করণ এখন দেখানো হচ্ছে: দেখে আবার চেষ্টা করুন।',
+  'dev.conflict': 'অন্য কেউ এই স্টেশন বদলেছেন। সর্বশেষ সংস্করণ এখন দেখানো হচ্ছে: দেখে আবার চেষ্টা করুন।',
   'dev.repair': 'নতুন জোড়া লাগানোর কোড',
   'dev.repair_title': 'নতুন জোড়া লাগানোর কোড তৈরি করবেন?',
   'dev.repair_body_active':
@@ -258,7 +257,8 @@ export const bnStaffLive: Record<keyof typeof enStaffLive, string> = {
   'dev.repair_confirm': 'কোড তৈরি করুন',
   'dev.revoke': 'বাতিল করুন',
   'dev.revoke_title': '{label} বাতিল করবেন?',
-  'dev.revoke_body': 'পরের অনুরোধ থেকেই স্টেশনটি প্রত্যাখ্যাত হবে। বাতিল করা স্টেশন আর ব্যবহার করা যায় না।',
+  'dev.revoke_body':
+    'পরের অনুরোধ থেকেই স্টেশনটি প্রত্যাখ্যাত হবে। বাতিল করা স্টেশন আর ব্যবহার করা যায় না।',
   'dev.revoke_reason': 'কারণ',
   'dev.revoke_note': 'নোট',
   'dev.revoke_note_hint': '৩ থেকে ১৬০ অক্ষর। কারণ "অন্যান্য" হলে আবশ্যক।',

@@ -261,7 +261,8 @@ Monthly review procedure:
 1. Run `capacity --runs 30` against a restored copy of production, or the `capacity` scenario on staging. Compare it with §4; any hot query over **50% of its target** is a warning.
 2. Read `/ops/metrics`: `bkl_scan_latency_seconds` p95 per center (NFR-003), the undelivered outbox count (F-2) and the job backlog.
 3. Check table and index growth against §6. More than 20% above the projection means re-checking the workload model with BKL (TEST-011: H-1 to H-6 are hypothetical until BKL gives volumes).
-4. If a trigger fires, use this order of remedies: a missing index (expand-only, below); then tuning (shared_buffers, work_mem); then F-3 options; then partitioning of `raw_scan_event`/`audit_event` by month. Partitioning is not needed at 3 years and 25-50 centers.
+4. Evaluate the triggers with the same limits the tests use (`tools/testdata/src/scaling.ts`, `NFR_066_PROPOSED`): `capacity --cpu-peak <percent>` prints which triggers fire and which inputs were not measured; daily p95 breach runs come from monitoring and are judged with `evaluateScalingTriggers` (14 consecutive breach days per metric). An unmeasured input is recorded as such, never assumed fine. Tests asserting the limits carry the `Blocked - BKL decision pending` marker (TEST-002) until BKL approves them.
+5. If a trigger fires, use this order of remedies: a missing index (expand-only, below); then tuning (shared_buffers, work_mem); then F-3 options; then partitioning of `raw_scan_event`/`audit_event` by month. Partitioning is not needed at 3 years and 25-50 centers.
 
 ## 8. Safe migrations (OPS-003, TC-OPS-003)
 
@@ -274,6 +275,8 @@ Expand-then-contract rules applied to this work package:
 
   `integrity.test.ts` enforces this for every `008x` file.
 
+- **Every migration after the foundation is checked for backward compatibility** (`tools/testdata/src/migrations.test.ts`, TC-OPS-003): the files are applied one at a time to a blank database and, after each, no table or column may disappear or change type, no nullable column may become NOT NULL, and no NOT NULL column without a default may be added to an existing table. A deliberate contract step must carry a `-- migrate:contract <reason>` line and ship at least one release after its expand step.
+- **The previous artifact starts against the new schema** (rollback RB-04). Review finding F-6: the runner and `/ready` used to refuse a database that held any migration unknown to the build, so redeploying the previous image after a migrating release failed at start-up (`server.ts` exits when the schema is not current). `schemaStatus` now treats versions newer than the build's last file as a later release (`ahead`) and serves; an unknown version inside the build's range, or an edited file, is still refused. Tested in `migrations.test.ts`.
 - The previous release keeps working on the new schema, because an index changes no query result. Rolling back the app needs no schema rollback.
 - If a `CREATE INDEX CONCURRENTLY` fails midway, it leaves an INVALID index, which `IF NOT EXISTS` would then skip. The runbook step is `DROP INDEX CONCURRENTLY attendance_session_last_closed_idx` and re-run the migration. Check with `SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid`.
 - Contract steps (dropping a superseded index or column) belong in a release **after** the one that stopped using it.

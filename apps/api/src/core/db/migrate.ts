@@ -161,13 +161,25 @@ export async function migrate(opts: MigrateOptions): Promise<MigrateResult> {
   return { applied, skipped };
 }
 
+/**
+ * Check the applied migrations against this build. Versions newer than every file of this build
+ * belong to a later release: under expand-then-contract (OPS-003) the schema they leave stays usable
+ * by this build, so the previous artifact can be redeployed against it (rollback RB-04). They are
+ * returned, not refused. An unknown version inside this build's range, or an edited file, is refused.
+ */
 function verifyApplied(
   applied: readonly AppliedMigration[],
   files: readonly MigrationFile[],
-): void {
+): string[] {
   const byVersion = new Map(files.map((f) => [f.version, f]));
+  const latestKnown = files.at(-1)?.version ?? '';
+  const ahead: string[] = [];
   for (const row of applied) {
     const f = byVersion.get(row.version);
+    if (!f && row.version > latestKnown) {
+      ahead.push(`${row.version}_${row.name}`);
+      continue;
+    }
     if (!f) {
       throw new MigrationError(
         `Database has migration ${row.version}_${row.name} that is not present in this build (unknown schema version)`,
@@ -179,6 +191,7 @@ function verifyApplied(
       );
     }
   }
+  return ahead;
 }
 
 export interface SchemaStatus {
@@ -186,12 +199,15 @@ export interface SchemaStatus {
   latestApplied: string | null;
   latestKnown: string | null;
   pending: string[];
+  /** Applied migrations of a later release (this build is the previous artifact; OPS-003). */
+  ahead: string[];
   problem: string | null;
 }
 
 /**
  * Compare the database schema with the migrations shipped in this build. The application refuses to
- * serve an unknown or outdated schema (DOC-013 §20).
+ * serve an outdated, edited or unknown schema (DOC-013 §20); a schema of the next release is served
+ * (expand-then-contract keeps it backward compatible, OPS-003) and listed in `ahead`.
  */
 export async function schemaStatus(
   query: (
@@ -211,11 +227,13 @@ export async function schemaStatus(
       latestApplied: null,
       latestKnown,
       pending: files.map((f) => f.file),
+      ahead: [],
       problem: 'schema_migration table missing',
     };
   }
+  let ahead: string[];
   try {
-    verifyApplied(
+    ahead = verifyApplied(
       rows.map((r) => ({ ...r, applied_at: new Date(0) })),
       files,
     );
@@ -225,6 +243,7 @@ export async function schemaStatus(
       latestApplied: rows.at(-1)?.version ?? null,
       latestKnown,
       pending: [],
+      ahead: [],
       problem: (err as Error).message,
     };
   }
@@ -235,6 +254,7 @@ export async function schemaStatus(
     latestApplied: rows.at(-1)?.version ?? null,
     latestKnown,
     pending,
+    ahead,
     problem: pending.length ? `${pending.length} migration(s) not applied` : null,
   };
 }

@@ -30,19 +30,40 @@
 		format json
 	}
 
-	# Server-sent events (live presence) must not be buffered.
+	# The API: every running `api` container (DNS A records, refreshed every 2 s) so a release can
+	# start the new container next to the old one (scripts/ops/rolling-deploy.sh, NFR-023). A request
+	# whose connection to a stopping container fails is retried on the other one for up to 15 s.
+	# Server-sent events (live presence) are proxied unbuffered.
 	@sse path_regexp sse ^/api/v1/centers/[^/]+/stream$
 	handle @sse {
-		reverse_proxy api:3000 {
+		reverse_proxy {
+			dynamic a api 3000 {
+				refresh 2s
+			}
+			lb_policy round_robin
+			lb_try_duration 15s
+			lb_try_interval 250ms
+			fail_duration 10s
 			flush_interval -1
+			transport http {
+				dial_timeout 2s
+			}
 		}
 	}
 
 	@backend path /api/* /health /ready
 	handle @backend {
-		reverse_proxy api:3000 {
-			health_uri /health
-			health_interval 15s
+		reverse_proxy {
+			dynamic a api 3000 {
+				refresh 2s
+			}
+			lb_policy round_robin
+			lb_try_duration 15s
+			lb_try_interval 250ms
+			fail_duration 10s
+			transport http {
+				dial_timeout 2s
+			}
 		}
 	}
 
@@ -52,17 +73,24 @@
 		respond 404
 	}
 
+	# Content-hashed bundles never change: cached for a year, and a missing one is a 404 (never the
+	# HTML fallback, which would then be cached as a script for a year).
+	@hashed path /assets/* /workbox-*.js
+	handle @hashed {
+		root * /srv/web
+		@present file
+		header @present Cache-Control "public, max-age=31536000, immutable"
+		header X-Content-Type-Options "nosniff"
+		file_server
+	}
+
+	# Everything else (index.html, the station service worker and manifest, single-page routes) is
+	# revalidated on every load so a release reaches stations without center action (NFR-092). The
+	# CSP is the API's helmet policy (apps/api/src/core/http/security.ts) plus the station service
+	# worker and web manifest.
 	handle {
 		root * /srv/web
-		# Content-hashed bundles never change: cache for a year. Everything else (index.html, the
-		# station service worker and manifest, single-page routes) is revalidated on every load so a
-		# release reaches stations without center action (NFR-092).
-		@immutable path /assets/* /workbox-*.js
-		header @immutable Cache-Control "public, max-age=31536000, immutable"
-		@revalidate not path /assets/* /workbox-*.js
-		header @revalidate Cache-Control "no-cache"
-		# Same policy as the API's helmet configuration (apps/api/src/core/http/security.ts), plus the
-		# station service worker and web manifest.
+		header Cache-Control "no-cache"
 		header {
 			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
 			X-Content-Type-Options "nosniff"

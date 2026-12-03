@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from './rng.ts';
 import { syntheticName } from './names.ts';
-import { assertSafeTarget, checkApiUrl, checkDatabaseUrl, redactUrl } from './safety.ts';
+import {
+  assertSafeTarget,
+  checkApiUrl,
+  checkDatabaseUrl,
+  isScratchDatabase,
+  redactUrl,
+} from './safety.ts';
 import { scenario } from './scenarios.ts';
 
 describe('TC-SEC-038 SEC-042 production guard of the synthetic data tools', () => {
@@ -13,6 +19,11 @@ describe('TC-SEC-038 SEC-042 production guard of the synthetic data tools', () =
     'postgres://u:p@localhost:5432/bkl_production_test',
     'postgres://u:p@localhost:5432/bkl_live_scratch',
     'mysql://localhost/bkl_test',
+    // A marker inside a longer word is not a marker (bug fix: substring match accepted these).
+    'postgres://u:p@db.internal:5432/bkl_attestation',
+    'postgres://u:p@db.internal:5432/contest_results',
+    'postgres://u:p@db.internal:5432/bkl_latest',
+    'postgres://u:p@localhost:5432/bkl_prd_test',
     'not a url',
     '',
   ])('refuses %s', (url) => {
@@ -46,6 +57,16 @@ describe('TC-SEC-038 SEC-042 production guard of the synthetic data tools', () =
     expect(checkApiUrl('https://staging.attendance.example.org').ok).toBe(true);
     expect(checkApiUrl('https://attendance.example.org').ok).toBe(false);
     expect(checkApiUrl('https://prod.staging.example.org').ok).toBe(false);
+    expect(checkApiUrl('https://latest.example.org').ok).toBe(false);
+    expect(checkApiUrl('https://api-test.example.org').ok).toBe(true);
+  });
+
+  it('TC-SEC-038 only a scratch database may be dropped and re-created (e2e start-up)', () => {
+    expect(isScratchDatabase('bkl_e2e_scratch')).toBe(true);
+    expect(isScratchDatabase('bkl_scratch_qa_small')).toBe(true);
+    for (const name of ['bkl_test', 'bkl_staging', 'bkl_local', 'scratchpad', 'bkl_prod_scratch']) {
+      expect(isScratchDatabase(name), name).toBe(false);
+    }
   });
 
   it('never echoes credentials of a refused URL', () => {

@@ -47,9 +47,19 @@ export function registerAuth(app: FastifyInstance, deps: AuthDeps): void {
   app.addHook('onRequest', async (request) => {
     const mode = routeMode(request);
     if (mode === 'public') {
-      // Best effort: a valid principal is still useful (rate-limit keys, docs access).
+      // Best effort: a valid principal is still useful (rate-limit keys, docs access). A staff
+      // session that has not completed MFA or a required password change is NOT a principal here:
+      // otherwise a password alone would open public routes that check a permission (metrics, API
+      // docs in production), bypassing the second factor (ASVS V6 / SEC-011).
       try {
-        request.principal = await resolvePrincipal(request, deps);
+        const principal = await resolvePrincipal(request, deps);
+        request.principal =
+          principal?.kind === 'user' &&
+          (principal.mfaState === 'pending_verification' ||
+            principal.mfaState === 'pending_enrolment' ||
+            principal.mustChangePassword)
+            ? null
+            : principal;
       } catch {
         request.principal = null;
       }

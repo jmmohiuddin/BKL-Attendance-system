@@ -7,6 +7,7 @@ import { burst, scriptedDay } from './api-load.ts';
 import { capacityMarkdown, capacityReport } from './capacity.ts';
 import { findNonSynthetic, generateRun, secretsFromEnv, type RunSecrets } from './generate.ts';
 import { assertSafeTarget, redactUrl } from './safety.ts';
+import { evaluateScalingTriggers, NFR_066_PROPOSED } from './scaling.ts';
 import { SCENARIOS, scenario } from './scenarios.ts';
 
 /* eslint-disable no-console -- command-line tool: progress and results go to the terminal */
@@ -27,6 +28,7 @@ Commands
              --centers <n> --arrivals <n per center, 20> --window-s <s, 600; 0 = all at once>
              --code-offset <n>
   capacity   WP-E1 EXPLAIN ANALYZE + timings of hot queries (markdown)  --runs <n, 30>
+             --cpu-peak <percent>  database CPU at the month's peak, for the NFR-066 trigger check
 
 Database: --database-url, else TESTDATA_DATABASE_URL, else DATABASE_MIGRATION_URL (owner connection;
 the generator writes the ledger directly). The URL must carry a test|staging|local|scratch marker.
@@ -64,6 +66,7 @@ async function main(argv: string[]): Promise<number> {
       'window-s': { type: 'string' },
       'code-offset': { type: 'string' },
       runs: { type: 'string' },
+      'cpu-peak': { type: 'string' },
       json: { type: 'boolean', default: false },
       help: { type: 'boolean', default: false },
     },
@@ -73,7 +76,14 @@ async function main(argv: string[]): Promise<number> {
     console.log(USAGE);
     return command ? 0 : 2;
   }
-  const num = (v: string | undefined) => (v === undefined ? undefined : Number(v));
+  const num = (v: string | undefined) => {
+    if (v === undefined) return undefined;
+    const n = Number(v);
+    if (v.trim() === '' || !Number.isFinite(n) || n < 0) {
+      throw new Error(`expected a non-negative number, got "${v}"`);
+    }
+    return n;
+  };
 
   switch (command) {
     case 'generate': {
@@ -113,13 +123,14 @@ async function main(argv: string[]): Promise<number> {
       try {
         const r = await findNonSynthetic(db);
         console.log(JSON.stringify({ nonSynthetic: r }, null, 2));
-        if (r.students > 0) {
+        if (r.students + r.centers + r.staff > 0) {
           console.error(
-            `FAIL: ${r.students} student record(s) without synthetic markers (SEC-042)`,
+            `FAIL: records without synthetic markers (SEC-042): ${r.students} student(s), ` +
+              `${r.centers} center(s), ${r.staff} staff account(s)`,
           );
           return 1;
         }
-        console.log('PASS: every student record carries the synthetic markers');
+        console.log('PASS: every student, center and staff record carries the synthetic markers');
         return 0;
       } finally {
         await db.close();
@@ -150,8 +161,23 @@ async function main(argv: string[]): Promise<number> {
     case 'capacity': {
       const url = databaseUrl(values['database-url']);
       const report = await capacityReport({ databaseUrl: url ?? '', runs: num(values.runs) });
-      console.log(values.json ? JSON.stringify(report, null, 2) : capacityMarkdown(report));
-      return report.queries.every((q) => q.pass) ? 0 : 1;
+      // NFR-066 (thresholds proposed, awaiting BKL): daily p95 comes from production monitoring
+      // (/api/v1/ops/metrics), so the review records it separately; CPU is supplied by the operator.
+      const scaling = evaluateScalingTriggers({
+        dailyP95: [],
+        dbCpuPeakPct: num(values['cpu-peak']) ?? null,
+        activeCenters: report.activeCenters,
+      });
+      if (values.json) console.log(JSON.stringify({ ...report, scaling }, null, 2));
+      else {
+        console.log(capacityMarkdown(report));
+        console.log(
+          `\nNFR-066 scaling triggers (proposed limits ${JSON.stringify(NFR_066_PROPOSED)}): ` +
+            `${scaling.triggered.map((t) => t.detail).join('; ') || 'none'}; ` +
+            `not measured here: ${scaling.notMeasured.join(', ') || '-'}`,
+        );
+      }
+      return report.queries.every((q) => q.pass) && scaling.triggered.length === 0 ? 0 : 1;
     }
     default:
       console.error(`unknown command ${command}\n\n${USAGE}`);

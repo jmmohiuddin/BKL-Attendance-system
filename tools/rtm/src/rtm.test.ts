@@ -7,6 +7,7 @@ import { fromPlaywright, fromVitest, type TestRecord } from './reports.ts';
 import {
   buildMatrix,
   coreSuites,
+  gateProblems,
   inScope,
   loadRegistry,
   renderMarkdown,
@@ -182,6 +183,42 @@ describe('RTM join against the real REG-002 sheets', () => {
     expect(core.find((c) => c.suite === 'arrival')).toMatchObject({ automated: 1, passed: 1 });
     expect(core.find((c) => c.suite === 'permission')).toMatchObject({ automated: 1, failed: 1 });
     for (const c of core) expect(c.catalogue).toBeGreaterThan(0);
+  });
+
+  it('TC-TEST-001 TC-TEST-003 TC-NFR-043 --gate fails on a missing core suite, a failure or an untested requirement', () => {
+    const allCore = [
+      'TC-ARR-001',
+      'TC-DEP-001',
+      'TC-DUP-001',
+      'TC-UNK-001',
+      'TC-COR-001',
+      'TC-AUD-001',
+      'TC-RES-001',
+      'TC-SEC-001',
+    ].map((id) => t(`${id} core`, 'passed'));
+    const ok = buildMatrix(reg, allCore);
+    expect(gateProblems(ok, coreSuites(reg, allCore))).toEqual([]);
+
+    const noRestart = allCore.filter((x) => !x.name.startsWith('TC-RES'));
+    expect(gateProblems(buildMatrix(reg, noRestart), coreSuites(reg, noRestart))).toEqual([
+      'TEST-003: core suite "restart" has no passing test',
+    ]);
+
+    const failing = [...allCore, t('TC-ARR-001 again', 'failed')];
+    expect(gateProblems(buildMatrix(reg, failing), coreSuites(reg, failing))).toEqual([
+      'TEST-003: core suite "arrival" has 1 failing test(s)',
+      '1 automated test(s) failed',
+    ]);
+
+    // TEST-001: an in-scope requirement without any REG-002 test case.
+    const req = reg.requirements.get('FR-018')!;
+    const bare: Registry = {
+      requirements: new Map([['FR-018', { ...req, testCases: [] }]]),
+      testCases: new Map(),
+    };
+    expect(gateProblems(buildMatrix(bare, []), [])).toEqual([
+      'TEST-001: FR-018 has no test case in REG-002',
+    ]);
   });
 
   it('TC-TEST-004 TEST-004 renders the evidence file with summary, core suites and per-requirement rows', () => {

@@ -229,7 +229,8 @@ export const enStaffLive = {
   'dev.registered': 'Paired on',
   'dev.never': 'Never',
   'dev.not_known': 'Not known',
-  'dev.pending_hint': 'Waiting for the pairing code to be entered on the station (valid until {time}).',
+  'dev.pending_hint':
+    'Waiting for the pairing code to be entered on the station (valid until {time}).',
   'dev.pending_expired': 'The pairing code has expired. Create a new one.',
   'dev.revoked_on': 'Revoked {time}',
   'dev.replaced': 'Replaced by a new station',

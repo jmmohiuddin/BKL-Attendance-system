@@ -25,8 +25,11 @@ COPY apps/web/package.json apps/web/package.json
 COPY packages/contracts/package.json packages/contracts/package.json
 COPY packages/domain/package.json packages/domain/package.json
 
+# The pnpm store is a BuildKit cache mount shared by `deps` and `prod-deps`, which BuildKit builds in
+# parallel: sharing=locked serialises them (a shared store used by two installs at once loses files),
+# and the store is never deleted inside the mount (it is not part of any layer anyway).
 FROM manifests AS deps
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store,sharing=locked \
     pnpm install --frozen-lockfile
 
 # ---- build web assets and compile the API ------------------------------------------------------------
@@ -43,9 +46,8 @@ RUN pnpm --filter @bkl/web build \
 
 # ---- production dependencies only --------------------------------------------------------------------
 FROM manifests AS prod-deps
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile --prod --filter "@bkl/api..." \
- && rm -rf /pnpm/store
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store,sharing=locked \
+    pnpm install --frozen-lockfile --prod --filter "@bkl/api..."
 
 # ---- runtime -----------------------------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS runtime

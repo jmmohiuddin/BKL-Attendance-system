@@ -1,5 +1,8 @@
 import pg from 'pg';
 import type { FastifyBaseLogger, FastifyReply, FastifyRequest } from 'fastify';
+import type { Permission } from '@bkl/contracts';
+import { deviceStillActive } from '../auth/device.ts';
+import { sessionStillAuthorised } from '../auth/session.ts';
 import type { Db } from '../db/pool.ts';
 import { withTransaction, type TxScope } from '../db/tx.ts';
 import { LIVE_CHANNEL, type LiveEvent } from './feed.ts';
@@ -11,6 +14,10 @@ import { LIVE_CHANNEL, type LiveEvent } from './feed.ts';
  *  - `event: heartbeat` every 15 s keeps proxies open and lets clients compute freshness.
  *  - If the LISTEN connection drops, it reconnects with backoff and every subscriber catches up
  *    from the database, so no committed event is lost while the process is up.
+ *  - Every subscriber is re-authorised on each heartbeat: the stream is closed as soon as the staff
+ *    session ends (sign-out, idle/absolute timeout, deactivation) or the user loses the permission
+ *    at the center (SEC-008, DOC-040 AC-S5/AC-S8), so live presence is never streamed to a session
+ *    that the REST API would already refuse.
  * Note: ids are assigned at insert, so two concurrent transactions can commit out of id order. The hub
  * delivers by notification (not by id order) and de-duplicates; clients should refetch REST state on
  * reconnect (INTEGRATION_CONTRACTS §6).
@@ -30,6 +37,15 @@ interface Subscriber {
   recentOrder: number[];
   ready: boolean;
   pending: LiveEvent[];
+  /** Resolves false when the principal may no longer receive this stream. */
+  recheck: (() => Promise<boolean>) | null;
+  rechecking: boolean;
+}
+
+/** Options of {@link LiveHub.stream}. */
+export interface StreamOptions {
+  /** Permission the caller checked before streaming; re-checked on every heartbeat. */
+  permission?: Permission;
 }
 
 export function formatSse(event: { id?: number; event: string; data: unknown }): string {
@@ -215,6 +231,40 @@ export class LiveHub {
         if (s.ready) s.write(formatSse({ event: 'heartbeat', data: { center_id: centerId, at } }));
       }
     }
+    void this.recheckSubscribers();
+  }
+
+  /**
+   * Re-authorise every open stream (called with each heartbeat). Streams whose session or device
+   * is no longer valid, or whose principal lost the permission at the center, are closed; the client
+   * reconnects and receives 401/403/404 from the route. Returns the number of streams closed.
+   */
+  async recheckSubscribers(): Promise<number> {
+    let closed = 0;
+    const all = [...this.subscribers.values()].flatMap((set) => [...set]);
+    await Promise.all(
+      all.map(async (s) => {
+        if (!s.recheck || s.rechecking) return;
+        s.rechecking = true;
+        try {
+          if (!(await s.recheck())) {
+            s.close();
+            closed++;
+          }
+        } catch (err) {
+          // Fail closed: a stream that cannot be re-authorised is ended.
+          this.log.warn(
+            { err: { message: (err as Error).message } },
+            'live re-authorisation failed',
+          );
+          s.close();
+          closed++;
+        } finally {
+          s.rechecking = false;
+        }
+      }),
+    );
+    return closed;
   }
 
   /**
@@ -227,7 +277,22 @@ export class LiveHub {
     reply: FastifyReply,
     centerId: string,
     scope: TxScope,
+    options: StreamOptions = {},
   ): Promise<void> {
+    const permission = options.permission ?? 'today.view';
+    const principal = request.principal;
+    const recheck: Subscriber['recheck'] =
+      principal?.kind === 'user'
+        ? () =>
+            sessionStillAuthorised(this.db, principal, (access) => {
+              const p = access.permissions.get(permission);
+              return p === 'all' || (p !== undefined && p.has(centerId));
+            })
+        : principal?.kind === 'device'
+          ? async () =>
+              principal.centerId === centerId &&
+              (await deviceStillActive(this.db, principal.deviceId))
+          : null;
     const header = request.headers['last-event-id'];
     const query = (request.query ?? {}) as Record<string, unknown>;
     const raw =
@@ -265,6 +330,8 @@ export class LiveHub {
       recentOrder: [],
       ready: false,
       pending: [],
+      recheck,
+      rechecking: false,
     };
     let set = this.subscribers.get(centerId);
     if (!set) {

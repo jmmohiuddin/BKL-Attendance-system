@@ -4,7 +4,7 @@ import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod
 import type { AppConfig } from './config.ts';
 import { registerAuth } from './core/auth/plugin.ts';
 import { Db } from './core/db/pool.ts';
-import { registerErrorHandling } from './core/errors/handler.ts';
+import { frameworkErrorHandler, registerErrorHandling } from './core/errors/handler.ts';
 import { healthRoutes } from './core/health/routes.ts';
 import { registerOpenApi } from './core/http/openapi.ts';
 import {
@@ -55,6 +55,8 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
     onProtoPoisoning: 'error',
     onConstructorPoisoning: 'error',
     routerOptions: { ignoreTrailingSlash: false, maxParamLength: 200 },
+    // Router-level errors (bad URL encoding, over-long parameters) as problem+json (SEC-030).
+    frameworkErrors: frameworkErrorHandler(config.baseUrl),
   });
 
   app.setValidatorCompiler(validatorCompiler);

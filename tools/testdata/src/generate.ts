@@ -168,9 +168,13 @@ export async function generateRun(opts: GenerateOptions): Promise<GenerateResult
   };
   try {
     const before = await findNonSynthetic(db);
-    if (before.students > 0 && !opts.allowNonSynthetic) {
+    // Any unmarked center, staff account or student means the target may be a real environment
+    // (a production database is configured - centers, staff - before its first student exists).
+    const unmarked = before.students + before.centers + before.staff;
+    if (unmarked > 0 && !opts.allowNonSynthetic) {
       throw new TestDataError(
-        `target already holds ${before.students} student record(s) without synthetic markers; ` +
+        `target already holds records without synthetic markers (${before.students} student(s), ` +
+          `${before.centers} center(s), ${before.staff} staff account(s)); ` +
           'it may contain real data (SEC-042). Use an empty or synthetic-only database ' +
           '(or --allow-non-synthetic for a QA database seeded by tests).',
       );

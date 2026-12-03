@@ -1,16 +1,19 @@
-import { useT } from '../../../shared/i18n/index.ts';
-import { EmptyState, PageHeader } from '../../../shared/ui/index.ts';
+import { Route, Routes } from 'react-router';
+import { NotFoundPage } from '../../../app/pages/SystemPages.tsx';
+import { DeviceDetailPage } from './DeviceDetailPage.tsx';
+import { DeviceListPage } from './DeviceListPage.tsx';
 
 /**
- * Routed page skeleton for /staff/devices/* created by the web foundation (WP-F3).
- * The feature agent that owns src/staff/features/devices/ replaces this module.
+ * /staff/devices/* (S-16, W21; WP-D8 devices): the station list of the selected center and one
+ * station's detail. Route access (devices.read) is enforced by the staff route table; each action
+ * is additionally gated by its own permission and by the server.
  */
 export default function DevicesPage() {
-  const t = useT();
   return (
-    <>
-      <PageHeader title={t('stf.nav.devices')} />
-      <EmptyState icon="station" title={t('page.empty_title')} body={t('page.empty_body')} />
-    </>
+    <Routes>
+      <Route index element={<DeviceListPage />} />
+      <Route path=":id" element={<DeviceDetailPage />} />
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
   );
 }

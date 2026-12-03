@@ -179,6 +179,41 @@ export function toAppError(err: unknown): AppError {
   return new AppError('server-error', { cause: err });
 }
 
+/**
+ * Fastify `frameworkErrors` option: errors raised by the router before a route is matched (a
+ * malformed percent-encoded URL, a path parameter over maxParamLength). Without it Fastify writes a
+ * raw JSON body that echoes the requested path, carries an internal error code and skips the
+ * security headers (SEC-030, SEC-008). Here they become ordinary problem documents; the path is not
+ * echoed (instance omitted).
+ */
+export function frameworkErrorHandler(baseUrl: string) {
+  return (err: FastifyError, request: FastifyRequest, reply: FastifyReply) => {
+    const status = err.code === 'FST_ERR_MAX_PARAM_LENGTH' ? 414 : 400;
+    const body: Problem = {
+      type: problemTypeUri(baseUrl, 'validation-error'),
+      title: PROBLEM_CATALOGUE['validation-error'].title,
+      status,
+      request_id: String(request.id),
+      detail: status === 414 ? 'A path parameter is too long' : 'Malformed request URL',
+    };
+    const text = JSON.stringify(body);
+    // Written directly: no route context exists yet, so route hooks (and helmet) cannot run.
+    reply.raw.writeHead(status, {
+      'content-type': `${PROBLEM_CONTENT_TYPE}; charset=utf-8`,
+      'content-length': Buffer.byteLength(text),
+      'cache-control': 'no-store',
+      'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
+      'strict-transport-security': 'max-age=31536000; includeSubDomains',
+      'x-content-type-options': 'nosniff',
+      'x-frame-options': 'DENY',
+      'referrer-policy': 'no-referrer',
+      'cross-origin-opener-policy': 'same-origin',
+      'x-request-id': String(request.id),
+    });
+    reply.raw.end(text);
+  };
+}
+
 export function registerErrorHandling(app: FastifyInstance, baseUrl: string): void {
   app.setErrorHandler((err, request, reply) => {
     const appErr = toAppError(err);

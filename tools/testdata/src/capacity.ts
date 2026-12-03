@@ -378,6 +378,8 @@ export interface CapacityReport {
   queries: QueryEvidence[];
   tables: TableSize[];
   database: { bytes: number };
+  /** Centers with status active (NFR-066 trigger: more than 100). */
+  activeCenters: number;
   counts: {
     centers: number;
     students: number;
@@ -476,6 +478,9 @@ export async function capacityReport(opts: {
               (SELECT count(*)::int FROM raw_scan_event) AS "rawScans",
               (SELECT count(DISTINCT business_date)::int FROM attendance_session) AS days`,
     );
+    const active = await owner.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM center WHERE status = 'active'`,
+    );
     const { valueHash: _v, ...printable } = sample;
     return {
       sample: printable,
@@ -488,6 +493,7 @@ export async function capacityReport(opts: {
         totalBytes: Number(t.totalBytes),
       })),
       database: { bytes: Number(dbSize.rows[0]!.bytes) },
+      activeCenters: active.rows[0]!.n,
       counts: counts.rows[0]!,
     };
   } finally {

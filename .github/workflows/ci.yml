@@ -208,6 +208,12 @@ jobs:
         run: |
           test "$(docker image inspect bkl-attendance:ci --format '{{.Config.User}}')" = "node"
           docker run --rm bkl-attendance:ci node -e "for (const f of ['apps/api/dist/server.js','apps/web/dist/index.html','apps/api/migrations']) require('node:fs').accessSync(f)"
+      - name: Staging stack smoke (edge routing, zero-downtime release, rollback, aborted release)
+        env:
+          BKL_IMAGE: bkl-attendance:ci
+        run: |
+          bash infra/compose/generate-secrets.sh staging --domain localhost --acme-email ops@localhost
+          bash scripts/ops/stack-smoke.sh
       - name: Vulnerability scan (trivy; fail on fixable critical/high)
         run: >-
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.57.1
@@ -268,6 +274,10 @@ jobs:
             /m/prometheus/rules/bkl-security-alerts.yml
           docker run --rm -v "$PWD/infra/monitoring:/m:ro" --entrypoint amtool prom/alertmanager:v0.27.0 \
             check-config /m/alertmanager/alertmanager.yml
+      - name: Alert timing tests (promtool test rules; TC-NFR-047/048/027/053, TC-BK-009)
+        run: >-
+          docker run --rm -v "$PWD/infra/monitoring:/m:ro" --entrypoint promtool prom/prometheus:v2.54.1
+          test rules /m/tests/alerts.test.yml
       - name: Monitoring cross-checks (runbook links, metric producers, routes)
         run: python3 infra/monitoring/tests/validate_monitoring.py
       - name: Backup retention tests (GFS + archived WAL pruning)

@@ -83,7 +83,10 @@ void test('NFR-094 pre-release identifiers follow semver precedence (rc.9 < rc.1
 
 void test('OPS-015 malformed operating hours are reported instead of hanging the check', () => {
   for (const hours of ['8-21', '08:00', '25:00-07:00', '08:00-08:00']) {
-    assert.match(validateManifest(repoManifest, hours).join('\n'), /operating hours must look like/);
+    assert.match(
+      validateManifest(repoManifest, hours).join('\n'),
+      /operating hours must look like/,
+    );
   }
 });
 

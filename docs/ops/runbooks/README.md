@@ -53,9 +53,13 @@ Releases happen outside center hours only (OPS-005; [maintenance windows](../mai
 2. Take an on-demand backup: `docker compose -f docker-compose.staging.yml exec backup bkl-backup-dump.sh`. Note the manifest name in the
    release log.
 3. Approve the `production` environment deployment in GitHub Actions. The workflow records the approver.
-4. Deploy the image: `BKL_IMAGE=ghcr.io/<org>/bkl-attendance:<version> docker compose -f
-docker-compose.staging.yml up -d migrate web-assets api edge`. Migrations run first (`migrate` must exit 0). The API
-   starts only after that, and `/ready` reports the new schema version.
+4. Deploy the image without downtime (NFR-023):
+   `BKL_IMAGE=ghcr.io/<org>/bkl-attendance@sha256:<digest> scripts/ops/rolling-deploy.sh -f docker-compose.staging.yml`.
+   The script runs the migrations first (`migrate` must exit 0; the old API keeps serving), starts the new API
+   next to the old one, waits for it to be healthy with `/ready` 200, publishes the new web build, and then
+   stops the old API gracefully. If the new API never becomes ready, it is removed and the old release keeps
+   serving (exit 1). Measured on the staging stack: about 10 s, with 0 failed requests under continuous load
+   (`scripts/ops/stack-smoke.sh`, run in CI). For the very first deploy the script starts the stack normally.
 5. Run the smoke checklist (DOC-036):
    - `node scripts/ops/synthetic-check.mts --base-url https://<host> --force-scan ...` exits 0
    - a staff sign-in works
@@ -67,8 +71,11 @@ docker-compose.staging.yml up -d migrate web-assets api edge`. Migrations run fi
 
 Target: 15 minutes (NFR-093).
 
-1. Redeploy the previous image tag:
-   `BKL_IMAGE=<previous tag> docker compose -f docker-compose.staging.yml up -d web-assets api`.
+1. Redeploy the previous image digest with the same zero-downtime script:
+   `BKL_IMAGE=<previous digest> scripts/ops/rolling-deploy.sh -f docker-compose.staging.yml`. It takes about
+   10 s on staging (`scripts/ops/stack-smoke.sh` times it in CI). If the script cannot run, fall back to
+   `BKL_IMAGE=<previous digest> docker compose -f docker-compose.staging.yml up -d web-assets api` (a few
+   seconds of 502 while the API restarts; stations queue scans meanwhile).
 2. Leave the schema in place. Migrations are expand-then-contract, so the previous version runs on the new
    schema. Fix forward if needed. Never restore a backup to undo a release (restore is for corruption only).
 3. Roll the stations back through the channel: set `channels.stable.version` back in

@@ -173,6 +173,32 @@ describe('WP-E2 synthetic data generator against PostgreSQL', () => {
     ).rejects.toThrow(/no environment marker/);
   });
 
+  it('TC-SEC-038 SEC-042 refuses a configured real-looking target before its first student exists', async () => {
+    const dirty = await freshDb();
+    const db = new Db({ connectionString: dirty.url, appRole: null, max: 1 });
+    try {
+      // A production database right after go-live configuration: a center and staff, no students.
+      await createCenter(db);
+      await createUser(db, testConfig(dirty.url), { roles: [{ role: 'hq_admin' }] });
+      expect(await findNonSynthetic(db)).toMatchObject({ students: 0, centers: 1, staff: 1 });
+      await expect(
+        generateRun({
+          databaseUrl: dirty.url,
+          scenario: scenario('d1'),
+          seed: 'x',
+          asOf: AS_OF,
+          outDir,
+          secrets,
+          env,
+        }),
+      ).rejects.toThrow(/1 center\(s\), 1 staff account\(s\)/);
+      const { rows } = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM student`);
+      expect(rows[0]!.n).toBe(0);
+    } finally {
+      await db.close();
+    }
+  });
+
   it('TC-DUP-005 TC-INT-003 DATA-011 generated history satisfies the integrity rules', async () => {
     const db = new Db({ connectionString: main.url, appRole: null, max: 1 });
     try {
@@ -277,5 +303,6 @@ describe('WP-E2 synthetic data generator against PostgreSQL', () => {
     }
     expect(capacityMarkdown(report)).toContain('| Q01 |');
     expect(report.counts.students).toBe(80);
+    expect(report.activeCenters).toBe(2); // NFR-066 center-count input
   });
 });

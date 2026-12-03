@@ -1,5 +1,6 @@
 import { enStaffAdmin } from './en-staff-admin.ts';
 import { enStaffLive } from './en-staff-live.ts';
+import { enStaffReports } from './en-staff-reports.ts';
 
 /**
  * English UI string catalogue (DOC-052 §12, FR-106, USE-011 / LOC-01).
@@ -435,6 +436,8 @@ export const en = {
   ...enStaffAdmin,
   // Today screen (WP-D4) and stations (WP-D8 devices), see ./en-staff-live.ts
   ...enStaffLive,
+  // Reports and exports (WP-D7), see ./en-staff-reports.ts
+  ...enStaffReports,
 } as const;
 
 export type MessageKey = keyof typeof en;

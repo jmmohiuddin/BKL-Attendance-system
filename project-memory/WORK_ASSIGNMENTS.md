@@ -45,16 +45,16 @@ Rules for every WP (from INTEGRATION_CONTRACTS.md and ARCHITECTURE_DECISIONS.md)
 | WP-D3 | D | Station readiness, scanner modes (keyboard wedge, Web Serial), test card, diagnostics | Frontend Engineer (station devices) | 2 | Done (wave 2); scanner programming and symbology cases need the HIL bench (WP-HI1) | 7 | 12 | WP-D1, WP-C8 |
 | WP-D4 | D | Staff Today screen (status strip, Needs attention, In the center now, activity) | Frontend Engineer (staff) | 2 | Planned | 5 | 6 | WP-F3, WP-C9 |
 | WP-D5 | D | Staff history and corrections UI (side panel, undo, approvals, close the day) | Frontend Engineer (staff) | 2 | Planned | 6 | 5 | WP-F3, WP-C10, WP-C13 |
-| WP-D6 | D | Staff students, codes and import UI | Frontend Engineer (staff) | 2 | Planned | 0 | 0 | WP-F3, WP-C5, WP-C6, WP-C7 |
+| WP-D6 | D | Staff students, codes and import UI | Frontend Engineer (staff) | 2 | Done (wave 5); UX-023 timings not measured, transfer/merge/program dialogs have no component tests, staff-admin Bangla drafts need native review (LOC-04) | 0 | 0 | WP-F3, WP-C5, WP-C6, WP-C7 |
 | WP-D7 | D | Staff reports and exports UI | Frontend Engineer (staff) | 3 | Planned | 0 | 0 | WP-F3, WP-C13, WP-C14 |
-| WP-D8 | D | Staff administration UI: center settings, users and roles, devices, audit, privacy | Frontend Engineer (staff admin) | 2 | Planned | 0 | 0 | WP-F3, WP-F1, WP-C8, WP-C12, WP-C15 |
+| WP-D8 | D | Staff administration UI: center settings, users and roles, devices, audit, privacy | Frontend Engineer (staff admin) | 2 | Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device, audit and privacy screens (FR-078, FR-079, FR-081..083, FR-104, FR-113) not built; FR-074 left to the app shell | 0 | 0 | WP-F3, WP-F1, WP-C8, WP-C12, WP-C15 |
 | WP-D9 | D | Accessibility and responsive conformance (WCAG 2.2 AA, Bangla at 200%) | Frontend Accessibility Engineer | 3 | Planned | 2 | 5 | WP-F3 |
-| WP-E1 | E | Data integrity, migrations governance, indexing and capacity review | Database Engineer | 2 | Planned | 3 | 4 | WP-F1 |
-| WP-E2 | E | Synthetic test data and large-scenario data sets | Test Data Engineer | 1 | Planned | 3 | 3 | WP-F1 |
+| WP-E1 | E | Data integrity, migrations governance, indexing and capacity review | Database Engineer | 2 | Partial (wave 5): DATA-011 and OPS-003 done (schema-compat check per migration, rollback reads newer schema); NFR-066 thresholds Blocked - BKL decision pending | 3 | 4 | WP-F1 |
+| WP-E2 | E | Synthetic test data and large-scenario data sets | Test Data Engineer | 1 | Done (wave 5); H-1..H-6 volumes hypothetical until BKL confirms them; NFR-010 soak not run | 3 | 3 | WP-F1 |
 | WP-HI1 | F | Scanner bench test, configuration sheets and approved-configuration record | Hardware Integration Engineer | 2 | Blocked (DEP-001, DEP-006) | 8 | 18 | WP-D1, WP-D3 |
 | WP-HI2 | F | Station PC set-up, kiosk hardening, placement and replacement procedure | Field Integration Engineer | 2 | Planned | 18 | 19 | WP-D1, WP-D2 |
 | WP-HI3 | F | Companion device agent (deferred, phase 3 trigger only) | Hardware Integration Engineer | Deferred | Deferred (P3) | 1 | 1 | WP-HI1 |
-| WP-G1 | G | Test strategy, RTM automation and core regression suite | QA Lead (automation) | 1 | Planned | 5 | 5 | WP-K1, WP-F1 |
+| WP-G1 | G | Test strategy, RTM automation and core regression suite | QA Lead (automation) | 1 | Partial (wave 5): RTM --gate done; TEST-003 restart 9/19 and permission 3/4 core cases, NFR-097 gate not yet in ci.yml, TEST-004 HIL evidence manual | 5 | 5 | WP-K1, WP-F1 |
 | WP-G2 | G | End-to-end suites (Playwright): station and staff journeys | QA Engineer (E2E) | 3 | Planned | 0 | 0 | WP-D1, WP-D2, WP-D4, WP-D5 |
 | WP-G3 | G | Performance and load testing | Performance Engineer | 3 | Planned | 3 | 4 | WP-E2, WP-C1, WP-C9 |
 | WP-G4 | G | Resilience testing: offline, network, power loss, restart | QA Engineer (resilience) | 3 | Planned | 1 | 2 | WP-D2, WP-C4 |
@@ -892,7 +892,7 @@ Reading list:
 |---|---|
 | Owner role | Frontend Engineer (staff) |
 | Group lead | LEAD-D (Head of Frontend Engineering) |
-| Wave / status | 2 / Planned |
+| Wave / status | 2 / Done (wave 5); UX-023 timings not measured, transfer/merge/program dialogs have no component tests, staff-admin Bangla drafts need native review (LOC-04) |
 | Primary requirements | - (coordination package) |
 | Deferred among them | - |
 | Supporting requirements | FR-057, FR-058, FR-059, FR-060, FR-061, FR-062, FR-063, FR-064, FR-065, FR-066, FR-067, FR-068, FR-092, FR-093, FR-094, FR-095, UX-023 |
@@ -943,7 +943,7 @@ Reading list:
 |---|---|
 | Owner role | Frontend Engineer (staff admin) |
 | Group lead | LEAD-D (Head of Frontend Engineering) |
-| Wave / status | 2 / Planned |
+| Wave / status | 2 / Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device, audit and privacy screens (FR-078, FR-079, FR-081..083, FR-104, FR-113) not built; FR-074 left to the app shell |
 | Primary requirements | - (coordination package) |
 | Deferred among them | - |
 | Supporting requirements | FR-069, FR-070, FR-071, FR-072, FR-073, FR-074, FR-075, FR-076, FR-077, FR-078, FR-079, FR-081, FR-082, FR-083, FR-104, FR-113 |
@@ -998,7 +998,7 @@ Lead: **LEAD-E** (Database Architect). Owns schema evolution, integrity constrai
 |---|---|
 | Owner role | Database Engineer |
 | Group lead | LEAD-E (Database Architect) |
-| Wave / status | 2 / Planned |
+| Wave / status | 2 / Partial (wave 5): DATA-011 and OPS-003 done (schema-compat check per migration, rollback reads newer schema); NFR-066 thresholds Blocked - BKL decision pending |
 | Primary requirements | DATA-011, OPS-003, NFR-066 |
 | Deferred among them | - |
 | Supporting requirements | DATA-012, DATA-013, NFR-005, NFR-008, OPS-021 |
@@ -1025,7 +1025,7 @@ Reading list:
 |---|---|
 | Owner role | Test Data Engineer |
 | Group lead | LEAD-E (Database Architect) |
-| Wave / status | 1 / Planned |
+| Wave / status | 1 / Done (wave 5); H-1..H-6 volumes hypothetical until BKL confirms them; NFR-010 soak not run |
 | Primary requirements | TEST-011, TEST-016, SEC-042 |
 | Deferred among them | - |
 | Supporting requirements | NFR-005, NFR-008, NFR-010 |
@@ -1137,7 +1137,7 @@ Lead: **LEAD-G** (QA Architect). Owns the RTM, automated suites (unit/integratio
 |---|---|
 | Owner role | QA Lead (automation) |
 | Group lead | LEAD-G (QA Architect) |
-| Wave / status | 1 / Planned |
+| Wave / status | 1 / Partial (wave 5): RTM --gate done; TEST-003 restart 9/19 and permission 3/4 core cases, NFR-097 gate not yet in ci.yml, TEST-004 HIL evidence manual |
 | Primary requirements | TEST-001, TEST-002, TEST-003, TEST-004, NFR-097 |
 | Deferred among them | - |
 | Supporting requirements | TEST-002 |

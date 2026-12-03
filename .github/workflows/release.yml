@@ -168,7 +168,7 @@ jobs:
             echo "On the staging host (RB-03):"
             echo '```'
             echo "BKL_IMAGE=${{ needs.verify.outputs.image }}@${{ needs.image.outputs.digest }} \\"
-            echo "  docker compose -f docker-compose.staging.yml up -d migrate web-assets api edge"
+            echo "  scripts/ops/rolling-deploy.sh -f docker-compose.staging.yml"
             echo "node scripts/ops/synthetic-check.mts --base-url https://<staging host> --force-scan ..."
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

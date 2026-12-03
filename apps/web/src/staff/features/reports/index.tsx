@@ -1,16 +1,23 @@
-import { useT } from '../../../shared/i18n/index.ts';
-import { EmptyState, PageHeader } from '../../../shared/ui/index.ts';
+import { Route, Routes } from 'react-router';
+import { NotFoundPage } from '../../../app/pages/SystemPages.tsx';
+import { ExportLog } from './ExportLog.tsx';
+import { PrintView } from './PrintView.tsx';
+import { ReportsHome } from './ReportsHome.tsx';
+import './reports.css';
 
 /**
- * Routed page skeleton for /staff/reports/* created by the web foundation (WP-F3).
- * The feature agent that owns src/staff/features/reports/ replaces this module.
+ * Reports feature (WP-D7; DOC-009 W19, DOC-019, FR-084..FR-090), mounted at /staff/reports/*:
+ *   /staff/reports            report tabs with filters, totals, table, export and print actions
+ *   /staff/reports/print      print view of the report given by the same query parameters
+ *   /staff/reports/exports    the user's exports with expiring download links
  */
 export default function ReportsPage() {
-  const t = useT();
   return (
-    <>
-      <PageHeader title={t('stf.nav.reports')} />
-      <EmptyState icon="reports" title={t('page.empty_title')} body={t('page.empty_body')} />
-    </>
+    <Routes>
+      <Route index element={<ReportsHome />} />
+      <Route path="print" element={<PrintView />} />
+      <Route path="exports" element={<ExportLog />} />
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
   );
 }

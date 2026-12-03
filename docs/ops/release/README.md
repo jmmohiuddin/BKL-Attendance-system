@@ -67,7 +67,7 @@ Settings the repository administrator must make once:
 [RB-03](../runbooks/README.md#rb-03-deploy-a-release):
 
 1. Take an on-demand backup.
-2. Run `migrate`, then start the new `api`.
+2. Run `scripts/ops/rolling-deploy.sh` (migrations, then the new `api` next to the old one; no downtime, NFR-023).
 3. Wait for `/ready` to show the new schema version.
 4. Run the smoke test (`synthetic-check.mts --force-scan` + DOC-036).
 5. Record the result in the release log.
@@ -76,19 +76,22 @@ Station rollout follows the [station update channel](station-update-channel.md).
 
 The deploy jobs do not reach a host yet. The provider is not chosen (OQ-031), so `deploy-staging` and
 `deploy-production` record the approved digest and the exact commands. When the host is decided, add the
-provider's deploy step to those two jobs (SSH + `docker compose up -d migrate web-assets api edge`, or the platform CLI).
+provider's deploy step to those two jobs (SSH + `BKL_IMAGE=<digest> scripts/ops/rolling-deploy.sh`, or the platform CLI).
 The approval gate stays as it is.
 
 ## Rollback (≤ 15 minutes, NFR-093)
 
 [RB-04](../runbooks/README.md#rb-04-roll-back-a-release):
 
-1. Redeploy the previous image digest (`BKL_IMAGE=<previous> docker compose ... up -d web-assets api`).
+1. Redeploy the previous image digest (`BKL_IMAGE=<previous> scripts/ops/rolling-deploy.sh`; about 10 s, no downtime).
 2. Leave the schema in place.
 3. Revert the station channel in `infra/release/station-versions.json`.
 4. Notify BKL and open a defect.
 
 Rehearse the rollback on staging for every release that contains a migration. Record the time taken.
+CI rehearses release and rollback on every push: `scripts/ops/stack-smoke.sh` deploys a second tag of the
+image and back again under continuous `/ready` polling, requires 0 failed requests and a rollback within 15
+minutes, and checks that a release that never becomes ready is aborted while the old one keeps serving.
 
 ## Release log
 

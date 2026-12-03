@@ -1,0 +1,234 @@
+/*
+ * Stations (W21, DOC-010): card grid, readiness ladder, facts, one-time pairing code, test card.
+ * Built only on DOC-010 tokens (tokens.css). State is always words + icon, never colour alone.
+ */
+
+.dev-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
+}
+
+.dev-toolbar__end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.dev-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-4);
+  margin-block-end: var(--space-5);
+}
+
+.dev-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.dev-card__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.dev-card__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+
+.dev-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block-start: auto;
+}
+
+.dev-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.dev-ladder__title {
+  margin: 0 0 var(--space-2);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--text-sm);
+}
+
+.dev-ladder__rungs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dev-ladder__rung {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-inline-start: 3px solid var(--color-border);
+  background: var(--color-surface-sunken);
+  border-radius: var(--radius-sm);
+}
+
+.dev-ladder__rung.is-done {
+  border-inline-start-color: var(--color-arrival);
+}
+
+.dev-ladder__rung.is-problem {
+  border-inline-start-color: var(--color-attention);
+  background: var(--color-attention-bg);
+}
+
+.dev-ladder__state {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+.dev-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.dev-facts__row {
+  display: contents;
+}
+
+.dev-facts dt {
+  color: var(--color-muted);
+}
+
+.dev-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dev-hint,
+.dev-muted {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.dev-link {
+  color: var(--color-primary);
+  font-weight: var(--font-weight-bold);
+  min-height: var(--target-min);
+  display: inline-flex;
+  align-items: center;
+}
+
+.dev-link:hover {
+  color: var(--color-primary-hover);
+}
+
+.dev-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.dev-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.dev-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (min-width: 1366px) {
+  .dev-detail {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+  }
+}
+
+.dev-code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.dev-code__label {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.dev-code__value {
+  display: block;
+  padding: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.08em;
+  text-align: center;
+  background: var(--color-surface-sunken);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.dev-code__value.is-expired {
+  text-decoration: line-through;
+  color: var(--color-muted);
+}
+
+.dev-code__expiry {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.dev-testcard {
+  margin-block-start: var(--space-4);
+}
+
+.dev-testcard__print {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+@media (max-width: 767px) {
+  .dev-toolbar {
+    align-items: stretch;
+  }
+
+  .dev-code__value {
+    font-size: var(--text-lg);
+  }
+}
+
+@media print {
+  .dev-testcard__print .dev-actions {
+    display: none;
+  }
+}

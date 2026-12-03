@@ -1,0 +1,165 @@
+# Alert behaviour tests (promtool test rules; WP-I3 / WP-H4 / WP-H5). They prove the timing targets of
+# the requirements against the real rule files, not just that the rules parse:
+#   TC-NFR-048 / NFR-102  external health check fails -> page within 5 minutes
+#   TC-NFR-047 / NFR-101  error spike -> page within 15 minutes
+#   TC-NFR-053 / NFR-107 / TC-BK-009 / TC-RES-013  backup failure -> alert at the next evaluation
+#   NFR-038               no successful nightly dump for 26 hours -> page (dead man's switch)
+#   TC-NFR-027 / NFR-064  storage above 70% -> ticket; 69% -> nothing
+#   NFR-035 / SEC-028     independent audit-chain verifier never ran -> ticket
+#
+#   docker run --rm -v "$PWD/infra/monitoring:/m:ro" --entrypoint promtool prom/prometheus:v2.54.1 \
+#     test rules /m/tests/alerts.test.yml
+rule_files:
+  - ../prometheus/rules/bkl-recording.yml
+  - ../prometheus/rules/bkl-alerts.yml
+  - ../prometheus/rules/bkl-security-alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: TC-NFR-048 health check failing pages within 5 minutes
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="bkl-blackbox-health",instance="https://bkl.example/health"}'
+        values: '1 0 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: BklApiDown
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: BklApiDown
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              service: bkl-api
+              requirement: NFR-102
+              instance: https://bkl.example/health
+            exp_annotations:
+              summary: 'BKL API health check failing from outside (https://bkl.example/health)'
+              description: 'External /health probe has failed for 2+ minutes. Stations keep queuing; tell centers to keep scanning.'
+              runbook: docs/ops/runbooks/README.md#rb-05-api-down-or-error-spike
+
+  - name: TC-NFR-047 error spike pages within 15 minutes
+    interval: 1m
+    input_series:
+      # 1 request/s answered 2xx throughout; from minute 11, 0.5 requests/s answered 5xx (33%).
+      - series: 'bkl_http_requests_total{job="bkl-api",method="POST",route="/api/v1/scans",status_class="2xx"}'
+        values: '0+60x30'
+      - series: 'bkl_http_requests_total{job="bkl-api",method="POST",route="/api/v1/scans",status_class="5xx"}'
+        values: '0x10 30+30x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: BklErrorSpike
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: BklErrorSpike
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              service: bkl-api
+              requirement: NFR-101
+            exp_annotations:
+              summary: 'Error spike: 33.33% of requests failing'
+              description: 'More than 5% of requests return 5xx for 2 minutes.'
+              runbook: docs/ops/runbooks/README.md#rb-05-api-down-or-error-spike
+
+  - name: TC-NFR-053 TC-BK-009 a failed backup alerts at the next evaluation
+    interval: 1m
+    input_series:
+      - series: 'bkl_backup_last_status{job="node",kind="dump",env="production"}'
+        values: '1 1 0 0'
+      - series: 'bkl_backup_last_status{job="node",kind="verify",env="production"}'
+        values: '1 1 1 1'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: BklBackupFailed
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: BklBackupFailed
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              service: backup
+              requirement: NFR-038
+              kind: dump
+              env: production
+            exp_annotations:
+              summary: 'Backup job dump failed (production)'
+              description: 'The last dump run failed. Fix the same day (OPS-010); no successful backup for 24 h is a P1.'
+              runbook: docs/ops/runbooks/README.md#rb-09-backup-missed-or-failed
+
+  - name: NFR-038 no successful nightly dump for 26 hours pages
+    interval: 1h
+    input_series:
+      # Last success at t=0 (the Unix epoch of the test clock).
+      - series: 'bkl_backup_last_success_timestamp_seconds{job="node",kind="dump",env="production"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 25h
+        alertname: BklBackupTooOld
+        exp_alerts: []
+      - eval_time: 27h
+        alertname: BklBackupTooOld
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              service: backup
+              requirement: NFR-038
+              env: production
+            exp_annotations:
+              summary: 'No successful nightly backup for 1d 3h 0m 0s (production)'
+              description: 'The nightly encrypted dump has not succeeded for more than 26 hours.'
+              runbook: docs/ops/runbooks/README.md#rb-09-backup-missed-or-failed
+
+  - name: TC-NFR-027 storage above 70 percent raises a ticket, 69 percent does not
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{job="node",instance="host",device="/dev/sda1",fstype="ext4",mountpoint="/"}'
+        values: '29x30'
+      - series: 'node_filesystem_size_bytes{job="node",instance="host",device="/dev/sda1",fstype="ext4",mountpoint="/"}'
+        values: '100x30'
+      - series: 'node_filesystem_avail_bytes{job="node",instance="host",device="/dev/sdb1",fstype="ext4",mountpoint="/data"}'
+        values: '31x30'
+      - series: 'node_filesystem_size_bytes{job="node",instance="host",device="/dev/sdb1",fstype="ext4",mountpoint="/data"}'
+        values: '100x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: BklDiskUsageHigh
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: BklDiskUsageHigh
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              service: host
+              requirement: NFR-064
+              job: node
+              instance: host
+              device: /dev/sda1
+              fstype: ext4
+              mountpoint: /
+            exp_annotations:
+              summary: 'Disk / on host is 71% full'
+              description: 'Above the 70% storage alert level (NFR-064).'
+              runbook: docs/ops/runbooks/README.md#rb-08-disk-storage-or-job-failure
+
+  - name: NFR-035 an audit-chain verifier that never ran raises a ticket
+    interval: 1m
+    input_series:
+      - series: 'up{job="node"}'
+        values: '1x90'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: BklAuditChainCheckStale
+        exp_alerts: []
+      - eval_time: 62m
+        alertname: BklAuditChainCheckStale
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              service: security
+              requirement: NFR-035
+            exp_annotations:
+              summary: 'The audit chain has not been verified independently for 26 hours'
+              description: 'The daily verify-audit-chain timer is not running.'
+              runbook: docs/ops/incident/README.md#playbook-audit-chain-mismatch
