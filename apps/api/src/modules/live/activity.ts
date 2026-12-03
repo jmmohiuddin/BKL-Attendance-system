@@ -17,7 +17,8 @@ import { centerDay } from './day.ts';
 /**
  * Arrivals and departures feed (FR-039, DOC-019, TC-FR-005): time, student, outcome and source mark
  * (scanned / manual / corrected / synced late), newest first. Rejected scans and ignored repeats are
- * included for staff with the masked value only (API-017). Voided and superseded events stay in the
+ * included for staff with the masked value only (API-017). Staff-assisted rows carry `assisted`
+ * (UX-024), a mark next to the source, never a failure. Voided and superseded events stay in the
  * feed with their status so a correction is visible, never silently rewritten (TC-FR-005).
  */
 
@@ -37,7 +38,8 @@ const FEED_SQL = `
          CASE WHEN e.type = 'departure' AND ses.state = 'closed'
               THEN ses.duration_seconds / 60 END AS duration_min,
          coalesce(e.correction_id, e.status_correction_id) AS correction_id,
-         coalesce(r.device_id, rs.device_id) AS device_id
+         coalesce(r.device_id, rs.device_id) AS device_id,
+         'assisted' = ANY (e.flags) AS assisted
     FROM attendance_event e
     LEFT JOIN raw_scan_event r ON r.scan_id = e.scan_id
     LEFT JOIN raw_scan_event rs
@@ -53,7 +55,7 @@ const FEED_SQL = `
   SELECT r.scan_id, CASE WHEN r.outcome = 'ignored_repeat' THEN 'ignored_repeat' ELSE 'rejected' END,
          r.occurred_at, r.recorded_at, r.student_id, r.outcome, r.reason, r.value_masked,
          CASE WHEN r.offline THEN 'synced_late' ELSE 'scanned' END, NULL::text, r.session_id,
-         NULL::int, NULL::uuid, r.device_id
+         NULL::int, NULL::uuid, r.device_id, 'assisted' = ANY (r.flags)
     FROM raw_scan_event r
    WHERE $5::boolean AND r.center_id = $1 AND r.occurred_at >= $3 AND r.occurred_at < $4
      AND r.outcome IN ('unknown', 'revoked', 'inactive', 'other_center', 'checked_out_today',
@@ -74,6 +76,7 @@ interface FeedRow {
   duration_min: number | null;
   correction_id: string | null;
   device_id: string | null;
+  assisted: boolean;
   display_name: string | null;
   short_display_name: string | null;
   cursor_at: string;
@@ -97,6 +100,7 @@ function toItem(r: FeedRow): ActivityItem {
     duration_min: r.duration_min === null ? null : Number(r.duration_min),
     correction_id: r.correction_id,
     device_id: r.device_id,
+    assisted: r.assisted,
   };
 }
 

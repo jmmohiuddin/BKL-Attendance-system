@@ -217,6 +217,10 @@ export async function createCorrectionInTx(
   } else {
     await publishLive(tx, plan.centerId, 'attention.changed', {
       reason: 'approval_pending',
+      // FR-040: the correction is now a Needs-attention item (live/attention.ts).
+      kind: 'pending_approval',
+      item_key: `pending_approval:${correctionId}`,
+      change: 'raised',
       correction_id: correctionId,
       session_id: plan.sessionId,
       student_id: plan.studentId,
@@ -358,6 +362,9 @@ export async function approveCorrection(
   await publishApplied(tx, plan, applied, now);
   await publishLive(tx, row.center_id, 'attention.changed', {
     reason: 'approval_decided',
+    kind: 'pending_approval',
+    item_key: `pending_approval:${row.correction_id}`,
+    change: 'resolved',
     correction_id: row.correction_id,
     session_id: applied.session.session_id,
     decision: 'approved',
@@ -407,6 +414,9 @@ export async function rejectCorrection(
   );
   await publishLive(tx, row.center_id, 'attention.changed', {
     reason: 'approval_decided',
+    kind: 'pending_approval',
+    item_key: `pending_approval:${row.correction_id}`,
+    change: 'resolved',
     correction_id: row.correction_id,
     session_id: row.session_id,
     decision: 'rejected',

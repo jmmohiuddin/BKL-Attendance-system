@@ -5,6 +5,7 @@ import {
   approvalBodySchema,
   centerIdParamSchema,
   changedAfterReportingQuerySchema,
+  changedAfterReportingResponseSchema,
   correctionListQuerySchema,
   correctionRequestSchema,
   correctionSchema,
@@ -35,7 +36,13 @@ import {
   completeIdempotencyKey,
   idempotencyKeyFromRequest,
 } from '../../core/idempotency/store.ts';
-import { requirePermission, requireUser, txScope } from '../../core/rbac/authorize.ts';
+import {
+  hasPermission,
+  requirePermission,
+  requireUser,
+  txScope,
+} from '../../core/rbac/authorize.ts';
+import { changedAfterReporting } from './changes.ts';
 import { closeIncident, createIncident, enterRows, getIncident, listIncidents } from './paper.ts';
 import { listPeriods, lockPeriod, unlockPeriod } from './periods.ts';
 import {
@@ -392,29 +399,30 @@ export function correctionsRoutes(app: FastifyInstance): void {
       schema: {
         tags: ['corrections'],
         summary: 'Corrections applied to a locked month ("changed after reporting", FR-090)',
+        description:
+          'Every correction applied to the month while it was locked, oldest first. Each row ' +
+          'carries the student name and student number when the caller may read attendance at ' +
+          'the center (attendance.read); otherwise both are null.',
         querystring: changedAfterReportingQuerySchema,
-        response: { 200: listOf(correctionSchema) },
+        response: { 200: changedAfterReportingResponseSchema },
       },
     },
     async (request) => {
-      requirePermission(request, 'reports.read', { centerId: request.query.center_id });
+      const user = requirePermission(request, 'reports.read', {
+        centerId: request.query.center_id,
+      });
       const q = request.query;
       return withTransaction(
         db,
         txScope(request),
         (tx) =>
-          listCorrections(
-            tx,
-            deps,
-            { all: false, centerIds: [q.center_id] },
-            {
-              center_id: q.center_id,
-              month: q.month,
-              changed_after_reporting: true,
-              limit: q.limit,
-              cursor: q.cursor,
-            },
-          ),
+          changedAfterReporting(tx, deps, {
+            centerId: q.center_id,
+            month: q.month,
+            limit: q.limit,
+            cursor: q.cursor,
+            showStudent: hasPermission(user, 'attendance.read', q.center_id),
+          }),
         { readOnly: true },
       );
     },

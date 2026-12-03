@@ -32,6 +32,7 @@ import {
   historyFloor,
   instantCursor,
   instantTextCursor,
+  sessionProgramSql,
   toHistorySession,
   type HistoryRow,
 } from './common.ts';
@@ -156,13 +157,7 @@ export async function listHistory(
   }
   if (q.state) where.push(`s.state = ${p(q.state)}`);
   if (q.flag) where.push(`${p(q.flag)} = ANY (s.flags)`);
-  if (q.program_id) {
-    where.push(`EXISTS (SELECT 1 FROM program_enrollment e
-                         WHERE e.student_id = s.student_id AND e.center_id = s.center_id
-                           AND e.program_id = ${p(q.program_id)}
-                           AND e.start_date <= s.business_date
-                           AND (e.end_date IS NULL OR e.end_date >= s.business_date))`);
-  }
+  if (q.program_id) where.push(sessionProgramSql(p(q.program_id)));
   if (q.q) {
     const term = normaliseName(q.q);
     const like = `%${likeEscape(term)}%`;
@@ -287,6 +282,8 @@ export interface CorrectionFilter {
   end: Date;
   studentIds?: string[] | undefined;
   approvalStatus?: CorrectionLogItem['approval_status'] | undefined;
+  /** DOC-019 §12: the corrected record's student was enrolled in the program on its day. */
+  programId?: string | undefined;
 }
 
 /** Corrections made at a center in [start, end), oldest first (keyset on created_at, id). */
@@ -304,6 +301,15 @@ export async function queryCorrections(
   if (f.approvalStatus) {
     params.push(f.approvalStatus);
     where.push(`coalesce(ap.decision, c.approval_status) = $${params.length}`);
+  }
+  if (f.programId) {
+    params.push(f.programId);
+    where.push(`EXISTS (SELECT 1 FROM program_enrollment pe
+                         WHERE pe.student_id = c.student_id AND pe.center_id = c.center_id
+                           AND pe.program_id = $${params.length}::uuid
+                           AND pe.start_date <= coalesce(c.business_date, c.created_at::date)
+                           AND (pe.end_date IS NULL
+                                OR pe.end_date >= coalesce(c.business_date, c.created_at::date)))`);
   }
   const cursor = instantCursor(opts.cursor);
   if (cursor) {
@@ -350,7 +356,14 @@ export async function listCorrections(
   const studentIds = q.student_id ? await studentWithMerged(tx, q.student_id) : undefined;
   const r = await queryCorrections(
     tx,
-    { centerId: q.center_id, start, end, studentIds, approvalStatus: q.approval_status },
+    {
+      centerId: q.center_id,
+      start,
+      end,
+      studentIds,
+      approvalStatus: q.approval_status,
+      programId: q.program_id,
+    },
     { limit: q.limit, cursor: q.cursor },
   );
   return { center_id: q.center_id, from: range.from, to: range.to, ...r };
@@ -554,14 +567,15 @@ export async function activityLog(
   if (q.kind !== 'device_event') {
     parts.push(`SELECT 'scan:' || r.scan_id::text AS activity_id, 'scan' AS kind, r.occurred_at AS at,
                        r.device_id, r.outcome AS event, (r.outcome IN ${REJECTED}) AS rejected, r.reason,
-                       r.value_masked, r.student_id, st.short_display_name, NULL::text AS readiness
+                       r.value_masked, r.student_id, st.short_display_name, NULL::text AS readiness,
+                       'assisted' = ANY (r.flags) AS assisted
                   FROM raw_scan_event r LEFT JOIN student st ON st.student_id = r.student_id
                  WHERE r.center_id = $1 AND r.occurred_at >= $2 AND r.occurred_at < $3
                    ${q.kind === 'rejected_scan' ? `AND r.outcome IN ${REJECTED}` : ''}`);
   }
   if (!q.kind || q.kind === 'device_event') {
     parts.push(`SELECT 'device:' || l.id::text, 'device_event', l.at, l.device_id, l.event, false,
-                       NULL::text, NULL::text, NULL::uuid, NULL::text, l.readiness
+                       NULL::text, NULL::text, NULL::uuid, NULL::text, l.readiness, false
                   FROM station_status_log l
                  WHERE l.center_id = $1 AND l.at >= $2 AND l.at < $3 AND l.event <> 'heartbeat'`);
   }
@@ -584,6 +598,7 @@ export async function activityLog(
     student_id: string | null;
     short_display_name: string | null;
     readiness: string | null;
+    assisted: boolean;
     device_label: string | null;
   }>(
     `SELECT a.*, d.label AS device_label FROM (${parts.join(' UNION ALL ')}) a
@@ -607,6 +622,7 @@ export async function activityLog(
     student_id: r.student_id,
     short_display_name: r.short_display_name,
     readiness: r.readiness,
+    assisted: r.assisted,
   }));
   return {
     center_id: q.center_id,

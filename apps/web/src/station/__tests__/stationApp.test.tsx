@@ -103,7 +103,12 @@ describe('station shell crash-loop guard (OPS-015, TC-OPS-012)', () => {
     const reload = vi.fn();
     await act(async () => {
       render(
-        <StationApp factory={realController} updatePort={idlePort} bootStore={kv} reload={reload} />,
+        <StationApp
+          factory={realController}
+          updatePort={idlePort}
+          bootStore={kv}
+          reload={reload}
+        />,
       );
       await new Promise((r) => setTimeout(r, 20));
     });

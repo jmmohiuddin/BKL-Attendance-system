@@ -111,8 +111,7 @@ export function NewRequestPanel({
       : undefined;
   // The received date is never in the future (the server refuses it too; NFR-061 clock start).
   const receivedInFuture = received !== '' && received > today;
-  const receivedError =
-    submitted && receivedInFuture ? t('prv.new.received_future') : undefined;
+  const receivedError = submitted && receivedInFuture ? t('prv.new.received_future') : undefined;
   const serverFields = fieldErrorsOf(t, error);
 
   const submit = async () => {

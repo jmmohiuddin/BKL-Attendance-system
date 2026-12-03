@@ -34,6 +34,12 @@ export const scanEnvelopeSchema = z.strictObject({
    * that it is in the scan ledger (FR-013). The server logs it as `suppressed` and never interprets it.
    */
   provisional_outcome: z.enum(SCAN_OUTCOMES).optional(),
+  /**
+   * UX-024: a staff member helped the student scan (assisted path at the station). The scan is
+   * interpreted exactly like a self-scan; the resulting record is flagged 'assisted'. Not part of
+   * the scan's identity (a re-send with the same event_id is the same scan).
+   */
+  assisted: z.boolean().optional(),
 });
 export type ScanEnvelope = z.infer<typeof scanEnvelopeSchema>;
 

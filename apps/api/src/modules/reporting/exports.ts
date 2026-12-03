@@ -38,6 +38,8 @@ import {
   type CellValue,
   type ExportTable,
 } from './format.ts';
+import { changedAfterReporting } from '../corrections/changes.ts';
+import { hasPermission } from '../../core/rbac/authorize.ts';
 import { queryCorrections } from './history.ts';
 import { readSummary } from './monthly.ts';
 import { dailyRegister, rejectedScans, unresolvedReport } from './reports.ts';
@@ -65,6 +67,7 @@ const REPORT_SLUG: Record<ExportReport, string> = {
   corrections_log: 'corrections-log',
   rejected_scans: 'rejected-scans',
   monthly_summary: 'monthly-summary',
+  changed_after_reporting: 'changed-after-reporting',
 };
 
 const REPORT_PERMISSION: Record<ExportReport, Permission> = {
@@ -73,6 +76,7 @@ const REPORT_PERMISSION: Record<ExportReport, Permission> = {
   corrections_log: 'reports.read',
   rejected_scans: 'reports.read',
   monthly_summary: 'reports.read',
+  changed_after_reporting: 'reports.read',
 };
 
 export function reportPermission(report: ExportReport): Permission {
@@ -114,6 +118,7 @@ function sessionCells(s: HistorySession, tz: string): Record<string, CellValue> 
     duration_minutes: s.duration_minutes,
     state: s.state,
     source: s.source_mark,
+    assisted: s.assisted,
     flags: s.flags.join(' '),
     corrections: s.correction_count,
     session_id: s.session_id,
@@ -131,6 +136,7 @@ const SESSION_COLUMNS = [
   { key: 'duration_minutes', header: 'duration_minutes' },
   { key: 'state', header: 'status' },
   { key: 'source', header: 'source' },
+  { key: 'assisted', header: 'assisted' },
   { key: 'flags', header: 'flags' },
   { key: 'corrections', header: 'corrections' },
   { key: 'session_id', header: 'session_id' },
@@ -159,7 +165,7 @@ async function buildReport(
         tx,
         deps.settings,
         user,
-        { center_id: center.centerId, date: body.date, limit },
+        { center_id: center.centerId, date: body.date, program_id: body.program_id, limit },
         now,
       );
       return {
@@ -170,13 +176,15 @@ async function buildReport(
         period: r.business_date,
         provisional: r.provisional,
         schemaVersion: sv,
-        filters: { date: r.business_date },
+        filters: { date: r.business_date, ...programFilter(body.program_id) },
         truncated: r.next_cursor !== null,
         meta: [
           ['visits', r.totals.visits],
           ['unique_students', r.totals.unique_students],
           ['unresolved', r.totals.unresolved],
           ['total_minutes', r.totals.total_minutes],
+          ['assisted', r.totals.assisted],
+          ...programMeta(body.program_id),
         ],
       };
     }
@@ -184,7 +192,7 @@ async function buildReport(
       const r = await unresolvedReport(
         tx,
         deps.settings,
-        { center_id: center.centerId, limit },
+        { center_id: center.centerId, program_id: body.program_id, limit },
         now,
       );
       return {
@@ -209,15 +217,19 @@ async function buildReport(
         period: todayAt(tz, now),
         provisional: r.total > 0,
         schemaVersion: sv,
-        filters: { as_of: todayAt(tz, now) },
+        filters: { as_of: todayAt(tz, now), ...programFilter(body.program_id) },
         truncated: r.next_cursor !== null,
-        meta: [['unresolved', r.total]],
+        meta: [['unresolved', r.total], ...programMeta(body.program_id)],
       };
     }
     case 'corrections_log': {
       const range = dayRange(body, tz);
       const { start, end } = dayBounds(range.from, range.to, tz);
-      const r = await queryCorrections(tx, { centerId: center.centerId, start, end }, { limit });
+      const r = await queryCorrections(
+        tx,
+        { centerId: center.centerId, start, end, programId: body.program_id },
+        { limit },
+      );
       return {
         table: {
           columns: [
@@ -264,9 +276,9 @@ async function buildReport(
         period: `${range.from}_${range.to}`,
         provisional: r.items.some((c) => c.approval_status === 'pending'),
         schemaVersion: sv,
-        filters: { from: range.from, to: range.to },
+        filters: { from: range.from, to: range.to, ...programFilter(body.program_id) },
         truncated: r.next_cursor !== null,
-        meta: [['corrections', r.items.length]],
+        meta: [['corrections', r.items.length], ...programMeta(body.program_id)],
       };
     }
     case 'rejected_scans': {
@@ -310,6 +322,7 @@ async function buildReport(
     }
     case 'monthly_summary': {
       const r = await readSummary(tx, deps.settings, center.centerId, body.month, {
+        programId: body.program_id,
         limit,
         trigger: 'export',
         actor,
@@ -348,7 +361,7 @@ async function buildReport(
         period: r.month,
         provisional: r.provisional,
         schemaVersion: MONTHLY_SUMMARY_SCHEMA_VERSION,
-        filters: { month: r.month, revision: r.revision },
+        filters: { month: r.month, revision: r.revision, ...programFilter(body.program_id) },
         truncated: r.next_cursor !== null,
         meta: [
           ['revision', r.revision],
@@ -358,10 +371,81 @@ async function buildReport(
           ['students', r.totals.students],
           ['unresolved', r.totals.unresolved],
           ['count_incomplete_as_attended', r.count_incomplete_as_attended],
+          ...programMeta(body.program_id),
         ],
       };
     }
+    case 'changed_after_reporting': {
+      // FR-090: every correction applied to the month while it was locked. Exporters hold
+      // reports.read at the center; the name and number follow the same rule as the report.
+      const r = await changedAfterReporting(tx, deps, {
+        centerId: center.centerId,
+        month: body.month,
+        limit: null,
+        showStudent: hasPermission(user, 'attendance.read', center.centerId),
+      });
+      const rows = r.items.slice(0, limit + 1);
+      return {
+        table: {
+          columns: [
+            { key: 'schema_version', header: 'schema_version' },
+            { key: 'applied_at', header: 'applied_at' },
+            { key: 'business_date', header: 'record_date' },
+            { key: 'student_name', header: 'student_name' },
+            { key: 'student_number', header: 'student_number' },
+            { key: 'type', header: 'type' },
+            { key: 'before', header: 'before' },
+            { key: 'after', header: 'after' },
+            { key: 'reason_code', header: 'reason' },
+            { key: 'note', header: 'note' },
+            { key: 'source', header: 'source' },
+            { key: 'actor', header: 'corrected_by' },
+            { key: 'approval_status', header: 'approval' },
+            { key: 'approver', header: 'approved_by' },
+            { key: 'decided_at', header: 'decided_at' },
+            { key: 'correction_id', header: 'correction_id' },
+            { key: 'session_id', header: 'session_id' },
+            { key: 'student_id', header: 'student_id' },
+          ],
+          rows: rows.slice(0, limit).map((c) => ({
+            schema_version: sv,
+            applied_at: localDateTime(c.application?.applied_at ?? null, tz),
+            business_date: c.business_date,
+            student_name: c.student_display_name,
+            student_number: c.student_number,
+            type: c.type,
+            before: JSON.stringify(c.before),
+            after: JSON.stringify(c.after),
+            reason_code: c.reason_code,
+            note: c.note,
+            source: c.source,
+            actor: c.actor_name,
+            approval_status: c.approval_status,
+            approver: c.approval?.approver_name ?? null,
+            decided_at: localDateTime(c.approval?.decided_at ?? null, tz),
+            correction_id: c.correction_id,
+            session_id: c.application?.session_id ?? c.session_id,
+            student_id: c.student_id,
+          })),
+        },
+        period: body.month,
+        provisional: false,
+        schemaVersion: sv,
+        filters: { month: body.month },
+        truncated: rows.length > limit,
+        meta: [['changes', Math.min(rows.length, limit)]],
+      };
+    }
   }
+}
+
+/** Filters recorded in export_log for a program-filtered export (DOC-019 §12). */
+function programFilter(programId: string | undefined): Record<string, unknown> {
+  return programId ? { program_id: programId } : {};
+}
+
+function programMeta(programId: string | undefined): Array<[string, CellValue]> {
+  return programId ? [['program_id', programId]] : [];
 }
 
 interface ExportLogRow {

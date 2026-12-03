@@ -17,11 +17,11 @@ Rules for every WP (from INTEGRATION_CONTRACTS.md and ARCHITECTURE_DECISIONS.md)
 | WP | Group | Title | Owner role | Wave | Status | Primary reqs | TCs | Depends on |
 |---|---|---|---|---|---|---|---|---|
 | WP-K1 | A | Knowledge base and requirements registers | Requirements Engineer / Documentation | 0 (foundation) | Done (this delivery) | 0 | 0 | - |
-| WP-A1 | A | Product acceptance, BKL decision log and change control | Product Manager | 1 | Planned | 12 | 16 | WP-K1 |
+| WP-A1 | A | Product acceptance, BKL decision log and change control | Product Manager | 1 | Partial (wave 8): docs/product/ done; BIZ-001..012 acceptance needs UAT (OQ-043), pilot (OQ-009), thresholds (OQ-044) and load tests (WP-G3); no open question answered yet | 12 | 16 | WP-K1 |
 | WP-A2 | A | Bangla/English content catalogue and formats | UX Writer / Localisation Engineer | 1 | Planned | 9 | 9 | WP-F3 |
 | WP-F1 | B | API core, database foundation, access and centers | Backend Platform Engineer | 0 (foundation) | Done (foundation wave) | 41 | 36 | - |
 | WP-F2 | B | Domain rules engine (packages/domain) | Domain Engineer | 0 (foundation) | Done (foundation wave) | 24 | 25 | - |
-| WP-B1 | B | API contract governance (OpenAPI, versioning, resource inventory) | API Architect | 1 | Planned | 5 | 6 | WP-F1 |
+| WP-B1 | B | API contract governance (OpenAPI, versioning, resource inventory) | API Architect | 1 | Partial (wave 8): docs gate not yet in CI (WP-I1); API-009 Deprecation/Sunset headers not needed until the first deprecation; NFR-088 contract gaps (instant digits, heartbeat detail) need packages/contracts | 5 | 6 | WP-F1 |
 | WP-B2 | B | Integration readiness (dormant): external identifiers, outbox, event contract | Integration Architect | 1 | Done (wave 4); API-014 is P2, design only (DORMANT_INTEGRATION_SCOPES) | 9 | 5 | WP-F1, WP-C2 |
 | WP-C1 | C | Scan ingestion: POST /scans, idempotency, raw scan ledger, rejections | Backend Engineer (attendance) | 1 | Partial (wave 1): NFR-003/004/005 load and latency targets need k6 on staging (only a local per-scan timing check exists) | 20 | 21 | WP-F1, WP-F2 |
 | WP-C2 | C | Attendance events and sessions (arrival, departure, pairing, multi-visit, present list) | Backend Engineer (attendance) | 1 | Partial (wave 1): NFR-015 is measured in the pilot from the scan log | 9 | 13 | WP-C1, WP-F2 |
@@ -52,7 +52,7 @@ Rules for every WP (from INTEGRATION_CONTRACTS.md and ARCHITECTURE_DECISIONS.md)
 | WP-E1 | E | Data integrity, migrations governance, indexing and capacity review | Database Engineer | 2 | Partial (wave 5): DATA-011 and OPS-003 done (schema-compat check per migration, rollback reads newer schema); NFR-066 thresholds Blocked - BKL decision pending | 3 | 4 | WP-F1 |
 | WP-E2 | E | Synthetic test data and large-scenario data sets | Test Data Engineer | 1 | Done (wave 5); H-1..H-6 volumes hypothetical until BKL confirms them; NFR-010 soak not run | 3 | 3 | WP-F1 |
 | WP-HI1 | F | Scanner bench test, configuration sheets and approved-configuration record | Hardware Integration Engineer | 2 | Blocked (DEP-001, DEP-006) | 8 | 18 | WP-D1, WP-D3 |
-| WP-HI2 | F | Station PC set-up, kiosk hardening, placement and replacement procedure | Field Integration Engineer | 2 | Planned | 18 | 19 | WP-D1, WP-D2 |
+| WP-HI2 | F | Station PC set-up, kiosk hardening, placement and replacement procedure | Field Integration Engineer | 2 | Partial (wave 8): procedures written (docs/station/); bench/HIL verification needs scanner model and PCs (DEP-001, DEP-006, OQ-023), drills need a pilot center (OQ-009), SEC-025 at-rest deviation needs BKL acceptance (XB-10) | 18 | 19 | WP-D1, WP-D2 |
 | WP-HI3 | F | Companion device agent (deferred, phase 3 trigger only) | Hardware Integration Engineer | Deferred | Deferred (P3) | 1 | 1 | WP-HI1 |
 | WP-G1 | G | Test strategy, RTM automation and core regression suite | QA Lead (automation) | 1 | Partial (wave 5): RTM --gate done; TEST-003 restart 9/19 and permission 3/4 core cases, NFR-097 gate not yet in ci.yml, TEST-004 HIL evidence manual | 5 | 5 | WP-K1, WP-F1 |
 | WP-G2 | G | End-to-end suites (Playwright): station and staff journeys | QA Engineer (E2E) | 3 | Planned | 0 | 0 | WP-D1, WP-D2, WP-D4, WP-D5 |
@@ -64,16 +64,16 @@ Rules for every WP (from INTEGRATION_CONTRACTS.md and ARCHITECTURE_DECISIONS.md)
 | WP-G8 | G | Smoke/sanity checklists and supported-configuration matrix | QA Engineer (release) | 4 | Planned | 1 | 1 | WP-I1, WP-HI2 |
 | WP-H1 | H | Application security hardening and security test suite | Application Security Engineer | 3 | Partial (wave 6): suite done (222 tests); SEC-028 alert rules missing (ops, O-06); NFR-052 dependency findings D-01 zod / D-02 uuid need package updates; SEC-032/NFR-054 external pen test; TEST-013 no SAST/DAST tool; SEC-023 edge rate limiting is infrastructure | 17 | 16 | WP-F1 |
 | WP-H2 | H | Authorization matrix test (role x endpoint x own/other center) | Security Test Engineer | 2 | Done (wave 6) | 1 | 1 | WP-F1, WP-C8 |
-| WP-H3 | H | Privacy and child-protection compliance pack (DPIA support, notices, consent, hosting approval) | Privacy Engineer | 3 | Blocked (counsel/BKL decisions) | 9 | 8 | WP-C15 |
+| WP-H3 | H | Privacy and child-protection compliance pack (DPIA support, notices, consent, hosting approval) | Privacy Engineer | 3 | Partial (wave 8): docs/privacy/ pack done (DPIA inventory covers every migration table); SEC-031/035/036/040/041/044, NFR-057/062 blocked on counsel/BKL decisions XB-01..XB-11 | 9 | 8 | WP-C15 |
 | WP-H4 | H | Backup, PITR and restore drills | Site Reliability Engineer (data) | 3 | Partial (wave 4): NFR-039 / OPS-009 off-site bucket and the real-host drill (TC-BK-011, TC-RES-014) wait on OQ-031 (hosting); off-site copy enforced in code | 16 | 15 | WP-I2 |
 | WP-H5 | H | Incident response and security event alerting | Security Operations Engineer | 4 | Done (wave 4); tabletop rehearsal and the P1 restore drill are BKL operational activities | 1 | 1 | WP-I3 |
 | WP-I1 | I | CI/CD pipeline and release mechanics | DevOps Engineer | 1 | Partial (wave 4): OPS-002 hosted deploy step blocked on OQ-031 (no host chosen); rolling deploy/rollback rehearsed in CI | 5 | 5 | WP-F1, WP-F3 |
 | WP-I2 | I | Containerisation, environments, hosting portability and infrastructure hardening | Infrastructure Engineer | 2 | Done (wave 4); the edge serves the web build from the release image instead of the API (deviation); region-agnostic IaC waits on OQ-031 | 9 | 8 | WP-I1 |
 | WP-I3 | I | Monitoring, alerting and synthetic checks | Site Reliability Engineer | 3 | Done (wave 4) | 8 | 8 | WP-C16, WP-I2 |
 | WP-I4 | I | Station update channel and fleet version control | DevOps Engineer (station releases) | 3 | Partial (wave 4): NFR-094 station/API version gate not built (needs apps/api + station); OPS-015 / NFR-092 service-worker update prompt and crash-loop rollback are apps/web (WP-D2); channel manifest and edge caching done | 3 | 3 | WP-D2, WP-I1 |
-| WP-J1 | J | API documentation and integration guide alignment | Technical Writer (API) | 3 | Planned | 0 | 0 | WP-B1 |
-| WP-J2 | J | User manuals: station card, staff manual (bn/en), quick guide, fallback and opening/closing checks | Technical Writer (users) | 4 | Planned | 3 | 3 | WP-D4, WP-D5 |
-| WP-J3 | J | Admin and operations manuals, deployment guide and runbooks | Technical Writer (operations) | 4 | Planned | 4 | 4 | WP-I2, WP-H4 |
+| WP-J1 | J | API documentation and integration guide alignment | Technical Writer (API) | 3 | Partial (wave 8): docs/api/ done with 10-rule gate; CI wiring is WP-I1; NFR-088 bench measurement and TC-INT-008 staging run are QA | 0 | 0 | WP-B1 |
+| WP-J2 | J | User manuals: station card, staff manual (bn/en), quick guide, fallback and opening/closing checks | Technical Writer (users) | 4 | Partial (wave 8): English done; Bangla manual and quick guide await native review (LOC-04); OPS-023 sign-off forms become evidence only when signed at centers | 3 | 3 | WP-D4, WP-D5 |
+| WP-J3 | J | Admin and operations manuals, deployment guide and runbooks | Technical Writer (operations) | 4 | Partial (wave 8): docs/admin, docs/deployment, docs/runbooks done; OPS-018 tier/targets and helpdesk owner BKL-pending (OQ-035), named owners pending (OQ-049, OQ-034), drills not run; no re-key tooling for CREDENTIAL_PEPPER/DATA_ENCRYPTION_KEY | 4 | 4 | WP-I2, WP-H4 |
 | WP-J4 | J | Release notes, change log and go-live readiness evidence | Release Manager / Technical Writer | 4 | Planned | 0 | 0 | WP-G8, WP-G7 |
 
 Waves: 0 = foundation (running now); 1 = core capture path and registers; 2 = staff operations; 3 = reporting, hardening and quality; 4 = pilot readiness. A WP may start when its dependencies have delivered their contracts (not necessarily finished).
@@ -122,7 +122,7 @@ Reading list:
 |---|---|
 | Owner role | Product Manager |
 | Group lead | LEAD-A (Product Lead (Head of Product)) |
-| Wave / status | 1 / Planned |
+| Wave / status | 1 / Partial (wave 8): docs/product/ done; BIZ-001..012 acceptance needs UAT (OQ-043), pilot (OQ-009), thresholds (OQ-044) and load tests (WP-G3); no open question answered yet |
 | Primary requirements | BIZ-001, BIZ-002, BIZ-003, BIZ-004, BIZ-005, BIZ-006, BIZ-007, BIZ-008, BIZ-009, BIZ-010, BIZ-011, BIZ-012 |
 | Deferred among them | - |
 | Supporting requirements | - |
@@ -249,7 +249,7 @@ Reading list:
 |---|---|
 | Owner role | API Architect |
 | Group lead | LEAD-B (Principal Architect) |
-| Wave / status | 1 / Planned |
+| Wave / status | 1 / Partial (wave 8): docs gate not yet in CI (WP-I1); API-009 Deprecation/Sunset headers not needed until the first deprecation; NFR-088 contract gaps (instant digits, heartbeat detail) need packages/contracts |
 | Primary requirements | FR-109, API-009, API-012, NFR-088, NFR-098 |
 | Deferred among them | - |
 | Supporting requirements | API-001, API-002, API-015 |
@@ -1082,7 +1082,7 @@ Reading list:
 |---|---|
 | Owner role | Field Integration Engineer |
 | Group lead | LEAD-F (Hardware and Device Integration Lead) |
-| Wave / status | 2 / Planned |
+| Wave / status | 2 / Partial (wave 8): procedures written (docs/station/); bench/HIL verification needs scanner model and PCs (DEP-001, DEP-006, OQ-023), drills need a pilot center (OQ-009), SEC-025 at-rest deviation needs BKL acceptance (XB-10) |
 | Primary requirements | HW-005, HW-006, HW-007, HW-008, HW-009, HW-010, HW-011, HW-015, HW-019, HW-020, SEC-001, SEC-024, SEC-025, NFR-037, NFR-090, OPS-024, OPS-025, UX-008 |
 | Deferred among them | - |
 | Supporting requirements | HW-014, NFR-087 |
@@ -1406,7 +1406,7 @@ Reading list:
 |---|---|
 | Owner role | Privacy Engineer |
 | Group lead | LEAD-H (Security and Reliability Lead) |
-| Wave / status | 3 / Blocked (counsel/BKL decisions) |
+| Wave / status | 3 / Partial (wave 8): docs/privacy/ pack done (DPIA inventory covers every migration table); SEC-031/035/036/040/041/044, NFR-057/062 blocked on counsel/BKL decisions XB-01..XB-11 |
 | Primary requirements | SEC-031, SEC-035, SEC-036, SEC-039, SEC-040, SEC-041, SEC-043, SEC-044, NFR-062 |
 | Deferred among them | - |
 | Supporting requirements | NFR-056, NFR-057, SEC-003 |
@@ -1596,7 +1596,7 @@ Lead: **LEAD-J** (Technical Writing Lead). Owns API documentation, user/admin ma
 |---|---|
 | Owner role | Technical Writer (API) |
 | Group lead | LEAD-J (Technical Writing Lead) |
-| Wave / status | 3 / Planned |
+| Wave / status | 3 / Partial (wave 8): docs/api/ done with 10-rule gate; CI wiring is WP-I1; NFR-088 bench measurement and TC-INT-008 staging run are QA |
 | Primary requirements | - (coordination package) |
 | Deferred among them | - |
 | Supporting requirements | NFR-098, API-001, API-002, API-015, FR-109 |
@@ -1620,7 +1620,7 @@ Reading list:
 |---|---|
 | Owner role | Technical Writer (users) |
 | Group lead | LEAD-J (Technical Writing Lead) |
-| Wave / status | 4 / Planned |
+| Wave / status | 4 / Partial (wave 8): English done; Bangla manual and quick guide await native review (LOC-04); OPS-023 sign-off forms become evidence only when signed at centers |
 | Primary requirements | UX-029, OPS-017, OPS-023 |
 | Deferred among them | - |
 | Supporting requirements | OPS-016, FR-105 |
@@ -1646,7 +1646,7 @@ Reading list:
 |---|---|
 | Owner role | Technical Writer (operations) |
 | Group lead | LEAD-J (Technical Writing Lead) |
-| Wave / status | 4 / Planned |
+| Wave / status | 4 / Partial (wave 8): docs/admin, docs/deployment, docs/runbooks done; OPS-018 tier/targets and helpdesk owner BKL-pending (OQ-035), named owners pending (OQ-049, OQ-034), drills not run; no re-key tooling for CREDENTIAL_PEPPER/DATA_ENCRYPTION_KEY |
 | Primary requirements | NFR-099, OPS-018, OPS-019, OPS-026 |
 | Deferred among them | - |
 | Supporting requirements | OPS-008, OPS-009, NFR-037 |

@@ -23,11 +23,11 @@ Columns: primary requirements; of those, how many are referenced by an automated
 | WP | Group | Title | Wave | Status | Primary reqs | Auto refs (grep) | Accepted | Depends on |
 |---|---|---|---|---|---|---|---|---|
 | WP-K1 | A | Knowledge base and requirements registers | 0 (foundation) | Done (this delivery) | 0 | 0 | 0 | - |
-| WP-A1 | A | Product acceptance, BKL decision log and change control | 1 | Planned | 12 | 2 | 0 | WP-K1 |
+| WP-A1 | A | Product acceptance, BKL decision log and change control | 1 | Partial (wave 8): docs/product/ done; BIZ-001..012 acceptance needs UAT (OQ-043), pilot (OQ-009), thresholds (OQ-044) and load tests (WP-G3); no open question answered yet | 12 | 4 | 0 | WP-K1 |
 | WP-A2 | A | Bangla/English content catalogue and formats | 1 | Planned | 9 | 8 | 0 | WP-F3 |
 | WP-F1 | B | API core, database foundation, access and centers | 0 (foundation) | Done (foundation wave) | 41 | 31 | 0 | - |
 | WP-F2 | B | Domain rules engine (packages/domain) | 0 (foundation) | Done (foundation wave) | 24 | 24 | 0 | - |
-| WP-B1 | B | API contract governance (OpenAPI, versioning, resource inventory) | 1 | Planned | 5 | 3 | 0 | WP-F1 |
+| WP-B1 | B | API contract governance (OpenAPI, versioning, resource inventory) | 1 | Partial (wave 8): docs gate not yet in CI (WP-I1); API-009 Deprecation/Sunset headers not needed until the first deprecation; NFR-088 contract gaps (instant digits, heartbeat detail) need packages/contracts | 5 | 3 | 0 | WP-F1 |
 | WP-B2 | B | Integration readiness (dormant): external identifiers, outbox, event contract | 1 | Done (wave 4); API-014 is P2, design only (DORMANT_INTEGRATION_SCOPES) | 9 | 9 | 0 | WP-F1, WP-C2 |
 | WP-C1 | C | Scan ingestion: POST /scans, idempotency, raw scan ledger, rejections | 1 | Partial (wave 1): NFR-003/004/005 load and latency targets need k6 on staging (only a local per-scan timing check exists) | 20 | 20 | 0 | WP-F1, WP-F2 |
 | WP-C2 | C | Attendance events and sessions (arrival, departure, pairing, multi-visit, present list) | 1 | Partial (wave 1): NFR-015 is measured in the pilot from the scan log | 9 | 9 | 0 | WP-C1, WP-F2 |
@@ -58,7 +58,7 @@ Columns: primary requirements; of those, how many are referenced by an automated
 | WP-E1 | E | Data integrity, migrations governance, indexing and capacity review | 2 | Partial (wave 5): DATA-011 and OPS-003 done (schema-compat check per migration, rollback reads newer schema); NFR-066 thresholds Blocked - BKL decision pending | 3 | 1 | 0 | WP-F1 |
 | WP-E2 | E | Synthetic test data and large-scenario data sets | 1 | Done (wave 5); H-1..H-6 volumes hypothetical until BKL confirms them; NFR-010 soak not run | 3 | 1 | 0 | WP-F1 |
 | WP-HI1 | F | Scanner bench test, configuration sheets and approved-configuration record | 2 | Blocked (DEP-001, DEP-006) | 8 | 2 | 0 | WP-D1, WP-D3 |
-| WP-HI2 | F | Station PC set-up, kiosk hardening, placement and replacement procedure | 2 | Planned | 18 | 2 | 0 | WP-D1, WP-D2 |
+| WP-HI2 | F | Station PC set-up, kiosk hardening, placement and replacement procedure | 2 | Partial (wave 8): procedures written (docs/station/); bench/HIL verification needs scanner model and PCs (DEP-001, DEP-006, OQ-023), drills need a pilot center (OQ-009), SEC-025 at-rest deviation needs BKL acceptance (XB-10) | 18 | 2 | 0 | WP-D1, WP-D2 |
 | WP-HI3 | F | Companion device agent (deferred, phase 3 trigger only) | Deferred | Deferred (P3) | 1 | 0 | 0 | WP-HI1 |
 | WP-G1 | G | Test strategy, RTM automation and core regression suite | 1 | Partial (wave 5): RTM --gate done; TEST-003 restart 9/19 and permission 3/4 core cases, NFR-097 gate not yet in ci.yml, TEST-004 HIL evidence manual | 5 | 2 | 0 | WP-K1, WP-F1 |
 | WP-G2 | G | End-to-end suites (Playwright): station and staff journeys | 3 | Planned | 0 | 0 | 0 | WP-D1, WP-D2, WP-D4, WP-D5 |
@@ -70,16 +70,16 @@ Columns: primary requirements; of those, how many are referenced by an automated
 | WP-G8 | G | Smoke/sanity checklists and supported-configuration matrix | 4 | Planned | 1 | 0 | 0 | WP-I1, WP-HI2 |
 | WP-H1 | H | Application security hardening and security test suite | 3 | Partial (wave 6): suite done (222 tests); SEC-028 alert rules missing (ops, O-06); NFR-052 dependency findings D-01 zod / D-02 uuid need package updates; SEC-032/NFR-054 external pen test; TEST-013 no SAST/DAST tool; SEC-023 edge rate limiting is infrastructure | 17 | 10 | 0 | WP-F1 |
 | WP-H2 | H | Authorization matrix test (role x endpoint x own/other center) | 2 | Done (wave 6) | 1 | 1 | 0 | WP-F1, WP-C8 |
-| WP-H3 | H | Privacy and child-protection compliance pack (DPIA support, notices, consent, hosting approval) | 3 | Blocked (counsel/BKL decisions) | 9 | 1 | 0 | WP-C15 |
+| WP-H3 | H | Privacy and child-protection compliance pack (DPIA support, notices, consent, hosting approval) | 3 | Partial (wave 8): docs/privacy/ pack done (DPIA inventory covers every migration table); SEC-031/035/036/040/041/044, NFR-057/062 blocked on counsel/BKL decisions XB-01..XB-11 | 9 | 1 | 0 | WP-C15 |
 | WP-H4 | H | Backup, PITR and restore drills | 3 | Partial (wave 4): NFR-039 / OPS-009 off-site bucket and the real-host drill (TC-BK-011, TC-RES-014) wait on OQ-031 (hosting); off-site copy enforced in code | 16 | 0 | 0 | WP-I2 |
 | WP-H5 | H | Incident response and security event alerting | 4 | Done (wave 4); tabletop rehearsal and the P1 restore drill are BKL operational activities | 1 | 0 | 0 | WP-I3 |
 | WP-I1 | I | CI/CD pipeline and release mechanics | 1 | Partial (wave 4): OPS-002 hosted deploy step blocked on OQ-031 (no host chosen); rolling deploy/rollback rehearsed in CI | 5 | 1 | 0 | WP-F1, WP-F3 |
 | WP-I2 | I | Containerisation, environments, hosting portability and infrastructure hardening | 2 | Done (wave 4); the edge serves the web build from the release image instead of the API (deviation); region-agnostic IaC waits on OQ-031 | 9 | 2 | 0 | WP-I1 |
 | WP-I3 | I | Monitoring, alerting and synthetic checks | 3 | Done (wave 4) | 8 | 1 | 0 | WP-C16, WP-I2 |
 | WP-I4 | I | Station update channel and fleet version control | 3 | Partial (wave 4): NFR-094 station/API version gate not built (needs apps/api + station); OPS-015 / NFR-092 service-worker update prompt and crash-loop rollback are apps/web (WP-D2); channel manifest and edge caching done | 3 | 3 | 0 | WP-D2, WP-I1 |
-| WP-J1 | J | API documentation and integration guide alignment | 3 | Planned | 0 | 0 | 0 | WP-B1 |
-| WP-J2 | J | User manuals: station card, staff manual (bn/en), quick guide, fallback and opening/closing checks | 4 | Planned | 3 | 0 | 0 | WP-D4, WP-D5 |
-| WP-J3 | J | Admin and operations manuals, deployment guide and runbooks | 4 | Planned | 4 | 0 | 0 | WP-I2, WP-H4 |
+| WP-J1 | J | API documentation and integration guide alignment | 3 | Partial (wave 8): docs/api/ done with 10-rule gate; CI wiring is WP-I1; NFR-088 bench measurement and TC-INT-008 staging run are QA | 0 | 0 | 0 | WP-B1 |
+| WP-J2 | J | User manuals: station card, staff manual (bn/en), quick guide, fallback and opening/closing checks | 4 | Partial (wave 8): English done; Bangla manual and quick guide await native review (LOC-04); OPS-023 sign-off forms become evidence only when signed at centers | 3 | 0 | 0 | WP-D4, WP-D5 |
+| WP-J3 | J | Admin and operations manuals, deployment guide and runbooks | 4 | Partial (wave 8): docs/admin, docs/deployment, docs/runbooks done; OPS-018 tier/targets and helpdesk owner BKL-pending (OQ-035), named owners pending (OQ-049, OQ-034), drills not run; no re-key tooling for CREDENTIAL_PEPPER/DATA_ENCRYPTION_KEY | 4 | 0 | 0 | WP-I2, WP-H4 |
 | WP-J4 | J | Release notes, change log and go-live readiness evidence | 4 | Planned | 0 | 0 | 0 | WP-G8, WP-G7 |
 <!-- END GENERATED:wp-status -->
 

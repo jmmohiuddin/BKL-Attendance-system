@@ -263,6 +263,7 @@ export function reportingRoutes(app: FastifyInstance): void {
       return withTransaction(db, txScope(request), (tx) =>
         readSummary(tx, settings, q.center_id, q.month, {
           revision: q.revision,
+          programId: q.program_id,
           limit: q.limit,
           cursor: q.cursor,
           trigger: 'read',

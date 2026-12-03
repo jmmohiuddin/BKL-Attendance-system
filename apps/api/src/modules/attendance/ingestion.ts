@@ -45,6 +45,7 @@ import {
   writeSnapshot,
   type CenterAttendanceConfig,
   type ChangeActor,
+  withAssisted,
   type SessionRow,
 } from './repo.ts';
 import { replayStudentDay } from './sync.ts';
@@ -75,7 +76,10 @@ export interface ScanCaller {
   log?: FastifyBaseLogger;
 }
 
-/** The fields that identify a scan; transport flags (offline, provisional outcome) are excluded. */
+/**
+ * The fields that identify a scan; transport flags (offline, provisional outcome, assisted) are
+ * excluded.
+ */
 function fingerprintOf(e: ScanEnvelope): Record<string, unknown> {
   return {
     event_id: e.event_id,
@@ -249,6 +253,7 @@ async function processScan(
   const centerId = device.centerId;
   const occurredAt = new Date(envelope.occurred_at);
   const offline = envelope.offline === true;
+  const assisted = envelope.assisted === true;
   const cfg = await loadCenterConfig(tx, deps.settings, centerId);
   const value = resolveValue(cfg, deps.config.secrets.credentialPepper, envelope.value);
   const actor: ChangeActor = {
@@ -357,6 +362,7 @@ async function processScan(
           credentialId: credentialRow?.credential_id ?? null,
           deviceClockOffsetS: offline ? await deviceClockOffset(tx, device.deviceId) : null,
           receivedAt: caller.receivedAt ?? null,
+          assisted,
         },
       });
       return {
@@ -469,7 +475,7 @@ async function processScan(
     student_id: applied.studentId,
     session_id: applied.session?.session_id ?? applied.rawSessionId,
     occurred_at: occurredAt.toISOString(),
-    flags: interp.flags,
+    flags: withAssisted(interp.flags, assisted),
   });
   if (applied.session) {
     const type =
@@ -511,6 +517,7 @@ async function processScan(
       sequence: envelope.sequence,
       offline,
       alerts: interp.alerts,
+      ...(assisted ? { assisted: true } : {}),
     },
   });
   return {
@@ -566,7 +573,7 @@ async function applyLive(tx: Tx, x: LiveInput): Promise<LiveApplied> {
       offline: x.offline,
       provisionalOutcome: envelope.provisional_outcome ?? null,
       clockOffsetS: interp.clockOffsetS,
-      flags: interp.flags,
+      flags: withAssisted(interp.flags, envelope.assisted === true),
       reason: interp.reason,
       rule: interp.rule,
       sessionId,
@@ -583,7 +590,7 @@ async function applyLive(tx: Tx, x: LiveInput): Promise<LiveApplied> {
       source: 'scan',
       scanId: envelope.event_id,
       supersedes,
-      flags: interp.eventFlags,
+      flags: withAssisted(interp.eventFlags, envelope.assisted === true),
       ruleConfigVersion: cfg.configVersion,
     });
   const outbox = (eventType: Parameters<typeof writeOutbox>[1]['eventType'], s: SessionRow) =>
@@ -858,7 +865,7 @@ async function recordSuppressed(
     offline: envelope.offline === true,
     provisionalOutcome: 'suppressed',
     clockOffsetS: null,
-    flags: [],
+    flags: withAssisted([], envelope.assisted === true),
     reason: 'debounce_suppressed',
     rule: 'BR-ATT-016',
     sessionId: null,

@@ -664,10 +664,18 @@ async function dayclose(ctx: ScenarioContext) {
   const db = new Db({ connectionString: ctx.run.databaseUrl, appRole: 'bkl_app', max: 4 });
   const settings = new SettingsService(db);
   try {
-    const open = await db.query<{ n: number }>(
-      `SELECT count(*)::int AS n FROM attendance_session WHERE state = 'open'`,
-    );
     const centers = ctx.run.stations.map((s) => s.centerId);
+    // Row-level security hides sessions outside the transaction's center scope.
+    const openSessions = await withTransaction(
+      db,
+      scopeFor(centers, 'system:attendance'),
+      async (tx) =>
+        (
+          await tx.query<{ n: number }>(
+            `SELECT count(*)::int AS n FROM attendance_session WHERE state = 'open'`,
+          )
+        ).rows[0]!.n,
+    );
     // Evaluated as at the next local day: every session opened today is due (BR-ATT-015).
     const now = new Date(Date.now() + 24 * 3600_000);
     const perCenter: number[] = [];
@@ -687,7 +695,7 @@ async function dayclose(ctx: ScenarioContext) {
     return {
       summary: {
         centers: centers.length,
-        openSessionsBefore: open.rows[0]!.n,
+        openSessionsBefore: openSessions,
         dayClosed: closed,
         totalS: Math.round(totalMs / 100) / 10,
         perCenterMs: summarise(perCenter),

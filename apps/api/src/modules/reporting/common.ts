@@ -176,6 +176,7 @@ export const SOURCE_MARK_SQL = `CASE
 export const HISTORY_SELECT = `SELECT ${SESSION_COLUMNS}, st.display_name, st.short_display_name, st.student_number,
          ae.source AS arrival_source, de.source AS departure_source,
          ${SOURCE_MARK_SQL} AS source_mark,
+         ('assisted' = ANY (ae.flags) OR coalesce('assisted' = ANY (de.flags), false)) AS assisted,
          (SELECT count(*)::int FROM correction c WHERE c.session_id = s.session_id) AS correction_count
     FROM attendance_session s
     JOIN student st ON st.student_id = s.student_id
@@ -189,6 +190,7 @@ export interface HistoryRow extends SessionRow {
   arrival_source: HistorySession['arrival']['source'];
   departure_source: HistorySession['arrival']['source'] | null;
   source_mark: SourceMark;
+  assisted: boolean;
   correction_count: number;
 }
 
@@ -203,7 +205,20 @@ export function toHistorySession(
     source_mark: r.source_mark,
     correction_count: Number(r.correction_count),
     duration_seconds: r.state === 'closed' ? r.duration_seconds : null,
+    assisted: r.assisted,
   };
+}
+
+/**
+ * DOC-019 §12 program filter over sessions (alias `s`): the student was enrolled in the program at
+ * the session's center on its attendance day. `param` is the SQL placeholder of the program id.
+ */
+export function sessionProgramSql(param: string): string {
+  return `EXISTS (SELECT 1 FROM program_enrollment pe
+                   WHERE pe.student_id = s.student_id AND pe.center_id = s.center_id
+                     AND pe.program_id = ${param}::uuid
+                     AND pe.start_date <= s.business_date
+                     AND (pe.end_date IS NULL OR pe.end_date >= s.business_date))`;
 }
 
 /** Per-request cache of center configurations (multi-center history pages). */

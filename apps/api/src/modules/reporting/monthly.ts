@@ -330,7 +330,7 @@ async function header(
   latestRevision: number,
   timeZone: string,
   now: Date,
-): Promise<Omit<AttendanceSummaryResponse, 'items' | 'next_cursor'>> {
+): Promise<Omit<AttendanceSummaryResponse, 'items' | 'next_cursor' | 'program_id'>> {
   const period = await periodState(tx, run.center_id, run.month);
   const final = run.unresolved === 0 && run.month < localMonth(now, timeZone);
   return {
@@ -355,6 +355,8 @@ async function header(
 
 export interface SummaryReadOptions {
   revision?: number | undefined;
+  /** DOC-019 §12: only students enrolled in this program at the center during the month. */
+  programId?: string | undefined;
   limit: number | null;
   cursor?: string | undefined;
   trigger: SummaryTrigger;
@@ -391,12 +393,21 @@ export async function readSummary(
     run = (await ensureCurrent(tx, settings, centerId, month, opts)).run;
     latestRevision = run.revision;
   }
-  const params: unknown[] = [run.run_id];
+  // DOC-019 §12 program filter ($2-$5): enrolled in the program at the center at any time in the
+  // month. With a filter the totals cover the filtered students only.
+  const programId = opts.programId ?? null;
+  const monthStart = `${month}-01`;
+  const program = `($2::uuid IS NULL OR EXISTS (
+      SELECT 1 FROM program_enrollment pe
+       WHERE pe.student_id = m.student_id AND pe.center_id = $3::uuid AND pe.program_id = $2::uuid
+         AND pe.start_date < ($4::date + interval '1 month')::date
+         AND (pe.end_date IS NULL OR pe.end_date >= $4::date)))`;
+  const params: unknown[] = [run.run_id, programId, centerId, monthStart];
   let after = '';
   const cursor = textCursor(opts.cursor);
   if (cursor) {
     params.push(String(cursor.k), cursor.id);
-    after = `AND (st.display_name, m.student_id) > ($2, $3::uuid)`;
+    after = `AND (st.display_name, m.student_id) > ($5, $6::uuid)`;
   }
   let limitSql = '';
   if (opts.limit !== null) {
@@ -407,16 +418,40 @@ export async function readSummary(
     `SELECT m.student_id, st.display_name, st.student_number, m.attended_days, m.sessions, m.total_minutes,
             m.total_seconds, m.unresolved, m.provisional
        FROM monthly_summary m JOIN student st ON st.student_id = m.student_id
-      WHERE m.run_id = $1 ${after}
+      WHERE m.run_id = $1 AND ${program} ${after}
       ORDER BY st.display_name, m.student_id ${limitSql}`,
     params,
   );
+  const head = await header(tx, run, latestRevision, center.timeZone, now);
+  if (programId !== null) {
+    const { rows: t } = await tx.query<{
+      students: number;
+      sessions: number;
+      total_seconds: string;
+      unresolved: number;
+    }>(
+      `SELECT count(*)::int AS students, coalesce(sum(m.sessions), 0)::int AS sessions,
+              coalesce(sum(m.total_seconds), 0)::bigint AS total_seconds,
+              coalesce(sum(m.unresolved), 0)::int AS unresolved
+         FROM monthly_summary m WHERE m.run_id = $1 AND ${program}`,
+      params.slice(0, 4),
+    );
+    const totals = t[0]!;
+    head.totals = {
+      students: totals.students,
+      sessions: totals.sessions,
+      // Raw seconds summed, then rounded down once (BR-ATT-012).
+      total_minutes: Math.floor(Number(totals.total_seconds) / 60),
+      unresolved: totals.unresolved,
+    };
+  }
   const p =
     opts.limit === null
       ? { items: rows, next_cursor: null }
       : page(rows, opts.limit, (r) => ({ k: r.display_name, id: r.student_id }));
   return {
-    ...(await header(tx, run, latestRevision, center.timeZone, now)),
+    ...head,
+    program_id: programId,
     items: p.items.map(toItem),
     next_cursor: p.next_cursor,
   };

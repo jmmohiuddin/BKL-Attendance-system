@@ -28,8 +28,10 @@ import { centerDay, type CenterDay } from './day.ts';
  *    clear by themselves, and station-reported events: assistance, not saved, storage failed);
  *  - the attendance ledger of the day, derived at read time: unknown codes, rejected scans, ignored
  *    repeats, event-ID conflicts (FR-024), long stays (FR-026) and unresolved visits (FR-055/056);
+ *  - the corrections ledger: corrections waiting for approval (pending_approval, FR-050), any
+ *    attendance day, until they are approved or rejected;
  *  - staff decisions on ledger items (acknowledge / dismiss), stored as attention_item rows with
- *    source 'ledger' keyed by the scan, session or event ID.
+ *    source 'ledger' keyed by the scan, session, event or correction ID.
  */
 
 const CONDITION_KINDS = new Set<AttentionKind>(STATION_CONDITION_KINDS);
@@ -50,11 +52,15 @@ export const ATTENTION_FIX: Record<AttentionKind, AttentionFix> = {
   event_id_conflict: 'review_scan',
   long_stay: 'check_out',
   unresolved_visit: 'resolve_visit',
+  pending_approval: 'review_approval',
 };
 
-/** Station conditions clear when the station recovers; unresolved visits are resolved on the visit. */
+/**
+ * Station conditions clear when the station recovers; unresolved visits are resolved on the visit;
+ * pending approvals leave the queue when the correction is approved or rejected.
+ */
 export function canDismiss(kind: AttentionKind): boolean {
-  return !CONDITION_KINDS.has(kind) && kind !== 'unresolved_visit';
+  return !CONDITION_KINDS.has(kind) && kind !== 'unresolved_visit' && kind !== 'pending_approval';
 }
 
 const LEDGER_JOIN = (kind: string, subject: string) =>
@@ -120,7 +126,21 @@ const QUEUE_SQL = `
     ${LEDGER_JOIN("'unresolved_visit'", 's.session_id')}
    WHERE s.center_id = $1 AND s.state <> 'voided' AND 'needs_review' = ANY (s.flags)
      AND NOT (s.state = 'open' AND s.business_date = $6::date
-              AND s.arrival_time <= $4::timestamptz - make_interval(secs => $5))`;
+              AND s.arrival_time <= $4::timestamptz - make_interval(secs => $5))
+  UNION ALL
+  SELECT 'pending_approval', c.correction_id, coalesce(li.status, 'open'), c.created_at, NULL::uuid,
+         c.session_id, NULL::uuid, c.student_id, NULL::text, NULL::text,
+         jsonb_strip_nulls(jsonb_build_object(
+           'correction_type', c.type,
+           'business_date', to_char(c.business_date, 'YYYY-MM-DD'),
+           'approval_reason', c.approval_reason,
+           'approver_roles', to_jsonb(c.approver_roles),
+           'period_state', c.period_state)),
+         li.acknowledged_at, li.acknowledged_by, li.resolved_at
+    FROM correction c
+    ${LEDGER_JOIN("'pending_approval'", 'c.correction_id')}
+   WHERE c.center_id = $1 AND c.approval_status = 'pending'
+     AND NOT EXISTS (SELECT 1 FROM correction_approval ap WHERE ap.correction_id = c.correction_id)`;
 
 interface QueueRow {
   kind: AttentionKind;
@@ -303,6 +323,9 @@ export async function actOnAttention(
       'Resolve the visit itself (add the departure or confirm it)',
       'resolve_via_session',
     );
+  }
+  if (action === 'resolve' && kind === 'pending_approval') {
+    throw conflict('Approve or reject the correction instead', 'resolve_via_approval');
   }
   if (action === 'acknowledge' && item.status === 'acknowledged') return item;
 

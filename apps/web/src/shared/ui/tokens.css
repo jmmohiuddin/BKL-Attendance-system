@@ -44,7 +44,9 @@
   --color-focus: #1565c0;
 
   /* Derived neutrals (all text-bearing values meet 4.5:1 on white) */
-  --color-border: #9aa5b1; /* 3:1+ non-text boundary (WCAG 1.4.11) */
+  /* Non-text boundary of inputs and controls (WCAG 1.4.11): 3.7:1 on white, 3.4:1 on
+     surface-sunken, 3.3:1 on neutral-bg (was #9aa5b1 = 2.5:1, below 3:1; WP-D9 a11y audit). */
+  --color-border: #7b8794;
   --color-border-subtle: #d5dbe1;
   --color-muted: #52606d;
   --color-surface-raised: #ffffff;

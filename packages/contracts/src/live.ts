@@ -45,7 +45,9 @@ export const LIVE_HEARTBEAT_S = 15;
  *  - station events reported in the heartbeat: assistance (FR-011), not_saved (FR-035),
  *    storage_failed (TC-RES-012);
  *  - the attendance ledger of the day: unknown_code, rejected_scan, ignored_repeat,
- *    event_id_conflict (FR-024), long_stay (FR-026), unresolved_visit (FR-055/056).
+ *    event_id_conflict (FR-024), long_stay (FR-026), unresolved_visit (FR-055/056);
+ *  - the corrections ledger: pending_approval (FR-040, FR-050), a correction waiting for a
+ *    decision (subject = correction_id); it leaves the queue when it is approved or rejected.
  */
 export const ATTENTION_KINDS = [
   'station_offline',
@@ -62,6 +64,7 @@ export const ATTENTION_KINDS = [
   'event_id_conflict',
   'long_stay',
   'unresolved_visit',
+  'pending_approval',
 ] as const;
 export type AttentionKind = (typeof ATTENTION_KINDS)[number];
 
@@ -94,6 +97,8 @@ export const ATTENTION_FIXES = [
   'convert_repeat',
   'check_out',
   'resolve_visit',
+  /** Open the correction approvals page (pending_approval). */
+  'review_approval',
 ] as const;
 export type AttentionFix = (typeof ATTENTION_FIXES)[number];
 
@@ -116,7 +121,10 @@ export const attentionItemSchema = z.object({
   /** Counts, thresholds and instants only (no names or codes). */
   detail: z.record(z.string(), z.unknown()),
   fix: z.enum(ATTENTION_FIXES),
-  /** False for station conditions (they clear when fixed) and unresolved visits (resolve the visit). */
+  /**
+   * False for station conditions (they clear when fixed), unresolved visits (resolve the visit) and
+   * pending approvals (approve or reject the correction).
+   */
   can_dismiss: z.boolean(),
   acknowledged_at: instantSchema.nullable(),
   acknowledged_by: uuidSchema.nullable(),
@@ -194,6 +202,12 @@ export const activityItemSchema = z.object({
   /** Corrected rows link to their correction (TC-FR-005). */
   correction_id: uuidSchema.nullable(),
   device_id: uuidSchema.nullable(),
+  /**
+   * UX-024: a staff-assisted check-in or check-out (staff helped at the station, or a manual
+   * arrival recorded as assisted). Same record as a self-scan; shown as a source mark, never as a
+   * failure.
+   */
+  assisted: z.boolean(),
 });
 export type ActivityItem = z.infer<typeof activityItemSchema>;
 

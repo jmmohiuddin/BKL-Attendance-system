@@ -95,7 +95,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         "Maintains the registers; re-run build_all.py whenever WP assignments or tests change."),
     WorkPackage(
         "WP-A1", "A", "Product acceptance, BKL decision log and change control", "Product Manager", "1",
-        "Planned", R("BIZ", 1, 12), [], [], [], ["project-memory/PROGRESS_TRACKER.md", "project-memory/MISSING_INFORMATION_REGISTER.md", "docs/product/"],
+        "Partial (wave 8): docs/product/ done; BIZ-001..012 acceptance needs UAT (OQ-043), pilot (OQ-009), thresholds (OQ-044) and load tests (WP-G3); no open question answered yet", R("BIZ", 1, 12), [], [], [], ["project-memory/PROGRESS_TRACKER.md", "project-memory/MISSING_INFORMATION_REGISTER.md", "docs/product/"],
         ["WP-K1"], ["BRIEF", "MEETING", "DOC-002", "DOC-003", "DOC-030", "DOC-031", "DOC-032", "DOC-033", "QA-002"],
         ["Each BIZ objective has a named acceptance measure (DOC-002 s.4) and linked E2E/UAT evidence",
          "Every OQ answered by BKL is propagated to configuration defaults and the affected tests (TEST-002)",
@@ -135,7 +135,7 @@ WORK_PACKAGES: List[WorkPackage] = [
          "Acceptance examples AC-01..AC-33 (DOC-005 s.20) encoded as unit tests and passing",
          "Track 9 interpretation order (debounce, idempotency, code, student status, center, guard windows, open session) honoured"]),
     WorkPackage(
-        "WP-B1", "B", "API contract governance (OpenAPI, versioning, resource inventory)", "API Architect", "1", "Planned",
+        "WP-B1", "B", "API contract governance (OpenAPI, versioning, resource inventory)", "API Architect", "1", "Partial (wave 8): docs gate not yet in CI (WP-I1); API-009 Deprecation/Sunset headers not needed until the first deprecation; NFR-088 contract gaps (instant digits, heartbeat detail) need packages/contracts",
         ids("FR-109", "API-009", "API-012", "NFR-088", "NFR-098"), ids("API-001", "API-002", "API-015"), ["(all modules - contract review)"], [],
         ["apps/api/openapi.json (review gate)", "packages/contracts/src/problems.ts (catalogue review)", "apps/api/src/core/http/ (contract test)"],
         ["WP-F1"], ["DOC-015", "DOC-051", "DOC-011"],
@@ -362,7 +362,7 @@ WORK_PACKAGES: List[WorkPackage] = [
          "Approved configuration record per model (firmware, mode, suffix, keyboard country, PC, OS, browser)"],
         "Cannot complete without real worksheets (DEP-001) and physical scanners; software harness can be built now."),
     WorkPackage(
-        "WP-HI2", "F", "Station PC set-up, kiosk hardening, placement and replacement procedure", "Field Integration Engineer", "2", "Planned",
+        "WP-HI2", "F", "Station PC set-up, kiosk hardening, placement and replacement procedure", "Field Integration Engineer", "2", "Partial (wave 8): procedures written (docs/station/); bench/HIL verification needs scanner model and PCs (DEP-001, DEP-006, OQ-023), drills need a pilot center (OQ-009), SEC-025 at-rest deviation needs BKL acceptance (XB-10)",
         ids(R("HW", 5, 11), "HW-015", "HW-019", "HW-020", "SEC-001", "SEC-024", "SEC-025", "NFR-037", "NFR-090", "OPS-024", "OPS-025", "UX-008"),
         ids("HW-014", "NFR-087"), [], ["station"], ["docs/ops/station-setup/", "infra/kiosk/"], ["WP-D1", "WP-D2"],
         ["DOC-016", "DOC-022", "DOC-017", "DOC-027", "DOC-026"],
@@ -430,7 +430,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["WP-F1", "WP-C8"], ["DOC-017", "DOC-040", "DOC-008", "DOC-015"],
         ["Matrix runs on every build with zero unexpected allows; new endpoints fail CI until listed"]),
     WorkPackage(
-        "WP-H3", "H", "Privacy and child-protection compliance pack (DPIA support, notices, consent, hosting approval)", "Privacy Engineer", "3", "Blocked (counsel/BKL decisions)",
+        "WP-H3", "H", "Privacy and child-protection compliance pack (DPIA support, notices, consent, hosting approval)", "Privacy Engineer", "3", "Partial (wave 8): docs/privacy/ pack done (DPIA inventory covers every migration table); SEC-031/035/036/040/041/044, NFR-057/062 blocked on counsel/BKL decisions XB-01..XB-11",
         ids("SEC-031", "SEC-035", "SEC-036", "SEC-039", "SEC-040", "SEC-041", "SEC-043", "SEC-044", "NFR-062"), ids("NFR-056", "NFR-057", "SEC-003"), [], [],
         ["docs/privacy/"], ["WP-C15"], ["DOC-050", "DOC-017", "DOC-054", "DOC-014"],
         ["Evidence pack per control; items needing counsel/BKL tracked as external blockers, never self-certified"]),
@@ -467,15 +467,15 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["Pilot channel first; never during operating hours; outdated stations blocked with a clear message"]),
     # ------------------------------------------------------------------ J Documentation
     WorkPackage(
-        "WP-J1", "J", "API documentation and integration guide alignment", "Technical Writer (API)", "3", "Planned",
+        "WP-J1", "J", "API documentation and integration guide alignment", "Technical Writer (API)", "3", "Partial (wave 8): docs/api/ done with 10-rule gate; CI wiring is WP-I1; NFR-088 bench measurement and TC-INT-008 staging run are QA",
         [], ids("NFR-098", "API-001", "API-002", "API-015", "FR-109"), [], [], ["docs/api/"], ["WP-B1"], ["DOC-015", "DOC-051"],
         ["Published API reference generated from openapi.json; problem catalogue documented"]),
     WorkPackage(
-        "WP-J2", "J", "User manuals: station card, staff manual (bn/en), quick guide, fallback and opening/closing checks", "Technical Writer (users)", "4", "Planned",
+        "WP-J2", "J", "User manuals: station card, staff manual (bn/en), quick guide, fallback and opening/closing checks", "Technical Writer (users)", "4", "Partial (wave 8): English done; Bangla manual and quick guide await native review (LOC-04); OPS-023 sign-off forms become evidence only when signed at centers",
         ids("UX-029", "OPS-017", "OPS-023"), ids("OPS-016", "FR-105"), [], [], ["docs/user/"], ["WP-D4", "WP-D5"], ["DOC-027", "DOC-026", "DOC-052", "DOC-006"],
         ["One-page quick guide per center; competence sign-off sheet; Bangla text only from approved catalogue"]),
     WorkPackage(
-        "WP-J3", "J", "Admin and operations manuals, deployment guide and runbooks", "Technical Writer (operations)", "4", "Planned",
+        "WP-J3", "J", "Admin and operations manuals, deployment guide and runbooks", "Technical Writer (operations)", "4", "Partial (wave 8): docs/admin, docs/deployment, docs/runbooks done; OPS-018 tier/targets and helpdesk owner BKL-pending (OQ-035), named owners pending (OQ-049, OQ-034), drills not run; no re-key tooling for CREDENTIAL_PEPPER/DATA_ENCRYPTION_KEY",
         ids("NFR-099", "OPS-018", "OPS-019", "OPS-026"), ids("OPS-008", "OPS-009", "NFR-037"), [], [], ["docs/admin/", "docs/ops/"], ["WP-I2", "WP-H4"],
         ["DOC-024", "DOC-022", "DOC-025", "DOC-045", "DOC-054"],
         ["Runbooks for station swap, scanner swap, restore, outage communication; every task doable by two people"]),

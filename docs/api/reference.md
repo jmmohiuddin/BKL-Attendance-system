@@ -2736,6 +2736,7 @@ _variant 1_
 | `value`               | string                                                                                                | yes      | min length 1, max length 64 |
 | `offline`             | boolean                                                                                               |          |                             |
 | `provisional_outcome` | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values) |          |                             |
+| `assisted`            | boolean                                                                                               |          |                             |
 
 _batch of envelopes_
 
@@ -2749,6 +2750,7 @@ _batch of envelopes_
 | `batch[].value`               | string                                                                                                | yes      | min length 1, max length 64 |
 | `batch[].offline`             | boolean                                                                                               |          |                             |
 | `batch[].provisional_outcome` | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values) |          |                             |
+| `batch[].assisted`            | boolean                                                                                               |          |                             |
 
 **Response 200 (application/json)**
 
@@ -3163,7 +3165,7 @@ Today screen: status strip, needs attention, in the center now, recent activity.
 | `needs_attention`                               | object                                                                                                                           | yes      |             |
 | `needs_attention.items`                         | object[]                                                                                                                         | yes      |             |
 | `needs_attention.items[].item_key`              | string                                                                                                                           | yes      |             |
-| `needs_attention.items[].kind`                  | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| … (14 values)          | yes      |             |
+| `needs_attention.items[].kind`                  | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| … (15 values)          | yes      |             |
 | `needs_attention.items[].subject_id`            | string (uuid)                                                                                                                    | yes      |             |
 | `needs_attention.items[].status`                | `open` \| `acknowledged` \| `resolved`                                                                                           | yes      |             |
 | `needs_attention.items[].raised_at`             | string (date-time)                                                                                                               | yes      |             |
@@ -3176,7 +3178,7 @@ Today screen: status strip, needs attention, in the center now, recent activity.
 | `needs_attention.items[].value_masked`          | string \| null                                                                                                                   | yes      |             |
 | `needs_attention.items[].outcome`               | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values) \| null                    | yes      |             |
 | `needs_attention.items[].detail`                | object (map)                                                                                                                     | yes      |             |
-| `needs_attention.items[].fix`                   | `check_station` \| `scan_test_card` \| `check_unsent` \| `check_storage` \| `check_scanner` \| `help_student` \| … (10 values)   | yes      |             |
+| `needs_attention.items[].fix`                   | `check_station` \| `scan_test_card` \| `check_unsent` \| `check_storage` \| `check_scanner` \| `help_student` \| … (11 values)   | yes      |             |
 | `needs_attention.items[].can_dismiss`           | boolean                                                                                                                          | yes      |             |
 | `needs_attention.items[].acknowledged_at`       | string (date-time) \| null                                                                                                       | yes      |             |
 | `needs_attention.items[].acknowledged_by`       | string (uuid) \| null                                                                                                            | yes      |             |
@@ -3214,6 +3216,7 @@ Today screen: status strip, needs attention, in the center now, recent activity.
 | `recent_activity.items[].duration_min`          | integer \| null                                                                                                                  | yes      |             |
 | `recent_activity.items[].correction_id`         | string (uuid) \| null                                                                                                            | yes      |             |
 | `recent_activity.items[].device_id`             | string (uuid) \| null                                                                                                            | yes      |             |
+| `recent_activity.items[].assisted`              | boolean                                                                                                                          | yes      |             |
 | `recent_activity.next_cursor`                   | string \| null                                                                                                                   | yes      |             |
 
 ### GET /api/v1/centers/{id}/activity
@@ -3253,6 +3256,7 @@ Arrivals and departures feed with source marks (newest first).
 | `items[].duration_min`       | integer \| null                                                                                               | yes      |             |
 | `items[].correction_id`      | string (uuid) \| null                                                                                         | yes      |             |
 | `items[].device_id`          | string (uuid) \| null                                                                                         | yes      |             |
+| `items[].assisted`           | boolean                                                                                                       | yes      |             |
 | `next_cursor`                | string \| null                                                                                                | yes      |             |
 
 ### GET /api/v1/centers/{id}/attention
@@ -3263,7 +3267,7 @@ Needs-attention queue (oldest first) with the route to each fix.
 
 | Name     | In    | Type                                                                                                                    | Required | Constraints                  |
 | -------- | ----- | ----------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------- |
-| `kind`   | query | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| … (14 values) |          |                              |
+| `kind`   | query | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| … (15 values) |          |                              |
 | `limit`  | query | integer                                                                                                                 |          | ≥ 1, ≤ 200, default `50`     |
 | `cursor` | query | string                                                                                                                  |          | min length 1, max length 512 |
 | `id`     | path  | string (uuid)                                                                                                           | yes      |                              |
@@ -3276,7 +3280,7 @@ Needs-attention queue (oldest first) with the route to each fix.
 | `business_date`              | string (date)                                                                                                                  | yes      |             |
 | `items`                      | object[]                                                                                                                       | yes      |             |
 | `items[].item_key`           | string                                                                                                                         | yes      |             |
-| `items[].kind`               | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| … (14 values)        | yes      |             |
+| `items[].kind`               | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| … (15 values)        | yes      |             |
 | `items[].subject_id`         | string (uuid)                                                                                                                  | yes      |             |
 | `items[].status`             | `open` \| `acknowledged` \| `resolved`                                                                                         | yes      |             |
 | `items[].raised_at`          | string (date-time)                                                                                                             | yes      |             |
@@ -3289,7 +3293,7 @@ Needs-attention queue (oldest first) with the route to each fix.
 | `items[].value_masked`       | string \| null                                                                                                                 | yes      |             |
 | `items[].outcome`            | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values) \| null                  | yes      |             |
 | `items[].detail`             | object (map)                                                                                                                   | yes      |             |
-| `items[].fix`                | `check_station` \| `scan_test_card` \| `check_unsent` \| `check_storage` \| `check_scanner` \| `help_student` \| … (10 values) | yes      |             |
+| `items[].fix`                | `check_station` \| `scan_test_card` \| `check_unsent` \| `check_storage` \| `check_scanner` \| `help_student` \| … (11 values) | yes      |             |
 | `items[].can_dismiss`        | boolean                                                                                                                        | yes      |             |
 | `items[].acknowledged_at`    | string (date-time) \| null                                                                                                     | yes      |             |
 | `items[].acknowledged_by`    | string (uuid) \| null                                                                                                          | yes      |             |
@@ -3307,7 +3311,7 @@ Acknowledge a needs-attention item (someone is on it).
 | Name         | In   | Type                                                                                                                    | Required | Constraints |
 | ------------ | ---- | ----------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
 | `id`         | path | string (uuid)                                                                                                           | yes      |             |
-| `kind`       | path | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| … (14 values) | yes      |             |
+| `kind`       | path | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| … (15 values) | yes      |             |
 | `subject_id` | path | string (uuid)                                                                                                           | yes      |             |
 
 **Request body (application/json)**
@@ -3321,7 +3325,7 @@ Acknowledge a needs-attention item (someone is on it).
 | Field                | Type                                                                                                                           | Required | Constraints |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------- | ----------- |
 | `item_key`           | string                                                                                                                         | yes      |             |
-| `kind`               | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| … (14 values)        | yes      |             |
+| `kind`               | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| … (15 values)        | yes      |             |
 | `subject_id`         | string (uuid)                                                                                                                  | yes      |             |
 | `status`             | `open` \| `acknowledged` \| `resolved`                                                                                         | yes      |             |
 | `raised_at`          | string (date-time)                                                                                                             | yes      |             |
@@ -3334,7 +3338,7 @@ Acknowledge a needs-attention item (someone is on it).
 | `value_masked`       | string \| null                                                                                                                 | yes      |             |
 | `outcome`            | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values) \| null                  | yes      |             |
 | `detail`             | object (map)                                                                                                                   | yes      |             |
-| `fix`                | `check_station` \| `scan_test_card` \| `check_unsent` \| `check_storage` \| `check_scanner` \| `help_student` \| … (10 values) | yes      |             |
+| `fix`                | `check_station` \| `scan_test_card` \| `check_unsent` \| `check_storage` \| `check_scanner` \| `help_student` \| … (11 values) | yes      |             |
 | `can_dismiss`        | boolean                                                                                                                        | yes      |             |
 | `acknowledged_at`    | string (date-time) \| null                                                                                                     | yes      |             |
 | `acknowledged_by`    | string (uuid) \| null                                                                                                          | yes      |             |
@@ -3349,7 +3353,7 @@ Dismiss a needs-attention item (not for station conditions or unresolved visits)
 | Name         | In   | Type                                                                                                                    | Required | Constraints |
 | ------------ | ---- | ----------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
 | `id`         | path | string (uuid)                                                                                                           | yes      |             |
-| `kind`       | path | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| … (14 values) | yes      |             |
+| `kind`       | path | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| … (15 values) | yes      |             |
 | `subject_id` | path | string (uuid)                                                                                                           | yes      |             |
 
 **Request body (application/json)**
@@ -3363,7 +3367,7 @@ Dismiss a needs-attention item (not for station conditions or unresolved visits)
 | Field                | Type                                                                                                                           | Required | Constraints |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------- | ----------- |
 | `item_key`           | string                                                                                                                         | yes      |             |
-| `kind`               | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| … (14 values)        | yes      |             |
+| `kind`               | `station_offline` \| `silence` \| `unsent` \| `station_storage` \| `scanner_not_ready` \| `assistance` \| … (15 values)        | yes      |             |
 | `subject_id`         | string (uuid)                                                                                                                  | yes      |             |
 | `status`             | `open` \| `acknowledged` \| `resolved`                                                                                         | yes      |             |
 | `raised_at`          | string (date-time)                                                                                                             | yes      |             |
@@ -3376,7 +3380,7 @@ Dismiss a needs-attention item (not for station conditions or unresolved visits)
 | `value_masked`       | string \| null                                                                                                                 | yes      |             |
 | `outcome`            | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values) \| null                  | yes      |             |
 | `detail`             | object (map)                                                                                                                   | yes      |             |
-| `fix`                | `check_station` \| `scan_test_card` \| `check_unsent` \| `check_storage` \| `check_scanner` \| `help_student` \| … (10 values) | yes      |             |
+| `fix`                | `check_station` \| `scan_test_card` \| `check_unsent` \| `check_storage` \| `check_scanner` \| `help_student` \| … (11 values) | yes      |             |
 | `can_dismiss`        | boolean                                                                                                                        | yes      |             |
 | `acknowledged_at`    | string (date-time) \| null                                                                                                     | yes      |             |
 | `acknowledged_by`    | string (uuid) \| null                                                                                                          | yes      |             |
@@ -3404,6 +3408,7 @@ _`type` = `add_arrival`_
 | `arrival_time`   | string (date-time)                                                                                                           | yes      |                               |
 | `departure_time` | string (date-time)                                                                                                           |          |                               |
 | `business_date`  | string (date)                                                                                                                |          |                               |
+| `assisted`       | boolean                                                                                                                      |          |                               |
 | `reason_code`    | `missed_scan` \| `forgot_sheet` \| `scanner_down` \| `wrong_sheet_used` \| `duplicate_scan` \| `staff_error` \| … (8 values) | yes      |                               |
 | `note`           | string                                                                                                                       |          | min length 10, max length 200 |
 | `source`         | `staff` \| `paper`                                                                                                           |          |                               |
@@ -3998,6 +4003,8 @@ Reopen a locked reporting month (HQ only, with a reason).
 
 Corrections applied to a locked month ("changed after reporting", FR-090).
 
+Every correction applied to the month while it was locked, oldest first. Each row carries the student name and student number when the caller may read attendance at the center (attendance.read); otherwise both are null.
+
 **Parameters**
 
 | Name        | In    | Type          | Required | Constraints                  |
@@ -4051,6 +4058,8 @@ Corrections applied to a locked month ("changed after reporting", FR-090).
 | `items[].reverses`                    | string (uuid) \| null                                                                                                        | yes      |                     |
 | `items[].reversed_by`                 | string (uuid) \| null                                                                                                        | yes      |                     |
 | `items[].undo_until`                  | string (date-time) \| null                                                                                                   | yes      |                     |
+| `items[].student_display_name`        | string \| null                                                                                                               | yes      |                     |
+| `items[].student_number`              | string \| null                                                                                                               | yes      |                     |
 | `next_cursor`                         | string \| null                                                                                                               | yes      |                     |
 
 ### POST /api/v1/centers/{id}/paper-incidents
@@ -4293,6 +4302,7 @@ Sessions of one center (or every center in scope) between `from` and `to` (inclu
 | `items[].source_mark`        | `scanned` \| `manual` \| `corrected` \| `synced_late`                                                                            | yes      |             |
 | `items[].correction_count`   | integer                                                                                                                          | yes      | ≥ 0         |
 | `items[].duration_seconds`   | integer \| null                                                                                                                  | yes      |             |
+| `items[].assisted`           | boolean                                                                                                                          | yes      |             |
 | `next_cursor`                | string \| null                                                                                                                   | yes      |             |
 
 ### GET /api/v1/history/sessions/{id}
@@ -4339,6 +4349,7 @@ Session detail with its original scans and events beside every correction.
 | `session.source_mark`                   | `scanned` \| `manual` \| `corrected` \| `synced_late`                                                                            | yes      |             |
 | `session.correction_count`              | integer                                                                                                                          | yes      | ≥ 0         |
 | `session.duration_seconds`              | integer \| null                                                                                                                  | yes      |             |
+| `session.assisted`                      | boolean                                                                                                                          | yes      |             |
 | `events`                                | object[]                                                                                                                         | yes      |             |
 | `events[].attendance_event_id`          | string (uuid)                                                                                                                    | yes      |             |
 | `events[].type`                         | `arrival` \| `departure`                                                                                                         | yes      |             |
@@ -4420,6 +4431,7 @@ Corrections tab of History: corrections made at a center in a period.
 | `to`              | query | string (date)                                           |          |                              |
 | `student_id`      | query | string (uuid)                                           |          |                              |
 | `approval_status` | query | `not_required` \| `pending` \| `approved` \| `rejected` |          |                              |
+| `program_id`      | query | string (uuid)                                           |          |                              |
 | `limit`           | query | integer                                                 |          | ≥ 1, ≤ 200, default `50`     |
 | `cursor`          | query | string                                                  |          | min length 1, max length 512 |
 
@@ -4495,6 +4507,7 @@ Activity log tab of History: scans, rejected scans and station events.
 | `items[].student_id`         | string (uuid) \| null    | yes      |             |
 | `items[].short_display_name` | string \| null           | yes      |             |
 | `items[].readiness`          | string \| null           | yes      |             |
+| `items[].assisted`           | boolean                  | yes      |             |
 | `next_cursor`                | string \| null           | yes      |             |
 
 ### GET /api/v1/reports/daily-register
@@ -4503,12 +4516,13 @@ R2 Daily Register: visits of a day with status and source; unique students apart
 
 **Parameters**
 
-| Name        | In    | Type          | Required | Constraints                  |
-| ----------- | ----- | ------------- | -------- | ---------------------------- |
-| `center_id` | query | string (uuid) | yes      |                              |
-| `date`      | query | string (date) |          |                              |
-| `limit`     | query | integer       |          | ≥ 1, ≤ 200, default `200`    |
-| `cursor`    | query | string        |          | min length 1, max length 512 |
+| Name         | In    | Type          | Required | Constraints                  |
+| ------------ | ----- | ------------- | -------- | ---------------------------- |
+| `center_id`  | query | string (uuid) | yes      |                              |
+| `date`       | query | string (date) |          |                              |
+| `program_id` | query | string (uuid) |          |                              |
+| `limit`      | query | integer       |          | ≥ 1, ≤ 200, default `200`    |
+| `cursor`     | query | string        |          | min length 1, max length 512 |
 
 **Response 200 (application/json)**
 
@@ -4516,6 +4530,7 @@ R2 Daily Register: visits of a day with status and source; unique students apart
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
 | `center_id`                  | string (uuid)                                                                                                                    | yes      |             |
 | `business_date`              | string (date)                                                                                                                    | yes      |             |
+| `program_id`                 | string (uuid) \| null                                                                                                            | yes      |             |
 | `generated_at`               | string (date-time)                                                                                                               | yes      |             |
 | `provisional`                | boolean                                                                                                                          | yes      |             |
 | `totals`                     | object                                                                                                                           | yes      |             |
@@ -4528,6 +4543,7 @@ R2 Daily Register: visits of a day with status and source; unique students apart
 | `totals.unresolved`          | integer                                                                                                                          | yes      | ≥ 0         |
 | `totals.total_minutes`       | integer                                                                                                                          | yes      | ≥ 0         |
 | `totals.by_source`           | object (map)                                                                                                                     | yes      |             |
+| `totals.assisted`            | integer                                                                                                                          | yes      | ≥ 0         |
 | `items`                      | object[]                                                                                                                         | yes      |             |
 | `items[].session_id`         | string (uuid)                                                                                                                    | yes      |             |
 | `items[].student_id`         | string (uuid)                                                                                                                    | yes      |             |
@@ -4558,6 +4574,7 @@ R2 Daily Register: visits of a day with status and source; unique students apart
 | `items[].source_mark`        | `scanned` \| `manual` \| `corrected` \| `synced_late`                                                                            | yes      |             |
 | `items[].correction_count`   | integer                                                                                                                          | yes      | ≥ 0         |
 | `items[].duration_seconds`   | integer \| null                                                                                                                  | yes      |             |
+| `items[].assisted`           | boolean                                                                                                                          | yes      |             |
 | `next_cursor`                | string \| null                                                                                                                   | yes      |             |
 
 ### GET /api/v1/reports/unresolved-visits
@@ -4566,11 +4583,12 @@ R3 Unresolved Visits: Incomplete and Needs-review visits, oldest first.
 
 **Parameters**
 
-| Name        | In    | Type          | Required | Constraints                  |
-| ----------- | ----- | ------------- | -------- | ---------------------------- |
-| `center_id` | query | string (uuid) | yes      |                              |
-| `limit`     | query | integer       |          | ≥ 1, ≤ 200, default `50`     |
-| `cursor`    | query | string        |          | min length 1, max length 512 |
+| Name         | In    | Type          | Required | Constraints                  |
+| ------------ | ----- | ------------- | -------- | ---------------------------- |
+| `center_id`  | query | string (uuid) | yes      |                              |
+| `program_id` | query | string (uuid) |          |                              |
+| `limit`      | query | integer       |          | ≥ 1, ≤ 200, default `50`     |
+| `cursor`     | query | string        |          | min length 1, max length 512 |
 
 **Response 200 (application/json)**
 
@@ -4609,6 +4627,7 @@ R3 Unresolved Visits: Incomplete and Needs-review visits, oldest first.
 | `items[].source_mark`        | `scanned` \| `manual` \| `corrected` \| `synced_late`                                                                            | yes      |             |
 | `items[].correction_count`   | integer                                                                                                                          | yes      | ≥ 0         |
 | `items[].duration_seconds`   | integer \| null                                                                                                                  | yes      |             |
+| `items[].assisted`           | boolean                                                                                                                          | yes      |             |
 | `items[].age_days`           | integer                                                                                                                          | yes      | ≥ 0         |
 | `items[].age_hours`          | integer                                                                                                                          | yes      | ≥ 0         |
 | `items[].reasons`            | string[]                                                                                                                         | yes      |             |
@@ -4627,6 +4646,7 @@ R4 Corrections Log: before/after, actor, reason and approval for a period.
 | `to`              | query | string (date)                                           |          |                              |
 | `student_id`      | query | string (uuid)                                           |          |                              |
 | `approval_status` | query | `not_required` \| `pending` \| `approved` \| `rejected` |          |                              |
+| `program_id`      | query | string (uuid)                                           |          |                              |
 | `limit`           | query | integer                                                 |          | ≥ 1, ≤ 200, default `50`     |
 | `cursor`          | query | string                                                  |          | min length 1, max length 512 |
 
@@ -4710,13 +4730,14 @@ Per student: attended days, sessions, total minutes (Closed sessions, raw second
 
 **Parameters**
 
-| Name        | In    | Type          | Required | Constraints                  |
-| ----------- | ----- | ------------- | -------- | ---------------------------- |
-| `center_id` | query | string (uuid) | yes      |                              |
-| `month`     | query | string        | yes      |                              |
-| `revision`  | query | integer       |          | ≥ 1                          |
-| `limit`     | query | integer       |          | ≥ 1, ≤ 200, default `200`    |
-| `cursor`    | query | string        |          | min length 1, max length 512 |
+| Name         | In    | Type          | Required | Constraints                  |
+| ------------ | ----- | ------------- | -------- | ---------------------------- |
+| `center_id`  | query | string (uuid) | yes      |                              |
+| `month`      | query | string        | yes      |                              |
+| `revision`   | query | integer       |          | ≥ 1                          |
+| `program_id` | query | string (uuid) |          |                              |
+| `limit`      | query | integer       |          | ≥ 1, ≤ 200, default `200`    |
+| `cursor`     | query | string        |          | min length 1, max length 512 |
 
 **Response 200 (application/json)**
 
@@ -4732,6 +4753,7 @@ Per student: attended days, sessions, total minutes (Closed sessions, raw second
 | `provisional`                  | boolean                  | yes      |             |
 | `period_state`                 | `open` \| `locked`       | yes      |             |
 | `count_incomplete_as_attended` | boolean                  | yes      |             |
+| `program_id`                   | string (uuid) \| null    | yes      |             |
 | `totals`                       | object                   | yes      |             |
 | `totals.students`              | integer                  | yes      | ≥ 0         |
 | `totals.sessions`              | integer                  | yes      | ≥ 0         |
@@ -4781,34 +4803,37 @@ Requires the export permission with a verified second factor and the report perm
 
 **Request body (application/json)**
 
-One of 5 shapes:
+One of 6 shapes:
 
 _`report` = `daily_register`_
 
-| Field       | Type             | Required | Constraints     |
-| ----------- | ---------------- | -------- | --------------- |
-| `center_id` | string (uuid)    | yes      |                 |
-| `format`    | `csv` \| `xlsx`  |          | default `"csv"` |
-| `report`    | `daily_register` | yes      |                 |
-| `date`      | string (date)    | yes      |                 |
+| Field        | Type             | Required | Constraints     |
+| ------------ | ---------------- | -------- | --------------- |
+| `center_id`  | string (uuid)    | yes      |                 |
+| `format`     | `csv` \| `xlsx`  |          | default `"csv"` |
+| `report`     | `daily_register` | yes      |                 |
+| `date`       | string (date)    | yes      |                 |
+| `program_id` | string (uuid)    |          |                 |
 
 _`report` = `unresolved_visits`_
 
-| Field       | Type                | Required | Constraints     |
-| ----------- | ------------------- | -------- | --------------- |
-| `center_id` | string (uuid)       | yes      |                 |
-| `format`    | `csv` \| `xlsx`     |          | default `"csv"` |
-| `report`    | `unresolved_visits` | yes      |                 |
+| Field        | Type                | Required | Constraints     |
+| ------------ | ------------------- | -------- | --------------- |
+| `center_id`  | string (uuid)       | yes      |                 |
+| `format`     | `csv` \| `xlsx`     |          | default `"csv"` |
+| `report`     | `unresolved_visits` | yes      |                 |
+| `program_id` | string (uuid)       |          |                 |
 
 _`report` = `corrections_log`_
 
-| Field       | Type              | Required | Constraints     |
-| ----------- | ----------------- | -------- | --------------- |
-| `center_id` | string (uuid)     | yes      |                 |
-| `format`    | `csv` \| `xlsx`   |          | default `"csv"` |
-| `report`    | `corrections_log` | yes      |                 |
-| `from`      | string (date)     | yes      |                 |
-| `to`        | string (date)     | yes      |                 |
+| Field        | Type              | Required | Constraints     |
+| ------------ | ----------------- | -------- | --------------- |
+| `center_id`  | string (uuid)     | yes      |                 |
+| `format`     | `csv` \| `xlsx`   |          | default `"csv"` |
+| `report`     | `corrections_log` | yes      |                 |
+| `from`       | string (date)     | yes      |                 |
+| `to`         | string (date)     | yes      |                 |
+| `program_id` | string (uuid)     |          |                 |
 
 _`report` = `rejected_scans`_
 
@@ -4823,31 +4848,41 @@ _`report` = `rejected_scans`_
 
 _`report` = `monthly_summary`_
 
-| Field       | Type              | Required | Constraints     |
-| ----------- | ----------------- | -------- | --------------- |
-| `center_id` | string (uuid)     | yes      |                 |
-| `format`    | `csv` \| `xlsx`   |          | default `"csv"` |
-| `report`    | `monthly_summary` | yes      |                 |
-| `month`     | string            | yes      |                 |
+| Field        | Type              | Required | Constraints     |
+| ------------ | ----------------- | -------- | --------------- |
+| `center_id`  | string (uuid)     | yes      |                 |
+| `format`     | `csv` \| `xlsx`   |          | default `"csv"` |
+| `report`     | `monthly_summary` | yes      |                 |
+| `month`      | string            | yes      |                 |
+| `program_id` | string (uuid)     |          |                 |
+
+_`report` = `changed_after_reporting`_
+
+| Field       | Type                      | Required | Constraints     |
+| ----------- | ------------------------- | -------- | --------------- |
+| `center_id` | string (uuid)             | yes      |                 |
+| `format`    | `csv` \| `xlsx`           |          | default `"csv"` |
+| `report`    | `changed_after_reporting` | yes      |                 |
+| `month`     | string                    | yes      |                 |
 
 **Response 201 (application/json)**
 
-| Field            | Type                                                                                                  | Required | Constraints |
-| ---------------- | ----------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `export_id`      | string (uuid)                                                                                         | yes      |             |
-| `report`         | `daily_register` \| `unresolved_visits` \| `corrections_log` \| `rejected_scans` \| `monthly_summary` | yes      |             |
-| `center_id`      | string (uuid)                                                                                         | yes      |             |
-| `format`         | `csv` \| `xlsx`                                                                                       | yes      |             |
-| `schema_version` | string                                                                                                | yes      |             |
-| `filters`        | object (map)                                                                                          | yes      |             |
-| `file_name`      | string                                                                                                | yes      |             |
-| `row_count`      | integer                                                                                               | yes      | ≥ 0         |
-| `provisional`    | boolean                                                                                               | yes      |             |
-| `created_at`     | string (date-time)                                                                                    | yes      |             |
-| `expires_at`     | string (date-time)                                                                                    | yes      |             |
-| `expired`        | boolean                                                                                               | yes      |             |
-| `download_count` | integer                                                                                               | yes      | ≥ 0         |
-| `download_url`   | string \| null                                                                                        | yes      |             |
+| Field            | Type                                                                                                                               | Required | Constraints |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `export_id`      | string (uuid)                                                                                                                      | yes      |             |
+| `report`         | `daily_register` \| `unresolved_visits` \| `corrections_log` \| `rejected_scans` \| `monthly_summary` \| `changed_after_reporting` | yes      |             |
+| `center_id`      | string (uuid)                                                                                                                      | yes      |             |
+| `format`         | `csv` \| `xlsx`                                                                                                                    | yes      |             |
+| `schema_version` | string                                                                                                                             | yes      |             |
+| `filters`        | object (map)                                                                                                                       | yes      |             |
+| `file_name`      | string                                                                                                                             | yes      |             |
+| `row_count`      | integer                                                                                                                            | yes      | ≥ 0         |
+| `provisional`    | boolean                                                                                                                            | yes      |             |
+| `created_at`     | string (date-time)                                                                                                                 | yes      |             |
+| `expires_at`     | string (date-time)                                                                                                                 | yes      |             |
+| `expired`        | boolean                                                                                                                            | yes      |             |
+| `download_count` | integer                                                                                                                            | yes      | ≥ 0         |
+| `download_url`   | string \| null                                                                                                                     | yes      |             |
 
 ### GET /api/v1/exports
 
@@ -4863,24 +4898,24 @@ My exports (newest first; expired ones on request).
 
 **Response 200 (application/json)**
 
-| Field                    | Type                                                                                                  | Required | Constraints |
-| ------------------------ | ----------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `items`                  | object[]                                                                                              | yes      |             |
-| `items[].export_id`      | string (uuid)                                                                                         | yes      |             |
-| `items[].report`         | `daily_register` \| `unresolved_visits` \| `corrections_log` \| `rejected_scans` \| `monthly_summary` | yes      |             |
-| `items[].center_id`      | string (uuid)                                                                                         | yes      |             |
-| `items[].format`         | `csv` \| `xlsx`                                                                                       | yes      |             |
-| `items[].schema_version` | string                                                                                                | yes      |             |
-| `items[].filters`        | object (map)                                                                                          | yes      |             |
-| `items[].file_name`      | string                                                                                                | yes      |             |
-| `items[].row_count`      | integer                                                                                               | yes      | ≥ 0         |
-| `items[].provisional`    | boolean                                                                                               | yes      |             |
-| `items[].created_at`     | string (date-time)                                                                                    | yes      |             |
-| `items[].expires_at`     | string (date-time)                                                                                    | yes      |             |
-| `items[].expired`        | boolean                                                                                               | yes      |             |
-| `items[].download_count` | integer                                                                                               | yes      | ≥ 0         |
-| `items[].download_url`   | string \| null                                                                                        | yes      |             |
-| `next_cursor`            | string \| null                                                                                        | yes      |             |
+| Field                    | Type                                                                                                                               | Required | Constraints |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `items`                  | object[]                                                                                                                           | yes      |             |
+| `items[].export_id`      | string (uuid)                                                                                                                      | yes      |             |
+| `items[].report`         | `daily_register` \| `unresolved_visits` \| `corrections_log` \| `rejected_scans` \| `monthly_summary` \| `changed_after_reporting` | yes      |             |
+| `items[].center_id`      | string (uuid)                                                                                                                      | yes      |             |
+| `items[].format`         | `csv` \| `xlsx`                                                                                                                    | yes      |             |
+| `items[].schema_version` | string                                                                                                                             | yes      |             |
+| `items[].filters`        | object (map)                                                                                                                       | yes      |             |
+| `items[].file_name`      | string                                                                                                                             | yes      |             |
+| `items[].row_count`      | integer                                                                                                                            | yes      | ≥ 0         |
+| `items[].provisional`    | boolean                                                                                                                            | yes      |             |
+| `items[].created_at`     | string (date-time)                                                                                                                 | yes      |             |
+| `items[].expires_at`     | string (date-time)                                                                                                                 | yes      |             |
+| `items[].expired`        | boolean                                                                                                                            | yes      |             |
+| `items[].download_count` | integer                                                                                                                            | yes      | ≥ 0         |
+| `items[].download_url`   | string \| null                                                                                                                     | yes      |             |
+| `next_cursor`            | string \| null                                                                                                                     | yes      |             |
 
 ### GET /api/v1/exports/{id}
 
@@ -4894,22 +4929,22 @@ One of my exports (metadata, expiry and download link).
 
 **Response 200 (application/json)**
 
-| Field            | Type                                                                                                  | Required | Constraints |
-| ---------------- | ----------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `export_id`      | string (uuid)                                                                                         | yes      |             |
-| `report`         | `daily_register` \| `unresolved_visits` \| `corrections_log` \| `rejected_scans` \| `monthly_summary` | yes      |             |
-| `center_id`      | string (uuid)                                                                                         | yes      |             |
-| `format`         | `csv` \| `xlsx`                                                                                       | yes      |             |
-| `schema_version` | string                                                                                                | yes      |             |
-| `filters`        | object (map)                                                                                          | yes      |             |
-| `file_name`      | string                                                                                                | yes      |             |
-| `row_count`      | integer                                                                                               | yes      | ≥ 0         |
-| `provisional`    | boolean                                                                                               | yes      |             |
-| `created_at`     | string (date-time)                                                                                    | yes      |             |
-| `expires_at`     | string (date-time)                                                                                    | yes      |             |
-| `expired`        | boolean                                                                                               | yes      |             |
-| `download_count` | integer                                                                                               | yes      | ≥ 0         |
-| `download_url`   | string \| null                                                                                        | yes      |             |
+| Field            | Type                                                                                                                               | Required | Constraints |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `export_id`      | string (uuid)                                                                                                                      | yes      |             |
+| `report`         | `daily_register` \| `unresolved_visits` \| `corrections_log` \| `rejected_scans` \| `monthly_summary` \| `changed_after_reporting` | yes      |             |
+| `center_id`      | string (uuid)                                                                                                                      | yes      |             |
+| `format`         | `csv` \| `xlsx`                                                                                                                    | yes      |             |
+| `schema_version` | string                                                                                                                             | yes      |             |
+| `filters`        | object (map)                                                                                                                       | yes      |             |
+| `file_name`      | string                                                                                                                             | yes      |             |
+| `row_count`      | integer                                                                                                                            | yes      | ≥ 0         |
+| `provisional`    | boolean                                                                                                                            | yes      |             |
+| `created_at`     | string (date-time)                                                                                                                 | yes      |             |
+| `expires_at`     | string (date-time)                                                                                                                 | yes      |             |
+| `expired`        | boolean                                                                                                                            | yes      |             |
+| `download_count` | integer                                                                                                                            | yes      | ≥ 0         |
+| `download_url`   | string \| null                                                                                                                     | yes      |             |
 
 ### GET /api/v1/exports/{id}/file
 

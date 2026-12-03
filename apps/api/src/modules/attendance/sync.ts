@@ -28,6 +28,7 @@ import {
   writeSnapshot,
   type CenterAttendanceConfig,
   type ChangeActor,
+  withAssisted,
   type SessionRow,
 } from './repo.ts';
 
@@ -68,6 +69,8 @@ export interface LateScan {
   deviceClockOffsetS: number | null;
   /** Central receipt time of the request (DATA-005); null = transaction time. */
   receivedAt: Date | null;
+  /** UX-024: staff helped at the station; the stored scan and its event are flagged 'assisted'. */
+  assisted: boolean;
 }
 
 export interface ReplayRequest {
@@ -97,6 +100,7 @@ interface DayScan {
   offline: boolean;
   clock_offset_s: number | null;
   current_outcome: ScanOutcome;
+  assisted: boolean;
 }
 
 interface DayEvent {
@@ -164,6 +168,7 @@ export async function replayStudentDay(tx: Tx, req: ReplayRequest): Promise<Repl
   const scans = (
     await tx.query<DayScan>(
       `SELECT r.scan_id, r.device_id, r.occurred_at, r.received_at, r.sequence, r.offline, r.clock_offset_s,
+              'assisted' = ANY (r.flags) AS assisted,
               coalesce((SELECT x.new_outcome FROM scan_reinterpretation x
                          WHERE x.scan_id = r.scan_id
                          ORDER BY x.created_at DESC, x.reinterpretation_id DESC LIMIT 1),
@@ -440,7 +445,7 @@ export async function replayStudentDay(tx: Tx, req: ReplayRequest): Promise<Repl
     offline: scan.offline,
     provisionalOutcome: scan.provisionalOutcome,
     clockOffsetS: newResult.interpretation.clockOffsetS,
-    flags: newResult.flags,
+    flags: withAssisted(newResult.flags, scan.assisted),
     reason: newResult.reason,
     rule: newResult.interpretation.rule,
     sessionId: newSessionId,
@@ -456,6 +461,8 @@ export async function replayStudentDay(tx: Tx, req: ReplayRequest): Promise<Repl
   };
   for (const id of new Set(toSupersede)) await setEventStatus(tx, id, 'superseded');
   const resultOf = new Map(out.results.map((r) => [r.eventId, r]));
+  const assistedScans = new Set(scans.filter((s) => s.assisted).map((s) => s.scan_id));
+  if (scan.assisted) assistedScans.add(scan.scanId);
   for (const e of toCreate) {
     const r = resultOf.get(e.scanId)!;
     await insertEvent(tx, {
@@ -469,7 +476,7 @@ export async function replayStudentDay(tx: Tx, req: ReplayRequest): Promise<Repl
       scanId: isNew(e.scanId) ? e.scanId : null,
       sourceRef: isNew(e.scanId) ? null : e.scanId,
       supersedes: e.mergedScan ? (finalEvent.get(e.mergedScan) ?? null) : e.supersedesOld,
-      flags: r.interpretation.eventFlags,
+      flags: withAssisted(r.interpretation.eventFlags, assistedScans.has(e.scanId)),
       ruleConfigVersion: cfg.configVersion,
       superseded: e.superseded,
     });
@@ -697,7 +704,7 @@ async function recordOutOfOrder(
     offline: scan.offline,
     provisionalOutcome: scan.provisionalOutcome,
     clockOffsetS: scan.deviceClockOffsetS,
-    flags,
+    flags: withAssisted(flags, scan.assisted),
     reason: 'out_of_order_scan',
     rule: 'BR-ATT-032',
     sessionId: null,

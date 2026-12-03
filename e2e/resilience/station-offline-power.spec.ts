@@ -247,12 +247,27 @@ test('TC-RES-016 TC-RES-017 FR-099 NFR-014 a sync whose answer is lost after the
       }
       return route.continue();
     });
-    await page.evaluate(() => window.dispatchEvent(new Event('online')));
-    await expect.poll(() => dropped, { timeout: 60_000 }).toBe(3);
+    // After the offline period the engine's backoff can already be at its 60 s cap; an `online`
+    // event (as the browser fires when the link returns) starts a pass at once, so the test nudges
+    // instead of waiting out each backoff step. The resend itself is the engine's own.
+    const nudge = () => page.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect
-      .poll(async () => (await outbox(page)).filter((r) => r.state === 'pending').length, {
-        timeout: 120_000,
-      })
+      .poll(
+        async () => {
+          await nudge();
+          return dropped;
+        },
+        { timeout: 120_000, intervals: [2_000] },
+      )
+      .toBe(3);
+    await expect
+      .poll(
+        async () => {
+          await nudge();
+          return (await outbox(page)).filter((r) => r.state === 'pending').length;
+        },
+        { timeout: 120_000, intervals: [2_000] },
+      )
       .toBe(0);
     const recorded = await serverScans(queued.map((q) => q.event_id));
     expect(recorded.size).toBe(6);

@@ -348,6 +348,14 @@ export function sessionLiveData(s: SessionRow): Record<string, unknown> {
 // Raw scan ledger (DOC-013 21.12): one immutable row per received scan
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * UX-024: flags of a staff-assisted scan. The scan is interpreted exactly like a self-scan; only the
+ * stored raw scan and the attendance event it creates carry 'assisted'.
+ */
+export function withAssisted<T extends string>(flags: readonly T[], assisted: boolean): string[] {
+  return assisted && !flags.includes('assisted' as T) ? [...flags, 'assisted'] : [...flags];
+}
+
 export interface NewRawScan {
   scanId: string;
   deviceId: string;

@@ -15,14 +15,14 @@ Roll-up of REQUIREMENTS_TRACEABILITY.md: how the 454 REG-002 requirements are co
 | Requirements without a documented test case | 0 (none) |
 | Test cases in catalogue | 355 |
 | Test cases referenced by an automated test file (grep) | 179 |
-| Requirements referenced by an automated test file (grep, ID or its TCs) | 314 |
+| Requirements referenced by an automated test file (grep, ID or its TCs) | 316 |
 | Requirements with recorded acceptance evidence | 0 |
 
 ## By requirement type
 
 | Type | Requirements | In scope | Deferred | With TCs | TC links | Automated refs (grep) | Accepted |
 |---|---|---|---|---|---|---|---|
-| BIZ | 12 | 0 | 0 | 12 | 19 | 2 | 0 |
+| BIZ | 12 | 0 | 0 | 12 | 19 | 4 | 0 |
 | FR | 115 | 114 | 1 | 115 | 162 | 114 | 0 |
 | BR-ATT | 36 | 36 | 0 | 36 | 40 | 36 | 0 |
 | NFR | 109 | 109 | 0 | 109 | 148 | 58 | 0 |
@@ -39,11 +39,11 @@ Roll-up of REQUIREMENTS_TRACEABILITY.md: how the 454 REG-002 requirements are co
 | WP | Group | Title | Primary reqs | Types | Supporting reqs | Distinct TCs | Automated refs (grep) | Status |
 |---|---|---|---|---|---|---|---|---|
 | WP-K1 | Product and Requirements | Knowledge base and requirements registers | 0 | - | 13 | 0 | 0 | Done (this delivery) |
-| WP-A1 | Product and Requirements | Product acceptance, BKL decision log and change control | 12 | BIZ 12 | 0 | 16 | 2 | Planned |
+| WP-A1 | Product and Requirements | Product acceptance, BKL decision log and change control | 12 | BIZ 12 | 0 | 16 | 4 | Partial (wave 8): docs/product/ done; BIZ-001..012 acceptance needs UAT (OQ-043), pilot (OQ-009), thresholds (OQ-044) and load tests (WP-G3); no open question answered yet |
 | WP-A2 | Product and Requirements | Bangla/English content catalogue and formats | 9 | FR 3, NFR 1, UX 5 | 3 | 9 | 8 | Planned |
 | WP-F1 | Architecture | API core, database foundation, access and centers | 41 | FR 10, NFR 8, DATA 7, API 8, SEC 8 | 3 | 36 | 31 | Done (foundation wave) |
 | WP-F2 | Architecture | Domain rules engine (packages/domain) | 24 | FR 4, BR-ATT 20 | 11 | 25 | 24 | Done (foundation wave) |
-| WP-B1 | Architecture | API contract governance (OpenAPI, versioning, resource inventory) | 5 | FR 1, NFR 2, API 2 | 3 | 6 | 3 | Planned |
+| WP-B1 | Architecture | API contract governance (OpenAPI, versioning, resource inventory) | 5 | FR 1, NFR 2, API 2 | 3 | 6 | 3 | Partial (wave 8): docs gate not yet in CI (WP-I1); API-009 Deprecation/Sunset headers not needed until the first deprecation; NFR-088 contract gaps (instant digits, heartbeat detail) need packages/contracts |
 | WP-B2 | Architecture | Integration readiness (dormant): external identifiers, outbox, event contract | 9 | FR 3, NFR 1, DATA 1, API 4 | 3 | 5 | 9 | Done (wave 4); API-014 is P2, design only (DORMANT_INTEGRATION_SCOPES) |
 | WP-C1 | Backend | Scan ingestion: POST /scans, idempotency, raw scan ledger, rejections | 20 | FR 7, BR-ATT 2, NFR 6, DATA 2, API 2, SEC 1 | 6 | 21 | 20 | Partial (wave 1): NFR-003/004/005 load and latency targets need k6 on staging (only a local per-scan timing check exists) |
 | WP-C2 | Backend | Attendance events and sessions (arrival, departure, pairing, multi-visit, present list) | 9 | FR 6, NFR 1, DATA 2 | 6 | 13 | 9 | Partial (wave 1): NFR-015 is measured in the pilot from the scan log |
@@ -74,7 +74,7 @@ Roll-up of REQUIREMENTS_TRACEABILITY.md: how the 454 REG-002 requirements are co
 | WP-E1 | Database | Data integrity, migrations governance, indexing and capacity review | 3 | NFR 1, DATA 1, OPS 1 | 5 | 4 | 1 | Partial (wave 5): DATA-011 and OPS-003 done (schema-compat check per migration, rollback reads newer schema); NFR-066 thresholds Blocked - BKL decision pending |
 | WP-E2 | Database | Synthetic test data and large-scenario data sets | 3 | SEC 1, TEST 2 | 3 | 3 | 1 | Done (wave 5); H-1..H-6 volumes hypothetical until BKL confirms them; NFR-010 soak not run |
 | WP-HI1 | Hardware and Integration | Scanner bench test, configuration sheets and approved-configuration record | 8 | NFR 2, HW 5, TEST 1 | 3 | 18 | 2 | Blocked (DEP-001, DEP-006) |
-| WP-HI2 | Hardware and Integration | Station PC set-up, kiosk hardening, placement and replacement procedure | 18 | NFR 2, UX 1, HW 10, SEC 3, OPS 2 | 2 | 19 | 2 | Planned |
+| WP-HI2 | Hardware and Integration | Station PC set-up, kiosk hardening, placement and replacement procedure | 18 | NFR 2, UX 1, HW 10, SEC 3, OPS 2 | 2 | 19 | 2 | Partial (wave 8): procedures written (docs/station/); bench/HIL verification needs scanner model and PCs (DEP-001, DEP-006, OQ-023), drills need a pilot center (OQ-009), SEC-025 at-rest deviation needs BKL acceptance (XB-10) |
 | WP-HI3 | Hardware and Integration | Companion device agent (deferred, phase 3 trigger only) | 1 | HW 1 | 0 | 1 | 0 | Deferred (P3) |
 | WP-G1 | Quality Assurance | Test strategy, RTM automation and core regression suite | 5 | NFR 1, TEST 4 | 1 | 5 | 2 | Partial (wave 5): RTM --gate done; TEST-003 restart 9/19 and permission 3/4 core cases, NFR-097 gate not yet in ci.yml, TEST-004 HIL evidence manual |
 | WP-G2 | Quality Assurance | End-to-end suites (Playwright): station and staff journeys | 0 | - | 9 | 0 | 0 | Planned |
@@ -86,16 +86,16 @@ Roll-up of REQUIREMENTS_TRACEABILITY.md: how the 454 REG-002 requirements are co
 | WP-G8 | Quality Assurance | Smoke/sanity checklists and supported-configuration matrix | 1 | NFR 1 | 2 | 1 | 0 | Planned |
 | WP-H1 | Security and Reliability | Application security hardening and security test suite | 17 | NFR 6, SEC 10, TEST 1 | 4 | 16 | 10 | Partial (wave 6): suite done (222 tests); SEC-028 alert rules missing (ops, O-06); NFR-052 dependency findings D-01 zod / D-02 uuid need package updates; SEC-032/NFR-054 external pen test; TEST-013 no SAST/DAST tool; SEC-023 edge rate limiting is infrastructure |
 | WP-H2 | Security and Reliability | Authorization matrix test (role x endpoint x own/other center) | 1 | TEST 1 | 7 | 1 | 1 | Done (wave 6) |
-| WP-H3 | Security and Reliability | Privacy and child-protection compliance pack (DPIA support, notices, consent, hosting approval) | 9 | NFR 1, SEC 8 | 3 | 8 | 1 | Blocked (counsel/BKL decisions) |
+| WP-H3 | Security and Reliability | Privacy and child-protection compliance pack (DPIA support, notices, consent, hosting approval) | 9 | NFR 1, SEC 8 | 3 | 8 | 1 | Partial (wave 8): docs/privacy/ pack done (DPIA inventory covers every migration table); SEC-031/035/036/040/041/044, NFR-057/062 blocked on counsel/BKL decisions XB-01..XB-11 |
 | WP-H4 | Security and Reliability | Backup, PITR and restore drills | 16 | NFR 10, SEC 2, OPS 3, TEST 1 | 1 | 15 | 0 | Partial (wave 4): NFR-039 / OPS-009 off-site bucket and the real-host drill (TC-BK-011, TC-RES-014) wait on OQ-031 (hosting); off-site copy enforced in code |
 | WP-H5 | Security and Reliability | Incident response and security event alerting | 1 | NFR 1 | 2 | 1 | 0 | Done (wave 4); tabletop rehearsal and the P1 restore drill are BKL operational activities |
 | WP-I1 | DevOps | CI/CD pipeline and release mechanics | 5 | NFR 2, OPS 3 | 2 | 5 | 1 | Partial (wave 4): OPS-002 hosted deploy step blocked on OQ-031 (no host chosen); rolling deploy/rollback rehearsed in CI |
 | WP-I2 | DevOps | Containerisation, environments, hosting portability and infrastructure hardening | 9 | NFR 2, SEC 3, OPS 4 | 2 | 8 | 2 | Done (wave 4); the edge serves the web build from the release image instead of the API (deviation); region-agnostic IaC waits on OQ-031 |
 | WP-I3 | DevOps | Monitoring, alerting and synthetic checks | 8 | NFR 4, OPS 4 | 5 | 8 | 1 | Done (wave 4) |
 | WP-I4 | DevOps | Station update channel and fleet version control | 3 | NFR 2, OPS 1 | 1 | 3 | 3 | Partial (wave 4): NFR-094 station/API version gate not built (needs apps/api + station); OPS-015 / NFR-092 service-worker update prompt and crash-loop rollback are apps/web (WP-D2); channel manifest and edge caching done |
-| WP-J1 | Documentation | API documentation and integration guide alignment | 0 | - | 5 | 0 | 0 | Planned |
-| WP-J2 | Documentation | User manuals: station card, staff manual (bn/en), quick guide, fallback and opening/closing checks | 3 | UX 1, OPS 2 | 2 | 3 | 0 | Planned |
-| WP-J3 | Documentation | Admin and operations manuals, deployment guide and runbooks | 4 | NFR 1, OPS 3 | 3 | 4 | 0 | Planned |
+| WP-J1 | Documentation | API documentation and integration guide alignment | 0 | - | 5 | 0 | 0 | Partial (wave 8): docs/api/ done with 10-rule gate; CI wiring is WP-I1; NFR-088 bench measurement and TC-INT-008 staging run are QA |
+| WP-J2 | Documentation | User manuals: station card, staff manual (bn/en), quick guide, fallback and opening/closing checks | 3 | UX 1, OPS 2 | 2 | 3 | 0 | Partial (wave 8): English done; Bangla manual and quick guide await native review (LOC-04); OPS-023 sign-off forms become evidence only when signed at centers |
+| WP-J3 | Documentation | Admin and operations manuals, deployment guide and runbooks | 4 | NFR 1, OPS 3 | 3 | 4 | 0 | Partial (wave 8): docs/admin, docs/deployment, docs/runbooks done; OPS-018 tier/targets and helpdesk owner BKL-pending (OQ-035), named owners pending (OQ-049, OQ-034), drills not run; no re-key tooling for CREDENTIAL_PEPPER/DATA_ENCRYPTION_KEY |
 | WP-J4 | Documentation | Release notes, change log and go-live readiness evidence | 0 | - | 2 | 0 | 0 | Planned |
 
 ## By product module
@@ -149,9 +149,9 @@ A requirement appears under every module of its primary work package.
 | ID | Type | Phase | Scope | Defined in | Primary WP | Supporting WPs | TCs | Automated ref | Acceptance |
 |---|---|---|---|---|---|---|---|---|---|
 | BIZ-001 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-G2, WP-G7 | 2 | yes | pending |
-| BIZ-002 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-G2, WP-G7 | 1 | no | pending |
+| BIZ-002 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-G2, WP-G7 | 1 | yes | pending |
 | BIZ-003 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-G2, WP-G7 | 1 | no | pending |
-| BIZ-004 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-B2, WP-G7 | 1 | no | pending |
+| BIZ-004 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-B2, WP-G7 | 1 | yes | pending |
 | BIZ-005 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-G7 | 2 | no | pending |
 | BIZ-006 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-B2, WP-G7 | 2 | no | pending |
 | BIZ-007 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-G7 | 1 | no | pending |

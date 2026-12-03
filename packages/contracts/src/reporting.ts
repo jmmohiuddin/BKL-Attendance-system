@@ -31,6 +31,11 @@ const booleanQuery = z
   .enum(['true', 'false'])
   .transform((v) => v === 'true')
   .optional();
+/**
+ * DOC-019 §12 program filter: only students enrolled in the program at the center on the record's
+ * attendance day (monthly summary: at any time during the month). Applied on the server.
+ */
+const programFilter = uuidSchema.optional();
 
 /** Maximum span of one history / report query in days (12 months of history, NFR-008). */
 export const MAX_REPORT_RANGE_DAYS = 400;
@@ -54,7 +59,7 @@ export const historyQuerySchema = z.strictObject({
   state: z.enum(SESSION_STATES).optional(),
   source: z.enum(SOURCE_MARKS).optional(),
   flag: z.enum(SESSION_FLAGS).optional(),
-  program_id: uuidSchema.optional(),
+  program_id: programFilter,
   limit: limitSchema(200, 50),
   cursor: cursorSchema.optional(),
 });
@@ -68,6 +73,11 @@ export const historySessionSchema = sessionSchema.extend({
   correction_count: z.number().int().min(0),
   /** Stay in seconds for Closed sessions with valid times (raw, before rounding). */
   duration_seconds: z.number().int().min(0).nullable(),
+  /**
+   * UX-024: the arrival or the departure was staff-assisted (same record as a self-scan, flagged
+   * 'assisted'); shown next to the source mark, never as a failure.
+   */
+  assisted: z.boolean(),
 });
 export type HistorySession = z.infer<typeof historySessionSchema>;
 
@@ -178,6 +188,7 @@ export const correctionsQuerySchema = z.strictObject({
   to: dateSchema.optional(),
   student_id: uuidSchema.optional(),
   approval_status: z.enum(APPROVAL_STATUSES).optional(),
+  program_id: programFilter,
   limit: limitSchema(200, 50),
   cursor: cursorSchema.optional(),
 });
@@ -220,6 +231,8 @@ export const historyActivityItemSchema = z.object({
   student_id: uuidSchema.nullable(),
   short_display_name: z.string().nullable(),
   readiness: z.string().nullable(),
+  /** UX-024: a scan made with staff help at the station (always false for station events). */
+  assisted: z.boolean(),
 });
 export type HistoryActivityItem = z.infer<typeof historyActivityItemSchema>;
 
@@ -240,6 +253,7 @@ export const dailyRegisterQuerySchema = z.strictObject({
   center_id: uuidSchema,
   /** Attendance day; default today at the center. */
   date: dateSchema.optional(),
+  program_id: programFilter,
   limit: limitSchema(200, 200),
   cursor: cursorSchema.optional(),
 });
@@ -258,12 +272,16 @@ export const dailyRegisterTotalsSchema = z.object({
   total_minutes: z.number().int().min(0),
   /** Visits by source mark (Scanned / Manual / Corrected / Synced late). */
   by_source: z.record(z.enum(SOURCE_MARKS), z.number().int().min(0)),
+  /** UX-024: visits with a staff-assisted arrival or departure (counted, not a failure). */
+  assisted: z.number().int().min(0),
 });
 export type DailyRegisterTotals = z.infer<typeof dailyRegisterTotalsSchema>;
 
 export const dailyRegisterResponseSchema = z.object({
   center_id: uuidSchema,
   business_date: dateSchema,
+  /** The program filter applied (DOC-019 §12), null for all programs. */
+  program_id: uuidSchema.nullable(),
   generated_at: instantSchema,
   /** True while unresolved visits remain for the day (DOC-019 §9). */
   provisional: z.boolean(),
@@ -275,6 +293,7 @@ export type DailyRegisterResponse = z.infer<typeof dailyRegisterResponseSchema>;
 
 export const unresolvedReportQuerySchema = z.strictObject({
   center_id: uuidSchema,
+  program_id: programFilter,
   limit: limitSchema(200, 50),
   cursor: cursorSchema.optional(),
 });
@@ -350,6 +369,7 @@ export const attendanceSummaryQuerySchema = z.strictObject({
   month: monthSchema,
   /** Read a specific stored revision (no regeneration). Default: the current revision. */
   revision: z.coerce.number().int().min(1).optional(),
+  program_id: programFilter,
   limit: limitSchema(200, 200),
   cursor: cursorSchema.optional(),
 });
@@ -390,6 +410,11 @@ export const attendanceSummaryResponseSchema = z.object({
   provisional: z.boolean(),
   period_state: z.enum(PERIOD_STATES),
   count_incomplete_as_attended: z.boolean(),
+  /**
+   * The program filter applied (DOC-019 §12), null for all programs. With a filter, `totals` cover
+   * the filtered students only; `status` and `revision` stay those of the whole center month.
+   */
+  program_id: uuidSchema.nullable(),
   totals: z.object({
     students: z.number().int().min(0),
     sessions: z.number().int().min(0),
@@ -432,6 +457,8 @@ export const EXPORT_REPORTS = [
   'corrections_log',
   'rejected_scans',
   'monthly_summary',
+  /** FR-090: approved changes to a locked month (`/reporting-periods/changes`). */
+  'changed_after_reporting',
 ] as const;
 export type ExportReport = (typeof EXPORT_REPORTS)[number];
 
@@ -443,13 +470,19 @@ export const EXPORT_SCHEMA_VERSION = 'export.v1';
 const exportBase = { center_id: uuidSchema, format: z.enum(EXPORT_FORMATS).default('csv') };
 
 export const exportRequestSchema = z.discriminatedUnion('report', [
-  z.strictObject({ ...exportBase, report: z.literal('daily_register'), date: dateSchema }),
-  z.strictObject({ ...exportBase, report: z.literal('unresolved_visits') }),
+  z.strictObject({
+    ...exportBase,
+    report: z.literal('daily_register'),
+    date: dateSchema,
+    program_id: programFilter,
+  }),
+  z.strictObject({ ...exportBase, report: z.literal('unresolved_visits'), program_id: programFilter }),
   z.strictObject({
     ...exportBase,
     report: z.literal('corrections_log'),
     from: dateSchema,
     to: dateSchema,
+    program_id: programFilter,
   }),
   z.strictObject({
     ...exportBase,
@@ -458,7 +491,13 @@ export const exportRequestSchema = z.discriminatedUnion('report', [
     to: dateSchema,
     outcome: z.enum(REJECTED_SCAN_OUTCOMES).optional(),
   }),
-  z.strictObject({ ...exportBase, report: z.literal('monthly_summary'), month: monthSchema }),
+  z.strictObject({
+    ...exportBase,
+    report: z.literal('monthly_summary'),
+    month: monthSchema,
+    program_id: programFilter,
+  }),
+  z.strictObject({ ...exportBase, report: z.literal('changed_after_reporting'), month: monthSchema }),
 ]);
 export type ExportRequest = z.infer<typeof exportRequestSchema>;
 

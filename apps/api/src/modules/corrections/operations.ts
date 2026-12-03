@@ -434,6 +434,7 @@ async function planAddArrival(ctx: PlanContext, req: Req<'add_arrival'>): Promis
     preview: {
       arrival_time: arrivalAt.toISOString(),
       departure_time: departureAt ? departureAt.toISOString() : null,
+      ...(req.assisted ? { assisted: true } : {}),
     },
     source,
     sourceRef,
@@ -452,7 +453,8 @@ async function planAddArrival(ctx: PlanContext, req: Req<'add_arrival'>): Promis
         sourceRef,
         correctionId,
         createdBy: actorId,
-        flags: ['manual'],
+        // UX-024: an assisted check-in is the same record, flagged 'assisted' (never a failure).
+        flags: req.assisted ? ['manual', 'assisted'] : ['manual'],
         ruleConfigVersion: cfg.configVersion,
       });
       let snap = openSession({

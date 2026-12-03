@@ -50,6 +50,11 @@ export const addArrivalRequestSchema = z.strictObject({
   departure_time: instantSchema.optional(),
   /** Attendance day the staff member means; must equal the local date of the arrival (VR-01). */
   business_date: dateSchema.optional(),
+  /**
+   * UX-024 / TC-UX-007: staff helped the student check in (assisted path). The arrival is recorded
+   * like any other check-in and flagged 'assisted'; it is never treated as a failure.
+   */
+  assisted: z.boolean().optional(),
   ...reasonFields,
 });
 
@@ -309,6 +314,23 @@ export const changedAfterReportingQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(200).default(50),
   cursor: z.string().min(1).max(512).optional(),
 });
+
+/**
+ * One row of the changed-after-reporting report (FR-090, TC-COR-006): the correction plus who it is
+ * about. The student's name and number are given only to callers who may read attendance at the
+ * center (`attendance.read`); otherwise both are null and the row keeps the student_id only.
+ */
+export const changedAfterReportingItemSchema = correctionSchema.extend({
+  student_display_name: z.string().nullable(),
+  student_number: z.string().nullable(),
+});
+export type ChangedAfterReportingItem = z.infer<typeof changedAfterReportingItemSchema>;
+
+export const changedAfterReportingResponseSchema = z.object({
+  items: z.array(changedAfterReportingItemSchema),
+  next_cursor: z.string().nullable(),
+});
+export type ChangedAfterReportingResponse = z.infer<typeof changedAfterReportingResponseSchema>;
 
 // ---------------------------------------------------------------------------------------------
 // Paper fallback back-entry (FR-105, OPS-016)
