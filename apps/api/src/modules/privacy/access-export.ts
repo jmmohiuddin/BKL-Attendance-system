@@ -10,10 +10,11 @@ import { assertOpen, type PrivacyRequestRow } from './requests.ts';
 
 /**
  * Access request copy (FR-113, SEC-037, DOC-050 §13 "per-child export of record, visits and
- * corrections"). The bundle contains every row the system holds about ONE child - the record, any
- * duplicate records merged into it (the same child, FR-063), assignments, enrollments, codes (masked),
- * visits, attendance events, scans (masked values), corrections, monthly summaries, external
- * identifiers, privacy requests and the record's change history - and nothing about other children:
+ * corrections"). The bundle contains every row the system holds about ONE child - the record (with
+ * the personal symbol, FR-034), any duplicate records merged into it (the same child, FR-063),
+ * assignments, enrollments, codes (masked), visits, attendance events, scans (masked values),
+ * corrections, monthly summaries, external identifiers, privacy requests and the record's change
+ * history - and nothing about other children:
  * an id of another student inside a correction's before/after values is replaced by a marker, and
  * staff identities are reduced to the actor type.
  *
@@ -81,7 +82,7 @@ export async function buildAccessExport(
     (await tx.query<Row>(sql, params)).rows.map(plain);
 
   const studentRows = await q(
-    `SELECT student_id, display_name, display_name_alt, short_display_name, student_number, status,
+    `SELECT student_id, display_name, display_name_alt, short_display_name, symbol, student_number, status,
             record_state, inactive_reason, merged_into, consent_reference, source, import_batch_id,
             anonymised_at, created_at, updated_at
        FROM student WHERE student_id = ANY($1::uuid[]) ORDER BY created_at, student_id`,

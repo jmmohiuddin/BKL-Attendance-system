@@ -7,6 +7,7 @@ import {
   type Student,
   type StudentDetail,
   type StudentSettableStatus,
+  type StudentSymbol,
 } from '@bkl/contracts';
 import { AbortedError, isProblem } from '../../../shared/api/index.ts';
 import { todayBusinessDate } from '../../../shared/format/index.ts';
@@ -33,6 +34,7 @@ import {
 import { studentsApi } from './api.ts';
 import { DuplicateWarning, useDuplicateCheck } from './DuplicateWarning.tsx';
 import { studentStatusKey, StudentStatusBadge } from './labels.tsx';
+import { SymbolPicker, useAllowedSymbols } from './symbols.tsx';
 
 /** Status moves staff may make (FR-059; mirrors the server, which stays authoritative). */
 export const STATUS_MOVES: Readonly<Record<string, readonly StudentSettableStatus[]>> = {
@@ -80,7 +82,7 @@ function useSave() {
 }
 
 // -------------------------------------------------------------------------------------------------
-// Edit profile (names, BKL number, consent reference)
+// Edit profile (names, personal symbol, BKL number, consent reference)
 // -------------------------------------------------------------------------------------------------
 
 export function EditStudentPanel({
@@ -103,6 +105,9 @@ export function EditStudentPanel({
   const [shortName, setShortName] = useState(student.short_display_name);
   const [number, setNumber] = useState(student.student_number ?? '');
   const [consent, setConsent] = useState(student.consent_reference ?? '');
+  const currentSymbol: StudentSymbol | null = student.symbol ?? null;
+  const [symbol, setSymbol] = useState<StudentSymbol | null>(currentSymbol);
+  const symbols = useAllowedSymbols();
   const [confirmed, setConfirmed] = useState(false);
   const [dupRequired, setDupRequired] = useState(false);
   const save = useSave();
@@ -143,6 +148,7 @@ export function EditStudentPanel({
       ...(opt(consent, student.consent_reference) !== undefined
         ? { consent_reference: opt(consent, student.consent_reference) }
         : {}),
+      ...(symbol !== currentSymbol ? { symbol } : {}),
     };
     save.run(
       () => studentsApi.update(student.student_id, body),
@@ -213,6 +219,15 @@ export function EditStudentPanel({
             value={shortName}
             error={shortError ?? server['short_display_name']}
             onChange={(e) => setShortName(e.currentTarget.value)}
+          />
+          <SymbolPicker
+            name="edit-symbol"
+            value={symbol}
+            current={currentSymbol}
+            allowed={symbols.allowed}
+            status={symbols.status}
+            error={server['symbol']}
+            onChange={setSymbol}
           />
           <TextField
             label={t('stu.field.number')}

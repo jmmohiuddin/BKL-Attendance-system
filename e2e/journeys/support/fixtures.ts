@@ -234,7 +234,7 @@ export async function center(index: number): Promise<RunSecrets['centers'][numbe
 
 /**
  * Children reserved for each journey, so journeys running in parallel never scan the same child.
- * Indexes into the center's scannable codes (40 per center, minus a few inactive children and the
+ * Indexes into the center's scannable codes (80 per center, minus a few inactive children and the
  * owners of the seeded revoked codes, which the unknown-code journey scans).
  */
 const CODE_SLICES = {
@@ -246,6 +246,9 @@ const CODE_SLICES = {
   reports: [0, 30, 33],
   isolation_a: [0, 33, 34],
   offline: [1, 0, 8],
+  restart: [1, 8, 20],
+  turnover: [1, 20, 21],
+  scripted_day: [1, 21, 61],
 } as const satisfies Record<string, readonly [number, number, number]>;
 export type Journey = keyof typeof CODE_SLICES;
 
@@ -349,6 +352,44 @@ export async function stationReady(page: Page, timeout = 20_000): Promise<void> 
 export async function wedgeScan(page: Page, value: string): Promise<void> {
   await page.keyboard.type(value, { delay: 3 });
   await page.keyboard.press('Enter');
+}
+
+export interface ScanRow {
+  scan_id: string;
+  device_id: string;
+  occurred_at: string;
+  outcome: string;
+  value_masked: string;
+  student_id: string | null;
+  offline: boolean;
+}
+
+/** Every raw scan of a center on a day, all pages (the list is capped at 200 per page). */
+export async function allScans(api: StaffApi, centerId: string, date: string): Promise<ScanRow[]> {
+  const rows: ScanRow[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < 50; page++) {
+    const q: string = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
+    const r = await api.get<{ items: ScanRow[]; next_cursor: string | null }>(
+      `/api/v1/centers/${centerId}/scans?date=${date}&limit=200${q}`,
+    );
+    expect(r.status, 'scan log readable').toBe(200);
+    rows.push(...r.body.items);
+    cursor = r.body.next_cursor ?? null;
+    if (!cursor) return rows;
+  }
+  throw new Error('scan log did not end after 50 pages');
+}
+
+/** User id of a staff account, looked up in the HQ user list. */
+export async function userIdOf(api: StaffApi, login: string): Promise<string> {
+  const r = await api.get<{ items: Array<{ user_id: string; login: string }> }>(
+    `/api/v1/users?q=${encodeURIComponent(login)}&limit=50`,
+  );
+  expect(r.status, 'user list readable').toBe(200);
+  const u = r.body.items.find((x) => x.login === login);
+  if (!u) throw new Error(`no user ${login}`);
+  return u.user_id;
 }
 
 /** Student display name as staff see it (synthetic data). */

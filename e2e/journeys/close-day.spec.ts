@@ -31,18 +31,19 @@ test('TC-E2E-004 TC-STF-005 FR-054 FR-055 FR-056 BIZ-005 lead resolves an unreso
   test.setTimeout(240_000);
   const { center, codes } = await codesFor('close_day');
   const [late, known, unknown] = codes;
-  const station = await apiStation(hq, center.centerId, 'Close-day desk');
   const now = Date.now();
 
-  // --- Yesterday: arrival without departure (late sync of an offline scan) ---------------------
-  const yesterday = new Date(now - 24 * 3600_000);
-  expect(await station.scan(late!.value, yesterday)).toEqual(['arrival']);
-  // --- Today: the same child comes back; two more children are in the center ------------------
+  // Decide before writing anything: a skipped run must leave no half-made visits behind.
   const arrival = new Date(now - 40 * 60_000);
   test.skip(
     dhakaDate(arrival) !== dhakaDate(new Date(now)),
     'too close to the start of the attendance day for a check-out 40 minutes back',
   );
+  const station = await apiStation(hq, center.centerId, 'Close-day desk');
+  // --- Yesterday: arrival without departure (late sync of an offline scan) ---------------------
+  const yesterday = new Date(now - 24 * 3600_000);
+  expect(await station.scan(late!.value, yesterday)).toEqual(['arrival']);
+  // --- Today: the same child comes back; two more children are in the center ------------------
   expect(await station.scan(late!.value, arrival)).toEqual(['arrival']);
   expect(await station.scan(known!.value, arrival)).toEqual(['arrival']);
   expect(await station.scan(unknown!.value, arrival)).toEqual(['arrival']);

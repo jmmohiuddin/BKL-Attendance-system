@@ -15,9 +15,11 @@ import { assertOpen, closeRequest, toPrivacyRequest, type PrivacyRequestRow } fr
  * pseudonymous internal id, so center totals and reports stay correct (aggregate integrity).
  *
  * Removed: display name, alternative-script name, short display name (replaced by a neutral token
- * `ANON-<first 8 hex of the id>`), BKL number and the consent reference (free text). Codes the child
- * held are revoked and their assignments ended so no station can resolve them again; open enrollments
- * end. A database trigger (migration 0060) keeps the change one-way.
+ * `ANON-<first 8 hex of the id>`), BKL number, the consent reference (free text) and the personal
+ * symbol (FR-034, a confirmation cue chosen for this child). Codes the child held are revoked and
+ * their assignments ended so no station can resolve them again; open enrollments end. The roster
+ * of every center that listed the child is bumped in the same transaction, so stations drop the
+ * entry (and its symbol) on their next refresh. A database trigger (migrations 0060, 0170) keeps the change one-way.
  *
  * Preconditions: an open erasure request, counsel's approval reference, the student repeated as a
  * confirmation, a record that is not active (withdraw it first through the student register so the
@@ -35,6 +37,7 @@ interface StudentState {
   display_name_alt: string | null;
   student_number: string | null;
   consent_reference: string | null;
+  symbol: string | null;
   anonymised_at: Date | null;
 }
 
@@ -59,7 +62,7 @@ export async function anonymiseStudent(
   const ids = await subjectStudentIds(tx, row.student_id);
   const { rows: students } = await tx.query<StudentState>(
     `SELECT student_id, status, record_state, display_name_alt, student_number, consent_reference,
-            anonymised_at
+            symbol, anonymised_at
        FROM student WHERE student_id = ANY($1::uuid[]) ORDER BY student_id FOR UPDATE`,
     [ids],
   );
@@ -114,7 +117,7 @@ export async function anonymiseStudent(
     await tx.query(
       `UPDATE student
           SET display_name = $2, display_name_alt = NULL, short_display_name = $2, student_number = NULL,
-              consent_reference = NULL, anonymised_at = $3
+              consent_reference = NULL, symbol = NULL, anonymised_at = $3
         WHERE student_id = $1 AND anonymised_at IS NULL`,
       [s.student_id, token, anonymisedAt],
     );
@@ -154,6 +157,7 @@ export async function anonymiseStudent(
       had_display_name_alt: main.display_name_alt !== null,
       had_student_number: main.student_number !== null,
       had_consent_reference: main.consent_reference !== null,
+      had_symbol: students.some((s) => s.symbol !== null),
       merged_record_ids: ids.filter((id) => id !== row.student_id),
     },
     after: {

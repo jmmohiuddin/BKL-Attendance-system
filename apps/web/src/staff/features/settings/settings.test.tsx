@@ -1,7 +1,15 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { defaultSettings, SETTING_KEYS, SETTINGS } from '@bkl/contracts';
+import {
+  defaultSettings,
+  SETTING_KEYS,
+  SETTINGS,
+  translate,
+  type MessageKey,
+  type MessageParams,
+} from '@bkl/contracts';
+import type { TFunction } from '../../../shared/i18n/index.ts';
 import { jsonResponse, problemResponse } from '../../../test/helpers.tsx';
 import {
   C1,
@@ -13,6 +21,7 @@ import {
   signIn,
   teardownHarness,
 } from '../admin/testing.tsx';
+import { valueText } from './SettingEditor.tsx';
 
 beforeEach(setupHarness);
 afterEach(teardownHarness);
@@ -160,5 +169,63 @@ describe('center settings (W-S10, FR-034, FR-053, FR-069)', () => {
       expect(picker).toHaveValue(C2);
     }
     await waitFor(() => expect(callsTo(m.calls, 'GET', `/centers/${C2}/settings`)).toHaveLength(1));
+  });
+});
+
+describe('allowed personal symbols (FR-034, OQ-021)', () => {
+  function globalSettings(allowed: readonly string[]) {
+    const base = centerSettings({ allowed_student_symbols: allowed });
+    return {
+      config_version: base.config_version,
+      settings: base.settings.map((s) => ({
+        ...s,
+        origin: 'global',
+        editable: s.key === 'allowed_student_symbols',
+      })),
+    };
+  }
+
+  it('TC-CHD-012 FR-034 HQ narrows the symbols with named choices (picture + name), saved with a reason', async () => {
+    const user = userEvent.setup();
+    const all = SETTINGS.allowed_student_symbols.default;
+    const m = signIn(meFor(['hq_admin']), {
+      [`GET /api/v1/centers/${C1}/settings`]: () => jsonResponse(centerSettings()),
+      'GET /api/v1/settings/global': () => jsonResponse(globalSettings(all)),
+      'PATCH /api/v1/settings/global': () =>
+        jsonResponse(globalSettings(all.filter((s) => s !== 'cat'))),
+      'GET /api/v1/centers': () => jsonResponse({ items: [], next_cursor: null }),
+    });
+    renderAt('/staff/settings');
+    await user.click(await screen.findByRole('tab', { name: 'Global defaults' }));
+    const group = await screen.findByRole('group', {
+      name: 'Personal symbols staff may give a student',
+    });
+    // Every symbol has a readable name; the picture is decorative.
+    const mango = within(group).getByRole('checkbox', { name: 'Mango' });
+    expect(mango).toBeChecked();
+    expect(within(group).getAllByRole('checkbox')).toHaveLength(all.length);
+    expect(group.querySelector('svg[data-symbol="water_lily"]')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    await user.click(within(group).getByRole('checkbox', { name: 'Cat' }));
+    await user.type(screen.getByRole('textbox', { name: /^Reason/ }), 'Educator review result');
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+    await waitFor(() => expect(callsTo(m.calls, 'PATCH', '/settings/global')).toHaveLength(1));
+    const body = callsTo(m.calls, 'PATCH', '/settings/global')[0]!.body as {
+      values: Record<string, unknown>;
+      reason: string;
+    };
+    expect(body.values).toEqual({ allowed_student_symbols: all.filter((s) => s !== 'cat') });
+    expect(body.reason).toBe('Educator review result');
+  });
+
+  it('TC-CHD-012 FR-034 a stored list of symbols reads as names in both languages', () => {
+    const en = ((k: MessageKey, p?: MessageParams) => translate('en', k, p)) as TFunction;
+    const bn = ((k: MessageKey, p?: MessageParams) => translate('bn', k, p)) as TFunction;
+    expect(valueText(en, 'allowed_student_symbols', ['mango', 'water_lily'])).toBe(
+      'Mango, Water lily',
+    );
+    expect(valueText(bn, 'allowed_student_symbols', ['mango', 'boat'])).toBe('আম, নৌকা');
   });
 });

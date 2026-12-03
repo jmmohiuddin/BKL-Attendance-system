@@ -12,15 +12,15 @@ import type { StationUpdater } from '../core/update.ts';
 import { usagePercent } from '../storage/persistence.ts';
 import { ENROL_ERROR_KEYS } from './EnrolmentScreen.tsx';
 import { formatMegabytes, formatTime } from './format.ts';
-import { UpdateSection } from './UpdateSection.tsx';
+import { UpdateSection, updateIsPrimary, useUpdateView } from './UpdateSection.tsx';
 
 /**
  * Station staff panel - staff mode S11 (FR-012, FR-079..FR-083, NFR-027, NFR-036, NFR-091,
  * OPS-020, WP-D3). Shown only after a staff sign-in (FR-012: the staff member's own account, held
  * in memory, signed out on exit or after 2 minutes without use); "Not for students" stays visible.
  * UX-024: "Help a student scan" returns to the child screen and marks those scans as assisted.
- * UX-016: one primary button per screen ("Set up again" while the station needs it, else "Back to
- * scanning").
+ * UX-016: one primary button per screen ("Set up again" while the station needs it, else "Update
+ * now" while an update is required, else "Back to scanning").
  *
  * Readiness wording is honest (BR-ATT-020, IMP-020): in keyboard mode it says "Scan input: ready to
  * receive" and "Last scan received ...", never "connected". Queue counts appear here only, never on
@@ -62,6 +62,8 @@ export function StaffPanel({ snapshot: s, controller, locale, updater }: StaffPa
   const r = s.readiness;
   const tolerance = s.config.rules.clockToleranceS;
   const pct = usagePercent(s.storage);
+  const updateView = useUpdateView(updater);
+  const exitIsPrimary = !s.needsEnrolment && !updateIsPrimary(s, updateView);
 
   const readinessLines: string[] = [];
   switch (r.level) {
@@ -137,7 +139,7 @@ export function StaffPanel({ snapshot: s, controller, locale, updater }: StaffPa
           <h1>{t('stn.staff.title')}</h1>
           <button
             type="button"
-            className={s.needsEnrolment ? 'stn-button' : 'stn-button stn-button-primary'}
+            className={exitIsPrimary ? 'stn-button stn-button-primary' : 'stn-button'}
             onClick={() => controller.exitStaffMode()}
           >
             {t('stn.staff.exit')}

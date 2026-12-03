@@ -300,3 +300,112 @@ describe('per-center audit chains: removed tail and head (SEC-029)', () => {
     expect(headless.problem).toMatch(/chain head is missing/);
   });
 });
+
+describe('per-center audit chains: center isolation of the chain tables (migration 0161)', () => {
+  const ctx = useTestDatabase();
+
+  it('SEC-020 NFR-065 a center-scoped transaction sees only its own chain heads and digest heads', async () => {
+    const a = (await createCenter(ctx.ownerDb)).centerId;
+    const b = (await createCenter(ctx.ownerDb)).centerId;
+    await append(ctx.appDb, 2, a);
+    await append(ctx.appDb, 1, b);
+    await append(ctx.appDb, 1, null);
+    await ctx.ownerDb.query(
+      `INSERT INTO audit_digest (digest_date, first_seq, last_seq, last_hash, row_count, verified)
+       VALUES ('2026-01-01', 1, 1, decode(repeat('11', 32), 'hex'), 1, true)`,
+    );
+    await ctx.ownerDb.query(
+      `INSERT INTO audit_digest_chain (digest_date, center_id, last_seq, chain_seq, last_hash, row_count)
+       SELECT '2026-01-01', c, 1, 1, decode(repeat('22', 32), 'hex'), 1
+         FROM unnest(ARRAY[$1::uuid, $2::uuid, NULL::uuid]) AS c`,
+      [a, b],
+    );
+    const seen = await withTransaction(
+      ctx.appDb,
+      scopeFor([a], 'test'),
+      async (tx) => ({
+        heads: (
+          await tx.query<{ center_id: string }>('SELECT center_id FROM audit_center_chain_head')
+        ).rows.map((r) => r.center_id),
+        digests: (
+          await tx.query<{ center_id: string | null }>('SELECT center_id FROM audit_digest_chain')
+        ).rows.map((r) => r.center_id),
+      }),
+      { readOnly: true },
+    );
+    expect(seen).toEqual({ heads: [a], digests: [a] });
+    // All-centers scope (verification, digest job) sees every chain, the global one included.
+    const all = await withTransaction(
+      ctx.appDb,
+      SYSTEM_SCOPE,
+      (tx) => tx.query('SELECT center_id FROM audit_digest_chain'),
+      { readOnly: true },
+    );
+    expect(all.rows).toHaveLength(3);
+    // A center-scoped caller cannot store a digest head for another center or the global chain.
+    for (const other of [b, null]) {
+      await expect(
+        withTransaction(ctx.appDb, scopeFor([a], 'test'), (tx) =>
+          tx.query(
+            `INSERT INTO audit_digest_chain (digest_date, center_id, last_seq, chain_seq, last_hash, row_count)
+             VALUES ('2026-01-01', $1, 9, 9, decode(repeat('33', 32), 'hex'), 1)`,
+            [other],
+          ),
+        ),
+      ).rejects.toMatchObject({ code: '42501' });
+    }
+    // The appends of center-scoped callers still work (the chain functions run as the owner).
+    await withTransaction(ctx.appDb, scopeFor([a], 'test'), (tx) =>
+      writeAudit(tx, { actorType: 'system', actorId: null, action: 't', objectType: 't', centerId: a }),
+    );
+    expect((await verify(ctx.appDb)).ok).toBe(true);
+  });
+});
+
+describe('per-center audit chains: one transaction appending to two chains (F-3)', () => {
+  const ctx = useTestDatabase();
+
+  it('FR-102 FR-103 opposite lock orders across two chains deadlock at most once and are retried; both commit', async () => {
+    const c = (await createCenter(ctx.ownerDb)).centerId;
+    const entry = (centerId: string | null) => ({
+      actorType: 'system' as const,
+      actorId: null,
+      action: 'test.two_chains',
+      objectType: 'test',
+      centerId,
+    });
+    let attemptsA = 0;
+    let attemptsB = 0;
+    let readyA!: () => void;
+    let readyB!: () => void;
+    const aHolds = new Promise<void>((r) => (readyA = r));
+    const bHolds = new Promise<void>((r) => (readyB = r));
+    const txA = withTransaction(ctx.appDb, SYSTEM_SCOPE, async (tx) => {
+      attemptsA++;
+      await writeAudit(tx, entry(c));
+      if (attemptsA === 1) {
+        readyA();
+        await bHolds;
+      }
+      return writeAudit(tx, entry(null));
+    });
+    const txB = withTransaction(ctx.appDb, SYSTEM_SCOPE, async (tx) => {
+      attemptsB++;
+      await writeAudit(tx, entry(null));
+      if (attemptsB === 1) {
+        readyB();
+        await aHolds;
+      }
+      return writeAudit(tx, entry(c));
+    });
+    await expect(Promise.all([txA, txB])).resolves.toHaveLength(2);
+    // Exactly one of them was chosen as the deadlock victim and re-run.
+    expect(attemptsA + attemptsB).toBe(3);
+    const { rows } = await ctx.ownerDb.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM audit_event WHERE action = 'test.two_chains'`,
+    );
+    expect(rows[0]!.n).toBe(4);
+    const r = await verify(ctx.appDb);
+    expect(r.ok, r.problem ?? '').toBe(true);
+  });
+});

@@ -30,28 +30,28 @@ Sources: DOC-035 (pairwise compatibility), DOC-036, DOC-048, `docs/station/pc-se
 
 ## 2. Station (kiosk) configurations
 
-| ID     | Dimension        | Value                                                                       | Status                                         | How verified                                                      |
-| ------ | ---------------- | --------------------------------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------- |
-| ST-OS1 | Operating system | Windows 11 (Home or Pro), dedicated non-admin station account               | Supported (reference)                          | _bench_ OPN-01..OPN-05, kiosk launch, restart recovery            |
-| ST-OS2 | Operating system | Windows 10 22H2 **with paid Extended Security Updates**                     | Supported, flagged on survey and commissioning | _bench_ same as ST-OS1                                            |
-| ST-OS3 | Operating system | Windows 10 without ESU, Windows 7/8                                         | **Not supported** (no security updates)        | survey rejects                                                    |
-| ST-BR1 | Browser          | Google Chrome, current stable, auto-update on, persistent profile           | Supported (reference browser)                  | _auto_ journeys on Chromium; _bench_ on Windows Chrome            |
-| ST-BR2 | Browser          | Microsoft Edge, current stable, auto-update on, persistent profile          | Supported                                      | _bench_ only (Edge is not in CI)                                  |
-| ST-BR3 | Browser          | Firefox, Safari, any private/InPrivate window, "clear data on exit" profile | **Not supported** (NFR-091: warned at start)   | _auto_ storage warning; _bench_ private-window check (TC-RES-012) |
-| ST-LM1 | Launch mode      | Windows Assigned Access + Edge full-screen kiosk                            | Supported (preferred lock-down)                | _bench_                                                           |
-| ST-LM2 | Launch mode      | Startup-folder shortcut, Chrome `--kiosk` or Edge `--kiosk`                 | Supported (browser does not restart by itself) | _bench_                                                           |
-| ST-LM3 | Launch mode      | Installed PWA ("Install app") in Chrome/Edge                                | Supported (helps persistent storage)           | _bench_                                                           |
-| ST-SC1 | Screen           | 1024x768 (minimum, HW-006)                                                  | Supported                                      | _auto_ `configurations.spec.ts` (Ready fits, no scroll)           |
-| ST-SC2 | Screen           | 1280x800, 1366x768, 1920x1080                                               | Supported                                      | _auto_ 1280x800 and 1920x1080; _bench_ 1366x768                   |
-| ST-SC3 | Screen           | Below 1024x768, portrait monitors                                           | **Not supported**                              | -                                                                 |
-| ST-SN1 | Scanner mode     | USB keyboard-wedge (HID), Enter suffix (HW-002)                             | Supported (default)                            | _auto_ keyboard emulation in journeys; _bench_ >= 2 real models   |
-| ST-SN2 | Scanner mode     | Virtual COM / Web Serial (Chrome or Edge only)                              | Supported where configured                     | _bench_ only (needs a real serial device)                         |
-| ST-SN3 | Scanner mode     | Bluetooth / batch-mode / scanners without Enter suffix                      | **Not supported**                              | -                                                                 |
-| ST-KB1 | Keyboard layout  | English (US) input language active on the station account                   | Supported                                      | _bench_ TC-HW-009 (Caps Lock / Num Lock / layout)                 |
-| ST-KB2 | Keyboard layout  | Bangla input method active while scanning                                   | **Not supported** (wedge input is mistyped)    | `pc-setup-and-kiosk.md` section 4                                 |
-| ST-NW1 | Network          | Wired or Wi-Fi with internet; offline periods of any length                 | Supported (queue, FR-096..FR-099)              | _auto_ `station-offline.spec.ts`; e2e/resilience                  |
-| ST-ST1 | Storage          | Persistent storage granted, >= 10% disk free                                | Supported                                      | _bench_ staff panel "Permanent storage: granted"                  |
-| ST-ST2 | Storage          | Persistent storage refused                                                  | Works, shown as a warning (NFR-091)            | _auto_ Today shows "Station storage at risk" in journeys          |
+| ID     | Dimension        | Value                                                                       | Status                                         | How verified                                                                |
+| ------ | ---------------- | --------------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------- |
+| ST-OS1 | Operating system | Windows 11 (Home or Pro), dedicated non-admin station account               | Supported (reference)                          | _bench_ OPN-01..OPN-05, kiosk launch, restart recovery                      |
+| ST-OS2 | Operating system | Windows 10 22H2 **with paid Extended Security Updates**                     | Supported, flagged on survey and commissioning | _bench_ same as ST-OS1                                                      |
+| ST-OS3 | Operating system | Windows 10 without ESU, Windows 7/8                                         | **Not supported** (no security updates)        | survey rejects                                                              |
+| ST-BR1 | Browser          | Google Chrome, current stable, auto-update on, persistent profile           | Supported (reference browser)                  | _auto_ journeys on Chromium; _bench_ on Windows Chrome                      |
+| ST-BR2 | Browser          | Microsoft Edge, current stable, auto-update on, persistent profile          | Supported                                      | _bench_ only (Edge is not in CI)                                            |
+| ST-BR3 | Browser          | Firefox, Safari, any private/InPrivate window, "clear data on exit" profile | **Not supported** (NFR-091: warned at start)   | _auto_ storage warning; _bench_ private-window check (TC-RES-012)           |
+| ST-LM1 | Launch mode      | Windows Assigned Access + Edge full-screen kiosk                            | Supported (preferred lock-down)                | _bench_                                                                     |
+| ST-LM2 | Launch mode      | Startup-folder shortcut, Chrome `--kiosk` or Edge `--kiosk`                 | Supported (browser does not restart by itself) | _bench_                                                                     |
+| ST-LM3 | Launch mode      | Installed PWA ("Install app") in Chrome/Edge                                | Supported (helps persistent storage)           | _bench_                                                                     |
+| ST-SC1 | Screen           | 1024x768 (minimum, HW-006)                                                  | Supported                                      | _auto_ `configurations.spec.ts` (Ready fits, no scroll)                     |
+| ST-SC2 | Screen           | 1280x800, 1366x768, 1920x1080                                               | Supported                                      | _auto_ 1280x800 and 1920x1080; _bench_ 1366x768                             |
+| ST-SC3 | Screen           | Below 1024x768, portrait monitors                                           | **Not supported**                              | -                                                                           |
+| ST-SN1 | Scanner mode     | USB keyboard-wedge (HID), Enter suffix (HW-002)                             | Supported (default)                            | _auto_ keyboard emulation in journeys; _bench_ >= 2 real models             |
+| ST-SN2 | Scanner mode     | Virtual COM / Web Serial (Chrome or Edge only)                              | Supported where configured                     | _bench_ only (needs a real serial device)                                   |
+| ST-SN3 | Scanner mode     | Bluetooth / batch-mode / scanners without Enter suffix                      | **Not supported**                              | -                                                                           |
+| ST-KB1 | Keyboard layout  | English (US) input language active on the station account                   | Supported                                      | _bench_ TC-HW-009 (Caps Lock / Num Lock / layout)                           |
+| ST-KB2 | Keyboard layout  | Bangla input method active while scanning                                   | **Not supported** (wedge input is mistyped)    | `pc-setup-and-kiosk.md` section 4                                           |
+| ST-NW1 | Network          | Wired or Wi-Fi with internet; offline periods of any length                 | Supported (queue, FR-096..FR-099)              | _auto_ `station-offline.spec.ts`; e2e/resilience                            |
+| ST-ST1 | Storage          | Persistent storage granted, >= 10% disk free                                | Supported                                      | _bench_ staff panel "Permanent storage: granted"                            |
+| ST-ST2 | Storage          | Persistent storage refused                                                  | Works, shown as a warning (NFR-091)            | seen in the journeys (CI Chromium does not grant it); not asserted; _bench_ |
 
 ## 3. Staff app configurations
 
@@ -71,17 +71,27 @@ Sources: DOC-035 (pairwise compatibility), DOC-036, DOC-048, `docs/station/pc-se
 
 ## 4. Pairwise set for the station bench (DOC-035)
 
-Each line is one bench session. Together they cover every pair of OS x browser x launch mode x
-scanner mode x screen at least once.
+Each line is one bench session. Dimensions: OS (2 values) x browser (2) x launch mode (3) x
+scanner mode (2) x screen (3). Constraint: Windows Assigned Access kiosk runs **Edge only**
+(ST-LM1), so Chrome is never paired with it. Launch mode x screen alone has 9 pairs, so 9 sessions
+is the minimum; the 9 below cover **every allowed pair of values at least once** (checked by
+enumerating all 51 allowed pairs).
 
 | Bench run | OS             | Browser | Launch mode           | Scanner mode   | Screen    |
 | --------- | -------------- | ------- | --------------------- | -------------- | --------- |
-| P1        | Windows 11     | Chrome  | Startup shortcut      | Keyboard wedge | 1366x768  |
-| P2        | Windows 11     | Edge    | Assigned Access kiosk | Web Serial     | 1920x1080 |
-| P3        | Windows 10 ESU | Chrome  | Installed PWA         | Web Serial     | 1024x768  |
-| P4        | Windows 10 ESU | Edge    | Startup shortcut      | Keyboard wedge | 1920x1080 |
-| P5        | Windows 11     | Chrome  | Assigned Access kiosk | Keyboard wedge | 1024x768  |
-| P6        | Windows 11     | Edge    | Installed PWA         | Keyboard wedge | 1366x768  |
+| P1        | Windows 11     | Edge    | Installed PWA         | Web Serial     | 1366x768  |
+| P2        | Windows 10 ESU | Chrome  | Startup shortcut      | Keyboard wedge | 1920x1080 |
+| P3        | Windows 10 ESU | Edge    | Assigned Access kiosk | Web Serial     | 1024x768  |
+| P4        | Windows 11     | Chrome  | Installed PWA         | Keyboard wedge | 1024x768  |
+| P5        | Windows 11     | Edge    | Assigned Access kiosk | Keyboard wedge | 1920x1080 |
+| P6        | Windows 10 ESU | Chrome  | Startup shortcut      | Web Serial     | 1366x768  |
+| P7        | Windows 11     | Edge    | Startup shortcut      | Web Serial     | 1024x768  |
+| P8        | Windows 10 ESU | Chrome  | Installed PWA         | Web Serial     | 1920x1080 |
+| P9        | Windows 10 ESU | Edge    | Assigned Access kiosk | Keyboard wedge | 1366x768  |
+
+(An earlier 6-run set claimed full pair coverage but missed 9 pairs - for example Windows 10 with
+the kiosk launch, startup shortcut with Web Serial, and every launch mode with one of the screens -
+and paired Chrome with the Edge-only Assigned Access kiosk. Review finding R-6, 3 December 2026.)
 
 Each bench run executes, at minimum: enrolment, test card (FR-081), arrival / repeat / departure,
 unknown code, 5 offline scans + reconnect, browser restart with a queued scan, Windows restart with a
@@ -107,7 +117,7 @@ No Windows, Edge or real-scanner run has been made yet - those rows are **not ye
   until updated (NFR-094, TC-NFR-040; migration 0100 station version gate).
 - Updates are applied by the station itself inside the update window, never mid-scan and never with
   unsent scans unless the server refuses the old build (NFR-092, TC-NFR-038;
-  `docs/ops/release/station-update-channel.md`). Verification is part of bench run P1/P2 and the
+  `docs/ops/release/station-update-channel.md`). Verification is part of bench runs P1, P2 and P5 and the
   fleet board after each release (all stations on the channel version within the soak period).
 
 ## 7. Open items

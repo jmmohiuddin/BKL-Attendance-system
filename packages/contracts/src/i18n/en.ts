@@ -3,6 +3,7 @@ import { enStaffHistory } from './en-staff-history.ts';
 import { enStaffLive } from './en-staff-live.ts';
 import { enStaffPrivacyOps } from './en-staff-privacy-ops.ts';
 import { enStationStaff } from './en-station-staff.ts';
+import { enSymbolsAudit } from './en-symbols-audit.ts';
 import { enStaffReports } from './en-staff-reports.ts';
 
 /**
@@ -452,6 +453,9 @@ export const en = {
   ...enStaffPrivacyOps,
   // Station staff sign-in (FR-012) and assisted scanning (UX-024), see ./en-station-staff.ts
   ...enStationStaff,
+  // Personal symbol names and picker (FR-034) and the staff account review (NFR-046),
+  // see ./en-symbols-audit.ts
+  ...enSymbolsAudit,
 } as const;
 
 export type MessageKey = keyof typeof en;

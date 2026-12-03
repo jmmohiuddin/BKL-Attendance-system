@@ -3,6 +3,7 @@ import { bnStaffHistory } from './bn-staff-history.ts';
 import { bnStaffLive } from './bn-staff-live.ts';
 import { bnStaffPrivacyOps } from './bn-staff-privacy-ops.ts';
 import { bnStationStaff } from './bn-station-staff.ts';
+import { bnSymbolsAudit } from './bn-symbols-audit.ts';
 import { bnStaffReports } from './bn-staff-reports.ts';
 import type { MessageKey } from './en.ts';
 
@@ -427,4 +428,7 @@ export const bn: Record<MessageKey, string> = {
   ...bnStaffPrivacyOps,
   // Station staff sign-in (FR-012) and assisted scanning (UX-024), see ./bn-station-staff.ts
   ...bnStationStaff,
+  // Personal symbol names and picker (FR-034) and the staff account review (NFR-046): drafts,
+  // see ./bn-symbols-audit.ts
+  ...bnSymbolsAudit,
 };

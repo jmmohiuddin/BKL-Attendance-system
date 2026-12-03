@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react';
 import {
   CONFIRMATION_MODES,
   isMessageKey,
+  STUDENT_SYMBOLS,
   scanPatternSchema,
   SETTINGS,
   type MessageKey,
@@ -9,6 +10,7 @@ import {
 } from '@bkl/contracts';
 import { useT, type TFunction } from '../../../shared/i18n/index.ts';
 import { Button, Checkbox, FieldError, Select, TextField } from '../../../shared/ui/index.ts';
+import { isStudentSymbol, symbolLabelKey, SymbolIcon } from '../students/symbols.tsx';
 
 /**
  * Value editors for configuration keys (DOC-013 21.18, FR-034, FR-069). Plain keys are edited by
@@ -40,6 +42,8 @@ export function unitLabel(t: TFunction, unit: string | undefined): string | null
 }
 
 export function optionLabel(t: TFunction, key: string, value: string): string {
+  // FR-034: personal symbols are named by their sym.<code> label (the same in every screen).
+  if (key === 'allowed_student_symbols' && isStudentSymbol(value)) return t(symbolLabelKey(value));
   const k = `set.opt.${key}.${value.replace(/,/g, '_')}`;
   return isMessageKey(k) ? t(k) : value;
 }
@@ -118,6 +122,29 @@ export function SettingEditor(props: EditorProps) {
         options={CONFIRMATION_MODES.map((m) => ({
           value: m,
           label: optionLabel(t, 'confirmation_mode', m),
+        }))}
+        value={Array.isArray(value) ? (value as string[]) : []}
+        onChange={onChange}
+      />
+    );
+  }
+
+  if (key === 'allowed_student_symbols') {
+    // FR-034 / OQ-021: HQ narrows the symbols staff may give; picture and name on every choice.
+    return (
+      <ChoiceList
+        label={label}
+        hint={hint}
+        error={error}
+        disabled={disabled}
+        options={STUDENT_SYMBOLS.map((sym) => ({
+          value: sym,
+          label: (
+            <span className="stu-symbol-inline">
+              <SymbolIcon symbol={sym} />
+              {t(symbolLabelKey(sym))}
+            </span>
+          ),
         }))}
         value={Array.isArray(value) ? (value as string[]) : []}
         onChange={onChange}
@@ -259,7 +286,7 @@ function ChoiceList({
   hint?: ReactNode;
   error?: string | undefined;
   disabled: boolean;
-  options: readonly { value: string; label: string }[];
+  options: readonly { value: string; label: ReactNode }[];
   value: readonly string[];
   onChange: (v: string[]) => void;
 }) {

@@ -1,0 +1,71 @@
+/* Personal symbol picker (FR-034): picture + name on every option (never the picture alone). */
+.stu-symbols {
+  border: 0;
+  padding: 0;
+  margin: 0 0 var(--space-4);
+  min-width: 0;
+}
+
+.stu-symbols__options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.stu-symbols__option {
+  position: relative;
+}
+
+.stu-symbols__input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.stu-symbols__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-row);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.stu-symbols__input:checked + .stu-symbols__label {
+  border: 2px solid var(--color-primary);
+  background: var(--color-selected-bg);
+  font-weight: var(--font-weight-bold);
+}
+
+.stu-symbols__input:focus-visible + .stu-symbols__label {
+  box-shadow: var(--focus-ring);
+}
+
+.stu-symbols__input:disabled + .stu-symbols__label {
+  cursor: not-allowed;
+  color: var(--color-muted);
+}
+
+.stu-symbol-icon {
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  color: var(--color-ink);
+}
+
+.stu-symbol-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (forced-colors: active) {
+  .stu-symbols__input:checked + .stu-symbols__label {
+    outline: 2px solid Highlight;
+  }
+}

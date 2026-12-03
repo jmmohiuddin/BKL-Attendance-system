@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import type { CreateStudentBody, Program, StudentDetail } from '@bkl/contracts';
+import type { CreateStudentBody, Program, StudentDetail, StudentSymbol } from '@bkl/contracts';
 import { isProblem } from '../../../shared/api/index.ts';
 import { todayBusinessDate } from '../../../shared/format/index.ts';
 import { useT } from '../../../shared/i18n/index.ts';
@@ -16,11 +16,13 @@ import type { MeCenter } from '../../../app/providers/CenterProvider.tsx';
 import { fieldErrorsOf, FormError } from '../admin/common.tsx';
 import { studentsApi } from './api.ts';
 import { DuplicateWarning, useDuplicateCheck } from './DuplicateWarning.tsx';
+import { SymbolPicker, useAllowedSymbols } from './symbols.tsx';
 
 /**
  * Add a student with the minimum data set (W17; FR-057, FR-058, FR-062, VR-06): side panel over the
  * list, duplicate hint while typing, save as draft, save, or save and link a code (UX-023 "add
- * student < 2 min"). No other personal fields exist (DATA-003).
+ * student < 2 min"). No other personal fields exist (DATA-003). The optional personal symbol (FR-034)
+ * is chosen from HQ's allowed set.
  */
 
 type Intent = 'save' | 'save_link' | 'draft';
@@ -55,6 +57,8 @@ export function AddStudentPanel({
   const [shortName, setShortName] = useState('');
   const [number, setNumber] = useState('');
   const [consent, setConsent] = useState('');
+  const [symbol, setSymbol] = useState<StudentSymbol | null>(null);
+  const symbols = useAllowedSymbols();
   const [status, setStatus] = useState<'active' | 'inactive'>('active');
   const [inactiveReason, setInactiveReason] = useState('');
   const [chosen, setChosen] = useState<Record<string, ProgramChoice>>({});
@@ -113,6 +117,7 @@ export function AddStudentPanel({
       ...(nameAlt.trim() ? { display_name_alt: nameAlt.trim() } : {}),
       ...(number.trim() ? { student_number: number.trim() } : {}),
       ...(consent.trim() ? { consent_reference: consent.trim() } : {}),
+      ...(symbol ? { symbol } : {}),
       ...(status === 'inactive' && inactiveReason.trim()
         ? { inactive_reason: inactiveReason.trim() }
         : {}),
@@ -204,6 +209,14 @@ export function AddStudentPanel({
           value={shortName}
           error={err('short_display_name')}
           onChange={(e) => setShortName(e.currentTarget.value)}
+        />
+        <SymbolPicker
+          name="add-symbol"
+          value={symbol}
+          allowed={symbols.allowed}
+          status={symbols.status}
+          error={server['symbol']}
+          onChange={setSymbol}
         />
         <Select
           label={t('stu.field.center')}

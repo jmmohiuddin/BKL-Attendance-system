@@ -9,8 +9,11 @@ import { emitSecurityEvent, isSecurityEvent, roleFromSummary } from './security-
  *
  * writeAudit() must be called inside the same transaction as the change it records (DOC-015 §17).
  *
- * Chains (migration 0160, finding F-3): every center has its own hash chain and rows without a center
- * extend the global chain, which also holds every row written before 0160. An append reserves the next
+ * Chains (migration 0160, finding F-3): in 'per_center' chain mode every center has its own hash chain
+ * and rows without a center extend the global chain, which also holds every row written before 0160.
+ * An installation upgraded with audit rows stays in 'global' mode (one chain, version-1 rows, exactly
+ * the previous behaviour, so an older release can run beside this one) until an operator runs
+ * `audit-chains enable` (apps/api/src/cli/audit-chains.ts). An append reserves the next
  * position of ITS chain with bkl_audit_chain_reserve(center), which locks only that chain's head row
  * until COMMIT, so appends of different centers (e.g. scans) no longer wait for each other. The insert
  * trigger (bkl_audit_chain_append) re-checks position, prev_hash and global order and advances the
@@ -18,7 +21,7 @@ import { emitSecurityEvent, isSecurityEvent, roleFromSummary } from './security-
  *
  *  - seq       global, unique, increasing inside every chain (viewer order, cursors, digests, anchors,
  *              retention prefix); it may have gaps (a rolled-back append consumes a number).
- *  - chain_seq gapless position inside the chain (NULL only on rows written before 0160, whose
+ *  - chain_seq gapless position inside the chain (NULL on rows written in 'global' mode, whose
  *              position in the global chain is their seq).
  *  - hash      SHA-256(prev_hash || canonical_json(row)); the canonical row of a chained row includes
  *              chain_seq (version 2), older rows keep the version-1 form. Genesis prev_hash of every
@@ -116,7 +119,8 @@ function uuidV7(now: number): string {
 
 export interface ChainReservation {
   seq: number;
-  chainSeq: number;
+  /** Null while the installation is still in 'global' chain mode (version-1 row, position = seq). */
+  chainSeq: number | null;
   prevHash: Buffer;
 }
 
@@ -128,13 +132,17 @@ export async function reserveChainPosition(
   tx: Tx,
   centerId: string | null,
 ): Promise<ChainReservation> {
-  const { rows } = await tx.query<{ seq: string; chain_seq: string; prev_hash: Buffer }>(
+  const { rows } = await tx.query<{ seq: string; chain_seq: string | null; prev_hash: Buffer }>(
     'SELECT seq, chain_seq, prev_hash FROM bkl_audit_chain_reserve($1::uuid)',
     [centerId],
   );
   const r = rows[0];
   if (!r) throw new Error('audit chain reservation failed');
-  return { seq: Number(r.seq), chainSeq: Number(r.chain_seq), prevHash: r.prev_hash };
+  return {
+    seq: Number(r.seq),
+    chainSeq: r.chain_seq === null ? null : Number(r.chain_seq),
+    prevHash: r.prev_hash,
+  };
 }
 
 /**
@@ -146,16 +154,20 @@ export async function reserveChainPositions(
   tx: Tx,
   centerId: string | null,
   count: number,
-): Promise<{ seqs: number[]; chainSeqs: number[]; prevHash: Buffer }> {
-  const { rows } = await tx.query<{ seq: string; chain_seq: string; prev_hash: Buffer | null }>(
-    'SELECT seq, chain_seq, prev_hash FROM bkl_audit_chain_reserve($1::uuid, $2::int)',
-    [centerId, count],
-  );
+): Promise<{ seqs: number[]; chainSeqs: Array<number | null>; prevHash: Buffer }> {
+  const { rows } = await tx.query<{
+    seq: string;
+    chain_seq: string | null;
+    prev_hash: Buffer | null;
+  }>('SELECT seq, chain_seq, prev_hash FROM bkl_audit_chain_reserve($1::uuid, $2::int)', [
+    centerId,
+    count,
+  ]);
   const first = rows[0];
   if (!first?.prev_hash || rows.length !== count) throw new Error('audit chain reservation failed');
   return {
     seqs: rows.map((r) => Number(r.seq)),
-    chainSeqs: rows.map((r) => Number(r.chain_seq)),
+    chainSeqs: rows.map((r) => (r.chain_seq === null ? null : Number(r.chain_seq))),
     prevHash: first.prev_hash,
   };
 }

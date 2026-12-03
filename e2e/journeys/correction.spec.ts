@@ -1,4 +1,5 @@
 import {
+  account,
   apiStation,
   codesFor,
   dhakaDate,
@@ -8,6 +9,7 @@ import {
   signInUi,
   studentName,
   test,
+  userIdOf,
   type StaffApi,
 } from './support/fixtures.ts';
 
@@ -138,12 +140,46 @@ test('TC-E2E-005 TC-COR-001 TC-COR-009 TC-STF-004 FR-048 FR-050 FR-052 BIZ-006 c
 
   // The correction is in the record with its approval (audit trail, TC-STF-004).
   const corrections = await hq.get<{
-    items: Array<{ session_id: string; approval_status: string; type: string }>;
+    items: Array<{
+      correction_id: string;
+      session_id: string;
+      approval_status: string;
+      type: string;
+      actor_name: string | null;
+      approval: { approver_name: string | null } | null;
+    }>;
   }>(`/api/v1/corrections?session_id=${proposedSession}`);
   expect(corrections.status).toBe(200);
-  expect(
-    corrections.body.items.some(
-      (c) => c.session_id === proposedSession && c.approval_status === 'approved',
-    ),
-  ).toBe(true);
+  const approved = corrections.body.items.find(
+    (c) => c.session_id === proposedSession && c.approval_status === 'approved',
+  );
+  expect(approved, 'approved correction on the visit').toBeTruthy();
+  const staffAcc = await account('center_staff', center.code);
+  const leadAcc = await account('center_lead', center.code);
+  const staffId = await userIdOf(hq, staffAcc.login);
+  const leadId = await userIdOf(hq, leadAcc.login);
+
+  // Audit complete (Track 21 E2E-05, DOC-036 SMK-10): the proposal by staff and the approval by
+  // the lead are both in the audit log, attributed to the right people.
+  const audit = await hq.get<{ items: Array<{ action: string; actor_id: string | null }> }>(
+    `/api/v1/audit-log?object_id=${approved!.correction_id}&limit=50`,
+  );
+  expect(audit.status).toBe(200);
+  const byAction = (a: string) => audit.body.items.filter((e) => e.action === a);
+  expect(byAction('correction.created').map((e) => e.actor_id)).toEqual([staffId]);
+  expect(byAction('correction.approved').map((e) => e.actor_id)).toEqual([leadId]);
+  // The undone check-out is audited too (FR-052): created, then undone.
+  const undoneAudit = await hq.get<{ items: Array<{ action: string; actor_id: string | null }> }>(
+    `/api/v1/audit-log?center_id=${center.centerId}&action=correction.undone&actor_id=${leadId}&limit=200`,
+  );
+  expect(undoneAudit.status).toBe(200);
+  expect(undoneAudit.body.items.length).toBeGreaterThan(0);
+
+  // Original visible (FR-043, BIZ-008): the visit page keeps the replaced check-out beside the new
+  // one, and lists the correction.
+  await page.goto(`/staff/history/sessions/${proposedSession}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Visit details' })).toBeVisible();
+  await expect(page.getByText(en['hist.event.superseded']).first()).toBeVisible();
+  await expect(page.getByText(en['hist.event.effective']).first()).toBeVisible();
+  await expect(page.getByText(en['hist.detail.no_corrections'])).toHaveCount(0);
 });

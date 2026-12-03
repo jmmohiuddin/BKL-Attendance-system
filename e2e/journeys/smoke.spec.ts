@@ -1,5 +1,7 @@
 import {
+  allScans,
   center as seededCenter,
+  dhakaDate,
   en,
   enrolStation,
   expect,
@@ -9,6 +11,8 @@ import {
   test,
   wedgeScan,
 } from './support/fixtures.ts';
+import { readFile } from 'node:fs/promises';
+import { REPO_ROOT } from '../fixtures/env.ts';
 import { jrnApiUrl } from './support/env.ts';
 
 /**
@@ -35,7 +39,11 @@ test('SMK-01 OPS-007 service is up: health, readiness, version and the sign-in p
   expect(version.status()).toBe(200);
   const v = (await version.json()) as { service: string; version: string; schema_version: string };
   expect(v.service).toBe('bkl-api');
-  expect(v.version).toMatch(/\d+\.\d+\.\d+/);
+  // "Version shown matches the release" (DOC-036 SMK-01): the API package being released.
+  const release = JSON.parse(await readFile(`${REPO_ROOT}/apps/api/package.json`, 'utf8')) as {
+    version: string;
+  };
+  expect(v.version).toBe(release.version);
   // The running schema is the one the readiness probe checked (no half-migrated release).
   expect(v.schema_version).toBe(readyBody.schema_version);
   await page.goto('/staff/sign-in');
@@ -99,10 +107,9 @@ test('SMK-03 SMK-04 SMK-08 SMK-09 FR-079 FR-010 FR-081 TC-STF-002 station connec
       .toBe('seen');
     expect(Date.now() - started).toBeLessThan(90_000);
 
-    // SMK-04: the center's test card verifies the scanner; no attendance is created.
-    const presentBefore = await hq.get<{ items: unknown[] }>(
-      `/api/v1/centers/${c.centerId}/present`,
-    );
+    // SMK-04: the center's test card verifies the scanner; no attendance is created. Other journeys
+    // scan at this center at the same time, so "no attendance" is checked on this station's own
+    // scans, not on the center's present count.
     await wedgeScan(station, c.testCard);
     await expect
       .poll(
@@ -115,10 +122,19 @@ test('SMK-03 SMK-04 SMK-08 SMK-09 FR-079 FR-010 FR-081 TC-STF-002 station connec
         { timeout: 60_000 },
       )
       .not.toBeNull();
-    const presentAfter = await hq.get<{ items: unknown[] }>(
-      `/api/v1/centers/${c.centerId}/present`,
+    // The station shows a result for the card (not "not saved") and returns to Ready.
+    await expect(station.locator('main[data-screen="S9"]')).toHaveCount(0);
+    const ownScans = (await allScans(hq, c.centerId, dhakaDate())).filter(
+      (s) => s.device_id === deviceId,
     );
-    expect(presentAfter.body.items.length).toBe(presentBefore.body.items.length);
+    // A test card is a readiness check, never an attendance scan (FR-010): no raw scan at all.
+    expect(ownScans).toHaveLength(0);
+    // ... and it is in the audit log as the station's self-test.
+    const selfTest = await hq.get<{ items: Array<{ action: string }> }>(
+      `/api/v1/audit-log?object_id=${deviceId}&action=station.self_test`,
+    );
+    expect(selfTest.status).toBe(200);
+    expect(selfTest.body.items).toHaveLength(1);
 
     // SMK-08: an unknown test code says "ask your teacher".
     await stationReady(station, 30_000);

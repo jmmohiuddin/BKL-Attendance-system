@@ -20,6 +20,7 @@ import { loadCenters, loadPrograms, studentsApi } from './api.ts';
 import { CodesCard } from './CodesCard.tsx';
 import { EnrollmentsCard } from './EnrollmentsCard.tsx';
 import { READINESS_KEY, StudentStatusBadge, useCenterNames } from './labels.tsx';
+import { SymbolName } from './symbols.tsx';
 import {
   EditStudentPanel,
   MergeDialog,
@@ -179,6 +180,10 @@ export function StudentDetailPage() {
             <dd>{student.display_name_alt ?? t('common.no_data')}</dd>
             <dt>{t('stu.field.short')}</dt>
             <dd>{student.short_display_name}</dd>
+            <dt>{t('stu.field.symbol')}</dt>
+            <dd>
+              {student.symbol ? <SymbolName symbol={student.symbol} /> : t('stu.symbol.none')}
+            </dd>
             <dt>{t('stu.field.number')}</dt>
             <dd>{student.student_number ?? t('common.no_data')}</dd>
             <dt>{t('stu.status')}</dt>

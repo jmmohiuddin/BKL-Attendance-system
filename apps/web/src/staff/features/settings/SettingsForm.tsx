@@ -80,7 +80,13 @@ const GROUPS: readonly { title: MessageKey; keys: readonly string[] }[] = [
   },
   {
     title: 'set.group.limits',
-    keys: ['allowed_confirmation_modes', 'volume_max', 'long_stay_min_range', 'silence_min_range'],
+    keys: [
+      'allowed_confirmation_modes',
+      'allowed_student_symbols',
+      'volume_max',
+      'long_stay_min_range',
+      'silence_min_range',
+    ],
   },
   {
     title: 'set.group.security',

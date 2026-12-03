@@ -302,3 +302,126 @@ still apply:
   - The SSE path (NFR-006) was not changed and was not re-measured.
 
 Tests: `apps/api/src/core/errors/db-unavailable.test.ts`.
+
+## 9. F-3: audit hash-chain serialisation (investigated and fixed, 2026-12-03, 18:05-18:48 UTC)
+
+Requirements: NFR-003, NFR-004 (peak burst); FR-102, FR-103, DATA-009, SEC-029 unchanged in strength.
+
+### Proof (lock profile)
+
+The stress scenario now samples `pg_stat_activity` and `pg_locks` every 25 ms during the instant
+burst and every ramp step (`tools/perf/src/lock-sampler.ts`; results under `locks` in
+`stress.json`), and the scratch database ran with `log_lock_waits = on`, `deadlock_timeout = 100ms`.
+On the build without this change (commit `9d9d1b2` as is), during the 500-scan instant burst:
+
+| Run     | Mean backends on `Lock:advisory` (of 20) | Share of lock waits on advisory key `1:3125074807` (= 7420042103, the audit chain lock) | Waits > 100 ms logged for the run |
+| ------- | ---------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------- |
+| before  | 8.93 (peak at the 120/s knee: 13.3)      | 100 %                                                                                   | 3,483 on the advisory lock        |
+| before2 | 7.20                                     | 100 %                                                                                   | 1,825 on the advisory lock        |
+| before3 | 8.85                                     | 100 %                                                                                   | 481 on the advisory lock          |
+| before4 | 6.57                                     | 100 %                                                                                   | 149 on the advisory lock          |
+| before5 | 7.12                                     | 100 %                                                                                   | 364 on the advisory lock          |
+
+**F-3 is confirmed.** Every scan writes `scan.recorded` through `writeAudit`, which took the global
+advisory lock plus the `audit_chain_head` row lock and held them to COMMIT, so the scan transactions
+of all 25 centers committed one at a time. No other lock had waiting backends.
+
+### Change
+
+- Migration `0160_audit_center_chains.sql` (forward-only, expand-only): one hash chain per center
+  plus the global chain (rows without a center). Existing rows are not touched: they stay
+  version-1 rows of the global chain, and the global chain continues from its head. A new row links
+  to the head of its own chain only (`audit_center_chain_head`, row lock to COMMIT). `seq` stays
+  globally unique and ordered along every chain (sequence `audit_event_seq`), and `chain_seq` is the
+  gapless position in the chain. The hash covers `chain_seq` (version 2), and the trigger re-checks
+  every link. Daily digests record every chain head (`audit_digest.chains_hash`,
+  `audit_digest_chain`), and `verifyAll` / `POST /audit-log/verification` checks every chain, its
+  head and the stored per-chain digests.
+- `chain_mode`: an upgraded database with audit rows stays in `global` mode, which behaves as
+  before, so an older release can run beside the new one (OPS-003). It switches with
+  `node src/cli/audit-chains.ts enable` (audited `audit.chain_mode_changed`). A fresh database starts
+  in `per_center` mode.
+- `apps/api/src/modules/attendance/ingestion.ts`: the live path's `scan.recorded` row is appended as
+  the last statement of the scan transaction (after the idempotency record), so the chain-head lock
+  is held only for the commit.
+
+### Before / after: same machine, same data, interleaved runs
+
+Setup: `large` scenario (25 centers, 2.98 M raw scans) plus 78 audit rows from enrolment. Each run
+used a fresh copy of the same snapshot database. Builds: **before** = `9d9d1b2`; **after** =
+`9d9d1b2` plus this change, with migration 0160 applied to the copy and then `audit-chains enable`;
+**after, global mode** = the same build without `enable`. The machine has 4 vCPUs shared with other
+agents' work (load average 1.0-7.5 during the runs). Latencies are client-side in ms, 0 errors in
+every run.
+
+| Run (UTC start)            | Instant 500 scans p50 / p95 / p99 | Advisory waiters (mean) | Open tx age p95 | Ramp p95 at 30 / 60 / 120 / 200 per s |
+| -------------------------- | --------------------------------- | ----------------------- | --------------- | ------------------------------------- |
+| before3 (18:26)            | 3,194 / 5,161 / 5,354             | 8.85                    | 222.7           | 85.9 / 25.4 / 21.3 / 61.7             |
+| before4 (18:30)            | 1,871 / 3,137 / 3,255             | 6.57                    | 123.5           | 51.0 / 22.8 / 26.6 / 546.2            |
+| before5 (18:42)            | 2,603 / 4,234 / 4,332             | 7.12                    | 185.9           | 47.1 / 100.1 / 22.2 / 1,205.4         |
+| **after5** (18:34)         | **1,801 / 2,590 / 2,657**         | **0**                   | **102.0**       | 27.0 / 18.2 / 24.1 / 53.4             |
+| **after6** (18:45)         | **1,535 / 2,457 / 2,554**         | **0**                   | **102.3**       | 29.9 / 38.3 / 53.1 / 647.0            |
+| after, global mode (18:38) | 1,892 / 3,250 / 3,380             | 5.03                    | 133.3           | 41.3 / 16.7 / 30.9 / 116.5            |
+
+Summary, instant burst: mean p95 of the before runs is 4,177 ms and of the after runs 2,524 ms
+(-40 %); mean p99 is 4,314 ms before and 2,606 ms after. After the switch no backend waits on the
+advisory lock, and the logged lock waits go from 149-3,483 per run on the advisory lock to 0. The
+remaining logged waits (30-51 per run) are `AccessExclusiveLock on object`, the commit-time NOTIFY
+lock, which is shorter. Open-transaction age p95 (the NFR-004 proxy: time from BEGIN to now of open
+transactions) falls from 123-223 ms to 102 ms. Global mode keeps the old serialisation, as designed
+(5.03 advisory waiters), and gains only from the shorter lock hold of the deferred append.
+
+Earlier iterations of this change (same per-center design, different migration details): after1
+4,095 ms p99 (no deferral of the append), after2 3,430, after3 4,301 (host load 6-7.5 during that run).
+None had advisory waits.
+
+Ramp: the before knee did not reproduce reliably. It was at 120/s in the first run (p95 4,367 ms)
+and at 200/s in the second (8,231 ms), and absent at 120/s in before3-5. It follows host load more
+than build. In the final interleaved runs both builds hold p95 under 60 ms up to 120/s. At 200/s
+both show spikes when other agents' load rises (before5 1,205 ms, after6 647 ms), so this run does
+not claim a new knee position. A fixed 200/s run on dedicated hardware is still needed.
+
+### What limits the burst now (not F-3)
+
+- **Client:ClientRead, 15.5 of 20 connections.** The database waits for the single Node process
+  (event loop and CPU) and the 20-connection pool queues the rest. The 500-scan instant burst
+  remains above the NFR-003 p95 of 200 ms (2.5 s). The next steps are more API processes or
+  instances, or a larger pool once CPU allows, measured on production-sized hardware.
+- **Commit-time NOTIFY lock** (`AccessExclusiveLock on object`, 30-51 waits > 100 ms per run): the
+  live module's `pg_notify` on every scan serialises commits briefly. Owner: live module
+  (`core/live`), for example by batching notifications.
+- **Same-center contention.** `Lock:tuple` and `Lock:transactionid` average about 0.5-0.85
+  backends: scans of one center still wait for each other on that center's chain head and session
+  rows. This is expected and bounded by the per-center rate.
+
+### Integrity checks kept (FR-102, FR-103, DATA-009, SEC-029)
+
+Tests are in `apps/api/src/core/audit/audit.test.ts`, `chain-migration.test.ts`,
+`apps/api/src/modules/audit/*.test.ts` and `tools/testdata/src/migrations.test.ts`. They cover:
+
+- forged, modified, deleted, gap and truncated rows in each chain, each detected with the chain
+  named;
+- application UPDATE of a head, or `nextval` by the app role, refused;
+- concurrent appends across chains, plus a held lock on chain A that does not block chain B;
+- a rolled-back append leaves only a `seq` gap;
+- version-1 rows verified after the upgrade, and tampering of a version-1 row detected after the
+  switch;
+- an older release appending in global mode, then refused after the switch;
+- per-chain digest heads stored and re-checked, with a tampered per-chain digest reported with its
+  center;
+- the retention prefix purge, including a fully purged center chain, accepted only with retention
+  evidence.
+
+### How to repeat
+
+```sh
+export PERF_RUN_DIR=/some/private/dir PERF_DATABASE_URL=postgres://.../scratch
+node tools/perf/src/cli.ts setup && node tools/perf/src/cli.ts enrol
+# private build of each tree next to a copy of its migrations, e.g. apps/api/.aud-{before,after}/{dist,migrations}
+(cd apps/api && DATABASE_MIGRATION_URL=$PERF_DATABASE_URL node src/core/db/migrate-cli.ts \
+  && DATABASE_MIGRATION_URL=$PERF_DATABASE_URL node src/cli/audit-chains.ts enable)
+PERF_API_ENTRY=apps/api/.aud-after/dist/server.js node tools/perf/src/cli.ts run --only stress
+```
+
+F-3 status: **Fixed** (once `audit-chains enable` has run). The burst limit is now the API process
+and pool, not the audit chain.

@@ -16,6 +16,7 @@ import {
 } from '../../../shared/ui/index.ts';
 import { useAuth } from '../../../app/providers/AuthProvider.tsx';
 import { problemText } from '../admin/common.tsx';
+import { AccountAuditTab } from './AccountAudit.tsx';
 import { BreakGlassTab } from './BreakGlass.tsx';
 import { CreateUserPanel } from './CreateUserPanel.tsx';
 import { roleKey, UserStatusBadge } from './fields.tsx';
@@ -25,15 +26,23 @@ import { UserPanel } from './UserPanel.tsx';
  * Users and roles (WP-D8; DOC-008 S-10, FR-071..FR-077), mounted at /staff/users/*:
  *   Staff accounts  search, add, open an account (roles, password, two-step sign-in, status)
  *   Break-glass     emergency access grants (activate, review, end early)
+ *   Account review  NFR-046 review of named accounts and two-step sign-in (HQ, users.read for all
+ *                   centers)
  */
 
-type TabId = 'users' | 'break_glass';
+type TabId = 'users' | 'audit' | 'break_glass';
 
 export default function UsersPage() {
   const t = useT();
-  const { hasPermission, hasAnyPermission } = useAuth();
+  const { hasPermission, hasAnyPermission, me } = useAuth();
   const tabs: { id: TabId; label: string; allowed: boolean }[] = [
     { id: 'users', label: t('usr.tab.users'), allowed: hasPermission('users.read') },
+    {
+      // The account review covers every center: only users.read for all centers (HQ).
+      id: 'audit',
+      label: t('usr.tab.audit'),
+      allowed: hasPermission('users.read') && me?.all_centers === true,
+    },
     {
       id: 'break_glass',
       label: t('usr.tab.break_glass'),
@@ -42,7 +51,8 @@ export default function UsersPage() {
   ];
   const allowed = tabs.filter((x) => x.allowed);
   const [selected, setSelected] = useState<TabId>(allowed[0]?.id ?? 'users');
-  const panel = (id: TabId) => (id === 'users' ? <UsersList /> : <BreakGlassTab />);
+  const panel = (id: TabId) =>
+    id === 'users' ? <UsersList /> : id === 'audit' ? <AccountAuditTab /> : <BreakGlassTab />;
 
   return (
     <div className="adm-stack">

@@ -58,6 +58,14 @@ test('TC-E2E-009 TC-STU-001 TC-CRD-001 FR-057 FR-064 new student is added, gets 
   expect(sessions.body.items.filter((s) => s.student_id === studentId)).toEqual([
     expect.objectContaining({ state: 'open' }),
   ]);
+  // Track 21 E2E-09: the new student appears in the reports (today's daily register).
+  const register = await hq.get<{ items: Array<{ student_id: string; state: string }> }>(
+    `/api/v1/reports/daily-register?center_id=${c.centerId}&date=${dhakaDate()}&limit=200`,
+  );
+  expect(register.status).toBe(200);
+  expect(register.body.items.filter((s) => s.student_id === studentId)).toEqual([
+    expect.objectContaining({ state: 'open' }),
+  ]);
 });
 
 test('TC-IMP-001 FR-092 FR-093 student import dry run reports row-level errors and saves nothing', async ({

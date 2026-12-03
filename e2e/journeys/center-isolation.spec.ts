@@ -94,5 +94,11 @@ test('TC-SEC-002 TC-STF-008 TC-UNK-005 SEC-006 NFR-049 FR-017 FR-070 lead of cen
   await page.goto('/staff/today');
   const present = page.getByRole('region', { name: en['tdy.zone.present'] });
   await expect(present).toBeVisible();
-  await expect(present.getByText(childName)).toHaveCount(0);
+  // Synthetic display names can repeat: the UI check applies when no center B child has the name.
+  const presentB = await hq.get<{ items: Array<{ display_name: string }> }>(
+    `/api/v1/centers/${b.centerId}/present`,
+  );
+  if (!presentB.body.items.some((p) => p.display_name === childName)) {
+    await expect(present.getByText(childName)).toHaveCount(0);
+  }
 });

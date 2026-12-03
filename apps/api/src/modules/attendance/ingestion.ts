@@ -304,7 +304,7 @@ async function processScan(
   // BR-ATT-016 / FR-013: a read the station suppressed by its capture-side debounce is logged as such
   // and is never interpreted (it can never create attendance).
   if (envelope.provisional_outcome === 'suppressed') {
-    return recordSuppressed(tx, cfg, caller, envelope, value, actor);
+    return recordSuppressed(tx, cfg, caller, envelope, value, actor, deferredAudit);
   }
 
   // FR-010: the reserved test card checks readiness and never creates attendance.
@@ -315,7 +315,15 @@ async function processScan(
       [value.lookupHashes, centerId],
     );
     if (test.rows[0]) {
-      return recordSelfTest(tx, envelope, value, actor, test.rows[0].test_card_id, device);
+      return recordSelfTest(
+        tx,
+        envelope,
+        value,
+        actor,
+        test.rows[0].test_card_id,
+        device,
+        deferredAudit,
+      );
     }
   }
 
@@ -829,6 +837,8 @@ async function recordSelfTest(
   actor: ChangeActor,
   testCardId: string,
   device: DevicePrincipal,
+  /** Receives the audit entry; submitScan appends it as the last statement (F-3). */
+  deferredAudit: AuditEntry[],
 ): Promise<ScanResult> {
   const { rows } = await tx.query<{ at: Date }>(
     `INSERT INTO station_status_log (device_id, center_id, event, detail)
@@ -853,7 +863,7 @@ async function recordSelfTest(
     result: 'readiness_verified',
     scan_id: envelope.event_id,
   });
-  await writeAudit(tx, {
+  deferredAudit.push({
     ...actor,
     action: 'station.self_test',
     objectType: 'device',
@@ -887,6 +897,8 @@ async function recordSuppressed(
   envelope: ScanEnvelope,
   value: Resolved,
   actor: ChangeActor,
+  /** Receives the audit entry; submitScan appends it as the last statement (F-3). */
+  deferredAudit: AuditEntry[],
 ): Promise<ScanResult> {
   const device = caller.device;
   const { recordedAt } = await insertRawScan(tx, {
@@ -911,7 +923,7 @@ async function recordSuppressed(
     sessionId: null,
     receivedAt: caller.receivedAt ?? null,
   });
-  await writeAudit(tx, {
+  deferredAudit.push({
     ...actor,
     action: 'scan.recorded',
     objectType: 'raw_scan_event',

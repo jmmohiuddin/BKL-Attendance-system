@@ -1,13 +1,17 @@
 import { translate, type Locale, type MessageKey } from '@bkl/contracts';
 import { useId, useState, useSyncExternalStore } from 'react';
 import type { StationSnapshot } from '../core/controller.ts';
-import type { StationUpdater, UpdateWaitReason } from '../core/update.ts';
+import type { StationUpdater, UpdateView, UpdateWaitReason } from '../core/update.ts';
 
 /**
  * Staff panel "Station update" section (OPS-015, NFR-092, NFR-094). Shows this build and the minimum
  * the server accepts, whether a newer build is ready, and offers "Update now". An optional update
  * first sends the queued scans; a required one (outdated build) applies with the scans kept on the
  * station - the new build sends them. Staff never lose scans by pressing this button.
+ *
+ * UX-016 (one primary action per screen): "Update now" is the panel's primary button only while the
+ * update is required (this build is below the server minimum) and the station does not need a new
+ * pairing first; an optional update stays a secondary button next to "Back to scanning".
  */
 
 const WAIT_KEYS: Record<UpdateWaitReason, MessageKey> = {
@@ -18,6 +22,26 @@ const WAIT_KEYS: Record<UpdateWaitReason, MessageKey> = {
   outside_window: 'stn.update.wait.outside_window',
   unsent_scans: 'stn.update.wait.unsent_scans',
 };
+
+/** True when "Update now" is the staff panel's single primary action (UX-016). */
+export function updateIsPrimary(s: StationSnapshot, view: UpdateView): boolean {
+  return !s.needsEnrolment && view.updateReady && (view.required || s.version.outdated);
+}
+
+const NO_UPDATER_VIEW: UpdateView = {
+  supported: false,
+  updateReady: false,
+  required: false,
+  applying: false,
+  decision: { kind: 'none' },
+};
+const noSubscribe = () => () => undefined;
+const noView = () => NO_UPDATER_VIEW;
+
+/** The updater's view, or a "no update" view when the panel runs without an updater. */
+export function useUpdateView(updater: StationUpdater | undefined): UpdateView {
+  return useSyncExternalStore(updater?.subscribe ?? noSubscribe, updater?.getView ?? noView);
+}
 
 export function UpdateSection({
   snapshot: s,
@@ -30,7 +54,8 @@ export function UpdateSection({
 }) {
   const t = (key: MessageKey, params?: Record<string, string | number>) =>
     translate(locale, key, params);
-  const view = useSyncExternalStore(updater.subscribe, updater.getView);
+  const view = useUpdateView(updater);
+  const primary = updateIsPrimary(s, view);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const titleId = useId();
@@ -100,7 +125,7 @@ export function UpdateSection({
         {view.updateReady ? (
           <button
             type="button"
-            className="stn-button stn-button-primary"
+            className={primary ? 'stn-button stn-button-primary' : 'stn-button'}
             disabled={busy || view.applying}
             onClick={() => void updateNow()}
           >

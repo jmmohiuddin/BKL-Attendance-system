@@ -496,7 +496,7 @@ async function appendAudit(tx: Tx, rows: Buffers['audit']): Promise<number> {
       const fields: AuditRecordFields = {
         ...r,
         seq: reserved.seqs[i]!,
-        chain_seq: reserved.chainSeqs[i]!,
+        chain_seq: reserved.chainSeqs[i] ?? null,
         before_summary: toJsonValue(r.before_summary),
         after_summary: toJsonValue(r.after_summary),
       };

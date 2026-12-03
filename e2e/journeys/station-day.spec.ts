@@ -79,14 +79,21 @@ test('TC-E2E-001 TC-ARR-001 TC-ARR-002 TC-DEP-001 TC-DUP-001 FR-001 FR-018 FR-02
     const present = page.getByRole('region', { name: en['tdy.zone.present'] });
     const activity = page.getByRole('region', { name: en['tdy.zone.activity'] });
     await expect(page.getByText(en['stf.fresh.live'], { exact: true }).first()).toBeVisible();
-    await expect(present.getByText(name)).toHaveCount(0);
+    // Display names may repeat at a center: the UI absence checks hold only for a unique name.
+    const nameIsUnique = async (): Promise<boolean> => {
+      const r = await hq.get<{ items: Array<{ student_id: string; display_name: string }> }>(
+        `/api/v1/centers/${center.centerId}/present`,
+      );
+      return !r.body.items.some((p) => p.student_id !== child.studentId && p.display_name === name);
+    };
+    if (await nameIsUnique()) await expect(present.getByText(name)).toHaveCount(0);
 
     // --- First scan of the day: arrival (TC-ARR-001, FR-018) -----------------------------------
     const arrivedAt = Date.now();
     await wedgeScan(station, child.value);
     await expect(station.getByText(en['stn.s3.arrival'], { exact: true })).toBeVisible();
     // Today updates without a reload (TC-ARR-002, FR-036/FR-037).
-    await expect(present.getByText(name)).toBeVisible();
+    await expect(present.getByText(name).first()).toBeVisible();
     await expect(activity.getByText(name).first()).toBeVisible();
 
     // --- Repeat within the arrival guard: ignored, "You already scanned" (TC-DUP-001, FR-020) ---
@@ -100,7 +107,7 @@ test('TC-E2E-001 TC-ARR-001 TC-ARR-002 TC-DEP-001 TC-DUP-001 FR-001 FR-018 FR-02
     if (wait > 0) await station.waitForTimeout(wait);
     await wedgeScan(station, child.value);
     await expect(station.getByText(en['stn.s4.departure'], { exact: true })).toBeVisible();
-    await expect(present.getByText(name)).toHaveCount(0);
+    if (await nameIsUnique()) await expect(present.getByText(name)).toHaveCount(0);
 
     // --- Repeat within the departure guard: ignored (BR-ATT-010) ---------------------------------
     await stationReady(station);

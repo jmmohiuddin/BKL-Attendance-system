@@ -59,6 +59,7 @@ const NULLABLE_CENTER: Record<string, string> = {
   job: 'system-wide jobs have no center',
   role_assignment: 'HQ-wide roles have center_id NULL (FR-072)',
   break_glass_grant: 'a grant may cover all centers (FR-077)',
+  audit_digest_chain: 'NULL = head of the global audit chain of the day (migration 0160)',
 };
 
 /** Center-column tables protected by the application instead of RLS (with the reason). */

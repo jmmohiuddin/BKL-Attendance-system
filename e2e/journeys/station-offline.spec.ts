@@ -1,4 +1,5 @@
 import {
+  allScans,
   bn,
   CONFIRMED,
   codesFor,
@@ -15,8 +16,9 @@ import {
 } from './support/fixtures.ts';
 
 /**
- * Offline station journey (DOC-021 TC-E2E-007 "Offline day", TC-E2E-006 "Restart mid-day";
- * supporting TC-OFF-001, TC-UAT-004; FR-008, FR-096..FR-099, BIZ-008).
+ * Offline station journey (DOC-021 TC-E2E-007 "Offline day"; supporting TC-OFF-001,
+ * TC-RES-002, TC-UAT-004; FR-008, FR-096..FR-099, BIZ-008). The restart of a station with children
+ * present (TC-E2E-006) is station-restart.spec.ts; here the station restarts with scans queued.
  *
  * The kiosk loses its network (browser offline: every request fails, navigator.onLine is false),
  * five children scan with the keyboard-wedge scanner and each sees a normal confirmation with the
@@ -27,7 +29,7 @@ import {
 
 const SAVED = bn['stn.indicator.saved_on_station'];
 
-test('TC-E2E-007 TC-E2E-006 TC-OFF-001 FR-008 FR-096 FR-097 FR-099 BIZ-008 offline station: 5 scans saved, restart, sync on reconnect, staff view updates', async ({
+test('TC-E2E-007 TC-OFF-001 TC-RES-002 FR-008 FR-096 FR-097 FR-099 BIZ-008 offline station: 5 scans saved, restart, sync on reconnect, staff view updates', async ({
   page,
   browser,
   hq,
@@ -76,6 +78,16 @@ test('TC-E2E-007 TC-E2E-006 TC-OFF-001 FR-008 FR-096 FR-097 FR-099 BIZ-008 offli
       )
       .toBeGreaterThan(0);
 
+    // None of the five is checked in at the server (by id: display names may repeat at a center).
+    const ids = new Set(five.map((c) => c.studentId));
+    const expectNotPresent = async (): Promise<void> => {
+      const r = await hq.get<{ items: Array<{ student_id: string }> }>(
+        `/api/v1/centers/${center.centerId}/present`,
+      );
+      expect(r.status).toBe(200);
+      expect(r.body.items.filter((p) => ids.has(p.student_id))).toHaveLength(0);
+    };
+
     // --- Staff watch Today (center lead of the same center) -------------------------------------
     await signInUi(page, 'center_lead', center.code);
     await page.goto('/staff/today');
@@ -92,7 +104,7 @@ test('TC-E2E-007 TC-E2E-006 TC-OFF-001 FR-008 FR-096 FR-097 FR-099 BIZ-008 offli
       await stationReady(station);
     }
     // Nothing reached the server: staff do not see the children yet.
-    for (const n of names) await expect(present.getByText(n)).toHaveCount(0);
+    await expectNotPresent();
 
     // --- Restart mid-day with the queue waiting (TC-E2E-006, FR-008) ----------------------------
     // The kiosk reloads while the API is still unreachable (the dev server serves the app shell;
@@ -107,20 +119,18 @@ test('TC-E2E-007 TC-E2E-006 TC-OFF-001 FR-008 FR-096 FR-097 FR-099 BIZ-008 offli
     await station.reload();
     await stationReady(station);
     await expect(station.getByRole('img', { name: SAVED })).toBeVisible();
-    for (const n of names) await expect(present.getByText(n)).toHaveCount(0);
+    await expectNotPresent();
 
     // --- Network back: the queue syncs once (FR-099), staff see the children live ---------------
     await kiosk.unrouteAll({ behavior: 'ignoreErrors' });
     await station.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect(station.getByRole('img', { name: SAVED })).toHaveCount(0, { timeout: 60_000 });
-    for (const n of names) await expect(present.getByText(n)).toBeVisible({ timeout: 30_000 });
+    for (const n of names) {
+      await expect(present.getByText(n).first()).toBeVisible({ timeout: 30_000 });
+    }
 
-    const scans = await hq.get<{
-      items: Array<{ student_id: string | null; outcome: string; offline: boolean }>;
-    }>(`/api/v1/centers/${center.centerId}/scans?date=${dhakaDate()}&limit=200`);
-    expect(scans.status).toBe(200);
-    const ids = new Set(five.map((c) => c.studentId));
-    const mine = scans.body.items.filter((s) => s.student_id !== null && ids.has(s.student_id));
+    const scans = await allScans(hq, center.centerId, dhakaDate());
+    const mine = scans.filter((s) => s.student_id !== null && ids.has(s.student_id));
     expect(mine).toHaveLength(5);
     expect(mine.every((s) => s.outcome === 'arrival' && s.offline)).toBe(true);
   } finally {

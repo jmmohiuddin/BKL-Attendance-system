@@ -185,7 +185,7 @@ WORK_PACKAGES: List[WorkPackage] = [
          "Duplicates dropped by event ID for all time (UNIQUE event_id), not only within the idempotency-key retention",
          "Daily station-sent vs server-received reconciliation and session rebuild-and-compare job"]),
     WorkPackage(
-        "WP-C5", "C", "Student register: minimum data, duplicates, status, assignments, enrollments, merge, consent reference", "Backend Engineer (students)", "1", "Done (wave 13): wave 13 added the FR-034 student symbol (provisional set, OQ-021) and the FR-062 incomplete-records count; BKL number location (OQ-028) and consent-gate adoption (PRV-002) await BKL; the staff student form has no symbol picker yet",
+        "WP-C5", "C", "Student register: minimum data, duplicates, status, assignments, enrollments, merge, consent reference", "Backend Engineer (students)", "1", "Done (wave 13): wave 13 added the FR-034 student symbol (provisional set, OQ-021) and the FR-062 incomplete-records count; BKL number location (OQ-028) and consent-gate adoption (PRV-002) await BKL; the staff symbol picker was added in wave 15 (WP-D6)",
         ids(R("FR", 57, 63), "FR-114", "DATA-003", "DATA-022"), ids("BR-ATT-003", "BR-ATT-004"), ["students"], ["students"],
         ["apps/api/src/modules/students/"], ["WP-F1"], ["DOC-013", "DOC-014", "DOC-008", "DOC-046", "DOC-003"],
         ["Only minimum fields stored (DEC-016); optional BKL number goes to external_identifier, not the student table",
@@ -256,7 +256,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["Monthly summary: attended days, sessions, total time from Closed sessions, unresolved, 'Provisional' flag, revision",
          "Exports role-gated (MFA), logged, expiring, CSV UTF-8 with Bangla intact and formula injection neutralised"]),
     WorkPackage(
-        "WP-C15", "C", "Privacy operations: data-subject requests, anonymisation, retention jobs, consent gate", "Backend Engineer (privacy)", "3", "Partial (wave 4): DATA-019 / BR-ATT-034 attendance archive is report-only until CNF-27 / OQ-016 decide target and period; purging is off by default (retention_purge_enabled)",
+        "WP-C15", "C", "Privacy operations: data-subject requests, anonymisation, retention jobs, consent gate", "Backend Engineer (privacy)", "3", "Partial (wave 15): FR-113/SEC-037 anonymisation also clears the personal symbol (record and merged duplicates; migration 0170 extends the one-way guard) and the access export includes it (wave 15); DATA-019 / BR-ATT-034 attendance archive is report-only until CNF-27 / OQ-016 decide target and period; purging is off by default (retention_purge_enabled)",
         ids("FR-113", "DATA-019", "NFR-057", "NFR-060", "NFR-061", "NFR-109", "OPS-027", "SEC-037"), ids("FR-114", "BR-ATT-034"), ["privacy"], ["privacy"],
         ["apps/api/src/modules/privacy/"], ["WP-C5", "WP-C12"], ["DOC-050", "DOC-014", "DOC-017", "DOC-013"],
         ["Access export for one student contains all their data and nothing about others",
@@ -278,7 +278,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["Design tokens from DOC-010 s.4 with WCAG contrast; status never by colour alone",
          "Staff UI usable at 1366x768, 10-inch tablet and phone; keyboard operable with visible focus"]),
     WorkPackage(
-        "WP-D1", "D", "Station capture and child feedback (kiosk PWA states S0-S12)", "Frontend Engineer (station)", "1", "Partial (wave 13): FR-012 staff mode now needs the staff member's own sign-in (PIN dialog removed); offline staff mode / PIN fallback not built (BKL decision and a migration range needed); FR-034 symbol mode built with 20 provisional pictures (OQ-021 educator review); NFR-071, NFR-082, NFR-084, UX-007, UX-024 assisted scans and NFR-002 timing done; NFR-002 30 fps check on real hardware manual; stn.* Bangla drafts need native review (LOC-04); HIL and child-usability cases open",
+        "WP-D1", "D", "Station capture and child feedback (kiosk PWA states S0-S12)", "Frontend Engineer (station)", "1", "Partial (wave 13): FR-012 staff mode now needs the staff member's own sign-in (PIN dialog removed); offline staff mode / PIN fallback not built (BKL decision and a migration range needed); FR-034 symbol mode built with 20 provisional pictures (OQ-021 educator review); NFR-071, NFR-082, NFR-084, UX-007, UX-024 assisted scans and NFR-002 timing done; NFR-002 30 fps check on real hardware manual; stn.* Bangla drafts need native review (LOC-04); HIL and child-usability cases open; UX-016 staff panel keeps exactly one primary action (wave 15)",
         ids(R("FR", 1, 3), "FR-007", "FR-009", "FR-011", "FR-012", "FR-023", R("FR", 31, 35), "BR-ATT-016", "BR-ATT-035",
             R("UX", 1, 7), "UX-030", "NFR-056", "NFR-067", "NFR-070", "NFR-071", "NFR-082", "NFR-084", "SEC-003", "SEC-004"),
         ids("FR-010", "UX-009", "NFR-068", "NFR-069"), ["attendance (client)"], ["station"], ["apps/web/src/station/ (capture, feedback, screens)"],
@@ -315,7 +315,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["Missed scan corrected in <= 30 s and <= 5 actions; 10 s undo; confirmations for risky changes",
          "Original evidence shown beside every correction"]),
     WorkPackage(
-        "WP-D6", "D", "Staff students, codes and import UI", "Frontend Engineer (staff)", "2", "Done (wave 5); UX-023 timings not measured, transfer/merge/program dialogs have no component tests, staff-admin Bangla drafts need native review (LOC-04)",
+        "WP-D6", "D", "Staff students, codes and import UI", "Frontend Engineer (staff)", "2", "Done (wave 15): wave 15 added the FR-034 personal symbol picker in Add student / Edit details and the profile (provisional set, OQ-021; sym.* Bangla drafts LOC-04); UX-023 timings not measured, transfer/merge/program dialogs have no component tests, staff-admin Bangla drafts need native review (LOC-04)",
         [], ids(R("FR", 57, 68), R("FR", 92, 95), "UX-023"), [], ["students", "imports"],
         ["apps/web/src/staff/features/students/", "apps/web/src/staff/features/imports/"], ["WP-F3", "WP-C5", "WP-C6", "WP-C7"],
         ["DOC-009", "DOC-046", "DOC-008", "DOC-052"],
@@ -327,7 +327,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["DOC-019", "DOC-009", "DOC-052"],
         ["Each report shows numerator/denominator, 'Provisional' flag and filters within scope; export MFA step-up"]),
     WorkPackage(
-        "WP-D8", "D", "Staff administration UI: center settings, users and roles, devices, audit, privacy", "Frontend Engineer (staff admin)", "2", "Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device screens FR-078..083 done (wave 6, hardware-bench TC-HW-013/TC-STF-006 not run); audit viewer FR-104 (filters, MFA export, chain verification, digests) done (wave 7); privacy screen FR-113 (requests, consent check, retention panel) and the Operations screen done (wave 9); FR-074 left to the app shell",
+        "WP-D8", "D", "Staff administration UI: center settings, users and roles, devices, audit, privacy", "Frontend Engineer (staff admin)", "2", "Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device screens FR-078..083 done (wave 6, hardware-bench TC-HW-013/TC-STF-006 not run); audit viewer FR-104 (filters, MFA export, chain verification, digests) done (wave 7); privacy screen FR-113 (requests, consent check, retention panel) and the Operations screen done (wave 9); FR-074 left to the app shell; NFR-046 account review tab and the named allowed_student_symbols editor done (wave 15; hq_viewer MFA enforcement awaits BKL, usr.audit.* Bangla drafts LOC-04)",
         [], ids(R("FR", 69, 79), R("FR", 81, 83), "FR-104", "FR-113"), [], ["settings", "users", "devices", "audit", "privacy"],
         ["apps/web/src/staff/features/settings/", "apps/web/src/staff/features/users/", "apps/web/src/staff/features/devices/",
          "apps/web/src/staff/features/audit/", "apps/web/src/staff/features/privacy/"],

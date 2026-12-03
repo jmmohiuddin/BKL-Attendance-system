@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { migrate } from '../../../apps/api/src/core/db/migrate.ts';
 import { Db } from '../../../apps/api/src/core/db/pool.ts';
 import { generateRun } from '../../../tools/testdata/src/generate.ts';
@@ -13,7 +13,7 @@ import { journeyEnv, JRN_RESERVED_FILE, JRN_RUN_DIR, jrnApiUrl, jrnWebUrl } from
  *  1. refuse a database that is not named as scratch (SEC-042; the database is DROPPED),
  *  2. drop, re-create and migrate it,
  *  3. seed synthetic data: the DOC-035 D-1 shape (two centers, one account per role, one station
- *     per center) with 40 students per center so parallel journeys use disjoint children,
+ *     per center) with 80 students per center so parallel journeys use disjoint children,
  *  4. run the real API process (apps/api/src/server.ts) with the per-run secrets.
  */
 
@@ -73,7 +73,7 @@ async function main(): Promise<void> {
   await mkdir(JRN_RUN_DIR, { recursive: true, mode: 0o700 });
   const run = await generateRun({
     databaseUrl: env.JRN_DATABASE_URL,
-    scenario: { ...scenario('d1'), name: 'd1-journeys', studentsPerCenter: 40 },
+    scenario: { ...scenario('d1'), name: 'd1-journeys', studentsPerCenter: 80 },
     seed: `jrn-${Date.now()}`,
     tag: 'JRN',
     env: { ...process.env, NODE_ENV: 'test' },
@@ -94,6 +94,11 @@ async function main(): Promise<void> {
     `[journeys] scratch database seeded (${run.manifest.counts.students} synthetic students)`,
   );
 
+  // The release version the API reports (SMK-01 compares it with the package being released); an
+  // npm_package_version inherited from whatever launched Playwright must not stand in for it.
+  const releaseVersion = (
+    JSON.parse(await readFile(`${REPO_ROOT}/apps/api/package.json`, 'utf8')) as { version: string }
+  ).version;
   const child = spawn(process.execPath, ['apps/api/src/server.ts'], {
     cwd: REPO_ROOT,
     stdio: 'inherit',
@@ -110,6 +115,8 @@ async function main(): Promise<void> {
       CREDENTIAL_PEPPER: env.JRN_CREDENTIAL_PEPPER,
       DATA_ENCRYPTION_KEY: env.JRN_DATA_ENCRYPTION_KEY,
       JOBS_ENABLED: 'false',
+      npm_package_version: releaseVersion,
+      APP_VERSION: releaseVersion,
     },
   });
   const stop = () => child.kill('SIGTERM');
