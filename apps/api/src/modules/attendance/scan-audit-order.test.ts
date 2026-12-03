@@ -39,6 +39,7 @@ describe('scan transaction appends its audit entry last (F-3)', () => {
   let centerId: string;
   let station: { deviceId: string; token: string; seq: number };
   const logged: Logged[] = [];
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- restored as is, always called via apply(this)
   const original = pg.Client.prototype.query;
 
   beforeAll(async () => {

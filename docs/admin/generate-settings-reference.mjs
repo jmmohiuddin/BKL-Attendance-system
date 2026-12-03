@@ -135,6 +135,14 @@ const DESCRIPTIONS = {
     'limits',
     'Confirmation modes a Center Lead may choose for the own center.',
   ],
+  allowed_student_symbols: [
+    'limits',
+    'Personal symbols staff may give a student (confirmation mode `symbol`). A student keeps a symbol removed here until it is changed, but it can no longer be chosen.',
+  ],
+  staff_default_locale: [
+    'technical',
+    'Language of the staff interface for a user who has not chosen one yet. A user’s own choice always wins.',
+  ],
   volume_max: ['limits', 'Highest volume a Center Lead may set.'],
   long_stay_min_range: ['limits', 'Range within which a Center Lead may set `long_stay_min`.'],
   silence_min_range: ['limits', 'Range within which a Center Lead may set `silence_min`.'],

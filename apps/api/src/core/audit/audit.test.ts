@@ -356,7 +356,13 @@ describe('per-center audit chains: center isolation of the chain tables (migrati
     }
     // The appends of center-scoped callers still work (the chain functions run as the owner).
     await withTransaction(ctx.appDb, scopeFor([a], 'test'), (tx) =>
-      writeAudit(tx, { actorType: 'system', actorId: null, action: 't', objectType: 't', centerId: a }),
+      writeAudit(tx, {
+        actorType: 'system',
+        actorId: null,
+        action: 't',
+        objectType: 't',
+        centerId: a,
+      }),
     );
     expect((await verify(ctx.appDb)).ok).toBe(true);
   });

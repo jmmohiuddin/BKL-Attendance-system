@@ -337,7 +337,7 @@ function checkWebPaths(spec, fail) {
   const files = walk(
     WEB_SRC,
     (n) => /\.[cm]?[jt]sx?$/.test(n) && !isTest(n),
-    (d) => ['e2e', '__tests__', 'test', 'tests', 'fixtures'].includes(d),
+    (d) => ['e2e', '__tests__', 'test', 'tests', 'testing', 'fixtures'].includes(d),
   );
   let paths = 0;
   let withMethod = 0;

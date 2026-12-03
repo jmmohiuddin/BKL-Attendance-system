@@ -154,7 +154,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         "API-014 is phase P2 (deferred): design note only."),
     # ------------------------------------------------------------------ C Backend
     WorkPackage(
-        "WP-C1", "C", "Scan ingestion: POST /scans, idempotency, raw scan ledger, rejections", "Backend Engineer (attendance)", "1", "Partial (wave 1): NFR-003/004/005 load and latency targets need k6 on staging (only a local per-scan timing check exists)",
+        "WP-C1", "C", "Scan ingestion: POST /scans, idempotency, raw scan ledger, rejections", "Backend Engineer (attendance)", "1", "Partial (wave 14): every scan path appends its audit row last, after the idempotency record (F-3 fix, wave 14); NFR-003 500-scan burst still fails in the lab (p95 about 2.5 s; limit is one Node process and a pool of 20); NFR-004 commit-time p95 not measured (needs pg_stat_statements); NFR-005 load target needs staging",
         ids("FR-010", R("FR", 13, 17), "FR-024", "API-003", "API-004", "BR-ATT-017", "BR-ATT-034", "DATA-005", "DATA-018",
             "NFR-003", "NFR-004", "NFR-005", "NFR-011", "NFR-012", "NFR-014", "SEC-016"),
         ids(R("BR-ATT", 1, 4), "FR-099", "NFR-001"), ["attendance"], ["station"],
@@ -214,7 +214,7 @@ WORK_PACKAGES: List[WorkPackage] = [
          "Missed heartbeat warning within 1 minute; silence prompt after configured minutes in class hours",
          "Roster versioned; values exposed only as salted hashes"]),
     WorkPackage(
-        "WP-C9", "C", "Live presence: Today API, present list, activity feed, attention queue, SSE stream", "Backend Engineer (live)", "2", "Partial (wave 2): NFR-006 / UX-012 5 s p95 push latency not measured (TC-PERF-004 needs the performance environment); staff Today UI is WP-D4",
+        "WP-C9", "C", "Live presence: Today API, present list, activity feed, attention queue, SSE stream", "Backend Engineer (live)", "2", "Partial (wave 14): Today feed lookup rewritten (F-1, wave 14: lab p95 1,685 to 52 ms); NFR-006 / UX-012 5 s p95 push latency met only in the lab run (TC-PERF-004 on the performance environment open); staff Today UI is WP-D4",
         ids(R("FR", 36, 40), "API-010", "NFR-006", "NFR-021", "UX-012"), ids("BR-ATT-006", "FR-100"), ["live", "attendance"], ["today"],
         ["apps/api/src/modules/live/", "apps/api/src/modules/attendance/ (present.*)"], ["WP-C2", "WP-C8"],
         ["DOC-019", "DOC-015", "DOC-011", "DOC-009", "DOC-008"],
@@ -236,7 +236,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["Manual month lock; later corrections need approval and appear on the changed-after-reporting report",
          "Paper back-entry checks for existing records and never silently creates a second record"]),
     WorkPackage(
-        "WP-C12", "C", "Audit viewer and tamper evidence (hash chain, daily digest)", "Backend Engineer (audit)", "2", "Partial (wave 3): FR-103/SEC-029 off-system digest copy is a log line only (no object-store/email target configured); audit viewer UI not built",
+        "WP-C12", "C", "Audit viewer and tamper evidence (hash chain, daily digest)", "Backend Engineer (audit)", "2", "Partial (wave 14): per-center audit hash chains with per-chain digest heads and RLS (migrations 0160/0161, switched on with the audit-chains enable CLI after a full rollout; wave 14); FR-103/SEC-029 off-system digest copy is a log line only (no object-store/email target configured); audit viewer UI is WP-D8",
         ids("FR-103", "FR-104", "DATA-009", "NFR-050", "SEC-015", "SEC-029", "BR-ATT-028"), ids("FR-102"), ["audit"], ["audit"],
         ["apps/api/src/modules/audit/"], ["WP-F1"], ["DOC-017", "DOC-013", "DOC-014", "DOC-045"],
         ["Hash chain verifies; daily digest stored off-database; gap/tamper detected in tests",
@@ -386,7 +386,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["e2e/station/", "e2e/staff/"], ["WP-D1", "WP-D2", "WP-D4", "WP-D5"], ["DOC-021", "DOC-020", "DOC-038", "DOC-009"],
         ["TC-E2E-* and journey TCs (ARR, DEP, DUP, UNK, COR) automated against a real API + PostgreSQL"]),
     WorkPackage(
-        "WP-G3", "G", "Performance and load testing", "Performance Engineer", "3", "Partial (wave 9): tools/perf harness and lab runs done (NFR-001/005/006/008/009/010 met in lab, soak shortened to 15 min); NFR-063/TC-PERF-007/008 only 25 centers x 12 months and the 500-simultaneous case fails NFR-003 (F-3); NFR-004 needs pg_stat_statements; NFR-007 INP and PERF-10 slow network not measured; GET today fails NFR-003 (F-1, live module)",
+        "WP-G3", "G", "Performance and load testing", "Performance Engineer", "3", "Partial (wave 14): F-1 fixed (Today p95 52 ms), F-2/R-1/R-2 fixed (503 database_unavailable/database_busy with Retry-After, read acquire budget), F-3 fixed (per-center audit chains; advisory-lock waits 0); the 500-simultaneous case still fails NFR-003 (p95 about 2.5 s), history 12 months p95 about 210-220 ms (target 200); NFR-004 needs pg_stat_statements on a separate cluster; NFR-063/TC-PERF-007/008 only 25 centers x 12 months; NFR-007 INP and PERF-10 slow network not measured; soak shortened to 15 min",
         ids("NFR-001", "NFR-010", "NFR-063"), ids(R("NFR", 3, 9)), [], [], ["e2e/perf/"], ["WP-E2", "WP-C1", "WP-C9"], ["DOC-039", "DOC-018", "DOC-021"],
         ["30 scans/s for 15 min with 630 open dashboards; p95/p99 targets of NFR-001..NFR-009 reported"],
         "Load tool (k6/Locust) is not in the installed dependencies; record need or implement with Node built-ins."),

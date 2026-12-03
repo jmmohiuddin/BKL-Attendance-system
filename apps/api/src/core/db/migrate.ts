@@ -221,7 +221,11 @@ export async function schemaStatus(
   try {
     rows = (await query('SELECT version, name, checksum FROM schema_migration ORDER BY version'))
       .rows;
-  } catch {
+  } catch (err) {
+    // Only a missing table means "not migrated". Anything else (refused or lost connection, pool
+    // timeout, permission) is rethrown so callers report the database as unavailable instead of
+    // presenting an outage as a schema problem (/ready, ops status, API-002).
+    if ((err as { code?: unknown } | null)?.code !== '42P01') throw err;
     return {
       current: false,
       latestApplied: null,

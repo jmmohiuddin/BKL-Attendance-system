@@ -425,3 +425,36 @@ PERF_API_ENTRY=apps/api/.aud-after/dist/server.js node tools/perf/src/cli.ts run
 
 F-3 status: **Fixed** (once `audit-chains enable` has run). The burst limit is now the API process
 and pool, not the audit chain.
+
+### Reviewer corrections to section 9 (2026-12-03)
+
+- **"before" build.** The table calls the before build "commit `9d9d1b2` as is". That commit already
+  contains migration 0160 and the per-center writer. The before runs actually used the private
+  `apps/api/.aud-before/` copy, whose migrations end at 0142 and which predates the per-center
+  writer, so "before" means "the single global chain before this change". The numbers stand; only
+  the label was wrong. The `.aud-before/` and `.aud-after/` copies that `9d9d1b2` committed are
+  deleted in the working tree.
+- **Migration checksum.** Section 9's change list describes 0160 with RLS on the two new chain
+  tables. The final working-tree 0160 differed from the committed one only by those policies, so a
+  database that had applied the committed file would fail the migration checksum. 0160 is now back to
+  the committed bytes, and the policies are in `0161_audit_chain_rls.sql`. Behaviour and lock profile
+  are unchanged; the lock-profile runs above did not depend on RLS on those tables.
+- **Other scan paths.** Only the interpreted scan appended its audit row last. A debounce-suppressed
+  read (BR-ATT-016) and a test-card readiness check (FR-010) appended `scan.recorded` /
+  `station.self_test` before the idempotency record, so the chain head stayed locked longer. All
+  three now append last. `apps/api/src/modules/attendance/scan-audit-order.test.ts` checks the
+  statement order of each scan transaction: after the chain reservation come only the INSERT and the
+  COMMIT. The perf scenario sends no suppressed or test-card reads, so the measured numbers are not
+  affected.
+- **NFR-004 is still not measured as specified.** The specification is DB commit time p95 <= 50 ms
+  and p99 <= 150 ms from statement statistics. The open-transaction age p95 of about 102 ms is a
+  lower-bound proxy taken while all 20 connections were saturated; it is neither a pass nor a fail.
+  NFR-004 stays open until a run with `pg_stat_statements` (or server-side transaction timing) on
+  dedicated hardware.
+- **Not a new risk, but now possible.** A transaction that appends to two chains in opposite order
+  to another transaction can deadlock; PostgreSQL aborts one and `withTransaction` re-runs it
+  (40P01). The scan path appends to one chain only. See the test "opposite lock orders across two
+  chains" in `core/audit/audit.test.ts`.
+
+F-3 status after review: **Fixed for the audit chain** (once `audit-chains enable` has run).
+NFR-003 (500-scan burst p95 2.5 s against 200 ms) and NFR-004 remain **not met / not measured**.

@@ -69,19 +69,22 @@ test('TC-E2E-010 TC-SEC-007 FR-075 SEC-013 BIZ-010 deactivate a leaver (session 
     expect(visit, 'the child is checked in').toBeTruthy();
 
     // The leaver does some work first: a missed check-out of today (direct for Center Staff).
-    const correction = await leaver.post<{ correction_id: string; actor_id: string }>(
-      '/api/v1/corrections',
-      {
-        type: 'add_departure',
-        session_id: visit!.session_id,
-        departure_time: new Date(now - 2 * 60_000).toISOString(),
-        version: visit!.version,
-        reason_code: 'missed_scan',
-      },
-    );
+    const correction = await leaver.post<{
+      correction_id: string;
+      actor_id: string;
+      approval_status: string;
+    }>('/api/v1/corrections', {
+      type: 'add_departure',
+      session_id: visit!.session_id,
+      departure_time: new Date(now - 2 * 60_000).toISOString(),
+      version: visit!.version,
+      reason_code: 'missed_scan',
+    });
     expect(correction.status, JSON.stringify(correction.body)).toBe(201);
     const correctionId = correction.body.correction_id;
     const leaverId = correction.body.actor_id;
+    // Applied directly, no approval (BR-ATT-026 for Center Staff; see e2e-report D-1).
+    expect(correction.body.approval_status).toBe('not_required');
 
     // --- HQ adds the replacement in the staff app (W26) ------------------------------------------
     await signInUi(page, 'hq_admin');

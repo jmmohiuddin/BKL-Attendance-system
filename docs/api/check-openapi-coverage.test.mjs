@@ -207,6 +207,7 @@ describe('the whole gate on this repository', () => {
   it('TC-API-001 TC-NFR-044 FR-109 API-012 API-013 NFR-098 passes with no drift', async () => {
     const { failures, summary } = await runChecks();
     assert.deepEqual(failures, []);
-    assert.match(summary, /131 operations, 131 documented/);
+    // every operation is documented (the count itself grows with the API)
+    assert.match(summary, /\b(\d+) operations, \1 documented\b/);
   });
 });
