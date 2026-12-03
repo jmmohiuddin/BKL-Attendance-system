@@ -132,8 +132,16 @@ function certDaysLeft(o: Options): Promise<number> {
   });
 }
 
+/**
+ * Station sequence numbers must be contiguous: the day-close reconciliation (NFR-029, OPS-021)
+ * reports any gap as a station mismatch. Seed from the clock once (always above earlier runs) and
+ * count up by one per synthetic scan, so a long-running `--loop` probe leaves no gaps.
+ */
+let nextSequence = Date.now();
+
 async function syntheticScan(o: Options): Promise<string> {
   const eventId = uuidv7();
+  const sequence = nextSequence++;
   const res = await fetch(new URL('/api/v1/scans', o.baseUrl), {
     method: 'POST',
     signal: AbortSignal.timeout(o.timeoutMs),
@@ -146,7 +154,7 @@ async function syntheticScan(o: Options): Promise<string> {
       event_id: eventId,
       station_id: o.deviceId,
       occurred_at: new Date().toISOString(),
-      sequence: Date.now(),
+      sequence,
       value: o.testCard,
     }),
   });

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
  * WP-H1 static checks over the repository (DOC-040 areas 8 and 9):
  * - NFR-058 / SEC-038 (TC-NFR-023, TC-SEC-035): the staff and station web app loads no third-party
  *   scripts, fonts, analytics or tracking; every asset is served from the application origin.
- * - SEC-004 / NFR-052: no secrets are committed (private keys, cloud and SaaS tokens, real-looking
+ * - SEC-022 / NFR-052 (TC-SEC-013): no secrets are committed (private keys, cloud and SaaS tokens, real-looking
  *   values in environment examples). Complements gitleaks in CI where it is installed.
  */
 
@@ -85,7 +85,7 @@ describe('WP-H1 static repository checks', () => {
     );
   });
 
-  it('SEC-004 NFR-052 no private keys or service tokens are committed', () => {
+  it('TC-SEC-013 NFR-052 no private keys or service tokens are committed', () => {
     const PATTERNS: Array<[string, RegExp]> = [
       [
         'private key',
@@ -119,7 +119,7 @@ describe('WP-H1 static repository checks', () => {
     expect(hits).toEqual([]);
   });
 
-  it('SEC-004 environment files with values are not tracked; the example holds placeholders only', () => {
+  it('TC-SEC-013 environment files with values are not tracked; the example holds placeholders only', () => {
     const envFiles = files.filter((f) => /(^|\/)\.env(\.|$)/.test(f));
     expect(envFiles.filter((f) => !f.endsWith('.env.example'))).toEqual([]);
     expect(

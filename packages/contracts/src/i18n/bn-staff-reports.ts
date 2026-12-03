@@ -54,8 +54,7 @@ export const bnStaffReports: Record<keyof typeof enStaffReports, string> = {
 
   'rpt.provisional': 'অস্থায়ী',
   'rpt.final': 'চূড়ান্ত',
-  'rpt.provisional_daily':
-    'অস্থায়ী: এই দিনের কিছু ভিজিট এখনও যাচাই দরকার ({n})। সংখ্যা বদলাতে পারে।',
+  'rpt.provisional_daily': 'অস্থায়ী: এই দিনের কিছু ভিজিট এখনও যাচাই দরকার ({n})। সংখ্যা বদলাতে পারে।',
   'rpt.provisional_month':
     'অস্থায়ী: মাস শেষ হয়নি বা ভিজিট এখনও যাচাই দরকার ({n}টি অমীমাংসিত)। সংখ্যা বদলাতে পারে।',
   'rpt.provisional_corrections': 'অস্থায়ী: কিছু সংশোধন এখনও অনুমোদনের অপেক্ষায়।',

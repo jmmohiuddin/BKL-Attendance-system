@@ -15,13 +15,13 @@ import { signIn, type TestSession } from '../core/testing/session.ts';
 
 /**
  * WP-H1 station credentials, break-glass, audit integrity and upload limits (ASVS V8 / V12 / V16
- * L2, DOC-040 areas 2, 6, 7; SEC-006, SEC-028, SEC-029, SEC-030, FR-077, API-017, TC-OFF-002,
- * TC-AUD-001, TC-SEC-009, TC-SEC-026).
+ * L2, DOC-040 areas 4, 10 and 11; SEC-002, SEC-006, SEC-018, SEC-028, SEC-029, FR-077, API-006,
+ * API-018; TC-SEC-003, TC-AUD-001, TC-SEC-023; AC-S2, AC-S6).
  */
 
 type Problem = { status?: number; code?: string; detail?: string };
 
-describe('WP-H1 station credential misuse (TC-OFF-002, SEC-006)', () => {
+describe('WP-H1 station credential misuse (TC-SEC-003, SEC-002, API-006, AC-S2)', () => {
   const ctx = useTestApp();
   let center: string;
   let otherCenter: string;
@@ -69,7 +69,7 @@ describe('WP-H1 station credential misuse (TC-OFF-002, SEC-006)', () => {
     });
   };
 
-  it('TC-OFF-002 an unknown or malformed station credential is 401 and creates no evidence', async () => {
+  it('TC-SEC-003 an unknown or malformed station credential is 401 and creates no evidence', async () => {
     const before = await ctx.ownerDb.query<{ n: number }>(
       'SELECT count(*)::int AS n FROM raw_scan_event',
     );
@@ -96,7 +96,7 @@ describe('WP-H1 station credential misuse (TC-OFF-002, SEC-006)', () => {
     expect(after.rows[0]!.n).toBe(before.rows[0]!.n);
   });
 
-  it('TC-SEC-009 a station cannot submit scans or heartbeats as another station', async () => {
+  it('TC-SEC-003 a station cannot submit scans or heartbeats as another station', async () => {
     const spoof = await scan(station.token!, sibling.deviceId);
     expect(spoof.statusCode).toBe(403);
     expect(spoof.json<Problem>().code).toBe('station_mismatch');
@@ -158,7 +158,7 @@ describe('WP-H1 station credential misuse (TC-OFF-002, SEC-006)', () => {
     expect(staffScan.json<Problem>().code).toBe('user_not_allowed');
   });
 
-  it('TC-OFF-002 revocation through the API takes effect on the very next station request', async () => {
+  it('TC-SEC-003 revocation through the API takes effect on the very next station request', async () => {
     const d = await createDevice(ctx.ownerDb, { centerId: center, label: 'Desk to retire' });
     expect((await scan(d.token!, d.deviceId)).statusCode).toBe(200);
     const view = await lead.request({ method: 'GET', url: `/api/v1/devices/${d.deviceId}` });
@@ -179,7 +179,7 @@ describe('WP-H1 station credential misuse (TC-OFF-002, SEC-006)', () => {
     expect(stored.rows[0]!.n).toBe(1);
   });
 
-  it('TC-OFF-002 a station of an inactive center is refused', async () => {
+  it('TC-SEC-003 a station of an inactive center is refused', async () => {
     const d = await createDevice(ctx.ownerDb, { centerId: otherCenter, label: 'Closing desk' });
     await ctx.ownerDb.query(`UPDATE center SET status = 'inactive' WHERE center_id = $1`, [
       otherCenter,
@@ -207,7 +207,7 @@ describe('WP-H1 station credential misuse (TC-OFF-002, SEC-006)', () => {
   });
 });
 
-describe('WP-H1 break-glass scope and expiry (FR-077, TC-SEC-026)', () => {
+describe('WP-H1 break-glass scope and expiry (FR-077, SEC-006)', () => {
   const ctx = useTestApp();
   let centerA: string;
   let centerB: string;
@@ -228,11 +228,11 @@ describe('WP-H1 break-glass scope and expiry (FR-077, TC-SEC-026)', () => {
   const students = (centerId: string) =>
     tech.request({ method: 'GET', url: `/api/v1/students?center_id=${centerId}` });
 
-  it('TC-SEC-026 without a grant a technical administrator cannot read student data', async () => {
+  it('FR-077 without a grant a technical administrator cannot read student data', async () => {
     expect((await students(centerA)).statusCode).toBe(403);
   });
 
-  it('TC-SEC-026 durations beyond the configured maximum are refused', async () => {
+  it('FR-077 durations beyond the configured maximum are refused', async () => {
     const r = await tech.request({
       method: 'POST',
       url: '/api/v1/break-glass',
@@ -247,7 +247,7 @@ describe('WP-H1 break-glass scope and expiry (FR-077, TC-SEC-026)', () => {
     expect(configured.statusCode).toBe(422);
   });
 
-  it('TC-SEC-026 a center grant is read-only, limited to that center, audited, and expires', async () => {
+  it('FR-077 a center grant is read-only, limited to that center, audited, and expires', async () => {
     const g = await tech.request({
       method: 'POST',
       url: '/api/v1/break-glass',
@@ -304,7 +304,7 @@ describe('WP-H1 break-glass scope and expiry (FR-077, TC-SEC-026)', () => {
     expect((await students(centerA)).statusCode).toBe(403);
   });
 
-  it('TC-SEC-026 revocation ends access immediately and is audited', async () => {
+  it('FR-077 revocation ends access immediately and is audited', async () => {
     const g = await tech.request({
       method: 'POST',
       url: '/api/v1/break-glass',
@@ -462,7 +462,7 @@ describe('WP-H1 audit integrity and security-event logging (TC-AUD-001, SEC-028,
   });
 });
 
-describe('WP-H1 request size and upload limits (API-017, TC-SEC-020)', () => {
+describe('WP-H1 request size and upload limits (SEC-018, API-018, TC-SEC-023)', () => {
   const ctx = useTestApp();
   let center: string;
   let hq: TestSession;
@@ -483,7 +483,7 @@ describe('WP-H1 request size and upload limits (API-017, TC-SEC-020)', () => {
       payload: { file_name: fileName, content_base64: content },
     });
 
-  it('API-017 JSON bodies over 1 MiB are refused with 413 before any processing', async () => {
+  it('TC-SEC-023 API-018 JSON bodies over 1 MiB are refused with 413 before any processing', async () => {
     const r = await hq.request({
       method: 'POST',
       url: '/api/v1/students',
@@ -494,7 +494,7 @@ describe('WP-H1 request size and upload limits (API-017, TC-SEC-020)', () => {
     expect(r.body).not.toContain('xxxxxxxx');
   });
 
-  it('API-017 unauthenticated large bodies are refused without reading them as staff input', async () => {
+  it('TC-SEC-023 API-018 unauthenticated large bodies are refused without reading them as staff input', async () => {
     const r = await ctx.app.inject({
       method: 'POST',
       url: '/api/v1/auth/sign-in',
@@ -503,7 +503,7 @@ describe('WP-H1 request size and upload limits (API-017, TC-SEC-020)', () => {
     expect(r.statusCode).toBe(413);
   });
 
-  it('TC-SEC-020 import files over the 5 MB limit are refused (schema 400, transport 413)', async () => {
+  it('TC-SEC-023 import files over the 5 MB limit are refused (schema 400, transport 413)', async () => {
     const max = Math.ceil((IMPORT_MAX_FILE_BYTES * 4) / 3) + 4;
     const justOver = 'A'.repeat(max + 4);
     expect((await importBody(justOver)).statusCode).toBe(400);
@@ -511,7 +511,7 @@ describe('WP-H1 request size and upload limits (API-017, TC-SEC-020)', () => {
     expect((await importBody(farOver)).statusCode).toBe(413);
   });
 
-  it('TC-SEC-020 only .csv/.xlsx file names and base64 content are accepted', async () => {
+  it('TC-SEC-023 only .csv/.xlsx file names and base64 content are accepted', async () => {
     const content = Buffer.from('display_name\nTest Student\n').toString('base64');
     for (const name of ['students.exe', 'students.csv.html', '../../etc/passwd', 'students']) {
       expect((await importBody(content, name)).statusCode, name).toBe(400);
@@ -519,7 +519,7 @@ describe('WP-H1 request size and upload limits (API-017, TC-SEC-020)', () => {
     expect((await importBody('not base64 !!!')).statusCode).toBe(400);
   });
 
-  it('API-017 non-JSON content types are refused with 415', async () => {
+  it('TC-SEC-023 API-018 non-JSON content types are refused with 415', async () => {
     const r = await hq.request({
       method: 'POST',
       url: '/api/v1/imports',

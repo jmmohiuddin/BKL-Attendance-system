@@ -1,4 +1,5 @@
 import { enStaffAdmin } from './en-staff-admin.ts';
+import { enStaffHistory } from './en-staff-history.ts';
 import { enStaffLive } from './en-staff-live.ts';
 import { enStaffReports } from './en-staff-reports.ts';
 
@@ -438,6 +439,9 @@ export const en = {
   ...enStaffLive,
   // Reports and exports (WP-D7), see ./en-staff-reports.ts
   ...enStaffReports,
+  // History, corrections, approvals, close the day, periods, paper, audit (WP-D5, WP-D8 audit),
+  // see ./en-staff-history.ts
+  ...enStaffHistory,
 } as const;
 
 export type MessageKey = keyof typeof en;

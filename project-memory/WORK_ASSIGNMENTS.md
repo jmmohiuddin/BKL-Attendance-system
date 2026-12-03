@@ -22,7 +22,7 @@ Rules for every WP (from INTEGRATION_CONTRACTS.md and ARCHITECTURE_DECISIONS.md)
 | WP-F1 | B | API core, database foundation, access and centers | Backend Platform Engineer | 0 (foundation) | Done (foundation wave) | 41 | 36 | - |
 | WP-F2 | B | Domain rules engine (packages/domain) | Domain Engineer | 0 (foundation) | Done (foundation wave) | 24 | 25 | - |
 | WP-B1 | B | API contract governance (OpenAPI, versioning, resource inventory) | API Architect | 1 | Planned | 5 | 6 | WP-F1 |
-| WP-B2 | B | Integration readiness (dormant): external identifiers, outbox, event contract | Integration Architect | 1 | Planned | 9 | 5 | WP-F1, WP-C2 |
+| WP-B2 | B | Integration readiness (dormant): external identifiers, outbox, event contract | Integration Architect | 1 | Done (wave 4); API-014 is P2, design only (DORMANT_INTEGRATION_SCOPES) | 9 | 5 | WP-F1, WP-C2 |
 | WP-C1 | C | Scan ingestion: POST /scans, idempotency, raw scan ledger, rejections | Backend Engineer (attendance) | 1 | Partial (wave 1): NFR-003/004/005 load and latency targets need k6 on staging (only a local per-scan timing check exists) | 20 | 21 | WP-F1, WP-F2 |
 | WP-C2 | C | Attendance events and sessions (arrival, departure, pairing, multi-visit, present list) | Backend Engineer (attendance) | 1 | Partial (wave 1): NFR-015 is measured in the pilot from the scan log | 9 | 13 | WP-C1, WP-F2 |
 | WP-C3 | C | Day close, long stays and unresolved-visits queue | Backend Engineer (attendance jobs) | 2 | Done (wave 1) | 4 | 4 | WP-C2, WP-F1 |
@@ -37,8 +37,8 @@ Rules for every WP (from INTEGRATION_CONTRACTS.md and ARCHITECTURE_DECISIONS.md)
 | WP-C12 | C | Audit viewer and tamper evidence (hash chain, daily digest) | Backend Engineer (audit) | 2 | Partial (wave 3): FR-103/SEC-029 off-system digest copy is a log line only (no object-store/email target configured); audit viewer UI not built | 7 | 7 | WP-F1 |
 | WP-C13 | C | History, search and daily reports (Daily Register, Unresolved, Corrections Log, Rejected Scans) | Backend Engineer (reporting) | 3 | Done (wave 3): API complete; TC-BK-007/TC-E2E-008 need staging; FR-091 (P2) deferred | 11 | 9 | WP-C2, WP-C10 |
 | WP-C14 | C | Monthly student summary, attendance-summaries API and safe exports | Backend Engineer (reporting) | 3 | Done (wave 3): API complete; print view is a web screen (WP-D); TC-BK-007/TC-E2E-008 need staging | 9 | 7 | WP-C13 |
-| WP-C15 | C | Privacy operations: data-subject requests, anonymisation, retention jobs, consent gate | Backend Engineer (privacy) | 3 | Planned | 8 | 8 | WP-C5, WP-C12 |
-| WP-C16 | C | Ops module: health, readiness, metrics and fleet view | Backend Engineer (ops) | 3 | Planned | 3 | 3 | WP-C8 |
+| WP-C15 | C | Privacy operations: data-subject requests, anonymisation, retention jobs, consent gate | Backend Engineer (privacy) | 3 | Partial (wave 4): DATA-019 / BR-ATT-034 attendance archive is report-only until CNF-27 / OQ-016 decide target and period; purging is off by default (retention_purge_enabled) | 8 | 8 | WP-C5, WP-C12 |
+| WP-C16 | C | Ops module: health, readiness, metrics and fleet view | Backend Engineer (ops) | 3 | Done (wave 4); TC-PERF-009 10-hour soak is a staging activity (5xx-ratio instrumentation built and tested) | 3 | 3 | WP-C8 |
 | WP-F3 | D | Web foundation: router, shell, API client, i18n hook, UI kit and design tokens | Frontend Platform Engineer | 0 (foundation) | Done (foundation wave) | 12 | 9 | - |
 | WP-D1 | D | Station capture and child feedback (kiosk PWA states S0-S12) | Frontend Engineer (station) | 1 | Partial (wave 2): FR-012 uses a station PIN (deviation awaiting BKL), FR-034 symbol mode waits for OQ-021, stn.* Bangla drafts need native review (LOC-04), HIL and child-usability cases open | 31 | 39 | WP-F3, WP-A2 |
 | WP-D2 | D | Station durability and offline queue (IndexedDB outbox, roster cache, restart recovery) | Frontend Engineer (station offline) | 1 | Done (wave 2); power-loss and bench resilience cases (TC-RES-003..007) need the HIL bench | 19 | 26 | WP-D1, WP-C1, WP-C8 |
@@ -65,12 +65,12 @@ Rules for every WP (from INTEGRATION_CONTRACTS.md and ARCHITECTURE_DECISIONS.md)
 | WP-H1 | H | Application security hardening and security test suite | Application Security Engineer | 3 | Planned | 17 | 16 | WP-F1 |
 | WP-H2 | H | Authorization matrix test (role x endpoint x own/other center) | Security Test Engineer | 2 | Planned | 1 | 1 | WP-F1, WP-C8 |
 | WP-H3 | H | Privacy and child-protection compliance pack (DPIA support, notices, consent, hosting approval) | Privacy Engineer | 3 | Blocked (counsel/BKL decisions) | 9 | 8 | WP-C15 |
-| WP-H4 | H | Backup, PITR and restore drills | Site Reliability Engineer (data) | 3 | Planned | 16 | 15 | WP-I2 |
-| WP-H5 | H | Incident response and security event alerting | Security Operations Engineer | 4 | Planned | 1 | 1 | WP-I3 |
-| WP-I1 | I | CI/CD pipeline and release mechanics | DevOps Engineer | 1 | Planned | 5 | 5 | WP-F1, WP-F3 |
-| WP-I2 | I | Containerisation, environments, hosting portability and infrastructure hardening | Infrastructure Engineer | 2 | Planned | 9 | 8 | WP-I1 |
-| WP-I3 | I | Monitoring, alerting and synthetic checks | Site Reliability Engineer | 3 | Planned | 8 | 8 | WP-C16, WP-I2 |
-| WP-I4 | I | Station update channel and fleet version control | DevOps Engineer (station releases) | 3 | Planned | 3 | 3 | WP-D2, WP-I1 |
+| WP-H4 | H | Backup, PITR and restore drills | Site Reliability Engineer (data) | 3 | Partial (wave 4): NFR-039 / OPS-009 off-site bucket and the real-host drill (TC-BK-011, TC-RES-014) wait on OQ-031 (hosting); off-site copy enforced in code | 16 | 15 | WP-I2 |
+| WP-H5 | H | Incident response and security event alerting | Security Operations Engineer | 4 | Done (wave 4); tabletop rehearsal and the P1 restore drill are BKL operational activities | 1 | 1 | WP-I3 |
+| WP-I1 | I | CI/CD pipeline and release mechanics | DevOps Engineer | 1 | Partial (wave 4): OPS-002 hosted deploy step blocked on OQ-031 (no host chosen); rolling deploy/rollback rehearsed in CI | 5 | 5 | WP-F1, WP-F3 |
+| WP-I2 | I | Containerisation, environments, hosting portability and infrastructure hardening | Infrastructure Engineer | 2 | Done (wave 4); the edge serves the web build from the release image instead of the API (deviation); region-agnostic IaC waits on OQ-031 | 9 | 8 | WP-I1 |
+| WP-I3 | I | Monitoring, alerting and synthetic checks | Site Reliability Engineer | 3 | Done (wave 4) | 8 | 8 | WP-C16, WP-I2 |
+| WP-I4 | I | Station update channel and fleet version control | DevOps Engineer (station releases) | 3 | Partial (wave 4): NFR-094 station/API version gate not built (needs apps/api + station); OPS-015 / NFR-092 service-worker update prompt and crash-loop rollback are apps/web (WP-D2); channel manifest and edge caching done | 3 | 3 | WP-D2, WP-I1 |
 | WP-J1 | J | API documentation and integration guide alignment | Technical Writer (API) | 3 | Planned | 0 | 0 | WP-B1 |
 | WP-J2 | J | User manuals: station card, staff manual (bn/en), quick guide, fallback and opening/closing checks | Technical Writer (users) | 4 | Planned | 3 | 3 | WP-D4, WP-D5 |
 | WP-J3 | J | Admin and operations manuals, deployment guide and runbooks | Technical Writer (operations) | 4 | Planned | 4 | 4 | WP-I2, WP-H4 |
@@ -274,7 +274,7 @@ Reading list:
 |---|---|
 | Owner role | Integration Architect |
 | Group lead | LEAD-B (Principal Architect) |
-| Wave / status | 1 / Planned |
+| Wave / status | 1 / Done (wave 4); API-014 is P2, design only (DORMANT_INTEGRATION_SCOPES) |
 | Primary requirements | FR-110, FR-111, FR-112, API-013, API-014, API-015, API-016, DATA-014, NFR-032 |
 | Deferred among them | API-014 |
 | Supporting requirements | BIZ-004, BIZ-006, FR-115 |
@@ -673,7 +673,7 @@ Reading list:
 |---|---|
 | Owner role | Backend Engineer (privacy) |
 | Group lead | LEAD-C (Head of Backend Engineering) |
-| Wave / status | 3 / Planned |
+| Wave / status | 3 / Partial (wave 4): DATA-019 / BR-ATT-034 attendance archive is report-only until CNF-27 / OQ-016 decide target and period; purging is off by default (retention_purge_enabled) |
 | Primary requirements | FR-113, DATA-019, NFR-057, NFR-060, NFR-061, NFR-109, OPS-027, SEC-037 |
 | Deferred among them | - |
 | Supporting requirements | FR-114, BR-ATT-034 |
@@ -699,7 +699,7 @@ Reading list:
 |---|---|
 | Owner role | Backend Engineer (ops) |
 | Group lead | LEAD-C (Head of Backend Engineering) |
-| Wave / status | 3 / Planned |
+| Wave / status | 3 / Done (wave 4); TC-PERF-009 10-hour soak is a staging activity (5xx-ratio instrumentation built and tested) |
 | Primary requirements | NFR-018, NFR-020, NFR-108 |
 | Deferred among them | - |
 | Supporting requirements | NFR-102, NFR-103 |
@@ -1432,7 +1432,7 @@ Reading list:
 |---|---|
 | Owner role | Site Reliability Engineer (data) |
 | Group lead | LEAD-H (Security and Reliability Lead) |
-| Wave / status | 3 / Planned |
+| Wave / status | 3 / Partial (wave 4): NFR-039 / OPS-009 off-site bucket and the real-host drill (TC-BK-011, TC-RES-014) wait on OQ-031 (hosting); off-site copy enforced in code |
 | Primary requirements | NFR-033, NFR-034, NFR-038, NFR-039, NFR-040, NFR-041, NFR-042, NFR-043, NFR-044, NFR-107, OPS-008, OPS-009, OPS-010, SEC-026, SEC-027, TEST-012 |
 | Deferred among them | - |
 | Supporting requirements | NFR-035 |
@@ -1458,7 +1458,7 @@ Reading list:
 |---|---|
 | Owner role | Security Operations Engineer |
 | Group lead | LEAD-H (Security and Reliability Lead) |
-| Wave / status | 4 / Planned |
+| Wave / status | 4 / Done (wave 4); tabletop rehearsal and the P1 restore drill are BKL operational activities |
 | Primary requirements | NFR-035 |
 | Deferred among them | - |
 | Supporting requirements | SEC-028, SEC-044 |
@@ -1488,7 +1488,7 @@ Lead: **LEAD-I** (DevOps and SRE Lead). Owns CI/CD, environments and hosting por
 |---|---|
 | Owner role | DevOps Engineer |
 | Group lead | LEAD-I (DevOps and SRE Lead) |
-| Wave / status | 1 / Planned |
+| Wave / status | 1 / Partial (wave 4): OPS-002 hosted deploy step blocked on OQ-031 (no host chosen); rolling deploy/rollback rehearsed in CI |
 | Primary requirements | OPS-001, OPS-002, OPS-004, NFR-023, NFR-093 |
 | Deferred among them | - |
 | Supporting requirements | NFR-097, FR-109 |
@@ -1514,7 +1514,7 @@ Reading list:
 |---|---|
 | Owner role | Infrastructure Engineer |
 | Group lead | LEAD-I (DevOps and SRE Lead) |
-| Wave / status | 2 / Planned |
+| Wave / status | 2 / Done (wave 4); the edge serves the web build from the release image instead of the API (deviation); region-agnostic IaC waits on OQ-031 |
 | Primary requirements | SEC-019, SEC-021, SEC-022, OPS-012, OPS-013, OPS-014, NFR-019, NFR-022, OPS-005 |
 | Deferred among them | - |
 | Supporting requirements | NFR-045, NFR-051 |
@@ -1541,7 +1541,7 @@ Reading list:
 |---|---|
 | Owner role | Site Reliability Engineer |
 | Group lead | LEAD-I (DevOps and SRE Lead) |
-| Wave / status | 3 / Planned |
+| Wave / status | 3 / Done (wave 4) |
 | Primary requirements | OPS-006, OPS-007, OPS-011, OPS-022, NFR-064, NFR-101, NFR-102, NFR-103 |
 | Deferred among them | - |
 | Supporting requirements | NFR-104, NFR-105, NFR-106, NFR-107, NFR-108 |
@@ -1567,7 +1567,7 @@ Reading list:
 |---|---|
 | Owner role | DevOps Engineer (station releases) |
 | Group lead | LEAD-I (DevOps and SRE Lead) |
-| Wave / status | 3 / Planned |
+| Wave / status | 3 / Partial (wave 4): NFR-094 station/API version gate not built (needs apps/api + station); OPS-015 / NFR-092 service-worker update prompt and crash-loop rollback are apps/web (WP-D2); channel manifest and edge caching done |
 | Primary requirements | OPS-015, NFR-092, NFR-094 |
 | Deferred among them | - |
 | Supporting requirements | OPS-004 |

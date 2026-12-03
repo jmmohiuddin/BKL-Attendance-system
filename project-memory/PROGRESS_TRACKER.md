@@ -28,7 +28,7 @@ Columns: primary requirements; of those, how many are referenced by an automated
 | WP-F1 | B | API core, database foundation, access and centers | 0 (foundation) | Done (foundation wave) | 41 | 31 | 0 | - |
 | WP-F2 | B | Domain rules engine (packages/domain) | 0 (foundation) | Done (foundation wave) | 24 | 24 | 0 | - |
 | WP-B1 | B | API contract governance (OpenAPI, versioning, resource inventory) | 1 | Planned | 5 | 3 | 0 | WP-F1 |
-| WP-B2 | B | Integration readiness (dormant): external identifiers, outbox, event contract | 1 | Planned | 9 | 9 | 0 | WP-F1, WP-C2 |
+| WP-B2 | B | Integration readiness (dormant): external identifiers, outbox, event contract | 1 | Done (wave 4); API-014 is P2, design only (DORMANT_INTEGRATION_SCOPES) | 9 | 9 | 0 | WP-F1, WP-C2 |
 | WP-C1 | C | Scan ingestion: POST /scans, idempotency, raw scan ledger, rejections | 1 | Partial (wave 1): NFR-003/004/005 load and latency targets need k6 on staging (only a local per-scan timing check exists) | 20 | 20 | 0 | WP-F1, WP-F2 |
 | WP-C2 | C | Attendance events and sessions (arrival, departure, pairing, multi-visit, present list) | 1 | Partial (wave 1): NFR-015 is measured in the pilot from the scan log | 9 | 9 | 0 | WP-C1, WP-F2 |
 | WP-C3 | C | Day close, long stays and unresolved-visits queue | 2 | Done (wave 1) | 4 | 4 | 0 | WP-C2, WP-F1 |
@@ -43,8 +43,8 @@ Columns: primary requirements; of those, how many are referenced by an automated
 | WP-C12 | C | Audit viewer and tamper evidence (hash chain, daily digest) | 2 | Partial (wave 3): FR-103/SEC-029 off-system digest copy is a log line only (no object-store/email target configured); audit viewer UI not built | 7 | 7 | 0 | WP-F1 |
 | WP-C13 | C | History, search and daily reports (Daily Register, Unresolved, Corrections Log, Rejected Scans) | 3 | Done (wave 3): API complete; TC-BK-007/TC-E2E-008 need staging; FR-091 (P2) deferred | 11 | 11 | 0 | WP-C2, WP-C10 |
 | WP-C14 | C | Monthly student summary, attendance-summaries API and safe exports | 3 | Done (wave 3): API complete; print view is a web screen (WP-D); TC-BK-007/TC-E2E-008 need staging | 9 | 9 | 0 | WP-C13 |
-| WP-C15 | C | Privacy operations: data-subject requests, anonymisation, retention jobs, consent gate | 3 | Planned | 8 | 8 | 0 | WP-C5, WP-C12 |
-| WP-C16 | C | Ops module: health, readiness, metrics and fleet view | 3 | Planned | 3 | 3 | 0 | WP-C8 |
+| WP-C15 | C | Privacy operations: data-subject requests, anonymisation, retention jobs, consent gate | 3 | Partial (wave 4): DATA-019 / BR-ATT-034 attendance archive is report-only until CNF-27 / OQ-016 decide target and period; purging is off by default (retention_purge_enabled) | 8 | 8 | 0 | WP-C5, WP-C12 |
+| WP-C16 | C | Ops module: health, readiness, metrics and fleet view | 3 | Done (wave 4); TC-PERF-009 10-hour soak is a staging activity (5xx-ratio instrumentation built and tested) | 3 | 3 | 0 | WP-C8 |
 | WP-F3 | D | Web foundation: router, shell, API client, i18n hook, UI kit and design tokens | 0 (foundation) | Done (foundation wave) | 12 | 2 | 0 | - |
 | WP-D1 | D | Station capture and child feedback (kiosk PWA states S0-S12) | 1 | Partial (wave 2): FR-012 uses a station PIN (deviation awaiting BKL), FR-034 symbol mode waits for OQ-021, stn.* Bangla drafts need native review (LOC-04), HIL and child-usability cases open | 31 | 28 | 0 | WP-F3, WP-A2 |
 | WP-D2 | D | Station durability and offline queue (IndexedDB outbox, roster cache, restart recovery) | 1 | Done (wave 2); power-loss and bench resilience cases (TC-RES-003..007) need the HIL bench | 19 | 18 | 0 | WP-D1, WP-C1, WP-C8 |
@@ -68,15 +68,15 @@ Columns: primary requirements; of those, how many are referenced by an automated
 | WP-G6 | G | Child and staff usability study protocols and instrumentation | 4 | Blocked (needs BKL centers, guardian permission) | 5 | 0 | 0 | WP-D1, WP-D4 |
 | WP-G7 | G | UAT scripts, pilot reconciliation tooling and parallel paper record | 4 | Planned | 4 | 0 | 0 | WP-C13, WP-C14 |
 | WP-G8 | G | Smoke/sanity checklists and supported-configuration matrix | 4 | Planned | 1 | 0 | 0 | WP-I1, WP-HI2 |
-| WP-H1 | H | Application security hardening and security test suite | 3 | Planned | 17 | 8 | 0 | WP-F1 |
+| WP-H1 | H | Application security hardening and security test suite | 3 | Planned | 17 | 10 | 0 | WP-F1 |
 | WP-H2 | H | Authorization matrix test (role x endpoint x own/other center) | 2 | Planned | 1 | 1 | 0 | WP-F1, WP-C8 |
 | WP-H3 | H | Privacy and child-protection compliance pack (DPIA support, notices, consent, hosting approval) | 3 | Blocked (counsel/BKL decisions) | 9 | 1 | 0 | WP-C15 |
-| WP-H4 | H | Backup, PITR and restore drills | 3 | Planned | 16 | 0 | 0 | WP-I2 |
-| WP-H5 | H | Incident response and security event alerting | 4 | Planned | 1 | 0 | 0 | WP-I3 |
-| WP-I1 | I | CI/CD pipeline and release mechanics | 1 | Planned | 5 | 0 | 0 | WP-F1, WP-F3 |
-| WP-I2 | I | Containerisation, environments, hosting portability and infrastructure hardening | 2 | Planned | 9 | 0 | 0 | WP-I1 |
-| WP-I3 | I | Monitoring, alerting and synthetic checks | 3 | Planned | 8 | 1 | 0 | WP-C16, WP-I2 |
-| WP-I4 | I | Station update channel and fleet version control | 3 | Planned | 3 | 0 | 0 | WP-D2, WP-I1 |
+| WP-H4 | H | Backup, PITR and restore drills | 3 | Partial (wave 4): NFR-039 / OPS-009 off-site bucket and the real-host drill (TC-BK-011, TC-RES-014) wait on OQ-031 (hosting); off-site copy enforced in code | 16 | 0 | 0 | WP-I2 |
+| WP-H5 | H | Incident response and security event alerting | 4 | Done (wave 4); tabletop rehearsal and the P1 restore drill are BKL operational activities | 1 | 0 | 0 | WP-I3 |
+| WP-I1 | I | CI/CD pipeline and release mechanics | 1 | Partial (wave 4): OPS-002 hosted deploy step blocked on OQ-031 (no host chosen); rolling deploy/rollback rehearsed in CI | 5 | 0 | 0 | WP-F1, WP-F3 |
+| WP-I2 | I | Containerisation, environments, hosting portability and infrastructure hardening | 2 | Done (wave 4); the edge serves the web build from the release image instead of the API (deviation); region-agnostic IaC waits on OQ-031 | 9 | 2 | 0 | WP-I1 |
+| WP-I3 | I | Monitoring, alerting and synthetic checks | 3 | Done (wave 4) | 8 | 1 | 0 | WP-C16, WP-I2 |
+| WP-I4 | I | Station update channel and fleet version control | 3 | Partial (wave 4): NFR-094 station/API version gate not built (needs apps/api + station); OPS-015 / NFR-092 service-worker update prompt and crash-loop rollback are apps/web (WP-D2); channel manifest and edge caching done | 3 | 0 | 0 | WP-D2, WP-I1 |
 | WP-J1 | J | API documentation and integration guide alignment | 3 | Planned | 0 | 0 | 0 | WP-B1 |
 | WP-J2 | J | User manuals: station card, staff manual (bn/en), quick guide, fallback and opening/closing checks | 4 | Planned | 3 | 0 | 0 | WP-D4, WP-D5 |
 | WP-J3 | J | Admin and operations manuals, deployment guide and runbooks | 4 | Planned | 4 | 0 | 0 | WP-I2, WP-H4 |

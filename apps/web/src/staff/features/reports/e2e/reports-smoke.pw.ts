@@ -129,7 +129,9 @@ async function setUp(
   );
   let csrf = signIn['csrf_token'] as string;
   expect(signIn['status']).toBe('mfa_enrolment_required');
-  const enrol = await json(await request.post('/api/v1/auth/mfa/enrol', { data: {}, headers: h(csrf) }));
+  const enrol = await json(
+    await request.post('/api/v1/auth/mfa/enrol', { data: {}, headers: h(csrf) }),
+  );
   const secret = enrol['secret'] as string;
   const confirmed = await json(
     await request.post('/api/v1/auth/mfa/enrol/confirm', {
@@ -137,7 +139,8 @@ async function setUp(
       headers: h(csrf),
     }),
   );
-  csrf = ((confirmed['user'] as Record<string, unknown> | undefined)?.['csrf_token'] as string) ?? csrf;
+  csrf =
+    ((confirmed['user'] as Record<string, unknown> | undefined)?.['csrf_token'] as string) ?? csrf;
   const changed = await json(
     await request.post('/api/v1/auth/password', {
       data: { current_password: firstPassword, new_password: password },
@@ -232,7 +235,13 @@ test('TC-RPT-001 TC-RPT-004 daily register from real scans, print view and a saf
       // storage may be unavailable; the test then fails visibly on Bangla text
     }
   });
-  const s = await setUp(request, baseURL ?? env('E2E_BASE_URL'), login, env('E2E_ADMIN_PASSWORD'), used);
+  const s = await setUp(
+    request,
+    baseURL ?? env('E2E_BASE_URL'),
+    login,
+    env('E2E_ADMIN_PASSWORD'),
+    used,
+  );
 
   // --- Sign in through the UI (two-step) -----------------------------------------------------------
   await page.goto('/staff');
@@ -257,7 +266,9 @@ test('TC-RPT-001 TC-RPT-004 daily register from real scans, print view and a saf
   // Scans dated 40 and 10 minutes back are outside the clock tolerance, so the server marks the visit
   // for review: the day is provisional and the export name says so (DOC-019 §9).
   await expect(table.getByText('Station clock was wrong')).toBeVisible();
-  await expect(page.getByText(/Provisional: some visits of this day still need review \(1\)/)).toBeVisible();
+  await expect(
+    page.getByText(/Provisional: some visits of this day still need review \(1\)/),
+  ).toBeVisible();
 
   // --- Print view (FR-088) -------------------------------------------------------------------------
   await page.getByRole('link', { name: 'Print view' }).click();
@@ -265,7 +276,9 @@ test('TC-RPT-001 TC-RPT-004 daily register from real scans, print view and a saf
   await expect(
     page.locator('#main').getByText('Center: Reports Smoke Center (RPT-01)'),
   ).toBeVisible();
-  await expect(page.getByRole('table', { name: /Daily register/ })).toContainText('=1+1 Smoke Child');
+  await expect(page.getByRole('table', { name: /Daily register/ })).toContainText(
+    '=1+1 Smoke Child',
+  );
   await page.emulateMedia({ media: 'print' });
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Print' })).toBeHidden();
@@ -275,13 +288,17 @@ test('TC-RPT-001 TC-RPT-004 daily register from real scans, print view and a saf
   // --- CSV export (FR-089): logged, expiring, BOM, neutralised formula cell -------------------------
   await page.getByRole('button', { name: 'Export' }).click();
   const dialog = page.getByRole('dialog', { name: 'Export: Daily register' });
-  await expect(dialog.getByText(`RPT-01_daily-register_${s.businessDate}_provisional.csv`, { exact: true })).toBeVisible();
+  await expect(
+    dialog.getByText(`RPT-01_daily-register_${s.businessDate}_provisional.csv`, { exact: true }),
+  ).toBeVisible();
   await dialog.getByRole('button', { name: 'Make the file' }).click();
   const link = dialog.getByRole('link', { name: /^Download RPT-01_daily-register_/ });
   await expect(link).toBeVisible();
   const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
-  expect(download.suggestedFilename()).toBe(`RPT-01_daily-register_${s.businessDate}_provisional.csv`);
-  const bytes = await readFile((await download.path())!);
+  expect(download.suggestedFilename()).toBe(
+    `RPT-01_daily-register_${s.businessDate}_provisional.csv`,
+  );
+  const bytes = await readFile(await download.path());
   expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
   const text = bytes.subarray(3).toString('utf8');
   expect(text).toContain("'=1+1 Smoke Child");
@@ -291,6 +308,8 @@ test('TC-RPT-001 TC-RPT-004 daily register from real scans, print view and a saf
   // --- My exports (FR-089) -------------------------------------------------------------------------
   await page.goto('/staff/reports/exports');
   const log = page.getByRole('table', { name: 'Files you exported' });
-  await expect(log.getByText(`RPT-01_daily-register_${s.businessDate}_provisional.csv`, { exact: true })).toBeVisible();
+  await expect(
+    log.getByText(`RPT-01_daily-register_${s.businessDate}_provisional.csv`, { exact: true }),
+  ).toBeVisible();
   await expect(log.getByRole('link', { name: /^Download RPT-01_daily-register_/ })).toBeVisible();
 });

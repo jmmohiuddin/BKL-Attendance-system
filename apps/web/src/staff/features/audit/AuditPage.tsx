@@ -334,7 +334,6 @@ function LogTab() {
           {canExport ? (
             <Button
               variant="secondary"
-              icon="download"
               busy={exporting}
               disabled={!mfaOk || !online}
               onClick={() => void exportCsv()}

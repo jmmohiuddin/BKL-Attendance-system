@@ -33,7 +33,7 @@ export const enStaffLive = {
   'tdy.strip.checklist':
     'Check that the station computer is on, the station page is open and the internet works.',
   'tdy.strip.stations_label': 'Stations',
-  'tdy.strip.station_line': '{label}: {status}',
+  'tdy.strip.station_line': 'Station {label}: {status}',
   'tdy.strip.open_stations': 'Open stations',
 
   // --- Needs attention ---------------------------------------------------------------------------

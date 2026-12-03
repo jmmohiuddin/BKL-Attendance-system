@@ -189,7 +189,7 @@ describe('WP-H1 input validation, injection and output safety', () => {
       ];
       for (const [s, req] of probes) {
         const r = await s.request(req);
-        expect(r.statusCode, `${req.method} ${req.url}`).toBe(400);
+        expect(r.statusCode, `${req.method} ${JSON.stringify(req.url)}`).toBe(400);
         expect(r.json<Problem>().type).toMatch(/validation-error$/);
       }
     });

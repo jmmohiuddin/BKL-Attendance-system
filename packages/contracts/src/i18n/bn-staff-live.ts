@@ -28,7 +28,7 @@ export const bnStaffLive: Record<keyof typeof enStaffLive, string> = {
   'tdy.strip.checklist':
     'দেখুন স্টেশন কম্পিউটার চালু আছে কি না, স্টেশন পাতা খোলা আছে কি না এবং ইন্টারনেট চলছে কি না।',
   'tdy.strip.stations_label': 'স্টেশন',
-  'tdy.strip.station_line': '{label}: {status}',
+  'tdy.strip.station_line': 'স্টেশন {label}: {status}',
   'tdy.strip.open_stations': 'স্টেশন দেখুন',
 
   'tdy.attn.none': 'কোনো কিছুতে মনোযোগ দরকার নেই।',

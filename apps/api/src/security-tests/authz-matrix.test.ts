@@ -791,10 +791,10 @@ const RULES: Record<string, Rule> = {
             : a === 'hq_admin'
               ? 403
               : !holds(a, 'corrections.approve')
-                ? CENTER_SCOPED.includes(a as Role) && side === 'other'
+                ? CENTER_SCOPED.includes(a) && side === 'other'
                   ? [403, 404]
                   : 403
-                : CENTER_SCOPED.includes(a as Role) && side === 'other'
+                : CENTER_SCOPED.includes(a) && side === 'other'
                   ? 404
                   : 'ok',
     },
@@ -817,10 +817,10 @@ const RULES: Record<string, Rule> = {
             : a === 'hq_admin'
               ? 403
               : !holds(a, 'corrections.approve')
-                ? CENTER_SCOPED.includes(a as Role) && side === 'other'
+                ? CENTER_SCOPED.includes(a) && side === 'other'
                   ? [403, 404]
                   : 403
-                : CENTER_SCOPED.includes(a as Role) && side === 'other'
+                : CENTER_SCOPED.includes(a) && side === 'other'
                   ? 404
                   : 'ok',
     },

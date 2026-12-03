@@ -143,7 +143,7 @@ WORK_PACKAGES: List[WorkPackage] = [
          "Every phase-one resource of API-012 present; nothing listed in API-013 exposed",
          "Scan request < 2 KB and heartbeat < 10 KB measured (NFR-088)"]),
     WorkPackage(
-        "WP-B2", "B", "Integration readiness (dormant): external identifiers, outbox, event contract", "Integration Architect", "1", "Planned",
+        "WP-B2", "B", "Integration readiness (dormant): external identifiers, outbox, event contract", "Integration Architect", "1", "Done (wave 4); API-014 is P2, design only (DORMANT_INTEGRATION_SCOPES)",
         ids("FR-110", "FR-111", "FR-112", "API-013", "API-014", "API-015", "API-016", "DATA-014", "NFR-032"),
         ids("BIZ-004", "BIZ-006", "FR-115"), ["integration"], [],
         ["apps/api/src/modules/integration/", "packages/contracts/src/events.ts (attendance.event.v1)"],
@@ -256,14 +256,14 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["Monthly summary: attended days, sessions, total time from Closed sessions, unresolved, 'Provisional' flag, revision",
          "Exports role-gated (MFA), logged, expiring, CSV UTF-8 with Bangla intact and formula injection neutralised"]),
     WorkPackage(
-        "WP-C15", "C", "Privacy operations: data-subject requests, anonymisation, retention jobs, consent gate", "Backend Engineer (privacy)", "3", "Planned",
+        "WP-C15", "C", "Privacy operations: data-subject requests, anonymisation, retention jobs, consent gate", "Backend Engineer (privacy)", "3", "Partial (wave 4): DATA-019 / BR-ATT-034 attendance archive is report-only until CNF-27 / OQ-016 decide target and period; purging is off by default (retention_purge_enabled)",
         ids("FR-113", "DATA-019", "NFR-057", "NFR-060", "NFR-061", "NFR-109", "OPS-027", "SEC-037"), ids("FR-114", "BR-ATT-034"), ["privacy"], ["privacy"],
         ["apps/api/src/modules/privacy/"], ["WP-C5", "WP-C12"], ["DOC-050", "DOC-014", "DOC-017", "DOC-013"],
         ["Access export for one student contains all their data and nothing about others",
          "Retention periods configurable per data type; placeholders (attendance 3 y, audit 5 y, rejected scans 90 d) not hard-coded",
          "Anonymisation removes name, keeps internal ID; no hard delete of students with attendance"]),
     WorkPackage(
-        "WP-C16", "C", "Ops module: health, readiness, metrics and fleet view", "Backend Engineer (ops)", "3", "Planned",
+        "WP-C16", "C", "Ops module: health, readiness, metrics and fleet view", "Backend Engineer (ops)", "3", "Done (wave 4); TC-PERF-009 10-hour soak is a staging activity (5xx-ratio instrumentation built and tested)",
         ids("NFR-018", "NFR-020", "NFR-108"), ids("NFR-102", "NFR-103"), ["ops"], ["devices"], ["apps/api/src/modules/ops/"], ["WP-C8"],
         ["DOC-024", "DOC-018", "DOC-022"],
         ["/health and /ready endpoints without personal data; per-center latency histograms p50/p95/p99",
@@ -435,33 +435,33 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["docs/privacy/"], ["WP-C15"], ["DOC-050", "DOC-017", "DOC-054", "DOC-014"],
         ["Evidence pack per control; items needing counsel/BKL tracked as external blockers, never self-certified"]),
     WorkPackage(
-        "WP-H4", "H", "Backup, PITR and restore drills", "Site Reliability Engineer (data)", "3", "Planned",
+        "WP-H4", "H", "Backup, PITR and restore drills", "Site Reliability Engineer (data)", "3", "Partial (wave 4): NFR-039 / OPS-009 off-site bucket and the real-host drill (TC-BK-011, TC-RES-014) wait on OQ-031 (hosting); off-site copy enforced in code",
         ids("NFR-033", "NFR-034", R("NFR", 38, 44), "NFR-107", R("OPS", 8, 10), "SEC-026", "SEC-027", "TEST-012"), ids("NFR-035"), [], [],
         ["infra/backup/", "docs/ops/restore/"], ["WP-I2"], ["DOC-023", "DOC-045", "DOC-022", "DOC-024"],
         ["Nightly encrypted dump off-host, 35/12/12 retention configurable; restore drill reconciles counts and verifies hash chain",
          "RPO 15 min / RTO 4 h proposals measured in drills (not guaranteed until BKL approves OQ-033)"]),
     WorkPackage(
-        "WP-H5", "H", "Incident response and security event alerting", "Security Operations Engineer", "4", "Planned",
+        "WP-H5", "H", "Incident response and security event alerting", "Security Operations Engineer", "4", "Done (wave 4); tabletop rehearsal and the P1 restore drill are BKL operational activities",
         ids("NFR-035"), ids("SEC-028", "SEC-044"), [], [], ["docs/ops/incident/"], ["WP-I3"], ["DOC-054", "DOC-024", "DOC-025", "DOC-047"],
         ["Playbook steps rehearsed in a tabletop; P1 center restore within 4 business hours in drill"]),
     # ------------------------------------------------------------------ I DevOps
     WorkPackage(
-        "WP-I1", "I", "CI/CD pipeline and release mechanics", "DevOps Engineer", "1", "Planned",
+        "WP-I1", "I", "CI/CD pipeline and release mechanics", "DevOps Engineer", "1", "Partial (wave 4): OPS-002 hosted deploy step blocked on OQ-031 (no host chosen); rolling deploy/rollback rehearsed in CI",
         ids("OPS-001", "OPS-002", "OPS-004", "NFR-023", "NFR-093"), ids("NFR-097", "FR-109"), [], [], [".github/workflows/", "infra/ci/"], ["WP-F1", "WP-F3"],
         ["DOC-022", "DOC-024", "DOC-012", "DOC-037"],
         ["Pipeline: lint, typecheck, unit, integration against PostgreSQL, OpenAPI drift, build, E2E; manual production approval; rollback <= 15 min"]),
     WorkPackage(
-        "WP-I2", "I", "Containerisation, environments, hosting portability and infrastructure hardening", "Infrastructure Engineer", "2", "Planned",
+        "WP-I2", "I", "Containerisation, environments, hosting portability and infrastructure hardening", "Infrastructure Engineer", "2", "Done (wave 4); the edge serves the web build from the release image instead of the API (deviation); region-agnostic IaC waits on OQ-031",
         ids("SEC-019", "SEC-021", "SEC-022", R("OPS", 12, 14), "NFR-019", "NFR-022", "OPS-005"), ids("NFR-045", "NFR-051"), [], [],
         ["infra/Dockerfile", "infra/compose/", "infra/iac/"], ["WP-I1"], ["DOC-022", "DOC-012", "DOC-023", "DOC-017"],
         ["One Docker image (API serves web assets); compose for local/staging; region-agnostic IaC (hosting region is a BKL decision, OQ-031)"]),
     WorkPackage(
-        "WP-I3", "I", "Monitoring, alerting and synthetic checks", "Site Reliability Engineer", "3", "Planned",
+        "WP-I3", "I", "Monitoring, alerting and synthetic checks", "Site Reliability Engineer", "3", "Done (wave 4)",
         ids("OPS-006", "OPS-007", "OPS-011", "OPS-022", "NFR-064", R("NFR", 101, 103)), ids("NFR-104", "NFR-105", "NFR-106", "NFR-107", "NFR-108"), ["ops"], [],
         ["infra/monitoring/"], ["WP-C16", "WP-I2"], ["DOC-024", "DOC-018", "DOC-025"],
         ["External health check every minute; synthetic scan every 5 min in operating hours; symptom-based paging"]),
     WorkPackage(
-        "WP-I4", "I", "Station update channel and fleet version control", "DevOps Engineer (station releases)", "3", "Planned",
+        "WP-I4", "I", "Station update channel and fleet version control", "DevOps Engineer (station releases)", "3", "Partial (wave 4): NFR-094 station/API version gate not built (needs apps/api + station); OPS-015 / NFR-092 service-worker update prompt and crash-loop rollback are apps/web (WP-D2); channel manifest and edge caching done",
         ids("OPS-015", "NFR-092", "NFR-094"), ids("OPS-004"), ["devices"], ["station"], ["apps/web/ (service-worker update flow, with WP-D2)", "infra/release/"],
         ["WP-D2", "WP-I1"], ["DOC-024", "DOC-022", "DOC-037"],
         ["Pilot channel first; never during operating hours; outdated stations blocked with a clear message"]),

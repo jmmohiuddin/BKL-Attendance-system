@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CorrectionReasonCode, Session, SessionResolution } from '@bkl/contracts';
+import type {
+  CorrectionReasonCode,
+  Session,
+  SessionResolution,
+  SessionResolutionBody,
+} from '@bkl/contracts';
 import { useFormat, useT } from '../../../shared/i18n/index.ts';
 import {
   Banner,
@@ -93,7 +98,7 @@ function ResolveForm({
 
   const canConfirm = session.state !== 'open';
 
-  const build = () => {
+  const build = (): { errors: Record<string, string> } | { body: SessionResolutionBody } => {
     const e: Record<string, string> = {};
     if (!choice) e['resolution'] = t('cday.err.choice_required');
     if (!reason) e['reason_code'] = t('cor.err.reason_required');

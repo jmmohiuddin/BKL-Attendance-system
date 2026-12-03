@@ -236,7 +236,9 @@ describe('reports page (W19): picker, permissions and states', () => {
     expect(within(totals).getByText('Total time of complete visits').nextSibling).toHaveTextContent(
       '2 h 07 min',
     );
-    expect(screen.getByText(/Provisional: some visits of this day still need review \(1\)/)).toBeVisible();
+    expect(
+      screen.getByText(/Provisional: some visits of this day still need review \(1\)/),
+    ).toBeVisible();
 
     // Center Staff cannot export (DOC-019 §17) but may print.
     expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();

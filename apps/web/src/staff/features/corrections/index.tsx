@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router';
-import type { Permission } from '@bkl/contracts';
+import type { MessageKey, Permission } from '@bkl/contracts';
 import { NotFoundPage } from '../../../app/pages/SystemPages.tsx';
 import { useAuth } from '../../../app/providers/AuthProvider.tsx';
 import { useCenter, useCenterTimeZone } from '../../../app/providers/CenterProvider.tsx';
-import { useT, type MessageKey } from '../../../shared/i18n/index.ts';
+import { useT } from '../../../shared/i18n/index.ts';
 import { EmptyState, PageHeader } from '../../../shared/ui/index.ts';
 import { ApprovalsPage } from '../approvals/ApprovalsPage.tsx';
 import { IncidentPage } from '../paper/IncidentPage.tsx';
