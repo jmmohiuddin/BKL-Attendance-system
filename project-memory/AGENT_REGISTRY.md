@@ -1,0 +1,179 @@
+<!-- GENERATED FILE: do not edit by hand. Regenerate with `python3 project-memory/tools/build_all.py` (generator: tools/gen_work_assignments.py (data: tools/work_packages.py)). -->
+
+# Agent Registry
+
+Engineering organisation for the build: ten groups (A-J), each with a lead role, and one agent per work package. Agent IDs are `AG-` + WP ID. Leads review their group's handoffs and resolve cross-WP contract questions; the orchestrator owns package manifests, commits and the integration branch.
+
+## Group leads
+
+| Group | Name | Lead ID | Lead role | Mandate | Work packages |
+|---|---|---|---|---|---|
+| A | Product and Requirements | LEAD-A | Product Lead (Head of Product) | Owns scope (P1/P1P), requirement registers, BKL decision tracking, change control and the bilingual content catalogue. | WP-K1, WP-A1, WP-A2 |
+| B | Architecture | LEAD-B | Principal Architect | Owns the modular-monolith structure, API core and contracts, domain rules engine and the dormant integration boundary. | WP-F1, WP-F2, WP-B1, WP-B2 |
+| C | Backend | LEAD-C | Head of Backend Engineering | Owns every API feature module (attendance, students, credentials, devices, live, corrections, reporting, audit, privacy, ops). | WP-C1, WP-C2, WP-C3, WP-C4, WP-C5, WP-C6, WP-C7, WP-C8, WP-C9, WP-C10, WP-C11, WP-C12, WP-C13, WP-C14, WP-C15, WP-C16 |
+| D | Frontend | LEAD-D | Head of Frontend Engineering | Owns the kiosk station PWA and the staff web app features, accessibility and responsive behaviour. | WP-F3, WP-D1, WP-D2, WP-D3, WP-D4, WP-D5, WP-D6, WP-D7, WP-D8, WP-D9 |
+| E | Database | LEAD-E | Database Architect | Owns schema evolution, integrity constraints, RLS, indexing/capacity and synthetic data sets. | WP-E1, WP-E2 |
+| F | Hardware and Integration | LEAD-F | Hardware and Device Integration Lead | Owns scanner selection/configuration evidence, station PC set-up and kiosk hardening, and the deferred companion agent. | WP-HI1, WP-HI2, WP-HI3 |
+| G | Quality Assurance | LEAD-G | QA Architect | Owns the RTM, automated suites (unit/integration/E2E), performance, resilience, accessibility, usability and UAT. | WP-G1, WP-G2, WP-G3, WP-G4, WP-G5, WP-G6, WP-G7, WP-G8 |
+| H | Security and Reliability | LEAD-H | Security and Reliability Lead | Owns application security, authorization matrix, privacy/child-protection controls, backup/DR and incident response. | WP-H1, WP-H2, WP-H3, WP-H4, WP-H5 |
+| I | DevOps | LEAD-I | DevOps and SRE Lead | Owns CI/CD, environments and hosting portability, monitoring/alerting and the station update channel. | WP-I1, WP-I2, WP-I3, WP-I4 |
+| J | Documentation | LEAD-J | Technical Writing Lead | Owns API documentation, user/admin manuals, runbooks, release notes and go-live documentation. | WP-J1, WP-J2, WP-J3, WP-J4 |
+
+## Agents
+
+| Agent | Work package | Group | Role | Status | Owned files / modules | Reports to |
+|---|---|---|---|---|---|---|
+| AG-WP-K1 | WP-K1 Knowledge base and requirements registers | A | Requirements Engineer / Documentation | Done (this delivery) | `project-memory/` | LEAD-A |
+| AG-WP-A1 | WP-A1 Product acceptance, BKL decision log and change control | A | Product Manager | Planned | `project-memory/PROGRESS_TRACKER.md`<br>`project-memory/MISSING_INFORMATION_REGISTER.md`<br>`docs/product/` | LEAD-A |
+| AG-WP-A2 | WP-A2 Bangla/English content catalogue and formats | A | UX Writer / Localisation Engineer | Planned | `packages/contracts/src/i18n/`<br>`apps/web/src/shared/i18n/`<br>`apps/web/src/shared/format/` | LEAD-A |
+| AG-WP-F1 | WP-F1 API core, database foundation, access and centers | B | Backend Platform Engineer | Done (foundation wave) | `apps/api/src/server.ts`<br>`apps/api/src/app.ts`<br>`apps/api/src/config.ts`<br>`apps/api/src/core/`<br>`apps/api/migrations/0001-0006`<br>`apps/api/src/modules/access/`<br>`apps/api/src/modules/centers/`<br>`apps/api/src/modules/registry.ts`<br>`packages/contracts/src/ (core schemas, permissions, problems)` | LEAD-B |
+| AG-WP-F2 | WP-F2 Domain rules engine (packages/domain) | B | Domain Engineer | Done (foundation wave) | `packages/domain/src/`<br>`packages/domain/test/` | LEAD-B |
+| AG-WP-B1 | WP-B1 API contract governance (OpenAPI, versioning, resource inventory) | B | API Architect | Planned | `apps/api/openapi.json (review gate)`<br>`packages/contracts/src/problems.ts (catalogue review)`<br>`apps/api/src/core/http/ (contract test)` | LEAD-B |
+| AG-WP-B2 | WP-B2 Integration readiness (dormant): external identifiers, outbox, event contract | B | Integration Architect | Planned | `apps/api/src/modules/integration/`<br>`packages/contracts/src/events.ts (attendance.event.v1)` | LEAD-B |
+| AG-WP-C1 | WP-C1 Scan ingestion: POST /scans, idempotency, raw scan ledger, rejections | C | Backend Engineer (attendance) | Planned | `apps/api/src/modules/attendance/ (scans.*, ingestion.*)` | LEAD-C |
+| AG-WP-C2 | WP-C2 Attendance events and sessions (arrival, departure, pairing, multi-visit, present list) | C | Backend Engineer (attendance) | Planned | `apps/api/src/modules/attendance/ (sessions.*, present.*)` | LEAD-C |
+| AG-WP-C3 | WP-C3 Day close, long stays and unresolved-visits queue | C | Backend Engineer (attendance jobs) | Planned | `apps/api/src/modules/attendance/ (day-close.*, jobs.ts)` | LEAD-C |
+| AG-WP-C4 | WP-C4 Offline sync (server): batch ingestion, re-interpretation in occurred-at order, reconciliation | C | Backend Engineer (sync) | Planned | `apps/api/src/modules/attendance/ (sync.*, reconciliation.*)` | LEAD-C |
+| AG-WP-C5 | WP-C5 Student register: minimum data, duplicates, status, assignments, enrollments, merge, consent reference | C | Backend Engineer (students) | Planned | `apps/api/src/modules/students/` | LEAD-C |
+| AG-WP-C6 | WP-C6 Scan credentials: link, states, revoke/replace, several per student, opaque cards | C | Backend Engineer (credentials) | Planned | `apps/api/src/modules/credentials/` | LEAD-C |
+| AG-WP-C7 | WP-C7 Student import with dry run, row-level errors and reversible batches | C | Backend Engineer (import) | Planned | `apps/api/src/modules/students/ (import.*)` | LEAD-C |
+| AG-WP-C8 | WP-C8 Devices: enrolment, heartbeat, roster, readiness, silence and unsent alerts | C | Backend Engineer (devices) | Planned | `apps/api/src/modules/devices/` | LEAD-C |
+| AG-WP-C9 | WP-C9 Live presence: Today API, present list, activity feed, attention queue, SSE stream | C | Backend Engineer (live) | Planned | `apps/api/src/modules/live/`<br>`apps/api/src/modules/attendance/ (present.*)` | LEAD-C |
+| AG-WP-C10 | WP-C10 Corrections: manual entries, convert repeat, void/replace/move, authority and approvals | C | Backend Engineer (corrections) | Planned | `apps/api/src/modules/corrections/` | LEAD-C |
+| AG-WP-C11 | WP-C11 Reporting periods, changed-after-reporting and paper fallback back-entry | C | Backend Engineer (corrections) | Planned | `apps/api/src/modules/corrections/ (periods.*, paper.*)` | LEAD-C |
+| AG-WP-C12 | WP-C12 Audit viewer and tamper evidence (hash chain, daily digest) | C | Backend Engineer (audit) | Planned | `apps/api/src/modules/audit/` | LEAD-C |
+| AG-WP-C13 | WP-C13 History, search and daily reports (Daily Register, Unresolved, Corrections Log, Rejected Scans) | C | Backend Engineer (reporting) | Planned | `apps/api/src/modules/reporting/ (reports.*, history.*)` | LEAD-C |
+| AG-WP-C14 | WP-C14 Monthly student summary, attendance-summaries API and safe exports | C | Backend Engineer (reporting) | Planned | `apps/api/src/modules/reporting/ (monthly.*, exports.*)` | LEAD-C |
+| AG-WP-C15 | WP-C15 Privacy operations: data-subject requests, anonymisation, retention jobs, consent gate | C | Backend Engineer (privacy) | Planned | `apps/api/src/modules/privacy/` | LEAD-C |
+| AG-WP-C16 | WP-C16 Ops module: health, readiness, metrics and fleet view | C | Backend Engineer (ops) | Planned | `apps/api/src/modules/ops/` | LEAD-C |
+| AG-WP-F3 | WP-F3 Web foundation: router, shell, API client, i18n hook, UI kit and design tokens | D | Frontend Platform Engineer | Done (foundation wave) | `apps/web/src/main.tsx`<br>`apps/web/src/app/`<br>`apps/web/src/shared/`<br>`apps/web/src/staff/routes.tsx` | LEAD-D |
+| AG-WP-D1 | WP-D1 Station capture and child feedback (kiosk PWA states S0-S12) | D | Frontend Engineer (station) | Planned | `apps/web/src/station/ (capture, feedback, screens)` | LEAD-D |
+| AG-WP-D2 | WP-D2 Station durability and offline queue (IndexedDB outbox, roster cache, restart recovery) | D | Frontend Engineer (station offline) | Planned | `apps/web/src/station/ (outbox, roster, sync)`<br>`apps/web/src/shared/storage/` | LEAD-D |
+| AG-WP-D3 | WP-D3 Station readiness, scanner modes (keyboard wedge, Web Serial), test card, diagnostics | D | Frontend Engineer (station devices) | Planned | `apps/web/src/station/ (readiness, web-serial, diagnostics)` | LEAD-D |
+| AG-WP-D4 | WP-D4 Staff Today screen (status strip, Needs attention, In the center now, activity) | D | Frontend Engineer (staff) | Planned | `apps/web/src/staff/features/today/` | LEAD-D |
+| AG-WP-D5 | WP-D5 Staff history and corrections UI (side panel, undo, approvals, close the day) | D | Frontend Engineer (staff) | Planned | `apps/web/src/staff/features/history/`<br>`apps/web/src/staff/features/corrections/` | LEAD-D |
+| AG-WP-D6 | WP-D6 Staff students, codes and import UI | D | Frontend Engineer (staff) | Planned | `apps/web/src/staff/features/students/`<br>`apps/web/src/staff/features/imports/` | LEAD-D |
+| AG-WP-D7 | WP-D7 Staff reports and exports UI | D | Frontend Engineer (staff) | Planned | `apps/web/src/staff/features/reports/` | LEAD-D |
+| AG-WP-D8 | WP-D8 Staff administration UI: center settings, users and roles, devices, audit, privacy | D | Frontend Engineer (staff admin) | Planned | `apps/web/src/staff/features/settings/`<br>`apps/web/src/staff/features/users/`<br>`apps/web/src/staff/features/devices/`<br>`apps/web/src/staff/features/audit/`<br>`apps/web/src/staff/features/privacy/` | LEAD-D |
+| AG-WP-D9 | WP-D9 Accessibility and responsive conformance (WCAG 2.2 AA, Bangla at 200%) | D | Frontend Accessibility Engineer | Planned | `apps/web/src/shared/ui/ (a11y fixes, with WP-F3)` | LEAD-D |
+| AG-WP-E1 | WP-E1 Data integrity, migrations governance, indexing and capacity review | E | Database Engineer | Planned | `apps/api/migrations/ (review of new numbered files)`<br>`apps/api/src/core/db/ (with WP-F1)` | LEAD-E |
+| AG-WP-E2 | WP-E2 Synthetic test data and large-scenario data sets | E | Test Data Engineer | Planned | `apps/api/src/core/testing/ (factories, with WP-F1)`<br>`e2e/fixtures/`<br>`apps/api/scripts/synthetic-data/` | LEAD-E |
+| AG-WP-HI1 | WP-HI1 Scanner bench test, configuration sheets and approved-configuration record | F | Hardware Integration Engineer | Blocked (DEP-001, DEP-006) | `docs/hardware/`<br>`e2e/hardware/ (bench harness)` | LEAD-F |
+| AG-WP-HI2 | WP-HI2 Station PC set-up, kiosk hardening, placement and replacement procedure | F | Field Integration Engineer | Planned | `docs/ops/station-setup/`<br>`infra/kiosk/` | LEAD-F |
+| AG-WP-HI3 | WP-HI3 Companion device agent (deferred, phase 3 trigger only) | F | Hardware Integration Engineer | Deferred (P3) | - | LEAD-F |
+| AG-WP-G1 | WP-G1 Test strategy, RTM automation and core regression suite | G | QA Lead (automation) | Planned | `e2e/ (structure, helpers)`<br>`project-memory/tools/ (RTM grep, with WP-K1)` | LEAD-G |
+| AG-WP-G2 | WP-G2 End-to-end suites (Playwright): station and staff journeys | G | QA Engineer (E2E) | Planned | `e2e/station/`<br>`e2e/staff/` | LEAD-G |
+| AG-WP-G3 | WP-G3 Performance and load testing | G | Performance Engineer | Planned | `e2e/perf/` | LEAD-G |
+| AG-WP-G4 | WP-G4 Resilience testing: offline, network, power loss, restart | G | QA Engineer (resilience) | Planned | `e2e/resilience/` | LEAD-G |
+| AG-WP-G5 | WP-G5 Accessibility testing (automated and manual) | G | QA Engineer (accessibility) | Planned | `e2e/a11y/` | LEAD-G |
+| AG-WP-G6 | WP-G6 Child and staff usability study protocols and instrumentation | G | UX Researcher | Blocked (needs BKL centers, guardian permission) | `docs/qa/usability/` | LEAD-G |
+| AG-WP-G7 | WP-G7 UAT scripts, pilot reconciliation tooling and parallel paper record | G | QA Lead (UAT) | Planned | `docs/qa/uat/`<br>`apps/api/scripts/reconciliation/` | LEAD-G |
+| AG-WP-G8 | WP-G8 Smoke/sanity checklists and supported-configuration matrix | G | QA Engineer (release) | Planned | `e2e/smoke/`<br>`docs/qa/smoke/` | LEAD-G |
+| AG-WP-H1 | WP-H1 Application security hardening and security test suite | H | Application Security Engineer | Planned | `e2e/security/`<br>`apps/api/src/core/http/ (headers/CSP, with WP-F1)` | LEAD-H |
+| AG-WP-H2 | WP-H2 Authorization matrix test (role x endpoint x own/other center) | H | Security Test Engineer | Planned | `apps/api/src/core/testing/authz-matrix/ (with WP-F1)`<br>`e2e/security/authz/` | LEAD-H |
+| AG-WP-H3 | WP-H3 Privacy and child-protection compliance pack (DPIA support, notices, consent, hosting approval) | H | Privacy Engineer | Blocked (counsel/BKL decisions) | `docs/privacy/` | LEAD-H |
+| AG-WP-H4 | WP-H4 Backup, PITR and restore drills | H | Site Reliability Engineer (data) | Planned | `infra/backup/`<br>`docs/ops/restore/` | LEAD-H |
+| AG-WP-H5 | WP-H5 Incident response and security event alerting | H | Security Operations Engineer | Planned | `docs/ops/incident/` | LEAD-H |
+| AG-WP-I1 | WP-I1 CI/CD pipeline and release mechanics | I | DevOps Engineer | Planned | `.github/workflows/`<br>`infra/ci/` | LEAD-I |
+| AG-WP-I2 | WP-I2 Containerisation, environments, hosting portability and infrastructure hardening | I | Infrastructure Engineer | Planned | `infra/Dockerfile`<br>`infra/compose/`<br>`infra/iac/` | LEAD-I |
+| AG-WP-I3 | WP-I3 Monitoring, alerting and synthetic checks | I | Site Reliability Engineer | Planned | `infra/monitoring/` | LEAD-I |
+| AG-WP-I4 | WP-I4 Station update channel and fleet version control | I | DevOps Engineer (station releases) | Planned | `apps/web/ (service-worker update flow, with WP-D2)`<br>`infra/release/` | LEAD-I |
+| AG-WP-J1 | WP-J1 API documentation and integration guide alignment | J | Technical Writer (API) | Planned | `docs/api/` | LEAD-J |
+| AG-WP-J2 | WP-J2 User manuals: station card, staff manual (bn/en), quick guide, fallback and opening/closing checks | J | Technical Writer (users) | Planned | `docs/user/` | LEAD-J |
+| AG-WP-J3 | WP-J3 Admin and operations manuals, deployment guide and runbooks | J | Technical Writer (operations) | Planned | `docs/admin/`<br>`docs/ops/` | LEAD-J |
+| AG-WP-J4 | WP-J4 Release notes, change log and go-live readiness evidence | J | Release Manager / Technical Writer | Planned | `docs/release/` | LEAD-J |
+
+## Document-to-agent matrix
+
+Which work packages must read which documents (cells list WP IDs without the `WP-` prefix). Every agent also reads ARCHITECTURE_DECISIONS.md, INTEGRATION_CONTRACTS.md, ENGINEERING_HANDOFF.md. Documents with an empty row are reference-only (consult via the reference indexes).
+
+| Document | Name | A Product and Requirements | B Architecture | C Backend | D Frontend | E Database | F Hardware and Integration | G Quality Assurance | H Security and Reliability | I DevOps | J Documentation |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| BRIEF | Client documents brief (BKL requirements and precedence rules) | K1, A1 |  |  |  |  |  |  |  |  |  |
+| MEETING | BKL meeting pack (internal) | K1, A1 |  |  |  |  |  |  |  |  |  |
+| DOC-000 | Document Register and Delivery Index | K1 |  |  |  |  |  |  |  |  |  |
+| DOC-001 | Client-Facing Technical and Commercial Proposal | A1 |  |  |  |  |  |  |  |  |  |
+| DOC-002 | Product Charter and Product Strategy | A1 |  |  |  |  |  |  |  |  |  |
+| DOC-003 | Product Requirements Document (PRD) | A1 | F2 | C5 |  |  |  |  |  |  |  |
+| DOC-004 | Software Requirements Specification (SRS) |  | F1, F2 | C1 |  |  |  |  |  |  |  |
+| DOC-005 | Business Rules and Attendance State Specification |  | F2 | C1, C2, C3, C4, C6, C10, C11, C13 | D1, D2, D5 |  | HI1 |  |  |  |  |
+| DOC-006 | App Workflow, User Flows and Service Blueprint |  |  | C3, C10 | D5 |  |  |  |  |  | J2 |
+| DOC-007 | Product and UX Design Document (PDD) | A2 |  |  | F3, D1 |  |  |  |  |  |  |
+| DOC-008 | Information Architecture and Navigation |  |  | C5, C9 | F3, D4, D6, D8 |  |  |  | H2 |  |  |
+| DOC-009 | Wireframing Document (Wireframes) |  |  | C9, C13 | D1, D3, D4, D5, D6, D7, D8 |  |  | G2 |  |  |  |
+| DOC-010 | UI Design System and Interaction Specification | A2 |  |  | F3, D1, D4, D5, D9 |  |  |  |  |  |  |
+| DOC-011 | System Design Document (SDD) |  | F1, B1, B2 | C1, C2, C4, C8, C9 | D2 |  | HI3 |  |  |  |  |
+| DOC-012 | Technical Requirements Document (TRD) |  | F1 |  |  | E1 |  |  |  | I1, I2 |  |
+| DOC-013 | Database Design and Entity Relationship Document |  | F1, B2 | C1, C2, C5, C6, C12, C15 |  | E1 |  |  |  |  |  |
+| DOC-014 | Data Dictionary and Data Governance |  | F1 | C5, C6, C7, C12, C14, C15 |  | E1 |  |  | H3 |  |  |
+| DOC-015 | API Specification |  | F1, B1, B2 | C1, C2, C8, C9, C10, C13, C14 |  |  |  |  | H1, H2 |  | J1 |
+| DOC-016 | Scanner and Hardware Integration Specification |  |  | C4, C6, C8 | D1, D2, D3, D8 |  | HI1, HI2, HI3 |  |  |  |  |
+| DOC-017 | Security, Privacy and Child Protection Specification |  | F1 | C10, C12, C15 | D8 |  | HI2 |  | H1, H2, H3 | I2 |  |
+| DOC-018 | Non-Functional Requirements Specification |  |  | C16 | D2 |  |  | G3, G4 |  | I3 |  |
+| DOC-019 | Reporting and Dashboard Requirements |  |  | C3, C9, C11, C13, C14 | D4, D7 |  |  |  |  |  |  |
+| DOC-020 | QA Strategy and Test Plan |  |  |  |  |  |  | G1, G2 |  |  |  |
+| DOC-021 | Test Case Catalogue and Requirements Traceability Matrix | K1 | F2 |  |  |  |  | G1, G2, G3, G4, G5 |  |  |  |
+| DOC-022 | Deployment and Infrastructure Plan |  |  | C16 |  |  | HI2 |  | H4 | I1, I2, I4 | J3 |
+| DOC-023 | Backup and Disaster Recovery Plan |  |  |  |  |  |  |  | H4 | I2 |  |
+| DOC-024 | DevOps, Monitoring, Maintenance and Operations Runbook |  |  | C8, C16 | D3 |  |  |  | H4, H5 | I1, I3, I4 | J3 |
+| DOC-025 | Support Model, SLA and Responsibility Matrix |  |  |  |  |  |  |  | H5 | I3 | J3 |
+| DOC-026 | Pilot, Rollout and Change-Management Plan |  |  | C11 |  |  | HI2 | G7 |  |  | J2 |
+| DOC-027 | User Training and Operating Manuals | A2 |  | C10, C11 | D4, D5 |  | HI2 |  |  |  | J2 |
+| DOC-028 | Project Implementation Plan | A1 |  |  |  |  |  | G7 |  |  |  |
+| DOC-029 | Internal Cost Model and Bill of Quantities (BOQ) |  |  |  |  |  | HI1 |  |  |  |  |
+| DOC-030 | Master Risk, Assumption, Dependency, Decision and Open-Question Register | K1, A1 |  |  |  |  |  |  |  |  |  |
+| DOC-031 | Scope and Change-Control Plan | K1, A1 |  |  |  |  |  |  |  |  | J4 |
+| DOC-032 | BKL Requirement Clarification and Client Decision Pack | K1, A1 |  |  |  |  |  |  |  |  |  |
+| DOC-033 | Client Executive Presentation | A1 |  |  |  |  |  |  |  |  |  |
+| DOC-034 | Software Quality Assurance (SQA) Plan |  |  |  |  |  |  | G1 |  |  |  |
+| DOC-035 | Test Environment and Test Data Management Plan |  |  |  |  | E2 |  | G8 |  |  |  |
+| DOC-036 | Smoke and Sanity Test Checklist |  |  |  |  |  |  | G1, G8 |  |  |  |
+| DOC-037 | Regression Testing Plan |  |  |  |  |  |  | G1, G8 |  | I1, I4 |  |
+| DOC-038 | User Acceptance Testing (UAT) Plan and Scripts |  |  |  |  |  |  | G2, G6, G7 |  |  |  |
+| DOC-039 | Performance and Load Testing Plan |  |  |  |  | E1, E2 |  | G3 |  |  |  |
+| DOC-040 | Security Testing Plan |  |  |  |  |  |  |  | H1, H2 |  |  |
+| DOC-041 | Child Usability Testing Plan and Findings Template |  |  |  |  |  |  | G6 |  |  |  |
+| DOC-042 | Accessibility Testing Plan |  |  |  | F3, D9 |  |  | G5, G6 |  |  |  |
+| DOC-043 | Scanner Hardware Bench-Test Protocol |  |  |  | D3 |  | HI1 |  |  |  |  |
+| DOC-044 | Offline, Network, Power-Loss and Restart Resilience Test Plan |  |  | C4 | D2 |  |  | G4 |  |  |  |
+| DOC-045 | Backup Restoration and Disaster-Recovery Drill Runbook |  |  | C12 |  |  |  |  | H4 |  | J3 |
+| DOC-046 | Student Data Import, Migration and Reconciliation Plan |  |  | C5, C7 | D6 | E2 |  |  |  |  |  |
+| DOC-047 | Defect Management and Severity Policy |  |  |  |  |  |  | G7 | H5 |  | J4 |
+| DOC-048 | Release and Go-Live Readiness Checklist |  |  |  |  |  |  | G8 |  |  | J4 |
+| DOC-049 | Test Execution, Test Summary and QA Sign-Off Templates |  |  |  |  |  |  | G7 |  |  | J4 |
+| DOC-050 | Privacy Impact Assessment and Child Data Protection Impact Assessment |  |  | C15 |  |  |  |  | H1, H3 |  |  |
+| DOC-051 | API Consumer and Future IMS Integration Guide |  | B1, B2 |  |  |  |  |  |  |  | J1 |
+| DOC-052 | Bangla Localization and UX Content Specification | A2 |  | C7, C14 | F3, D1, D6, D7, D9 |  |  |  |  |  | J2 |
+| DOC-053 | UX Research Synthesis and Usability Findings Report |  |  |  |  |  |  | G6 |  |  |  |
+| DOC-054 | Incident Response and Security Incident Playbook |  |  |  |  |  |  |  | H3, H5 |  | J3 |
+| QA-001 | Cross-Document Consistency Audit Report | K1 | F2 |  |  |  |  |  |  |  |  |
+| QA-002 | Project Readiness and Professional Review Report | K1, A1 |  |  |  |  |  |  |  |  |  |
+| REG-001 | Research Coverage Matrix | K1 |  |  |  |  |  |  |  |  |  |
+| REG-002 | Master Requirements Traceability Matrix | K1 |  |  |  |  |  |  |  |  |  |
+| T01 | Research Track 1: BKL, Kumon and Center Operations Research | A1 |  |  |  |  |  |  |  |  |  |
+| T02 | Research Track 2: Stakeholder User and Child Behaviour |  |  |  |  |  |  | G6 |  |  |  |
+| T03 | Research Track 3: Child Centric UX Accessibility and Safeguarding |  |  |  |  |  |  | G6 |  |  |  |
+| T04 | Research Track 4: Competitors and Existing Solutions | A1 |  |  |  |  |  |  |  |  |  |
+| T05 | Research Track 5: Bangladesh Hardware, Scanner and Peripheral Research |  |  |  |  |  | HI1 |  |  |  |  |
+| T06 | Research Track 6: Bangladesh Infrastructure, Hosting, Database and Compliance Research |  |  |  |  |  |  |  |  | I2 |  |
+| T07 | Research Track 7: Requirement Gap and Assumption Analysis | A1 |  |  |  |  |  |  |  |  |  |
+| T08 | Research Track 8: Student Information and Enrollment Lifecycle |  |  | C5 |  |  |  |  |  |  |  |
+| T09 | Research Track 9: Attendance Workflow and Business Rules |  | F2 |  |  |  |  |  |  |  |  |
+| T10 | Research Track 10: Exception Edge Case and Failure Mode |  | F2 |  |  |  |  | G4 |  |  |  |
+| T11 | Research Track 11: Product Scope Feature Discovery and Prioritization | A1 |  |  |  |  |  |  |  |  |  |
+| T12 | Research Track 12: Reporting Dashboard and Operational Analytics |  |  | C13 |  |  |  |  |  |  |  |
+| T13 | Research Track 13: Student Facing UX and Interaction Design |  |  |  | D1 |  |  |  |  |  |  |
+| T14 | Research Track 14: Staff and Administrative UX |  |  |  | D4 |  |  |  |  |  |  |
+| T15 | Research Track 15: Scanner and Device Integration |  |  |  |  |  | HI1 |  |  |  |  |
+| T16 | Research Track 16: System Architecture and Deployment |  | F1 |  |  |  |  |  |  |  |  |
+| T17 | Research Track 17: Database Data Architecture and Attendance Integrity |  |  |  |  | E1 |  |  |  |  |  |
+| T18 | Research Track 18: API and Future IMS Integration |  | B2 |  |  |  |  |  |  |  |  |
+| T19 | Research Track 19: Security Privacy and Threat Model |  |  |  |  |  |  |  | H1 |  |  |
+| T20 | Research Track 20: NFR and Reliability |  |  |  |  |  |  | G3 |  |  |  |
+| T21 | Research Track 21: QA Testing and Product Validation |  |  |  |  |  |  | G1 |  |  |  |
+| T22 | Research Track 22: DevOps Monitoring Backup and Support |  |  |  |  |  |  |  |  | I3 |  |
+| T23 | Research Track 23: Pilot Rollout and Change Management |  |  |  |  |  |  | G7 |  |  |  |
+| T24 | Research Track 24: Commercial Feasibility Cost and Proposal Strategy | A1 |  |  |  |  |  |  |  |  |  |
+| T25 | Research Track 25: Audit Conflicts and Gap Research | K1 |  |  |  |  |  |  |  |  |  |
+
+Documents not on any reading list (0): .

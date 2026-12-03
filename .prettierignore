@@ -1,0 +1,11 @@
+node_modules
+dist
+coverage
+pnpm-lock.yaml
+docs/source
+apps/api/openapi.json
+apps/api/data
+*.sql
+pnpm-workspace.yaml
+# generated / hand-maintained knowledge base; rebuilt by project-memory/tools/build_all.py
+project-memory

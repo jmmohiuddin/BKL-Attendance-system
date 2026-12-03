@@ -1,0 +1,470 @@
+import { z } from 'zod';
+import { CONFIRMATION_MODES, LANGUAGE_ORDERS, MULTI_VISIT_POLICIES } from './enums.ts';
+
+/**
+ * Configuration keys (DOC-013 21.18, FR-069, FR-034, DATA-016). Values are stored as versioned rows in
+ * `configuration` (center_id null = global default). Defaults below are seeded by migration and are
+ * PROVISIONAL (OQ-006, OQ-018, OQ-021) unless marked otherwise: BKL changes values through settings,
+ * not code (IMP-019).
+ *
+ * `scope`:
+ *   - 'center'  : may be overridden per center (global row is the default).
+ *   - 'global'  : one value for the whole system.
+ * `editableBy`:
+ *   - 'center_lead' : Center Lead may change it for own center within HQ limits (settings.write_limited).
+ *   - 'hq_admin'    : HQ Administrator only (settings.write).
+ *   - 'system'      : Technical Administrator (settings.system) or HQ Administrator.
+ */
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected HH:MM (24 h)');
+
+export const scanPatternSchema = z.strictObject({
+  /** Regular expression (anchored) of allowed characters after stripping/case rule. */
+  allowed: z.string().min(1).max(200),
+  min_length: z.number().int().min(1).max(64),
+  max_length: z.number().int().min(1).max(64),
+  strip_prefix: z.string().max(16),
+  strip_suffix: z.string().max(16),
+  case_rule: z.enum(['preserve', 'upper', 'lower']),
+  /** Schemes implemented by `compileScanValuePattern` in @bkl/domain: Luhn (mod 10) and Luhn mod 36. */
+  check_digit: z.enum(['none', 'luhn', 'luhn_mod36']),
+});
+export type ScanPattern = z.infer<typeof scanPatternSchema>;
+
+interface SettingDefinition<S extends z.ZodType> {
+  schema: S;
+  default: z.infer<S>;
+  scope: 'center' | 'global';
+  editableBy: 'center_lead' | 'hq_admin' | 'system';
+  /** Shown to the station in heartbeat responses. */
+  station: boolean;
+  unit?: string;
+  source: string;
+  provisional: boolean;
+}
+
+const def = <S extends z.ZodType>(d: SettingDefinition<S>): SettingDefinition<S> => d;
+
+export const SETTINGS = {
+  // --- Attendance rules (per center) -------------------------------------------------------------
+  arrival_guard_s: def({
+    // Upper bound matches RULE_CONFIG_RANGES in @bkl/domain (Track 9 §8: guards stay below a 30 min visit).
+    schema: z.number().int().min(30).max(1800),
+    default: 300,
+    scope: 'center',
+    editableBy: 'hq_admin',
+    station: true,
+    unit: 's',
+    source: 'BR-ATT-007 / DOC-005: arrival guard 5 min',
+    provisional: true,
+  }),
+  departure_guard_s: def({
+    schema: z.number().int().min(30).max(1800),
+    default: 120,
+    scope: 'center',
+    editableBy: 'hq_admin',
+    station: true,
+    unit: 's',
+    source: 'BR-ATT-010 / DOC-005: departure guard 2 min',
+    provisional: true,
+  }),
+  debounce_ms: def({
+    schema: z.number().int().min(500).max(10000),
+    default: 2000,
+    scope: 'center',
+    editableBy: 'hq_admin',
+    station: true,
+    unit: 'ms',
+    source: 'BR-ATT-016 / DOC-016 §12: about 2 s',
+    provisional: true,
+  }),
+  multi_visit_policy: def({
+    schema: z.enum(MULTI_VISIT_POLICIES),
+    default: 'P2',
+    scope: 'center',
+    editableBy: 'hq_admin',
+    station: true,
+    source: 'BR-ATT-011: P2 proposed default (OQ-018)',
+    provisional: true,
+  }),
+  reentry_gap_s: def({
+    schema: z.number().int().min(60).max(7200),
+    default: 900,
+    scope: 'center',
+    editableBy: 'hq_admin',
+    station: true,
+    unit: 's',
+    source: 'BR-ATT-011 P3: re-entry merged within a gap (e.g. 15 min)',
+    provisional: true,
+  }),
+  day_close_local: def({
+    schema: hhmm,
+    default: '00:00',
+    scope: 'center',
+    editableBy: 'hq_admin',
+    station: false,
+    source: 'BR-ATT-015: day close at local midnight Asia/Dhaka',
+    provisional: true,
+  }),
+  long_stay_min: def({
+    schema: z.number().int().min(30).max(720),
+    default: 180,
+    scope: 'center',
+    editableBy: 'center_lead',
+    station: false,
+    unit: 'min',
+    source: 'BR-ATT-014 / FR-026 / TC-DAY-003: long-stay threshold 3 h (example)',
+    provisional: true,
+  }),
+  max_stay_min: def({
+    schema: z.number().int().min(30).max(720),
+    default: 180,
+    scope: 'center',
+    editableBy: 'hq_admin',
+    station: true,
+    unit: 'min',
+    source: 'BR-ATT-008: maximum stay per center (example 3 h)',
+    provisional: true,
+  }),
+  silence_min: def({
+    schema: z.number().int().min(1).max(240),
+    default: 10,
+    scope: 'center',
+    editableBy: 'center_lead',
+    station: true,
+    unit: 'min',
+    source: 'NFR-105 / BR-ATT-020: silent-station alert after 10 min',
+    provisional: true,
+  }),
+  clock_tolerance_s: def({
+    schema: z.number().int().min(5).max(3600),
+    default: 60,
+    scope: 'center',
+    editableBy: 'hq_admin',
+    station: true,
+    unit: 's',
+    source: 'BR-ATT-031 / DOC-005: clock tolerance 60 s',
+    provisional: true,
+  }),
+
+  // --- Station confirmation (per center, FR-034) -------------------------------------------------
+  confirmation_mode: def({
+    schema: z.enum(CONFIRMATION_MODES),
+    default: 'short_name',
+    scope: 'center',
+    editableBy: 'center_lead',
+    station: true,
+    source: 'FR-034 / DOC-007: short display name, personal symbol or generic (OQ-021)',
+    provisional: true,
+  }),
+  language_order: def({
+    schema: z.enum(LANGUAGE_ORDERS),
+    default: 'bn,en',
+    scope: 'center',
+    editableBy: 'center_lead',
+    station: true,
+    source: 'FR-034 / DOC-052: Bangla first',
+    provisional: true,
+  }),
+  volume: def({
+    schema: z.number().int().min(0).max(100),
+    default: 60,
+    scope: 'center',
+    editableBy: 'center_lead',
+    station: true,
+    unit: '%',
+    source: 'FR-034 / UX-006: volume adjustable to zero per center',
+    provisional: true,
+  }),
+  confirmation_display_ms: def({
+    schema: z.number().int().min(1500).max(10000),
+    default: 3000,
+    scope: 'center',
+    editableBy: 'hq_admin',
+    station: true,
+    unit: 'ms',
+    source: 'DOC-017 §3: short display name for about 3 s',
+    provisional: true,
+  }),
+
+  // --- Scanner / station (DOC-016) ---------------------------------------------------------------
+  scan_pattern: def({
+    schema: scanPatternSchema,
+    default: {
+      allowed: '^[A-Za-z0-9_-]+$',
+      min_length: 4,
+      max_length: 64,
+      strip_prefix: '',
+      strip_suffix: '',
+      case_rule: 'preserve',
+      check_digit: 'none',
+    },
+    scope: 'center',
+    editableBy: 'hq_admin',
+    station: true,
+    source: 'FR-003 / DOC-016 §11: real pattern set after BKL worksheet samples (OQ-001)',
+    provisional: true,
+  }),
+  scanner_frame_timeout_ms: def({
+    schema: z.number().int().min(20).max(2000),
+    default: 100,
+    scope: 'center',
+    editableBy: 'system',
+    station: true,
+    unit: 'ms',
+    source: 'DOC-016 §11: discard partial frames after a timeout (bench-tuned, DOC-043)',
+    provisional: true,
+  }),
+  heartbeat_interval_s: def({
+    schema: z.number().int().min(15).max(600),
+    default: 60,
+    scope: 'global',
+    editableBy: 'system',
+    station: true,
+    unit: 's',
+    source: 'DOC-016 §10: heartbeat every 60 s',
+    provisional: false,
+  }),
+  station_stale_after_s: def({
+    schema: z.number().int().min(30).max(3600),
+    default: 120,
+    scope: 'global',
+    editableBy: 'system',
+    station: false,
+    unit: 's',
+    source: 'NFR-017: warning within 1 min of a missed heartbeat',
+    provisional: true,
+  }),
+  roster_refresh_s: def({
+    schema: z.number().int().min(60).max(3600),
+    default: 900,
+    scope: 'global',
+    editableBy: 'system',
+    station: true,
+    unit: 's',
+    source: 'SRS-OFF-01 / NFR Option B: roster refreshed at least every 15 min',
+    provisional: false,
+  }),
+  offline_queue_warn_pct: def({
+    schema: z.number().int().min(10).max(100),
+    default: 80,
+    scope: 'global',
+    editableBy: 'system',
+    station: true,
+    unit: '%',
+    source: 'SRS-OFF-01: warn at 80%',
+    provisional: false,
+  }),
+  idempotency_ttl_h: def({
+    schema: z.number().int().min(24).max(72),
+    default: 48,
+    scope: 'global',
+    editableBy: 'system',
+    station: false,
+    unit: 'h',
+    source: 'API-004 / DOC-015 §15: keys retained 24-72 h',
+    provisional: true,
+  }),
+
+  // --- HQ limits for lead-editable settings (FR-034 "within limits set by HQ") ------------------
+  allowed_confirmation_modes: def({
+    schema: z.array(z.enum(CONFIRMATION_MODES)).min(1),
+    default: ['generic', 'symbol', 'short_name'],
+    scope: 'global',
+    editableBy: 'hq_admin',
+    station: false,
+    source: 'FR-034: confirmation mode within HQ limits',
+    provisional: true,
+  }),
+  volume_max: def({
+    schema: z.number().int().min(0).max(100),
+    default: 100,
+    scope: 'global',
+    editableBy: 'hq_admin',
+    station: false,
+    unit: '%',
+    source: 'FR-034: volume within HQ limits',
+    provisional: true,
+  }),
+  long_stay_min_range: def({
+    schema: z.strictObject({ min: z.number().int().min(30), max: z.number().int().max(720) }),
+    default: { min: 60, max: 480 },
+    scope: 'global',
+    editableBy: 'hq_admin',
+    station: false,
+    unit: 'min',
+    source: 'FR-069: center lead within HQ limits',
+    provisional: true,
+  }),
+  silence_min_range: def({
+    schema: z.strictObject({ min: z.number().int().min(1), max: z.number().int().max(240) }),
+    default: { min: 5, max: 60 },
+    scope: 'global',
+    editableBy: 'hq_admin',
+    station: false,
+    unit: 'min',
+    source: 'FR-069: center lead within HQ limits',
+    provisional: true,
+  }),
+
+  // --- Access and sessions (global) --------------------------------------------------------------
+  session_idle_timeout_min: def({
+    schema: z.number().int().min(5).max(15),
+    default: 15,
+    scope: 'global',
+    editableBy: 'hq_admin',
+    station: false,
+    unit: 'min',
+    source: 'FR-074 / SEC-007: lock after 15 min idle (may only be shortened)',
+    provisional: false,
+  }),
+  session_absolute_timeout_h: def({
+    schema: z.number().int().min(1).max(12),
+    default: 12,
+    scope: 'global',
+    editableBy: 'hq_admin',
+    station: false,
+    unit: 'h',
+    source: 'FR-074: end after 12 h absolute',
+    provisional: false,
+  }),
+  lockout_threshold: def({
+    schema: z.number().int().min(3).max(20),
+    default: 5,
+    scope: 'global',
+    editableBy: 'system',
+    station: false,
+    source: 'SEC-012 / API-007: throttling and lockout (threshold not fixed by the documents)',
+    provisional: true,
+  }),
+  lockout_window_min: def({
+    schema: z.number().int().min(1).max(1440),
+    default: 15,
+    scope: 'global',
+    editableBy: 'system',
+    station: false,
+    unit: 'min',
+    source: 'SEC-012: failed attempts counted within this window',
+    provisional: true,
+  }),
+  lockout_duration_min: def({
+    schema: z.number().int().min(1).max(1440),
+    default: 15,
+    scope: 'global',
+    editableBy: 'system',
+    station: false,
+    unit: 'min',
+    source: 'SEC-012: temporary lockout duration',
+    provisional: true,
+  }),
+  ip_failure_limit: def({
+    schema: z.number().int().min(5).max(1000),
+    default: 30,
+    scope: 'global',
+    editableBy: 'system',
+    station: false,
+    source: 'SEC-012 / T-16: per-address throttling of failed sign-ins within the lockout window',
+    provisional: true,
+  }),
+  break_glass_max_min: def({
+    schema: z.number().int().min(15).max(240),
+    default: 120,
+    scope: 'global',
+    editableBy: 'hq_admin',
+    station: false,
+    unit: 'min',
+    source: 'FR-077: time-limited break-glass access',
+    provisional: true,
+  }),
+  staff_history_days: def({
+    schema: z.number().int().min(1).max(366),
+    default: 30,
+    scope: 'global',
+    editableBy: 'hq_admin',
+    station: false,
+    unit: 'days',
+    source: 'DOC-017 §9: Center Staff view history of the last 30 days',
+    provisional: true,
+  }),
+
+  // --- Retention (global, DOC-013 §18 / DOC-017 §17; all pending BKL and counsel, OQ-016) --------
+  retention_attendance_years: def({
+    schema: z.number().int().min(1).max(20),
+    default: 3,
+    scope: 'global',
+    editableBy: 'hq_admin',
+    station: false,
+    unit: 'years',
+    source: 'DOC-013 §18: 3 years online then archive (CNF-27 placeholder)',
+    provisional: true,
+  }),
+  retention_audit_years: def({
+    schema: z.number().int().min(1).max(20),
+    default: 5,
+    scope: 'global',
+    editableBy: 'hq_admin',
+    station: false,
+    unit: 'years',
+    source: 'DOC-013 §18 / DOC-017 §15: 5 years proposed (OQ-016)',
+    provisional: true,
+  }),
+  retention_rejected_scans_days: def({
+    schema: z.number().int().min(7).max(3650),
+    default: 90,
+    scope: 'global',
+    editableBy: 'hq_admin',
+    station: false,
+    unit: 'days',
+    source: 'DOC-013 §18: rejected scans shorter (e.g. 90 days)',
+    provisional: true,
+  }),
+  retention_export_log_days: def({
+    schema: z.number().int().min(365).max(3650),
+    default: 365,
+    scope: 'global',
+    editableBy: 'hq_admin',
+    station: false,
+    unit: 'days',
+    source: 'DOC-013 §18: export/access log at least 1 year',
+    provisional: true,
+  }),
+  export_link_ttl_h: def({
+    schema: z.number().int().min(1).max(168),
+    default: 24,
+    scope: 'global',
+    editableBy: 'hq_admin',
+    station: false,
+    unit: 'h',
+    source: 'IMP-017 / API-020: downloads expire (default 24 h)',
+    provisional: true,
+  }),
+  live_feed_retention_h: def({
+    schema: z.number().int().min(1).max(168),
+    default: 24,
+    scope: 'global',
+    editableBy: 'system',
+    station: false,
+    unit: 'h',
+    source: 'IMP-012: live_feed replay retention 24 h',
+    provisional: false,
+  }),
+} as const;
+
+export type SettingKey = keyof typeof SETTINGS;
+export const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[];
+export type SettingValue<K extends SettingKey> = z.infer<(typeof SETTINGS)[K]['schema']>;
+export type SettingValues = { [K in SettingKey]: SettingValue<K> };
+
+export const CENTER_SETTING_KEYS = SETTING_KEYS.filter((k) => SETTINGS[k].scope === 'center');
+export const GLOBAL_SETTING_KEYS = SETTING_KEYS.filter((k) => SETTINGS[k].scope === 'global');
+export const STATION_SETTING_KEYS = SETTING_KEYS.filter((k) => SETTINGS[k].station);
+
+export function defaultSettings(): SettingValues {
+  const out: Record<string, unknown> = {};
+  for (const k of SETTING_KEYS) out[k] = JSON.parse(JSON.stringify(SETTINGS[k].default)) as unknown;
+  return out as SettingValues;
+}
+
+export function isSettingKey(key: string): key is SettingKey {
+  return Object.prototype.hasOwnProperty.call(SETTINGS, key);
+}

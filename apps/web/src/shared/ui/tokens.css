@@ -1,0 +1,126 @@
+/*
+ * BKL design tokens (DOC-010, provisional visual direction proposed by Nimikh; replace with BKL
+ * brand guidance if provided). Contrast figures are from DOC-010 §4 (WCAG relative luminance).
+ * New colours are added here first (DOC-010 §22 rule 5).
+ */
+
+/* Bangla-capable fonts from the device only: no web-font download at runtime (the station must
+   start offline). 'Noto Sans Bengali' is preferred when installed; platform Bangla faces follow. */
+@font-face {
+  font-family: 'BKL Bangla';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src:
+    local('Noto Sans Bengali'), local('NotoSansBengali-Regular'), local('Noto Sans Bengali UI'),
+    local('Nirmala UI'), local('Kohinoor Bangla'), local('Bangla Sangam MN'), local('Lohit Bengali');
+  unicode-range: U+0980-09FF, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: 'BKL Bangla';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src:
+    local('Noto Sans Bengali Bold'), local('NotoSansBengali-Bold'), local('Nirmala UI Bold'),
+    local('Kohinoor Bangla Bold'), local('Bangla Sangam MN Bold'), local('Lohit Bengali');
+  unicode-range: U+0980-09FF, U+200C-200D, U+25CC;
+}
+
+:root {
+  /* Colour roles (DOC-010 §4) */
+  --color-ink: #1f2933; /* 14.8:1 on white */
+  --color-surface: #ffffff;
+  --color-neutral-bg: #eef2f6; /* ink on it 13.1:1 */
+  --color-neutral-icon: #52606d; /* 6.5:1 on white; secondary text */
+  --color-arrival: #2e7d32; /* 5.1:1 */
+  --color-arrival-bg: #e8f5e9;
+  --color-departure: #1565c0; /* 5.7:1 */
+  --color-departure-bg: #e3f2fd;
+  --color-attention: #b45309; /* amber, 5.0:1; never red on the station */
+  --color-attention-bg: #fff4e5;
+  --color-danger: #b91c1c; /* staff only, 6.5:1 */
+  --color-danger-bg: #fdecec;
+  --color-focus: #1565c0;
+
+  /* Derived neutrals (all text-bearing values meet 4.5:1 on white) */
+  --color-border: #9aa5b1; /* 3:1+ non-text boundary (WCAG 1.4.11) */
+  --color-border-subtle: #d5dbe1;
+  --color-muted: #52606d;
+  --color-surface-raised: #ffffff;
+  --color-surface-sunken: #f5f7fa;
+  --color-primary: #1565c0;
+  --color-primary-hover: #0d4f9a;
+  --color-on-primary: #ffffff;
+  --color-backdrop: rgb(31 41 51 / 0.55);
+  --color-selected-bg: #e3f2fd;
+  --color-row-hover: #f5f7fa;
+  --color-updated-bg: #fff4e5;
+
+  /* Typography (DOC-010 §3): one Unicode Bangla family with a matching Latin face; regular and
+     bold only; staff body 16 px, table text >= 14 px, headings 20/24 px. */
+  --font-sans:
+    'Noto Sans', 'BKL Bangla', 'Noto Sans Bengali', 'Nirmala UI', 'Segoe UI', 'Kohinoor Bangla',
+    'Bangla Sangam MN', 'Lohit Bengali', system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', 'Noto Sans Mono', Consolas, monospace;
+  --font-weight-regular: 400;
+  --font-weight-bold: 700;
+  --text-xs: 0.8125rem; /* 13 px - only for non-essential metadata */
+  --text-sm: 0.875rem; /* 14 px - table text minimum */
+  --text-md: 1rem; /* 16 px - body */
+  --text-lg: 1.25rem; /* 20 px - section heading */
+  --text-xl: 1.5rem; /* 24 px - page heading */
+  --text-station-bn: 3rem; /* ~48 px station Bangla line (provisional) */
+  --text-station-en: 2.5rem; /* ~40 px station English line (provisional) */
+  /* Bangla conjuncts and vowel signs need extra line height to avoid clipping (LOC-02). */
+  --line-height-body: 1.6;
+  --line-height-tight: 1.35;
+
+  /* Spacing: 8 px grid with 4 px half-step (DOC-010 §6) */
+  --space-0: 0;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Targets (WCAG 2.5.8; DOC-010 §6: 24 px minimum, 40 px row actions) */
+  --target-min: 24px;
+  --target-row: 40px;
+  --control-height: 2.75rem; /* 44 px buttons and inputs */
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --shadow-raised: 0 1px 2px rgb(31 41 51 / 0.12), 0 2px 8px rgb(31 41 51 / 0.08);
+  --shadow-overlay: 0 8px 32px rgb(31 41 51 / 0.24);
+
+  /* Focus ring: 2 px, colour.focus, plus offset halo so it is visible on any background
+     (WCAG 2.4.7 / 2.4.11 / 2.4.13). */
+  --focus-ring: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-focus);
+
+  --sidebar-width: 15.5rem;
+  --sidebar-width-collapsed: 4rem;
+  --header-height: 3.5rem;
+  --bottom-bar-height: 4rem;
+
+  --z-sticky: 10;
+  --z-header: 20;
+  --z-panel: 40;
+  --z-dialog: 50;
+  --z-toast: 60;
+
+  --motion-fast: 120ms;
+  --motion-medium: 200ms;
+
+  color-scheme: light;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-medium: 0ms;
+  }
+}

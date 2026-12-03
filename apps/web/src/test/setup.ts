@@ -1,0 +1,14 @@
+import '@testing-library/jest-dom/vitest';
+import { cleanup } from '@testing-library/react';
+import { afterEach } from 'vitest';
+
+afterEach(() => {
+  cleanup();
+  try {
+    localStorage.clear();
+  } catch {
+    // ignore
+  }
+  document.documentElement.removeAttribute('lang');
+  document.getElementById('root')?.removeAttribute('inert');
+});

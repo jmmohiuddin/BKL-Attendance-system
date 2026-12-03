@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "//": "Web app (IMP-014): bundler resolution for Vite, DOM libs, React JSX. Strict settings come from the base config.",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "sourceMap": false,
+    "types": ["vite/client", "vite-plugin-pwa/vanillajs", "@testing-library/jest-dom/vitest"]
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts", "vitest.config.ts"]
+}

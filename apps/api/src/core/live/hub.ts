@@ -1,0 +1,319 @@
+import pg from 'pg';
+import type { FastifyBaseLogger, FastifyReply, FastifyRequest } from 'fastify';
+import type { Db } from '../db/pool.ts';
+import { withTransaction, type TxScope } from '../db/tx.ts';
+import { LIVE_CHANNEL, type LiveEvent } from './feed.ts';
+
+/**
+ * Server-Sent Events hub (IMP-012, API-010, FR-038).
+ *  - One LISTEN connection per process receives committed live_feed notifications (multi-instance safe).
+ *  - Subscribers are grouped per center; replay from live_feed after Last-Event-ID (24 h retention).
+ *  - `event: heartbeat` every 15 s keeps proxies open and lets clients compute freshness.
+ *  - If the LISTEN connection drops, it reconnects with backoff and every subscriber catches up
+ *    from the database, so no committed event is lost while the process is up.
+ * Note: ids are assigned at insert, so two concurrent transactions can commit out of id order. The hub
+ * delivers by notification (not by id order) and de-duplicates; clients should refetch REST state on
+ * reconnect (INTEGRATION_CONTRACTS §6).
+ */
+
+export const HEARTBEAT_MS = 15_000;
+const REPLAY_LIMIT = 1000;
+const RECENT_IDS = 512;
+
+interface Subscriber {
+  centerId: string;
+  scope: TxScope;
+  write: (chunk: string) => boolean;
+  close: () => void;
+  lastId: number;
+  recent: Set<number>;
+  recentOrder: number[];
+  ready: boolean;
+  pending: LiveEvent[];
+}
+
+export function formatSse(event: { id?: number; event: string; data: unknown }): string {
+  const lines: string[] = [];
+  if (event.id !== undefined) lines.push(`id: ${event.id}`);
+  lines.push(`event: ${event.event}`);
+  for (const l of JSON.stringify(event.data).split('\n')) lines.push(`data: ${l}`);
+  return `${lines.join('\n')}\n\n`;
+}
+
+export class LiveHub {
+  private readonly subscribers = new Map<string, Set<Subscriber>>();
+  private listener: pg.Client | null = null;
+  private heartbeat: NodeJS.Timeout | null = null;
+  private stopped = true;
+  private reconnectDelay = 500;
+  private reconnectTimer: NodeJS.Timeout | null = null;
+
+  private readonly db: Db;
+  private readonly listenConnectionString: string;
+  private readonly log: FastifyBaseLogger;
+
+  constructor(db: Db, listenConnectionString: string, log: FastifyBaseLogger) {
+    this.db = db;
+    this.listenConnectionString = listenConnectionString;
+    this.log = log;
+  }
+
+  get subscriberCount(): number {
+    let n = 0;
+    for (const s of this.subscribers.values()) n += s.size;
+    return n;
+  }
+
+  async start(): Promise<void> {
+    if (!this.stopped) return;
+    this.stopped = false;
+    await this.connectListener();
+    this.heartbeat = setInterval(() => this.sendHeartbeats(), HEARTBEAT_MS);
+    this.heartbeat.unref();
+  }
+
+  async stop(): Promise<void> {
+    this.stopped = true;
+    if (this.heartbeat) clearInterval(this.heartbeat);
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.heartbeat = null;
+    for (const set of this.subscribers.values()) for (const s of set) s.close();
+    this.subscribers.clear();
+    const l = this.listener;
+    this.listener = null;
+    if (l) await l.end().catch(() => undefined);
+  }
+
+  private async connectListener(): Promise<void> {
+    const client = new pg.Client({
+      connectionString: this.listenConnectionString,
+      application_name: 'bkl-live',
+    });
+    client.on('notification', (msg) => {
+      if (msg.channel !== LIVE_CHANNEL || !msg.payload) return;
+      void this.onNotification(msg.payload);
+    });
+    client.on('error', (err) => {
+      this.log.warn({ err: { message: err.message } }, 'live listener error');
+      this.scheduleReconnect();
+    });
+    client.on('end', () => this.scheduleReconnect());
+    try {
+      await client.connect();
+      await client.query(`LISTEN ${LIVE_CHANNEL}`);
+      this.listener = client;
+      this.reconnectDelay = 500;
+    } catch (err) {
+      this.log.warn({ err: { message: (err as Error).message } }, 'live listener connect failed');
+      await client.end().catch(() => undefined);
+      this.scheduleReconnect();
+    }
+  }
+
+  private scheduleReconnect(): void {
+    if (this.stopped || this.reconnectTimer) return;
+    this.listener = null;
+    const delay = this.reconnectDelay;
+    this.reconnectDelay = Math.min(this.reconnectDelay * 2, 30_000);
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      void this.connectListener().then(() => this.catchUpAll());
+    }, delay);
+    this.reconnectTimer.unref();
+  }
+
+  private async catchUpAll(): Promise<void> {
+    for (const set of this.subscribers.values()) {
+      for (const s of set) await this.replay(s).catch(() => undefined);
+    }
+  }
+
+  private async onNotification(payload: string): Promise<void> {
+    let msg: {
+      id: number;
+      center_id: string;
+      type: LiveEvent['type'];
+      at: string;
+      data?: Record<string, unknown>;
+    };
+    try {
+      msg = JSON.parse(payload) as typeof msg;
+    } catch {
+      return;
+    }
+    const subs = this.subscribers.get(msg.center_id);
+    if (!subs || subs.size === 0) return;
+    let event: LiveEvent;
+    if (msg.data) {
+      event = { id: msg.id, centerId: msg.center_id, type: msg.type, data: msg.data, at: msg.at };
+    } else {
+      const first = subs.values().next().value as Subscriber;
+      const rows = await this.fetch(first.scope, msg.center_id, msg.id - 1, 1);
+      if (!rows[0]) return;
+      event = rows[0];
+    }
+    for (const s of subs) this.deliver(s, event);
+  }
+
+  private deliver(s: Subscriber, event: LiveEvent): void {
+    if (!s.ready) {
+      s.pending.push(event);
+      return;
+    }
+    if (s.recent.has(event.id)) return;
+    s.recent.add(event.id);
+    s.recentOrder.push(event.id);
+    if (s.recentOrder.length > RECENT_IDS) s.recent.delete(s.recentOrder.shift()!);
+    s.lastId = Math.max(s.lastId, event.id);
+    s.write(formatSse({ id: event.id, event: event.type, data: event.data }));
+  }
+
+  private async fetch(
+    scope: TxScope,
+    centerId: string,
+    afterId: number,
+    limit: number,
+  ): Promise<LiveEvent[]> {
+    return withTransaction(
+      this.db,
+      scope,
+      async (tx) => {
+        const { rows } = await tx.query<{
+          id: number;
+          event_type: LiveEvent['type'];
+          data: Record<string, unknown>;
+          created_at: Date;
+        }>(
+          `SELECT id, event_type, data, created_at FROM live_feed
+            WHERE center_id = $1 AND id > $2 ORDER BY id LIMIT $3`,
+          [centerId, afterId, limit],
+        );
+        return rows.map((r) => ({
+          id: r.id,
+          centerId,
+          type: r.event_type,
+          data: { ...r.data, at: r.created_at.toISOString() },
+          at: r.created_at.toISOString(),
+        }));
+      },
+      { readOnly: true },
+    );
+  }
+
+  private async replay(s: Subscriber): Promise<void> {
+    for (;;) {
+      const rows = await this.fetch(s.scope, s.centerId, s.lastId, REPLAY_LIMIT);
+      for (const e of rows) this.deliver(s, e);
+      if (rows.length < REPLAY_LIMIT) break;
+    }
+  }
+
+  private sendHeartbeats(): void {
+    const at = new Date().toISOString();
+    for (const [centerId, set] of this.subscribers) {
+      for (const s of set) {
+        if (s.ready) s.write(formatSse({ event: 'heartbeat', data: { center_id: centerId, at } }));
+      }
+    }
+  }
+
+  /**
+   * Stream a center's live feed to an SSE client. The caller must already have authorised the
+   * principal for the center (requirePermission('today.view', { centerId })). Resolves when the
+   * client disconnects.
+   */
+  async stream(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    centerId: string,
+    scope: TxScope,
+  ): Promise<void> {
+    const header = request.headers['last-event-id'];
+    const query = (request.query ?? {}) as Record<string, unknown>;
+    const raw =
+      typeof header === 'string'
+        ? header
+        : typeof query.last_event_id === 'string'
+          ? query.last_event_id
+          : '';
+    const lastId = /^\d{1,18}$/.test(raw) ? Number(raw) : null;
+
+    reply.hijack();
+    const res = reply.raw;
+    res.writeHead(200, {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-store, no-transform',
+      connection: 'keep-alive',
+      'x-accel-buffering': 'no',
+      'x-request-id': String(request.id),
+    });
+    res.write('retry: 3000\n\n');
+
+    let closed = false;
+    const sub: Subscriber = {
+      centerId,
+      scope,
+      write: (chunk) => (closed ? false : res.write(chunk)),
+      close: () => {
+        if (!closed) {
+          closed = true;
+          res.end();
+        }
+      },
+      lastId: lastId ?? 0,
+      recent: new Set(),
+      recentOrder: [],
+      ready: false,
+      pending: [],
+    };
+    let set = this.subscribers.get(centerId);
+    if (!set) {
+      set = new Set();
+      this.subscribers.set(centerId, set);
+    }
+    set.add(sub);
+
+    const done = new Promise<void>((resolve) => {
+      const cleanup = () => {
+        closed = true;
+        set.delete(sub);
+        if (set.size === 0) this.subscribers.delete(centerId);
+        resolve();
+      };
+      request.raw.on('close', cleanup);
+      res.on('close', cleanup);
+    });
+
+    try {
+      if (lastId === null) {
+        // New client: start from the current end of the feed (no history replay).
+        const cur = await withTransaction(
+          this.db,
+          scope,
+          async (tx) =>
+            (
+              await tx.query<{ max: number | null }>(
+                'SELECT max(id) AS max FROM live_feed WHERE center_id = $1',
+                [centerId],
+              )
+            ).rows[0]?.max ?? 0,
+          { readOnly: true },
+        );
+        sub.lastId = cur;
+      } else {
+        await this.replay(sub);
+      }
+    } catch (err) {
+      this.log.warn({ err: { message: (err as Error).message } }, 'live replay failed');
+    }
+    sub.ready = true;
+    for (const e of sub.pending.splice(0)) this.deliver(sub, e);
+    sub.write(
+      formatSse({
+        event: 'heartbeat',
+        data: { center_id: centerId, at: new Date().toISOString() },
+      }),
+    );
+    await done;
+  }
+}
