@@ -75,7 +75,9 @@ export default defineConfig({
     },
     {
       name: 'a11y-web',
-      command: `pnpm --filter @bkl/web exec vite --config ../../e2e/a11y/vite.a11y.config.ts --port ${ports.web} --strictPort`,
+      // --bypass-lock: Vite 8 refuses a second dev server of the same project; this suite runs its
+      // own server on its own port beside the other suites (journeys, a11y), so the lock is skipped.
+      command: `pnpm --filter @bkl/web exec vite --config ../../e2e/a11y/vite.a11y.config.ts --port ${ports.web} --strictPort --bypass-lock`,
       cwd: REPO_ROOT,
       url: a11yWebUrl(),
       reuseExistingServer: reuse,

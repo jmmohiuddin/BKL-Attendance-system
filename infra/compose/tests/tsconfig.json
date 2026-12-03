@@ -1,0 +1,10 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "//": "Compose environment checks (R-2 env vars). Run with `node --test infra/compose/tests/*.test.mts`; type-checked by `npx tsc -p infra/compose/tests/tsconfig.json` (CI job static).",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"],
+    "typeRoots": ["../../../apps/api/node_modules/@types", "../../../node_modules/@types"]
+  },
+  "include": ["*.mts"]
+}

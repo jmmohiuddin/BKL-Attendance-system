@@ -245,6 +245,8 @@ const CODE_SLICES = {
   correction: [0, 27, 30],
   reports: [0, 30, 33],
   isolation_a: [0, 33, 34],
+  two_codes: [0, 34, 35],
+  staff_departure: [0, 35, 36],
   offline: [1, 0, 8],
   restart: [1, 8, 20],
   turnover: [1, 20, 21],

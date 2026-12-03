@@ -125,10 +125,11 @@ export function ApprovalsPage({ centerId, timeZone }: { centerId: string; timeZo
             return (
               <li key={c.correction_id} className="cor-item">
                 <div className="cor-item__head">
-                  <h3 className="cor-item__title">
+                  {/* h2: the queue sits directly under the page's h1 (WCAG 1.3.1, A11Y-06). */}
+                  <h2 className="cor-item__title">
                     {typeLabel(t, c.type)}
                     {nameOf.get(c.correction_id) ? ` - ${nameOf.get(c.correction_id)}` : ''}
-                  </h3>
+                  </h2>
                   <div className="cor-chips">
                     <ApprovalBadge status={c.approval_status} />
                     {c.period_state === 'locked' ? <ChangedAfterReportingBadge /> : null}

@@ -1,8 +1,13 @@
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import type { RunSecrets } from '../../../tools/testdata/src/generate.ts';
-import { freshTotp } from '../../fixtures/totp.ts';
-import { A11Y_SECRETS_FILE, a11yApiUrl } from './stack.ts';
+import {
+  TOTP_STEP_SECONDS,
+  totpCode,
+  totpStep,
+} from '../../../apps/api/src/modules/access/totp.ts';
+import { A11Y_RUN_DIR, A11Y_SECRETS_FILE, a11yApiUrl } from './stack.ts';
 
 /**
  * Synthetic accounts and sign-in for the accessibility suite (password + TOTP through the real
@@ -29,6 +34,26 @@ export async function staffAccount(role: StaffRole, centerCode?: string) {
   );
   if (!s) throw new Error(`no synthetic ${role} account`);
   return { ...s, password: run.password };
+}
+
+/**
+ * A TOTP code from a time step not used yet for this account by ANY process of the run (the API
+ * refuses a replayed step). A failed test restarts the worker, whose beforeAll signs in again: an
+ * in-memory record would be lost, so each used step is claimed as a directory (mkdir is atomic).
+ */
+export async function freshTotp(login: string, secretBase32: string): Promise<string> {
+  const dir = join(A11Y_RUN_DIR, 'totp');
+  await mkdir(dir, { recursive: true });
+  for (;;) {
+    const step = totpStep();
+    try {
+      await mkdir(join(dir, `${login}-${step}`));
+      return totpCode(secretBase32);
+    } catch {
+      const msToNext = (step + 1) * TOTP_STEP_SECONDS * 1000 - Date.now() + 100;
+      await new Promise((r) => setTimeout(r, Math.max(msToNext, 100)));
+    }
+  }
 }
 
 export type UiLanguage = 'bn' | 'en';

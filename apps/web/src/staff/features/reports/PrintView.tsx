@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useAuth } from '../../../app/providers/AuthProvider.tsx';
 import { useCenter } from '../../../app/providers/CenterProvider.tsx';
@@ -25,6 +25,7 @@ type Paged = { items: unknown[]; next_cursor: string | null };
 
 export function PrintView() {
   const t = useT();
+  const captionId = useId();
   const locale = useLocale();
   const { hasPermission } = useAuth();
   const { center } = useCenter();
@@ -151,35 +152,46 @@ export function PrintView() {
           {state.items.length === 0 ? (
             <p>{t(def.emptyKey)}</p>
           ) : (
-            <table className="rpt-print__table">
-              <caption>{t('rpt.caption', { report: label, period, center: center.name })}</caption>
-              <thead>
-                <tr>
-                  {columns.map((c) => (
-                    <th key={c.key} scope="col">
-                      {c.header}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {state.items.map((row) => (
-                  <tr key={spec.rowKey(row)}>
-                    {columns.map((c) =>
-                      c.key === rowHeader ? (
-                        <th key={c.key} scope="row">
-                          {c.cell(row)}
-                        </th>
-                      ) : (
-                        <td key={c.key} className={c.align === 'end' ? 'is-end' : undefined}>
-                          {c.cell(row)}
-                        </td>
-                      ),
-                    )}
+            // On a narrow screen (200%/400% zoom) the wide table scrolls inside its own keyboard-
+            // reachable region instead of the page (WCAG 1.4.10, 2.1.1); printing is unaffected.
+            <div
+              className="rpt-print__scroll"
+              role="region"
+              tabIndex={0}
+              aria-labelledby={captionId}
+            >
+              <table className="rpt-print__table">
+                <caption id={captionId}>
+                  {t('rpt.caption', { report: label, period, center: center.name })}
+                </caption>
+                <thead>
+                  <tr>
+                    {columns.map((c) => (
+                      <th key={c.key} scope="col">
+                        {c.header}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {state.items.map((row) => (
+                    <tr key={spec.rowKey(row)}>
+                      {columns.map((c) =>
+                        c.key === rowHeader ? (
+                          <th key={c.key} scope="row">
+                            {c.cell(row)}
+                          </th>
+                        ) : (
+                          <td key={c.key} className={c.align === 'end' ? 'is-end' : undefined}>
+                            {c.cell(row)}
+                          </td>
+                        ),
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
           <p className="rpt-print__signature">{t('rpt.print.signature')}</p>
         </>

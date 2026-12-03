@@ -57,6 +57,11 @@ Settings the repository administrator must make once:
   - Contract steps (drops, NOT NULL on existing columns) ship one release after the code that stopped using
     them.
   - Applied migrations are never edited.
+  - One-way switches are separate, later steps, never part of the deploy. The only one so far is
+    `audit-chains enable` (migration 0160, per-center audit chains): run it in a quiet window once
+    every instance runs the release and the release is accepted in the release log (OPS-003: the
+    previous artifact stays deployable until then); after it, a rollback below 0160 is not possible
+    ([deployment guide](../../deployment/README.md#audit-chains-per-center-hash-chains)).
 - The server accepts the previous station event formats for at least two releases.
 - Release notes go to BKL before the deploy. Generate them with `scripts/ops/release-notes.sh vX.Y.Z`; the
   draft GitHub release has the same text. Workflow-changing releases need BKL approval.
@@ -84,6 +89,8 @@ The approval gate stays as it is.
 [RB-04](../runbooks/README.md#rb-04-roll-back-a-release):
 
 1. Redeploy the previous image digest (`BKL_IMAGE=<previous> scripts/ops/rolling-deploy.sh`; about 10 s, no downtime).
+   **Exception:** once `audit-chains enable` has run, never roll back to a release older than migration
+   0160 (it cannot append audit rows any more); fix forward instead. The release log records the switch.
 2. Leave the schema in place.
 3. Revert the station channel in `infra/release/station-versions.json`.
 4. Notify BKL and open a defect.
@@ -106,4 +113,5 @@ Keep one entry per deploy, in the operations log (outside the repository):
 | Backup before deploy | manifest name                                             |
 | Migrations           | 0081_…                                                    |
 | Smoke result         | pass / fail with notes                                    |
+| One-way switches     | e.g. `audit-chains enable` at time (rollback floor 0160)  |
 | Rollback needed?     | no / yes, at time, duration                               |

@@ -66,9 +66,22 @@ test('TC-RES-003 TC-RES-017 FR-099 NFR-013 API crash mid-batch: the replayed syn
   const iterations = 5;
   const perIteration = 11;
   const log: Array<Record<string, unknown>> = [];
+  // Every scan of an iteration (arrival, repeat, departure 40 min later) must fall on ONE attendance
+  // day: the day closes at local midnight (BR-ATT-015, day_close_local 00:00 Asia/Dhaka), and a
+  // departure scan after the close is the next day's arrival. Start 3 h ago, but never before the
+  // start of today; skip when today has not been long enough yet.
+  const now = Date.now();
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(now);
+  const dayStart = Date.parse(`${today}T00:00:00+06:00`);
+  const base = Math.max(now - 3 * 3600_000, dayStart + 60_000);
+  const lastScan = base + (iterations - 1) * 60_000 + 40 * 60_000 + perIteration * 1000;
+  test.skip(
+    lastScan > now - 60_000,
+    'too close to the start of the attendance day (Asia/Dhaka midnight) for 40-minute visits',
+  );
   for (let it = 0; it < iterations; it++) {
     const children = codes.slice(it * perIteration, (it + 1) * perIteration);
-    const t0 = Date.now() - 3 * 3600_000 + it * 60_000;
+    const t0 = base + it * 60_000;
     const batch: ScanEnvelope[] = [];
     // Queued in capture order: arrivals, a repeat inside the guard, departures 40 min later.
     children.forEach((v, i) => batch.push(env(st, v, new Date(t0 + i * 1000), true)));
@@ -181,12 +194,11 @@ test('TC-INT-003 NFR-013 database link refused: 5xx problem without an outcome, 
   expect(await rawCount([e.event_id])).toBe(1);
 });
 
-test('API-002 DOC-039 §8 database unreachable is answered 503 service-unavailable with Retry-After (known defect: 500)', async () => {
-  // DOC-039 §8 expects 429/503 under overload or outage so stations back off; connection-level pg
-  // errors (ECONNREFUSED, "Connection terminated", connect timeout) carry no SQLSTATE and
-  // core/errors/handler.ts maps them to 500 server-error. Marked as an expected failure until the
-  // foundation owner maps them to service-unavailable (resilience-report.md, finding R-1).
-  test.fail(true, 'R-1: connection-level database errors map to 500, not 503');
+test('API-002 DOC-039 §8 database unreachable is answered 503 service-unavailable with Retry-After', async () => {
+  // DOC-039 §8 expects 429/503 under overload or outage so stations back off. Connection-level pg
+  // errors (ECONNREFUSED, "Connection terminated", connect timeout) carry no SQLSTATE; since the
+  // foundation fix (core/errors: database unavailability -> 503 with Retry-After) they are answered
+  // 503 service-unavailable instead of 500 (resilience-report.md finding R-1, closed).
   const st = station(1);
   stack.pg.cut('refuse');
   try {
@@ -201,7 +213,10 @@ test('API-002 DOC-039 §8 database unreachable is answered 503 service-unavailab
       body: JSON.stringify(e),
     });
     expect(res.status).toBe(503);
-    expect(res.headers.get('retry-after')).not.toBeNull();
+    expect(res.headers.get('retry-after')).toMatch(/^\d+$/);
+    expect(res.headers.get('content-type') ?? '').toContain('application/problem+json');
+    const problem = (await res.json()) as { type?: string; status?: number };
+    expect(problem.status).toBe(503);
   } finally {
     stack.pg.restore();
     await expect

@@ -20,7 +20,7 @@ import type { Db } from '../../core/db/pool.ts';
 import { AppError, notFound, unprocessable } from '../../core/errors/problem.ts';
 import { page } from '../../core/http/pagination.ts';
 import type { SettingsService } from '../../core/settings/service.ts';
-import { localDate, localTime } from '../../core/time/index.ts';
+import { localTime, toIsoWithOffset } from '../../core/time/index.ts';
 import {
   centerInfo,
   dayBounds,
@@ -102,10 +102,14 @@ interface BuiltReport {
 
 const fileAad = (exportId: string) => `export_file:${exportId}`;
 
-function localDateTime(iso: string | null, tz: string): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  return `${localDate(d, tz)} ${localTime(d, tz)}`;
+/**
+ * FR-108 (SRS "Times in exports: ISO 8601 with offset; Latin digits"): an instant column is written
+ * as ISO 8601 with the center offset, e.g. 2026-12-01T16:05:10+06:00, never as a locale string.
+ * Dates are YYYY-MM-DD and the time-of-day columns of the visit registers are local HH:MM
+ * (ISO 8601 extended time, read by tools/pilot) next to their date column.
+ */
+function isoInstant(iso: string | null, tz: string): string | null {
+  return iso ? toIsoWithOffset(new Date(iso), tz) : null;
 }
 
 function sessionCells(s: HistorySession, tz: string): Record<string, CellValue> {
@@ -254,7 +258,7 @@ async function buildReport(
           ],
           rows: r.items.map((c) => ({
             schema_version: sv,
-            created_at: localDateTime(c.created_at, tz),
+            created_at: isoInstant(c.created_at, tz),
             business_date: c.business_date,
             student_name: c.student_display_name,
             type: c.type,
@@ -267,7 +271,7 @@ async function buildReport(
             actor: c.actor?.display_name ?? null,
             approval_status: c.approval_status,
             approver: c.approver?.display_name ?? null,
-            decided_at: localDateTime(c.decided_at, tz),
+            decided_at: isoInstant(c.decided_at, tz),
             period_state: c.period_state,
             correction_id: c.correction_id,
             session_id: c.session_id,
@@ -303,7 +307,7 @@ async function buildReport(
           ],
           rows: r.items.map((x) => ({
             schema_version: sv,
-            occurred_at: localDateTime(x.occurred_at, tz),
+            occurred_at: isoInstant(x.occurred_at, tz),
             device: x.device_label,
             outcome: x.outcome,
             reason: x.reason,
@@ -355,7 +359,7 @@ async function buildReport(
             unresolved: i.unresolved,
             provisional: i.provisional,
             student_id: i.student_id,
-            generated_at: r.generated_at,
+            generated_at: isoInstant(r.generated_at, tz),
           })),
         },
         period: r.month,
@@ -365,7 +369,7 @@ async function buildReport(
         truncated: r.next_cursor !== null,
         meta: [
           ['revision', r.revision],
-          ['generated_at', r.generated_at],
+          ['generated_at', isoInstant(r.generated_at, tz)],
           ['status', r.status],
           ['period_state', r.period_state],
           ['students', r.totals.students],
@@ -411,7 +415,7 @@ async function buildReport(
           ],
           rows: rows.map((c) => ({
             schema_version: sv,
-            applied_at: localDateTime(c.application?.applied_at ?? null, tz),
+            applied_at: isoInstant(c.application?.applied_at ?? null, tz),
             business_date: c.business_date,
             student_name: c.student_display_name,
             student_number: c.student_number,
@@ -424,7 +428,7 @@ async function buildReport(
             actor: c.actor_name,
             approval_status: c.approval_status,
             approver: c.approval?.approver_name ?? null,
-            decided_at: localDateTime(c.approval?.decided_at ?? null, tz),
+            decided_at: isoInstant(c.approval?.decided_at ?? null, tz),
             correction_id: c.correction_id,
             session_id: c.application?.session_id ?? c.session_id,
             student_id: c.student_id,
@@ -528,7 +532,7 @@ export async function createExport(
             ['report', body.report],
             ['period', built.period],
             ['provisional', built.provisional],
-            ['generated_at', now.toISOString()],
+            ['generated_at', toIsoWithOffset(now, center.timeZone)],
             ['rows', built.table.rows.length],
             ...built.meta,
           ],

@@ -18,6 +18,7 @@ in the operations handbook, and they are linked, not repeated:
 | [Scanner not ready](#scanner-not-ready)                                     | BklScannerNotReady, BklStationSilent, station shows not ready                            |
 | [Day close did not run or failed](#day-close-did-not-run-or-failed)         | BklJobsDead (`attendance.day_close`), open visits from yesterday                         |
 | [Audit chain alert](#audit-chain-alert)                                     | BklAuditChainMismatch, BklAuditChainAlertRecorded, BklAuditChainCheckStale               |
+| [Per-center audit chains](#per-center-audit-chains-audit-chains-enable)     | After upgrading to the release with migration 0160                                       |
 | [Restore](#restore)                                                         | Data loss or corruption                                                                  |
 | [Key and pepper rotation](#key-and-pepper-rotation)                         | A key holder leaves, suspected key exposure, yearly rotation                             |
 | [Incident handling](#incident-handling)                                     | Any P1 or P2                                                                             |
@@ -313,10 +314,53 @@ independently. **This is a P1 security incident until explained.** Ops playbook:
    - restore the latest backup into an isolated database and verify it there
 5. **Rotate the credentials** that could have been used (database, console, application) before
    reconnecting anything. The decision is taken with HQ and recorded in the incident.
-6. **BklAuditChainCheckStale only:**
+6. **Which chain.** Since migration 0160 there is one chain per center plus the global chain
+   (`audit-chains status` shows the mode). The API verification names the broken chain's center;
+   record that center in the incident. An API error "audit chain broken: chain_seq is required (...
+   a release older than migration 0160 cannot append)" right after the switch is not tampering: an
+   instance still ran a release older than 0160, and its write was refused (see
+   [per-center audit chains](#per-center-audit-chains-audit-chains-enable)).
+7. **BklAuditChainCheckStale only:**
    - Start the verifier by hand (`systemctl start bkl-audit-verify`, or the audit-verifier container).
    - Fix its schedule.
    - No incident is needed when the manual run passes.
+
+## Per-center audit chains (`audit-chains enable`)
+
+Primary: Technical Administrator. Backup: second operations engineer. HQ approves the window.
+
+Once per installation, after the upgrade to the release that contains migration 0160. New
+installations start in `per_center` mode and skip this. Background and the commands for each way of
+running the image: [deployment guide](../deployment/README.md#audit-chains-per-center-hash-chains).
+
+1. **Every instance runs the new release.** Check `/api/v1/ops/version` through the edge several
+   times (each API container) and in the fleet view; no container of an older image may be left
+   (`docker compose ps`). Older releases cannot append audit rows after the switch.
+2. **Decide the rollback point.** After the switch, redeploying a release older than migration 0160
+   is impossible (forward-fix only). OPS-003 keeps the previous artifact deployable for at least one
+   release: switch only once the release log shows this release accepted (rollback window closed),
+   never in the deploy window itself. If the release shows problems, wait.
+3. **Quiet window**, outside center hours (OPS-005), and the last backup is good.
+4. **Status, then switch** with the owner connection (compose: the `migrate` service):
+
+   ```sh
+   docker compose -f docker-compose.staging.yml run --rm --no-deps migrate \
+     node apps/api/dist/cli/audit-chains.js status
+   docker compose -f docker-compose.staging.yml run --rm --no-deps migrate \
+     node apps/api/dist/cli/audit-chains.js enable
+   ```
+
+   `enable` prints the global chain position at which the per-center chains start. Running it again
+   is harmless ("already enabled").
+
+5. **Check:** `audit-chains status` shows `per_center`; the Audit screen shows the event
+   `audit.chain_mode_changed`; `node scripts/ops/verify-audit-chain.mts --database-url <read-only url>`
+   exits 0; one test-card scan at one center records normally.
+6. **Record** the switch time in the release log (it is the new lower bound for rollback).
+
+If `enable` fails with "permission denied", it ran with the API login: use the owner connection
+(`DATABASE_MIGRATION_URL`). Any other failure leaves the mode unchanged (one transaction); escalate
+to L3.
 
 ## Restore
 
@@ -351,6 +395,8 @@ What the application side needs:
      an [audit chain alert](#audit-chain-alert).
    - Sign in, open Today for one center, and scan a test card.
    - Integrity checks for the restored days.
+   - `audit-chains status`: a restore to a point before the switch to per-center chains comes back in
+     `global` mode. Run `audit-chains enable` again once the API runs the current release.
    - The full list: [post-restore checklist](../ops/restore/README.md#post-restore-verification-checklist).
 5. **Sessions.**
    - Staff sessions created after the restore point no longer exist. Users sign in again.

@@ -9,13 +9,18 @@ import { E2E_DIR } from '../../fixtures/env.ts';
  *   A11Y_DATABASE_URL  owner URL of the scratch database (default .../bkl_a11y_scratch; DROPPED)
  *   A11Y_API_PORT      API port (default 3471)
  *   A11Y_WEB_PORT      Vite dev server port (default 5471; proxies /api to the API port)
+ *   A11Y_RUN_DIR       directory of the run's secrets file (default e2e/test-results/a11y-run)
  *
  * Only synthetic data is used (SEC-042). Per-run secrets are generated in the main Playwright
  * process and inherited by the servers and workers through the environment.
  */
 
 export const A11Y_DIR = join(E2E_DIR, 'a11y');
-export const A11Y_RUN_DIR = join(E2E_DIR, 'test-results', 'a11y-run');
+/**
+ * Per-run private files (secrets, manifest). A11Y_RUN_DIR moves them so two runs on one machine
+ * (another worktree user, another agent) never overwrite each other's synthetic-account secrets.
+ */
+export const A11Y_RUN_DIR = process.env.A11Y_RUN_DIR ?? join(E2E_DIR, 'test-results', 'a11y-run');
 export const A11Y_SECRETS_FILE = join(A11Y_RUN_DIR, 'secrets-A11Y.json');
 /** Machine-readable findings of the run (read when writing docs/qa/accessibility-report.md). */
 export const A11Y_FINDINGS_DIR = join(E2E_DIR, 'test-results', 'a11y-findings');

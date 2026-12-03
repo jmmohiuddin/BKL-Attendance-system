@@ -78,6 +78,9 @@ Target: 15 minutes (NFR-093).
    seconds of 502 while the API restarts; stations queue scans meanwhile).
 2. Leave the schema in place. Migrations are expand-then-contract, so the previous version runs on the new
    schema. Fix forward if needed. Never restore a backup to undo a release (restore is for corruption only).
+   **Not below migration 0160 after `audit-chains enable`:** a release older than 0160 cannot append audit
+   rows once per-center chains are on (check the release log, or `audit-chains status`); fix forward instead
+   ([deployment guide](../../deployment/README.md#audit-chains-per-center-hash-chains)).
 3. Roll the stations back through the channel: set `channels.stable.version` back in
    `infra/release/station-versions.json` ([station update channel](../release/station-update-channel.md)).
 4. Notify BKL and open a defect.

@@ -3,10 +3,16 @@ import type {
   Correction,
   CorrectionReasonCode,
   CorrectionRequest,
+  MessageKey,
   SessionState,
 } from '@bkl/contracts';
-import { correctionNeedsConfirmation } from '@bkl/domain';
-import { useAuth } from '../../../app/providers/AuthProvider.tsx';
+import {
+  correctionAuthority,
+  correctionNeedsConfirmation,
+  type AuthorityDecision,
+  type Role,
+} from '@bkl/domain';
+import { useAuth, useMe } from '../../../app/providers/AuthProvider.tsx';
 import { useFormat, useT } from '../../../shared/i18n/index.ts';
 import {
   Banner,
@@ -19,8 +25,8 @@ import {
   SidePanel,
   TextField,
 } from '../../../shared/ui/index.ts';
-import { ConflictDialog, isVersionConflict } from '../admin/common.tsx';
-import { correctionsApi, newIdempotencyKey } from './api.ts';
+import { ConflictDialog, isVersionConflict, useResource } from '../admin/common.tsx';
+import { correctionsApi, newIdempotencyKey, periodsApi } from './api.ts';
 import {
   correctionFieldErrors,
   correctionProblemText,
@@ -108,6 +114,71 @@ const TITLE_KEY = {
   reopen: 'cor.panel.reopen',
 } as const;
 
+/**
+ * The role the user acts in at the center for the BR-ATT-026 authority matrix: the same order the
+ * server uses (apps/api attendance/sessions.ts `actingRole`): Center Lead, then Center Staff, then
+ * an all-centers HQ Administrator role.
+ */
+const ROLE_ORDER: readonly Role[] = ['center_lead', 'center_staff', 'hq_admin'];
+
+export function actingRoleAt(
+  roles: ReadonlyArray<{ role: string; center_id: string | null }>,
+  centerId: string,
+): Role | null {
+  const held = new Set(
+    roles.filter((r) => r.center_id === null || r.center_id === centerId).map((r) => r.role),
+  );
+  return ROLE_ORDER.find((r) => held.has(r)) ?? null;
+}
+
+/**
+ * What the server will do with this correction (D-1): applied at once, sent for approval, or
+ * refused. Computed with the server's own matrix (@bkl/domain `correctionAuthority`, BR-ATT-026,
+ * BR-ATT-027) from the acting role, the record's day, center-local today and the month's lock
+ * state, so the button says what will happen. Center Staff adding today's missing check-out is
+ * applied immediately and the button says "Save correction", not "Send for approval".
+ */
+export type CorrectionOutcome =
+  { kind: 'apply' } | { kind: 'approval'; reason: string } | { kind: 'forbidden'; reason: string };
+
+export function correctionOutcome(input: {
+  role: Role | null;
+  mode: CorrectionMode;
+  recordDate: string;
+  today: string;
+  periodLocked: boolean;
+  canCreate: boolean;
+}): CorrectionOutcome {
+  if (!input.role || !/^\d{4}-\d{2}-\d{2}$/.test(input.recordDate)) {
+    // No center role to evaluate (should not happen for a user who can open the panel): fall
+    // back to the permission the server checks first.
+    return input.canCreate ? { kind: 'apply' } : { kind: 'approval', reason: 'propose_only' };
+  }
+  const d: AuthorityDecision = correctionAuthority({
+    actorRole: input.role,
+    correctionType: input.mode,
+    recordDate: input.recordDate,
+    today: input.today,
+    periodLocked: input.periodLocked,
+  });
+  if (d.decision === 'allowed') return { kind: 'apply' };
+  if (d.decision === 'needs_approval') return { kind: 'approval', reason: d.reason };
+  return { kind: 'forbidden', reason: d.reason };
+}
+
+const APPROVAL_HINT: Record<string, MessageKey> = {
+  propose_only: 'cor.panel.propose_hint',
+  older_than_previous_month: 'apr.reason.older_than_previous_month',
+  period_locked: 'apr.reason.period_locked',
+  hq_initiated: 'apr.reason.hq_initiated',
+};
+
+const FORBIDDEN_TEXT: Record<string, MessageKey> = {
+  role_cannot_correct: 'cor.code.role_cannot_correct',
+  record_too_old: 'cor.code.record_too_old',
+  future_record: 'cor.code.time_in_future',
+};
+
 const NOTE_MIN = 10;
 const NOTE_MAX = 200;
 
@@ -134,6 +205,7 @@ function CorrectionForm({
   const t = useT();
   const f = useFormat(timeZone);
   const { hasPermission } = useAuth();
+  const me = useMe();
   const online = useOnline();
   const firstField = useRef<HTMLSelectElement>(null);
 
@@ -174,7 +246,26 @@ function CorrectionForm({
     firstField.current?.focus();
   }, []);
 
-  const proposeOnly = !hasPermission('corrections.create');
+  // D-1: the button follows the authority matrix the server applies, re-evaluated as the record's
+  // day changes (add a missed visit). The month's lock state comes from the reporting periods.
+  const recordDate = mode === 'add_arrival' ? arrDate : sessionDate;
+  const recordMonth = recordDate.slice(0, 7);
+  const period = useResource(
+    hasPermission('periods.read') && /^\d{4}-\d{2}$/.test(recordMonth)
+      ? `period:${centerId}:${recordMonth}`
+      : null,
+    (signal) => periodsApi.list(centerId, signal, { from: recordMonth, to: recordMonth }),
+  );
+  const periodLocked =
+    period.data?.items.some((p) => p.month === recordMonth && p.state === 'locked') ?? false;
+  const outcome = correctionOutcome({
+    role: actingRoleAt(me.roles, centerId),
+    mode,
+    recordDate,
+    today,
+    periodLocked,
+    canCreate: hasPermission('corrections.create'),
+  });
 
   /** Build the request from the form, or the field errors that stop it (VR-01..VR-04). */
   const build = (): { body: CorrectionRequest; shift: number } | { errors: Errors } => {
@@ -429,10 +520,10 @@ function CorrectionForm({
             <Button
               variant={mode === 'void' ? 'danger' : 'primary'}
               busy={busy}
-              disabled={!online}
+              disabled={!online || outcome.kind === 'forbidden'}
               onClick={submit}
             >
-              {proposeOnly ? t('cor.panel.propose') : t('cor.panel.save')}
+              {outcome.kind === 'approval' ? t('cor.panel.propose') : t('cor.panel.save')}
             </Button>
           </>
         }
@@ -446,9 +537,13 @@ function CorrectionForm({
           }}
         >
           {!online ? <OfflineCorrectionsNotice /> : null}
-          {proposeOnly ? (
+          {outcome.kind === 'approval' ? (
             <Banner tone="info" live="off">
-              {t('cor.panel.propose_hint')}
+              {t(APPROVAL_HINT[outcome.reason] ?? 'cor.panel.propose_hint')}
+            </Banner>
+          ) : outcome.kind === 'forbidden' ? (
+            <Banner tone="attention" live="status">
+              {t(FORBIDDEN_TEXT[outcome.reason] ?? 'cor.code.role_cannot_correct')}
             </Banner>
           ) : null}
           {original}

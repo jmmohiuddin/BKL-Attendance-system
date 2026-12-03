@@ -11,10 +11,116 @@ does not match the package versions, so the version bump is part of cutting the 
 
 Commit hashes are abbreviated. Commits titled "wip: checkpoint" hold work of agents that were still
 running when the checkpoint was taken and were not verified when committed; the work in them is
-verified when a later wave commit includes it. The latest checkpoint (`f48e2c8`) has no later wave
-commit yet. They are listed at the end for completeness.
+verified when a later wave commit includes it. Every checkpoint up to `93d31cb` is followed by a
+reviewed wave commit. They are listed at the end for completeness. Because agents worked in one
+working tree at the same time, a wave's files sometimes landed in a neighbouring commit; the commit
+named is the one that contains the change.
 
 ## [Unreleased]
+
+### Operations, CI gates and deployment documentation (wave 16, not yet committed)
+
+- CI `a11y` job (TEST-010, NFR-080, NFR-083, NFR-085, NFR-086): runs the accessibility suite
+  `e2e/a11y` (axe-core WCAG 2.0/2.1/2.2 A and AA, keyboard, structure, reflow, Bangla shaping, in
+  Bangla and English) against the real API on a PostgreSQL 16 service, then an independent
+  zero-violation gate over the findings files that fails on any axe WCAG violation (also one on the
+  known-defect list), on a run that audited no screen and on an unreadable findings file. The gate
+  is a unit-tested script (`.github/workflows/scripts/a11y-gate.mts`; inline JavaScript in a
+  single-quoted `run:` string would have failed `actionlint`'s shellcheck pass, SC2016). The manual
+  NVDA / DOC-042 checklist stays manual.
+- CI `journeys` job (WP-G2): the end-to-end journeys `e2e/journeys` against the real stack (API +
+  PostgreSQL scratch database + station and staff app on Vite), Chromium, two workers, traces off.
+- CI `resilience` job (WP-G4, TEST-006): builds the API and runs `e2e/resilience` (API restart,
+  database loss through a breakable TCP link, station offline and power cut).
+- The nightly CI run moved from 20:17 to 23:17 UTC (05:17 Asia/Dhaka), out of the window in which
+  the scripted-day test crosses the Asia/Dhaka day close (TC-TEST-006, time-of-day test defect).
+- The `rtm-evidence` job waits for these three jobs and adds their Playwright reports to the RTM
+  (`playwright-a11y.json`, `playwright-journeys.json`, `playwright-resilience.json`).
+- Deployment guide: new sections "Audit chains (per-center hash chains)" (`audit-chains
+status|enable` with the owner connection, when to enable, one-way switch and no rollback below
+  migration 0160 once enabled), "Scaling out" and "Key and pepper rotation" (the `rotate-keys`
+  command); recommended API variables (pool acquire budgets, `OPS_METRICS_TOKEN`,
+  `DATABASE_MIGRATION_URL` for retention purges); production checklist items for the chain switch,
+  pool budgets and pool sizing.
+- Runbooks: new runbook "Per-center audit chains (`audit-chains enable`)"; audit chain alert and
+  restore steps cover chain modes; RB-04 rollback and the release rules name the rollback floor
+  after the switch; the release log records one-way switches.
+- Environments: configuration matrix rows for `DATABASE_POOL_ACQUIRE_TIMEOUT_MS`,
+  `DATABASE_POOL_READ_ACQUIRE_TIMEOUT_MS` and the `*_PREVIOUS` rotation variables; new section
+  "Horizontal scaling (NFR-003 burst targets)": several API instances share the live feed through
+  PostgreSQL `LISTEN/NOTIFY`, audit chains are per center, pool sizing and per-process rate limits.
+- `.env.example`: `OPS_METRICS_TOKEN` (empty), the owner connection's uses, the format of the
+  rotation variables. `infra/compose/generate-secrets.sh` writes the pool acquire budgets and the
+  commented rotation variables into `api.env`.
+- Environment-variable reference: `DATABASE_MIGRATION_URL` is also read by the API for retention
+  purges (it said "migrate job only").
+- `.env.example` now names every `envSchema` variable (`JOBS_ENABLED`, `HOST` were missing). CI
+  `ops` job: `infra/compose/tests/env-files.test.mts` (R-2) runs a copy of
+  `generate-secrets.sh` and checks that `.env.example` and the generated `api.env`/`migrate.env`
+  agree with `envSchema` (both environments load through `loadConfig`, pool budgets and scrape
+  token present, rotation variables unset, no owner connection in `api.env`).
+- Corrected: `rotate-keys` does not run with `migrate.env` alone (it validates the API environment
+  and needs the keys); it runs with `api.env` plus `DATABASE_MIGRATION_URL`. `audit-chains enable`
+  runs only after the release is accepted in the release log, never in the deploy window (OPS-003:
+  the previous artifact stays deployable for at least one release).
+
+### Performance, availability and audit chains (wave 14, `58723dd`, `9d9d1b2`, `e71c632`)
+
+- Today activity feed: the raw-scan lookup is a `LATERAL ... LIMIT 1` primary-key probe instead of a
+  hash join over a sequential scan; lab Today p95 1,685 ms -> 52 ms, feed query 1,033 ms -> 1.6 ms
+  (F-1).
+- Database unavailability answers 503 + `Retry-After` (`database_unavailable`, 5 s) instead of 500;
+  an exhausted pool answers 503 `database_busy` (2 s); connection-level errors, SQLSTATE class 08
+  and 53300, 53400, 57P01, 57P02, 57P03, 57P05 are mapped (F-2, R-1). Every pooled client has an
+  error listener, so a connection terminated while checked out no longer stops the process.
+- Pool acquire budgets `DATABASE_POOL_ACQUIRE_TIMEOUT_MS` (10 s, writes/scans/jobs) and
+  `DATABASE_POOL_READ_ACQUIRE_TIMEOUT_MS` (3 s, GET/HEAD) (R-2).
+- Per-center audit hash chains: migrations `0160_audit_center_chains.sql` and
+  `0161_audit_chain_rls.sql`, `chain_mode` (`global` / `per_center`), per-chain digest heads,
+  verification of every chain, the one-way switch `apps/api/src/cli/audit-chains.ts enable`; every
+  scan path appends its audit row last (F-3). Lab 500-scan instant burst p95 -40 % (4,177 ->
+  2,524 ms), advisory-lock waits 0.
+- Migration `0170_anonymise_symbol.sql`: anonymisation also clears the personal symbol; the access
+  export includes it (FR-113, SEC-037).
+
+### Completeness gaps (wave 13, `9d9d1b2`, `93d31cb`, `8353ca5`)
+
+- RLS and schema guarantee tests (DATA-013, SEC-020, NFR-065, DATA-002, DATA-020, NFR-025).
+- Station staff mode needs the staff member's own sign-in (FR-012; the PIN dialog is removed);
+  assisted scans sent by the station staff panel and shown in history (UX-024); station timing and
+  accessibility tests (NFR-002, NFR-071, NFR-082, NFR-084, UX-007).
+- Student symbol for the "symbol" confirmation mode with 20 provisional pictures (FR-034, OQ-021;
+  migration `0141_student_symbol.sql`), per-center default staff language (FR-106, migration
+  `0140_staff_default_locale.sql`), master-record metadata (`0142_master_record_metadata.sql`).
+- Breached-password list for staff passwords (FR-076), account audit listing (NFR-046), history
+  program filter.
+
+### Staff application additions (wave 15, `e71c632`)
+
+- Student symbol picker and labels in Add student, Edit details and the profile (FR-034).
+- Station staff panel keeps exactly one primary action (UX-016).
+- HQ account review screen (NFR-046) and the named `allowed_student_symbols` editor in settings.
+
+### Test suites and QA documents (wave 10, `c75891e`, `b131f7f`, `e71c632`)
+
+- End-to-end journeys against the real stack (`e2e/journeys`, 19 tests), smoke checklist
+  SMK-01..10 automated, supported-configuration matrix.
+- Accessibility harness and fixes (`e2e/a11y`; 0 violations on 75 screen states in the wave-10
+  run).
+- Content glossary, style guide and catalogue audit (`docs/content/`, `tools/i18n-audit.mjs`).
+- UAT scripts and the pilot paper register (`docs/qa/uat/`), pilot reconciliation and
+  peak-interval tools (`tools/pilot`).
+- Load and lock-profile harness (`tools/perf`, Node built-in; resolves the BLK-11 tooling gap for
+  lab runs) and the performance and resilience reports (`docs/qa/`).
+
+### Staff UI gaps and key rotation (wave 11/12, `b131f7f`, `8353ca5`)
+
+- Assisted flag, changed-after-reporting names and export, program filter, pending approvals in
+  Needs attention, unsent count in the offline banner on every staff screen (FR-100), activity
+  correction links.
+- Zero-downtime key and pepper rotation: migration `0130_key_rotation.sql`, resumable re-key job
+  `apps/api/src/cli/rotate-keys.ts` (`status`, `rotate`, `verify`), `CREDENTIAL_PEPPER_PREVIOUS` /
+  `DATA_ENCRYPTION_KEY_PREVIOUS` (OPS-012).
 
 ### Continuous integration and release evidence (WP-I1 follow-up, NFR-097, WP-J4)
 
@@ -123,4 +229,5 @@ commit yet. They are listed at the end for completeness.
 
 ### Checkpoint commits (unverified at the time they were taken)
 
-`36c6ee2`, `83a00e9`, `a8aacc0`, `1be21ea`, `d74f62c`, `a9f6894`, `f48e2c8`.
+`36c6ee2`, `83a00e9`, `a8aacc0`, `1be21ea`, `d74f62c`, `a9f6894`, `f48e2c8`, `586f8a5`,
+`93d31cb`.

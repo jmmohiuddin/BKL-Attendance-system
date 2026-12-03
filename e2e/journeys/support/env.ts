@@ -11,12 +11,14 @@ import { E2E_DIR } from '../../fixtures/env.ts';
  *   JRN_API_PORT      API port (default 3330)
  *   JRN_WEB_PORT      Vite dev server port (default 5330; proxies /api to JRN_API_PORT)
  *   JRN_REUSE         "1" to reuse servers that are already running (local debugging only)
+ *   JRN_DIR           directory of the run's private files and reports (default e2e/test-results/journeys)
  *
  * Per-run secrets (session secret, credential pepper, data key) are generated once in the main
  * Playwright process and inherited by the web servers and the workers through the environment.
  */
 
-export const JRN_DIR = join(E2E_DIR, 'test-results', 'journeys');
+/** JRN_DIR moves the run's files (secrets, TOTP claims, results) so two runs never share them. */
+export const JRN_DIR = process.env.JRN_DIR ?? join(E2E_DIR, 'test-results', 'journeys');
 export const JRN_RUN_DIR = join(JRN_DIR, 'run');
 /** Private synthetic-data secrets of this run (mode 0600, never attached to reports). */
 export const JRN_SECRETS_FILE = join(JRN_RUN_DIR, 'secrets-JRN.json');

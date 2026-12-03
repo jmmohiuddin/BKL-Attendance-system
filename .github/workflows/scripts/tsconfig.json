@@ -1,0 +1,10 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "//": "CI helper scripts (WP-G5 accessibility gate). Run with Node 22 native type stripping; type-checked by `npx tsc -p .github/workflows/scripts/tsconfig.json` (CI job static).",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"],
+    "typeRoots": ["../../../apps/api/node_modules/@types", "../../../node_modules/@types"]
+  },
+  "include": ["*.mts"]
+}

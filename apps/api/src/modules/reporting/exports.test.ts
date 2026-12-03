@@ -484,4 +484,126 @@ describe('exports API', () => {
       ).toBe(404);
     });
   });
+
+  it('FR-108 TC-TIM-001 export dates and instants are ISO 8601 with the center offset and Latin digits in CSV and XLSX', async () => {
+    const DATE = /^\d{4}-\d{2}-\d{2}$/;
+    const TIME = /^\d{2}:\d{2}$/;
+    /** Every instant carries the center offset (Asia/Dhaka +06:00), never UTC 'Z' (FR-108). */
+    const OFFSET_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+06:00$/;
+    const BANGLA_DIGIT = /[০-৯]/u;
+    /** Column -> expected ISO 8601 shape, per report (header names as written in the file). */
+    const reports: Array<{ payload: Record<string, unknown>; shapes: Record<string, RegExp> }> = [
+      {
+        payload: { report: 'daily_register', center_id: a.centerId, date: day },
+        shapes: { date: DATE, arrival: TIME, departure: TIME },
+      },
+      {
+        payload: { report: 'corrections_log', center_id: a.centerId, from: day, to: day },
+        shapes: { corrected_at: OFFSET_INSTANT, record_date: DATE, decided_at: OFFSET_INSTANT },
+      },
+      {
+        payload: { report: 'rejected_scans', center_id: a.centerId, from: day, to: day },
+        shapes: { time: OFFSET_INSTANT },
+      },
+      {
+        payload: { report: 'monthly_summary', center_id: a.centerId, month },
+        shapes: { month: /^\d{4}-\d{2}$/, generated_at: OFFSET_INSTANT },
+      },
+    ];
+    /** RFC 4180 parser for the test (quoted fields, doubled quotes, CRLF). */
+    const parseCsv = (text: string): string[][] => {
+      const rows: string[][] = [];
+      let row: string[] = [];
+      let field = '';
+      let quoted = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i]!;
+        if (quoted) {
+          if (ch === '"' && text[i + 1] === '"') {
+            field += '"';
+            i++;
+          } else if (ch === '"') quoted = false;
+          else field += ch;
+        } else if (ch === '"') quoted = true;
+        else if (ch === ',') {
+          row.push(field);
+          field = '';
+        } else if (ch === '\r' && text[i + 1] === '\n') {
+          row.push(field);
+          rows.push(row);
+          row = [];
+          field = '';
+          i++;
+        } else field += ch;
+      }
+      return rows;
+    };
+    const checkTable = (label: string, table: unknown[][], shapes: Record<string, RegExp>) => {
+      const [header, ...rows] = table;
+      expect(rows.length, `${label}: rows`).toBeGreaterThan(0);
+      let checked = 0;
+      for (const [column, shape] of Object.entries(shapes)) {
+        const index = header!.indexOf(column);
+        expect(index, `${label}: column ${column}`).toBeGreaterThanOrEqual(0);
+        for (const row of rows) {
+          const value = row[index];
+          if (value === null || value === undefined || value === '') continue;
+          // Written as text in the file, never as a spreadsheet date serial or a locale string.
+          expect(typeof value, `${label}: ${column} type`).toBe('string');
+          expect(value as string, `${label}: ${column}`).toMatch(shape);
+          checked += 1;
+        }
+      }
+      expect(checked, `${label}: date/time cells checked`).toBeGreaterThan(0);
+      for (const row of table) {
+        for (const cell of row) {
+          if (typeof cell === 'string' && /\d|[০-৯]/u.test(cell)) {
+            expect(cell, `${label}: Latin digits only`).not.toMatch(BANGLA_DIGIT);
+          }
+        }
+      }
+    };
+
+    for (const { payload, shapes } of reports) {
+      for (const format of ['csv', 'xlsx'] as const) {
+        const label = `${String(payload['report'])}.${format}`;
+        const res = await create(a.lead, { ...payload, format });
+        expect(res.statusCode, label).toBe(201);
+        const file = await download(a.lead, res.json<ExportResource>().export_id);
+        expect(file.statusCode, label).toBe(200);
+        if (format === 'csv') {
+          // UTF-8 with BOM (FR-108 "exports use UTF-8").
+          expect([...file.rawPayload.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+          const text = file.rawPayload.subarray(3).toString('utf8');
+          expect(Buffer.from(text, 'utf8').equals(file.rawPayload.subarray(3))).toBe(true);
+          checkTable(label, parseCsv(text), shapes);
+        } else {
+          const wb = new ExcelJS.Workbook();
+          await wb.xlsx.load(file.rawPayload as unknown as ArrayBuffer);
+          const sheet = wb.getWorksheet('Report')!;
+          const table: unknown[][] = [];
+          sheet.eachRow((r) => table.push((r.values as unknown[]).slice(1)));
+          checkTable(label, table, shapes);
+          // The About sheet's generation time is an ISO 8601 instant as well.
+          const about: unknown[][] = [];
+          wb.getWorksheet('About')!.eachRow((r) => about.push((r.values as unknown[]).slice(1)));
+          const generated = about.find((r) => r[0] === 'generated_at');
+          expect(generated, `${label}: About generated_at`).toBeDefined();
+          expect(String(generated![1])).toMatch(OFFSET_INSTANT);
+        }
+      }
+    }
+
+    // The instants carry the center offset: the correction seeded at 17:00 Dhaka time.
+    const log = await create(a.lead, {
+      report: 'corrections_log',
+      center_id: a.centerId,
+      from: day,
+      to: day,
+    });
+    const text = (await download(a.lead, log.json<ExportResource>().export_id)).rawPayload
+      .subarray(3)
+      .toString('utf8');
+    expect(text).toContain(`,${day}T17:00:00+06:00,${day},`);
+  });
 });

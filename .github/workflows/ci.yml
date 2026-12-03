@@ -1,6 +1,8 @@
 # Continuous integration (WP-I1: OPS-002, OPS-003, OPS-013, TEST-001..TEST-004, NFR-091, NFR-097).
 # Every push and pull request: lint, format, typecheck, unit tests, API integration tests on a real
-# PostgreSQL 16, OpenAPI drift, documentation checks, build, Playwright E2E, RTM evidence with the
+# PostgreSQL 16, OpenAPI drift, documentation checks, build, Playwright E2E, the accessibility gate
+# (TEST-010, NFR-080: zero axe WCAG 2.2 AA violations), the end-to-end journeys and the resilience
+# suite against the real stack, RTM evidence with the
 # NFR-097 regression gate, dependency audit, secret scan, SBOM, container
 # image build + vulnerability scan, and the ops checks (shell, Dockerfiles, workflows, Prometheus
 # rules, Alertmanager, compose, backup retention tests, restore drill on synthetic data).
@@ -18,8 +20,10 @@ on:
   merge_group:
   workflow_dispatch:
   schedule:
-    # Nightly at 20:17 UTC (02:17 Asia/Dhaka, outside center hours): catches new advisories.
-    - cron: '17 20 * * *'
+    # Nightly at 23:17 UTC (05:17 Asia/Dhaka, outside center hours): catches new advisories. Not
+    # between 18:00 and 22:00 UTC: tests that script "the last few hours" cross the Asia/Dhaka day
+    # close then (tools/testdata scripted day, TC-TEST-006).
+    - cron: '17 23 * * *'
 
 permissions:
   contents: read
@@ -54,6 +58,10 @@ jobs:
         run: pnpm typecheck
       - name: Typecheck ops scripts
         run: npx tsc -p scripts/tsconfig.json
+      - name: Typecheck CI and compose check scripts (a11y gate, env files)
+        run: |
+          npx tsc -p .github/workflows/scripts/tsconfig.json
+          npx tsc -p infra/compose/tests/tsconfig.json
       - name: OpenAPI document is current (no drift)
         run: pnpm --filter @bkl/api openapi:check
       - name: Station version manifest
@@ -187,6 +195,159 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # Accessibility gate (WP-G5 / WP-D9; TEST-010, NFR-080, NFR-083, NFR-085, NFR-086; DOC-042).
+  # e2e/a11y starts its own API + Vite dev server on a scratch database seeded with synthetic data
+  # and audits every committed screen state in Bangla and English: axe-core WCAG 2.0/2.1/2.2 A and
+  # AA, keyboard, landmarks and headings, reflow at 320 px / 200 % / 400 %, Bangla shaping. Any
+  # failed check fails the suite. The second step is an independent zero-violation gate over the
+  # findings files: it fails on ANY axe WCAG violation (also one listed in KNOWN_DEFECTS) and on a
+  # run that audited no screen. The manual NVDA / DOC-042 checklist is not part of CI.
+  a11y:
+    name: Accessibility (axe WCAG 2.2 AA, zero violations)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
+          --health-retries 20
+    env:
+      CI: 'true'
+      A11Y_DATABASE_URL: postgres://postgres:postgres@localhost:5432/bkl_a11y_scratch
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Tests of the zero-violation gate (a11y-gate.test.mts)
+        run: node --test .github/workflows/scripts/*.test.mts
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Run the accessibility suite (traces, videos and screenshots off)
+        run: npx playwright test -c e2e/a11y/playwright.config.ts --trace off
+      - name: Zero-violation gate over the findings (TC-ACC-001)
+        if: ${{ !cancelled() }}
+        run: node .github/workflows/scripts/a11y-gate.mts --findings e2e/test-results/a11y-findings
+      - name: Name the report for the RTM job
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f e2e/test-results/a11y-playwright.json ]; then
+            cp e2e/test-results/a11y-playwright.json e2e/test-results/playwright-a11y.json
+          fi
+      - name: Upload report and findings (synthetic data only)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-a11y
+          path: |
+            e2e/test-results/playwright-a11y.json
+            e2e/test-results/a11y-findings/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # End-to-end journeys (WP-G2; DOC-021 TC-E2E-*, smoke SMK-*, supported configurations) against the
+  # real stack: API process + PostgreSQL scratch database seeded with synthetic data, station PWA and
+  # staff app on the Vite dev server, Chromium with keyboard-wedge emulation. Two workers (journeys
+  # use disjoint children and claim TOTP steps across workers); traces off (no secrets in artefacts).
+  journeys:
+    name: Playwright journeys (real stack)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
+          --health-retries 20
+    env:
+      CI: 'true'
+      JRN_DATABASE_URL: postgres://postgres:postgres@localhost:5432/bkl_jrn_e2e_scratch
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Run the journeys
+        run: npx playwright test -c e2e/journeys/playwright.config.ts --trace off --workers 2
+      - name: Name the report for the RTM job
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f e2e/test-results/journeys/results.json ]; then
+            cp e2e/test-results/journeys/results.json e2e/test-results/playwright-journeys.json
+          fi
+      - name: Upload report (no traces, videos or screenshots by configuration)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-journeys
+          path: e2e/test-results/playwright-journeys.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Resilience (WP-G4, DOC-044; TEST-006, NFR-013, NFR-014, NFR-024, API-002): each spec starts its
+  # own stack (scratch database, the BUILT API behind a TCP link it can cut or black-hole, an edge
+  # serving the web build of the committed sources) and breaks it on purpose: API restart, database
+  # loss, station offline and power cut (process kill). About 6-10 minutes on a CI runner.
+  resilience:
+    name: Playwright resilience (restart, database loss, offline)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
+          --health-retries 20
+    env:
+      CI: 'true'
+      RES_DATABASE_URL: postgres://postgres:postgres@localhost:5432/bkl_res_scratch
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Build the API (the suite runs apps/api/dist/server.js)
+        run: pnpm --filter @bkl/api build
+      - name: Run the resilience suite
+        run: npx playwright test -c e2e/resilience/playwright.config.ts --trace off
+      - name: Name the report for the RTM job
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f e2e/test-results/resilience/results.json ]; then
+            cp e2e/test-results/resilience/results.json e2e/test-results/playwright-resilience.json
+          fi
+      - name: Upload report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-resilience
+          path: e2e/test-results/playwright-resilience.json
+          if-no-files-found: ignore
+          retention-days: 14
+
   # RTM evidence and the NFR-097 regression gate (WP-G1, WP-I1; TEST-001, TEST-003, NFR-097).
   # Runs every vitest project with the JSON reporter, adds the Playwright report of the e2e job, joins
   # them with REG-002 and publishes RTM_EVIDENCE.md as an artifact. Fails when any test fails, a core
@@ -195,7 +356,7 @@ jobs:
   # has lost it. Runs after e2e even when e2e failed, so the evidence of a red build is still published.
   rtm-evidence:
     name: RTM evidence and NFR-097 regression gate
-    needs: [e2e]
+    needs: [e2e, a11y, journeys, resilience]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -226,6 +387,33 @@ jobs:
         with:
           name: playwright-report
           path: e2e/test-results
+      # The reports of the a11y, journeys and resilience jobs are read by tools/rtm like the e2e
+      # report (every playwright*.json in the reports folder). A suite that failed still contributes
+      # its passing tests; its failing ones fail the gate.
+      - name: Fetch the accessibility report
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: playwright-a11y
+          path: ${{ runner.temp }}/a11y
+      - name: Fetch the journeys report
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: playwright-journeys
+          path: test-results/rtm
+      - name: Fetch the resilience report
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: playwright-resilience
+          path: test-results/rtm
+      - name: Place the accessibility report
+        run: |
+          mkdir -p test-results/rtm
+          if [ -f "$RUNNER_TEMP/a11y/playwright-a11y.json" ]; then
+            cp "$RUNNER_TEMP/a11y/playwright-a11y.json" test-results/rtm/playwright-a11y.json
+          fi
       - name: Run all suites, build the RTM and apply the gates
         run: >-
           node tools/rtm/src/cli.ts --gate
@@ -390,6 +578,8 @@ jobs:
         run: bash infra/backup/tests/test-job-status.sh
       - name: Ops script unit tests (station manifest, semver, textfile writer, audit digests)
         run: node --test scripts/ops/tests/*.test.mts
+      - name: Environment files match the API configuration (R-2; .env.example, generated env files)
+        run: node --test infra/compose/tests/*.test.mts
       - name: Compose files
         run: |
           bash infra/compose/generate-secrets.sh local

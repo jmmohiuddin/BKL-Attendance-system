@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { translate, type MessageKey } from '../../packages/contracts/src/index.ts';
 import { postScans, SequenceSource, uuidV7 } from '../../tools/testdata/src/api-load.ts';
-import { freshTotp } from '../fixtures/totp.ts';
+import { freshTotp } from './fixtures/session.ts';
 import { a11yRun, signInApi, staffAccount } from './fixtures/session.ts';
 import { a11yApiUrl } from './fixtures/stack.ts';
 import { auditScreen, auditTransient } from './lib/checks.ts';

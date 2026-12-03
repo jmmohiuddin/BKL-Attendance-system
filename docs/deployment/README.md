@@ -21,15 +21,18 @@ This guide covers what a first installation needs and why.
 3. [PostgreSQL roles](#postgresql-roles)
 4. [Configuration and secrets](#configuration-and-secrets)
 5. [Migrations](#migrations)
-6. [First administrator](#first-administrator)
-7. [TLS and reverse proxy](#tls-and-reverse-proxy)
-8. [Serving the web app and the station service worker](#serving-the-web-app-and-the-station-service-worker)
-9. [Background jobs](#background-jobs)
-10. [Backups](#backups)
-11. [Verifying an installation](#verifying-an-installation)
-12. [Updates and rollback](#updates-and-rollback)
-13. [Production checklist](#production-checklist)
-14. [Decisions still open](#decisions-still-open)
+6. [Audit chains (per-center hash chains)](#audit-chains-per-center-hash-chains)
+7. [First administrator](#first-administrator)
+8. [TLS and reverse proxy](#tls-and-reverse-proxy)
+9. [Serving the web app and the station service worker](#serving-the-web-app-and-the-station-service-worker)
+10. [Background jobs](#background-jobs)
+11. [Scaling out](#scaling-out)
+12. [Backups](#backups)
+13. [Key and pepper rotation](#key-and-pepper-rotation)
+14. [Verifying an installation](#verifying-an-installation)
+15. [Updates and rollback](#updates-and-rollback)
+16. [Production checklist](#production-checklist)
+17. [Decisions still open](#decisions-still-open)
 
 ## Architecture
 
@@ -108,7 +111,22 @@ That file is generated from `apps/api/src/config.ts`.
 **Minimum for the API:** `NODE_ENV=production`, `BASE_URL` (https), `TRUST_PROXY`, `DATABASE_URL`,
 `SESSION_SECRET`, `CREDENTIAL_PEPPER` and `DATA_ENCRYPTION_KEY`.
 
-**Minimum for the migrate job:** `DATABASE_MIGRATION_URL` and `DATABASE_APP_LOGIN_USER`.
+**Minimum for the migrate job:** `DATABASE_MIGRATION_URL` and `DATABASE_APP_LOGIN_USER`. The same
+environment (compose: `migrate.env`) runs the one-off owner job `audit-chains`. `rotate-keys` needs
+the API environment (it validates it and reads the keys) **plus** the owner connection
+`DATABASE_MIGRATION_URL`; see [key and pepper rotation](#key-and-pepper-rotation).
+
+**Recommended for the API as well:**
+
+| Variable                                | Default        | Why                                                                                                                                                                                   |
+| --------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_POOL_ACQUIRE_TIMEOUT_MS`      | `10000`        | Longest wait for a pooled connection on scans, sync, writes and jobs. On expiry the answer is 503 + `Retry-After` and the station keeps the scan queued. Keep it below proxy timeouts |
+| `DATABASE_POOL_READ_ACQUIRE_TIMEOUT_MS` | `3000`         | The same for staff reads (GET/HEAD), so an overloaded or unreachable database answers quickly instead of hanging. Capped at the write value                                           |
+| `OPS_METRICS_TOKEN`                     | unset          | At least 32 characters; lets Prometheus scrape `/api/v1/ops/metrics` with a Bearer token. Put the same value in the Prometheus `metrics_token` secret                                 |
+| `DATABASE_MIGRATION_URL` (on the API)   | `DATABASE_URL` | Only when the setting `retention_purge_enabled` is turned on: the API opens the owner connection for retention purges and for nothing else                                            |
+
+`CREDENTIAL_PEPPER_PREVIOUS` and `DATA_ENCRYPTION_KEY_PREVIOUS` stay unset except during a
+[key rotation](#key-and-pepper-rotation) window.
 
 - Generate secrets with a CSPRNG, for example
   `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
@@ -145,6 +163,62 @@ That file is generated from `apps/api/src/config.ts`.
   uses. Because of this, a rollback does not need a schema rollback
   ([release](../ops/release/README.md#rollback--15-minutes-nfr-093)).
 - `/ready` answers 503 `schema not current` until the database schema matches the release.
+
+## Audit chains (per-center hash chains)
+
+Migration `0160_audit_center_chains.sql` (with `0161_audit_chain_rls.sql`) adds one audit hash chain per center next
+to the global chain. Scans of different centers then append to different chains and no longer wait
+for each other; this removed the single-chain serialisation that limited the opening-time scan burst
+(finding F-3, [performance report](../qa/performance-report.md) section 9). Tamper evidence is
+unchanged: every chain is hash-linked, has its own head and is covered by the daily digest and by
+`verify-audit-chain.mts` (FR-102, FR-103, SEC-029).
+
+| Database                              | Chain mode after migrating | What to do                                         |
+| ------------------------------------- | -------------------------- | -------------------------------------------------- |
+| New installation (no audit rows yet)  | `per_center`               | Nothing: `status` shows `per_center`               |
+| Upgraded installation with audit rows | `global` (as before)       | Run `audit-chains enable` once, as described below |
+
+An upgraded database stays in `global` mode so that the previous release, which writes only to the
+global chain, can still run beside the new one during the rolling release. The switch is a separate,
+deliberate step:
+
+```sh
+# Release image (compose): the migrate service has the owner connection (migrate.env)
+docker compose -f docker-compose.staging.yml run --rm --no-deps migrate \
+  node apps/api/dist/cli/audit-chains.js status        # add --json for machine-readable output
+docker compose -f docker-compose.staging.yml run --rm --no-deps migrate \
+  node apps/api/dist/cli/audit-chains.js enable
+
+# Source checkout (reads .env at the repository root)
+cd apps/api
+node --env-file-if-exists=../../.env src/cli/audit-chains.ts <status|enable> [--json]
+```
+
+- It connects with `DATABASE_MIGRATION_URL` (the schema owner); as the API login it fails with
+  "permission denied". It prints no secret. Exit code 0 means done, 1 failed, 2 usage error.
+- `enable` is idempotent: a second run prints "already enabled" and changes nothing. The switch is
+  recorded in the audit log as `audit.chain_mode_changed` in the same transaction.
+
+**When to enable.**
+
+1. **After migrating, and only after every API and worker instance runs a release that includes
+   migration 0160.** Older releases cannot append audit rows once the switch is made: their writes
+   would be refused.
+2. **During a quiet window** (outside center hours, OPS-005): the switch locks the chain head
+   briefly.
+3. Before enabling, confirm the rollback plan: **the switch is one-way.** After `enable`, a rollback
+   to a release below migration 0160 is no longer possible (forward-fix only, see
+   [updates and rollback](#updates-and-rollback)). Until `enable` has run, the previous release can
+   still be redeployed as usual. OPS-003 requires the previous artifact to stay deployable for at
+   least one release, so **enable only after this release is accepted in the release log** (its
+   rollback window is closed: the pilot or production checks after the deploy have passed and the
+   release manager has signed it off), and at the latest together with the next release. Never enable
+   in the same window as the deploy.
+4. Afterwards: `audit-chains status` shows `per_center`, and
+   `node scripts/ops/verify-audit-chain.mts --database-url <read-only url>` exits 0.
+
+Horizontal scaling only helps the scan burst once the chains are per center (see
+[scaling out](#scaling-out)).
 
 ## First administrator
 
@@ -264,6 +338,17 @@ The web build (`apps/web/dist`) is one single-page application with two parts:
 | `core.idempotency_expiry`, `core.live_feed_purge` | hourly                                | Expire request keys and old live events                   |
 | `core.job_purge`, `core.login_attempt_purge`      | daily                                 | Remove old job rows and sign-in attempts                  |
 
+## Scaling out
+
+Several API containers of the same image can run behind the edge. Live updates work across them
+(every process listens on PostgreSQL `LISTEN/NOTIFY` and serves the SSE streams of its own
+clients), sessions and idempotency records live in the database, and jobs are claimed with
+`SKIP LOCKED`. More instances are the planned path to the NFR-003 opening-time burst targets
+(the lab limit with one process is the Node process, not the database, once the
+[audit chains](#audit-chains-per-center-hash-chains) are per center). Pool sizing, rate limits per
+process and the measured numbers are in
+[environments: horizontal scaling](../ops/environments/README.md#horizontal-scaling-nfr-003-burst-targets).
+
 ## Backups
 
 Backups are owned by operations ([backup](../ops/backup/README.md); OPS-008):
@@ -287,6 +372,26 @@ Restores and drills: [restore](../ops/restore/README.md) and the
 [restore runbook](../runbooks/README.md#restore). A restored database needs the **same**
 `CREDENTIAL_PEPPER` and `DATA_ENCRYPTION_KEY`.
 
+## Key and pepper rotation
+
+`CREDENTIAL_PEPPER` and `DATA_ENCRYPTION_KEY` are rotated with the re-key job, never by replacement
+alone. The full procedure (two key holders, the window variables `*_PREVIOUS`, rolling restart, dry
+run, re-key, verify, closing the window after at least 7 days) is the
+[key and pepper rotation runbook](../runbooks/README.md#key-and-pepper-rotation). The command:
+
+```sh
+# Release image (compose): the API environment plus the owner connection from migrate.env, by name
+set -a; . infra/compose/secrets/staging/migrate.env; set +a
+docker compose -f docker-compose.staging.yml run --rm --no-deps -e DATABASE_MIGRATION_URL api \
+  node apps/api/dist/cli/rotate-keys.js <status|rotate|verify> [--dry-run] [--json]
+
+# Source checkout
+cd apps/api
+node --env-file-if-exists=../../.env src/cli/rotate-keys.ts <status|rotate|verify> [options]
+```
+
+Exit codes: 0 done or clean, 1 error or not clean, 2 usage, 3 stopped early by `--max-batches`.
+
 ## Verifying an installation
 
 ```sh
@@ -301,7 +406,7 @@ Then:
 2. Enrol one station and scan its test card ([docs/station](../station/enrolment.md)).
 3. Check the Today screen shows "Live".
 4. Run `node scripts/ops/verify-audit-chain.mts --database-url <read-only url>`. It exits 0 when the
-   chain verifies.
+   chain verifies. `audit-chains status` shows `per_center` on a new installation.
 5. Confirm monitoring receives `/api/v1/ops/metrics` (`OPS_METRICS_TOKEN`) and the synthetic check runs
    ([monitoring](../ops/monitoring/README.md)).
 
@@ -322,6 +427,14 @@ Rollback is the same command with the previous digest (≤ 15 min, NFR-093). Rul
 release log are in [release](../ops/release/README.md) and runbooks
 [RB-03/RB-04](../ops/runbooks/README.md#rb-03-deploy-a-release).
 
+**Upgrading to the release with migration 0160 (per-center audit chains).** Deploy as usual: the
+migration is expand-only and the database stays in `global` chain mode, so rolling back to the
+previous image still works. Then run `audit-chains enable` in a quiet window
+([audit chains](#audit-chains-per-center-hash-chains)). **From that moment there is no rollback
+below migration 0160**: a release older than 0160 cannot append audit rows any more, so a problem
+after the switch is fixed forward (a new release), not by redeploying an older image. Record the
+switch time in the release log.
+
 ## Production checklist
 
 - [ ] `NODE_ENV=production` and `BASE_URL` set to the https origin. `TRUST_PROXY` matches the proxy.
@@ -337,6 +450,12 @@ release log are in [release](../ops/release/README.md) and runbooks
       bundles are kept across releases.
 - [ ] `API_DOCS_IN_PRODUCTION` is unset, unless it was decided otherwise.
 - [ ] The first HQ Administrator is created and `BOOTSTRAP_ADMIN_*` is removed from the environment.
+- [ ] `audit-chains status` shows `per_center` (new installation), or `enable` is planned for a quiet
+      window after every instance runs the release (upgrade). The release log records the switch.
+- [ ] `DATABASE_POOL_ACQUIRE_TIMEOUT_MS` / `DATABASE_POOL_READ_ACQUIRE_TIMEOUT_MS` are below the edge
+      and station timeouts. `*_PREVIOUS` key variables are unset outside a rotation window.
+- [ ] Pool sizing for the planned number of API instances fits the database's `max_connections`
+      ([scaling out](#scaling-out)).
 - [ ] Backups run and the first restore drill has passed ([restore](../ops/restore/README.md)).
 - [ ] Monitoring, alert routing and the synthetic check are live. `OPS_METRICS_TOKEN` is set on both
       sides.

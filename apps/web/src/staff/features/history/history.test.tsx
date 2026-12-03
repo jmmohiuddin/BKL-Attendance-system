@@ -1,7 +1,10 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { addDays } from '@bkl/domain';
 import { jsonResponse, problemResponse } from '../../../test/helpers.tsx';
+import { todayIn } from '../corrections/common.tsx';
+import { actingRoleAt, correctionOutcome } from '../corrections/CorrectionPanel.tsx';
 import {
   callsTo,
   meFor,
@@ -19,6 +22,7 @@ import {
   correctionLogItem,
   DAY,
   DEPARTURE,
+  EVENT,
   evidence,
   historySession,
   ME_ID,
@@ -26,6 +30,7 @@ import {
   S1,
   SESSION,
   SESSION2,
+  TZ,
 } from './testing.tsx';
 
 beforeEach(setupHarness);
@@ -443,6 +448,139 @@ describe('Session detail and corrections side panel (UX-014, FR-045..FR-053)', (
       await screen.findByText('Sent for approval. The visit changes once it is approved.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Undo/ })).not.toBeInTheDocument();
+  });
+
+  describe('D-1 / BR-ATT-026: the panel button says what the server will do', () => {
+    const today = todayIn(TZ);
+    const todaySession = () =>
+      evidence(
+        {},
+        historySession({
+          business_date: today,
+          arrival: {
+            event_id: EVENT,
+            time: new Date(Date.now() - 60_000).toISOString(),
+            source: 'scan',
+          },
+          state: 'open',
+          flags: [],
+        }),
+      );
+    const period = (month: string, state: 'open' | 'locked') => ({
+      period_id: state === 'locked' ? CORRECTION : null,
+      center_id: C1,
+      month,
+      state,
+      locked_by: state === 'locked' ? ME_ID : null,
+      locked_at: state === 'locked' ? NOW : null,
+      unlocked_by: null,
+      unlocked_at: null,
+      lock_due: false,
+      changed_after_reporting: 0,
+      version: 1,
+    });
+
+    it('D-1 FR-049 Center Staff adding today\'s check-out is applied at once: "Save correction", no approval hint', async () => {
+      const user = userEvent.setup();
+      const api = await openSession(staff(), {
+        [`GET /api/v1/history/sessions/${SESSION}`]: () => jsonResponse(todaySession()),
+        'GET /api/v1/reporting-periods': () =>
+          jsonResponse({ items: [period(today.slice(0, 7), 'open')] }),
+      });
+      await user.click(screen.getByRole('button', { name: 'Add check-out' }));
+      const panel = await screen.findByRole('dialog', { name: 'Add check-out' });
+      await waitFor(() => expect(callsTo(api.calls, 'GET', '/reporting-periods')).toHaveLength(1));
+      const q = queryOf(callsTo(api.calls, 'GET', '/reporting-periods')[0]!);
+      expect(q.get('from')).toBe(today.slice(0, 7));
+      expect(q.get('to')).toBe(today.slice(0, 7));
+      expect(within(panel).getByRole('button', { name: 'Save correction' })).toBeEnabled();
+      expect(within(panel).queryByRole('button', { name: 'Send for approval' })).toBeNull();
+      expect(within(panel).queryByText(/Your role can propose corrections/)).toBeNull();
+    });
+
+    it('D-1 BR-ATT-026 Center Staff changing a time today needs approval: "Send for approval"', async () => {
+      const user = userEvent.setup();
+      await openSession(staff(), {
+        [`GET /api/v1/history/sessions/${SESSION}`]: () => jsonResponse(todaySession()),
+      });
+      await user.click(screen.getByRole('button', { name: 'Change a time' }));
+      const panel = await screen.findByRole('dialog', { name: 'Change a time' });
+      expect(within(panel).getByRole('button', { name: 'Send for approval' })).toBeInTheDocument();
+      expect(within(panel).getByText(/Your role can propose corrections/)).toBeInTheDocument();
+    });
+
+    it('D-1 BR-ATT-027 Center Lead correcting a locked month is sent for approval with the reason', async () => {
+      const user = userEvent.setup();
+      await openSession(lead(), {
+        'GET /api/v1/reporting-periods': () =>
+          jsonResponse({ items: [period(DAY.slice(0, 7), 'locked')] }),
+      });
+      await user.click(screen.getByRole('button', { name: 'Add check-out' }));
+      const panel = await screen.findByRole('dialog', { name: 'Add check-out' });
+      expect(
+        await within(panel).findByRole('button', { name: 'Send for approval' }),
+      ).toBeInTheDocument();
+      expect(within(panel).getByText('Month locked for reporting')).toBeInTheDocument();
+    });
+
+    it('D-1 BR-ATT-026 outcome rules: role order, HQ always approval, fallback by permission', () => {
+      const roles = [
+        { role: 'center_staff', center_id: C1 },
+        { role: 'center_lead', center_id: C1 },
+        { role: 'hq_viewer', center_id: null },
+      ];
+      expect(actingRoleAt(roles, C1)).toBe('center_lead');
+      expect(actingRoleAt(roles, '0190a000-0000-7000-8000-000000000099')).toBeNull();
+      expect(actingRoleAt([{ role: 'hq_admin', center_id: null }], C1)).toBe('hq_admin');
+      const base = { recordDate: today, today, periodLocked: false, canCreate: true };
+      expect(correctionOutcome({ ...base, role: 'hq_admin', mode: 'add_departure' })).toEqual({
+        kind: 'approval',
+        reason: 'hq_initiated',
+      });
+      expect(correctionOutcome({ ...base, role: 'center_staff', mode: 'add_arrival' })).toEqual({
+        kind: 'apply',
+      });
+      expect(correctionOutcome({ ...base, role: 'center_staff', mode: 'void' })).toEqual({
+        kind: 'approval',
+        reason: 'propose_only',
+      });
+      expect(
+        correctionOutcome({
+          ...base,
+          role: 'center_staff',
+          mode: 'add_departure',
+          periodLocked: true,
+        }),
+      ).toEqual({ kind: 'approval', reason: 'period_locked' });
+      expect(correctionOutcome({ ...base, role: null, mode: 'void', canCreate: false })).toEqual({
+        kind: 'approval',
+        reason: 'propose_only',
+      });
+    });
+
+    it('D-1 BR-ATT-026 Center Staff cannot correct a record older than last month: refused before sending', async () => {
+      const user = userEvent.setup();
+      const old = addDays(today, -75);
+      const api = await openSession(staff(), {
+        [`GET /api/v1/history/sessions/${SESSION}`]: () =>
+          jsonResponse(
+            evidence(
+              {},
+              historySession({
+                business_date: old,
+                arrival: { event_id: EVENT, time: `${old}T03:00:00.000Z`, source: 'scan' },
+              }),
+            ),
+          ),
+      });
+      await user.click(screen.getByRole('button', { name: 'Add check-out' }));
+      const panel = await screen.findByRole('dialog', { name: 'Add check-out' });
+      expect(
+        within(panel).getByText('This record is too old to correct here.'),
+      ).toBeInTheDocument();
+      expect(within(panel).getByRole('button', { name: 'Save correction' })).toBeDisabled();
+      expect(callsTo(api.calls, 'POST', '/corrections')).toHaveLength(0);
+    });
   });
 
   it('TC-E2E-002 (unit part) / NFR-074: offline, corrections are not offered and the reason is shown', async () => {

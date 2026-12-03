@@ -134,9 +134,14 @@ export const attendanceApi = {
 };
 
 export const periodsApi = {
-  list(centerId: string, signal?: AbortSignal): Promise<{ items: ReportingPeriod[] }> {
+  /** Months of a center, newest first (default: the last 12; `range` narrows it, YYYY-MM). */
+  list(
+    centerId: string,
+    signal?: AbortSignal,
+    range?: { from: string; to: string },
+  ): Promise<{ items: ReportingPeriod[] }> {
     return api.get('/reporting-periods', {
-      query: { center_id: centerId },
+      query: { center_id: centerId, ...(range ?? {}) },
       schema: periodsResponseSchema,
       signal,
     });

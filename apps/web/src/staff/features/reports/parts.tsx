@@ -128,7 +128,7 @@ export function Legend({ ctx, marks }: { ctx: CellContext; marks?: readonly stri
       <summary>{t('rpt.legend.title')}</summary>
       <div className="rpt-legend__body">
         <section>
-          <h3>{t('rpt.legend.status')}</h3>
+          <h2>{t('rpt.legend.status')}</h2>
           <ul className="rpt-marks">
             {SESSION_STATES.map((s) => (
               <li key={s}>
@@ -138,7 +138,7 @@ export function Legend({ ctx, marks }: { ctx: CellContext; marks?: readonly stri
           </ul>
         </section>
         <section>
-          <h3>{t('rpt.legend.source')}</h3>
+          <h2>{t('rpt.legend.source')}</h2>
           <ul className="rpt-marks">
             {SOURCE_MARKS.map((s) => (
               <li key={s}>
@@ -148,7 +148,7 @@ export function Legend({ ctx, marks }: { ctx: CellContext; marks?: readonly stri
           </ul>
         </section>
         <section>
-          <h3>{t('rpt.legend.marks')}</h3>
+          <h2>{t('rpt.legend.marks')}</h2>
           <MarkList ctx={ctx} marks={[...new Set(shownMarks)]} />
         </section>
         <p>{t('rpt.legend.duration')}</p>

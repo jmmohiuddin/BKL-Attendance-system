@@ -202,7 +202,7 @@
   padding-top: var(--space-2);
 }
 
-.rpt-legend__body h3 {
+.rpt-legend__body h2 {
   font-size: var(--text-sm);
   margin: 0 0 var(--space-1);
 }
@@ -263,6 +263,11 @@
 
 .rpt-print__status {
   margin-top: var(--space-2) !important;
+}
+
+.rpt-print__scroll {
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .rpt-print__table {
@@ -340,6 +345,10 @@
 
   .rpt-print .rpt-totals__list {
     grid-template-columns: repeat(4, 1fr);
+  }
+
+  .rpt-print__scroll {
+    overflow: visible;
   }
 
   .rpt-print__table thead {

@@ -31,6 +31,7 @@ const apiEnv = {
   JRN_CREDENTIAL_PEPPER: env.JRN_CREDENTIAL_PEPPER,
   JRN_DATA_ENCRYPTION_KEY: env.JRN_DATA_ENCRYPTION_KEY,
   ...(process.env.JRN_API_LOG_LEVEL ? { JRN_API_LOG_LEVEL: process.env.JRN_API_LOG_LEVEL } : {}),
+  ...(process.env.JRN_DIR ? { JRN_DIR: process.env.JRN_DIR } : {}),
 };
 
 export default defineConfig({
@@ -77,7 +78,9 @@ export default defineConfig({
     },
     {
       name: 'web',
-      command: `pnpm --filter @bkl/web exec vite --config ../../e2e/journeys/support/vite.journeys.config.ts --port ${env.JRN_WEB_PORT} --strictPort`,
+      // --bypass-lock: Vite 8 refuses a second dev server of the same project; this suite runs its
+      // own server on its own port beside the other suites (journeys, a11y), so the lock is skipped.
+      command: `pnpm --filter @bkl/web exec vite --config ../../e2e/journeys/support/vite.journeys.config.ts --port ${env.JRN_WEB_PORT} --strictPort --bypass-lock`,
       cwd: REPO_ROOT,
       url: jrnWebUrl(),
       reuseExistingServer: reuse,

@@ -8,6 +8,9 @@
 # session secret, credential pepper and data key, and the env files api.env / migrate.env /
 # backup.env / edge.env, plus the monitoring files used by docker-compose.monitoring.yml
 # (monitor.env, metrics_token, db_monitor_password, alertmanager/*_webhook_url, targets/).
+# migrate.env (schema owner) is also the environment of the one-off job `audit-chains status|enable`;
+# `rotate-keys` runs with api.env plus DATABASE_MIGRATION_URL from migrate.env (it needs the keys),
+# see docs/deployment/README.md and docs/runbooks/README.md.
 # Refuses to overwrite an existing environment (rotating secrets is a deliberate procedure, docs/ops/environments/README.md). For production, put the same values in
 # the secret manager instead of files on disk.
 set -o errexit -o nounset -o pipefail
@@ -55,9 +58,17 @@ TRUST_PROXY=$trust_proxy
 DATABASE_URL=postgres://bkl_api:$api_pw@db:5432/bkl
 DATABASE_APP_ROLE=bkl_app
 DATABASE_POOL_MAX=20
+# Pool waits before 503 + Retry-After (writes/scans/jobs; GET/HEAD reads, capped at the first).
+DATABASE_POOL_ACQUIRE_TIMEOUT_MS=10000
+DATABASE_POOL_READ_ACQUIRE_TIMEOUT_MS=3000
 SESSION_SECRET=$(b64)
 CREDENTIAL_PEPPER=$(b64)
 DATA_ENCRYPTION_KEY=$(b64)
+# Key rotation window only (docs/runbooks/README.md "Key and pepper rotation"): the OLD values.
+#CREDENTIAL_PEPPER_PREVIOUS=
+#DATA_ENCRYPTION_KEY_PREVIOUS=
+# Owner connection: add DATABASE_MIGRATION_URL (from migrate.env) here only once the setting
+# retention_purge_enabled is turned on; the API opens it for retention purges and nothing else.
 API_DOCS_IN_PRODUCTION=false
 JOBS_ENABLED=true
 OPS_METRICS_TOKEN=$metrics_token

@@ -46,7 +46,7 @@ const API_VARS = {
     'Role assumed with `SET ROLE` on every pooled connection, so row-level security applies. Empty only for diagnostics.',
   ],
   DATABASE_MIGRATION_URL: [
-    'Owner connection for the migration runner (for example `bkl_owner`, CREATEROLE). Falls back to `DATABASE_URL`. Give it only to the migrate job.',
+    'Owner connection (for example `bkl_owner`, CREATEROLE). Falls back to `DATABASE_URL`. Used by the migration runner and the one-off jobs `audit-chains` and `rotate-keys` ([deployment guide](README.md#audit-chains-per-center-hash-chains)). The API process opens it only for retention purges, so set it on the API only when the setting `retention_purge_enabled` is on.',
     true,
   ],
   DATABASE_APP_LOGIN_USER: [
