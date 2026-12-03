@@ -1,0 +1,51 @@
+# Recording rules (WP-I3). Evaluated by Prometheus; used by alerts, the fleet board and the monthly
+# service report (OPS-022).
+groups:
+  - name: bkl-operating-hours
+    interval: 1m
+    rules:
+      # Service-wide operating window used when a per-center signal is not available. DEFAULT
+      # 08:00-21:00 Asia/Dhaka (UTC+6, no daylight saving) is a provisional configuration value until
+      # BKL confirms center hours (OQ-054); change both numbers here and in alertmanager.yml
+      # (time_intervals: center-hours) together. Present (value 1) inside the window, absent outside.
+      - record: bkl:operating_hours
+        expr: vector(1) and on() ((hour() + 6) % 24 >= 8) and on() ((hour() + 6) % 24 < 21)
+
+  - name: bkl-latency
+    interval: 1m
+    rules:
+      # NFR-001 / NFR-003: server-side p95 of POST /api/v1/scans over 10 minutes (alerting input),
+      # from the API's request histogram (bkl_http_request_duration_seconds, WP-C16).
+      - record: bkl:scan_request_duration_seconds:p95_10m
+        expr: histogram_quantile(0.95, sum by (le) (rate(bkl_http_request_duration_seconds_bucket{method="POST",route="/api/v1/scans"}[10m])))
+      # NFR-003: p95 of all API requests except the live stream and probes.
+      - record: bkl:http_request_duration_seconds:p95_10m
+        expr: histogram_quantile(0.95, sum by (le) (rate(bkl_http_request_duration_seconds_bucket{route!~"/api/v1/centers/:id/stream|/health|/ready|/api/v1/ops/metrics"}[10m])))
+      # NFR-108: capture-to-record p95 of online scans per center over the last 24 hours, computed by
+      # the API from raw_scan_event (bkl_scan_latency_seconds summary). Kept as a recording so the
+      # monthly service report (OPS-022) can read one daily value per center.
+      - record: center:bkl_scan_latency_seconds:p95_24h
+        expr: max by (center) (bkl_scan_latency_seconds{quantile="0.95"})
+      - record: center:bkl_scan_latency_seconds:p99_24h
+        expr: max by (center) (bkl_scan_latency_seconds{quantile="0.99"})
+
+  - name: bkl-errors
+    interval: 1m
+    rules:
+      # NFR-018: share of requests answered with 5xx.
+      - record: bkl:http_requests:rate5m
+        expr: sum(rate(bkl_http_requests_total[5m]))
+      - record: bkl:http_5xx_ratio:rate5m
+        expr: sum(rate(bkl_http_requests_total{status_class="5xx"}[5m])) / clamp_min(sum(rate(bkl_http_requests_total[5m])), 1e-9)
+      - record: bkl:http_5xx_ratio:rate15m
+        expr: sum(rate(bkl_http_requests_total{status_class="5xx"}[15m])) / clamp_min(sum(rate(bkl_http_requests_total[15m])), 1e-9)
+
+  - name: bkl-capacity
+    interval: 5m
+    rules:
+      # NFR-064: allocated database storage. SET THIS to the plan's allocated storage in bytes for each
+      # environment (e.g. 10 GiB managed PostgreSQL in Package B, DOC-022 §4); it is configuration.
+      - record: bkl:db_storage_allocated_bytes
+        expr: vector(10737418240)
+      - record: bkl:db_storage_used_ratio
+        expr: sum(pg_database_size_bytes) / on() bkl:db_storage_allocated_bytes

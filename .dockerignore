@@ -1,0 +1,23 @@
+# Build context for the application image (Dockerfile). Keep secrets, data and VCS out (SEC-022).
+**/node_modules
+**/dist
+**/coverage
+**/.vite
+**/*.tsbuildinfo
+**/*.log
+.git
+.github
+.env
+.env.*
+!.env.example
+**/*.pem
+**/*.key
+infra/**/secrets
+infra/**/*.env
+backups
+docs
+project-memory
+e2e
+playwright-report
+test-results
+.DS_Store

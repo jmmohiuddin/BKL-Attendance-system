@@ -14,7 +14,12 @@ export function backoffDelayMs(
 }
 
 /** Delay from a 429/503 `Retry-After` value in seconds, capped. */
-export function retryAfterDelayMs(retryAfterS: number | undefined, fallbackMs: number, maxMs: number) {
-  if (retryAfterS === undefined || !Number.isFinite(retryAfterS) || retryAfterS < 0) return fallbackMs;
+export function retryAfterDelayMs(
+  retryAfterS: number | undefined,
+  fallbackMs: number,
+  maxMs: number,
+) {
+  if (retryAfterS === undefined || !Number.isFinite(retryAfterS) || retryAfterS < 0)
+    return fallbackMs;
   return Math.min(maxMs, Math.round(retryAfterS * 1000));
 }

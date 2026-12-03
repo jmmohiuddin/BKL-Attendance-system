@@ -1,0 +1,10 @@
+{
+  "//": "Playwright end-to-end suites (WP-G1). Typecheck: npx tsc -p e2e/tsconfig.json",
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": ["**/*.ts"]
+}

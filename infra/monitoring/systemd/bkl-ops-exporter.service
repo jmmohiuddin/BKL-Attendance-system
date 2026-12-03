@@ -1,0 +1,27 @@
+# Ops exporter (WP-I3): database-derived station, attention and security metrics every minute.
+# Install: copy the repository's scripts/ and apps/api (built image or checkout with node_modules)
+# to /opt/bkl, put the monitor connection settings in /etc/bkl/monitor.env (PGPASSFILE, 0600).
+[Unit]
+Description=BKL ops exporter (textfile metrics)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=bkl-monitor
+Group=bkl-monitor
+EnvironmentFile=/etc/bkl/monitor.env
+WorkingDirectory=/opt/bkl
+ExecStart=/usr/bin/node scripts/ops/ops-exporter.mts --loop --interval-s 60 \
+  --metrics-file /var/lib/node_exporter/textfile/bkl_ops.prom \
+  --station-manifest infra/release/station-versions.json
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/node_exporter/textfile
+
+[Install]
+WantedBy=multi-user.target

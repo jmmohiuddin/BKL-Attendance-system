@@ -6,6 +6,7 @@ import {
   type ScanEnvelope,
   type ScanOutcome,
   type ScanResult,
+  type StationEnrolmentRedeemResponse,
   type StationEvent,
   type StationEventType,
 } from '@bkl/contracts';
@@ -100,7 +101,11 @@ export interface StationSnapshot {
   readonly screen: ScreenState;
   readonly processingVisible: boolean;
   readonly staffMode: boolean;
-  readonly identity: { readonly deviceId: string; readonly centerId: string; readonly label: string } | null;
+  readonly identity: {
+    readonly deviceId: string;
+    readonly centerId: string;
+    readonly label: string;
+  } | null;
   readonly config: StationConfig;
   readonly configReceivedAt: string | null;
   readonly scanner: ScannerSettings;
@@ -117,7 +122,11 @@ export interface StationSnapshot {
   readonly clockOffsetS: number | null;
   readonly needsEnrolment: boolean;
   readonly unsentAlert: boolean;
-  readonly roster: { readonly version: number; readonly size: number; readonly fetchedAt: string } | null;
+  readonly roster: {
+    readonly version: number;
+    readonly size: number;
+    readonly fetchedAt: string;
+  } | null;
   readonly partialFrames: number;
   readonly outcomes: readonly DiagnosticOutcome[];
   readonly lastStaffTest: StaffScanTest | null;
@@ -154,7 +163,8 @@ export type EnrolResult =
   | { readonly ok: true }
   | {
       readonly ok: false;
-      readonly reason: 'invalid_code' | 'pin_format' | 'network' | 'rate_limited' | 'server' | 'storage';
+      readonly reason:
+        'invalid_code' | 'pin_format' | 'network' | 'rate_limited' | 'server' | 'storage';
     };
 
 export type PinResult = 'ok' | 'wrong' | 'locked' | 'no_pin';
@@ -177,7 +187,9 @@ const URGENT_EVENTS: ReadonlySet<StationEventType> = new Set([
 ]);
 
 function maskValue(raw: string): string {
-  return raw.length <= 3 ? '•'.repeat(raw.length) : `${'•'.repeat(Math.min(6, raw.length - 3))}${raw.slice(-3)}`;
+  return raw.length <= 3
+    ? '•'.repeat(raw.length)
+    : `${'•'.repeat(Math.min(6, raw.length - 3))}${raw.slice(-3)}`;
 }
 
 export class StationController {
@@ -291,7 +303,8 @@ export class StationController {
         ? now - this.runStartedAt > 60_000
         : now - lastOkMs > Math.max(60_000, this.config.heartbeatIntervalS * 1000 + 15_000);
     const oldest = this.queue.oldestPendingAt ? Date.parse(this.queue.oldestPendingAt) : null;
-    const unsentAlert = oldest !== null && now - oldest > QUEUE.unsentAlertMs && !notConnected;
+    const unsentAlert =
+      oldest !== null && now - oldest > this.config.unsentAlertMs && !notConnected;
     const pct = usagePercent(this.storageHealth);
     const storageWarning: StationSnapshot['storageWarning'] = !this.storageOk
       ? 'failed'
@@ -345,7 +358,8 @@ export class StationController {
       now: this.now(),
       timeZone: this.config.timeZone,
       focused: this.focused,
-      serialConnected: this.meta.scanner.mode === 'web_serial' ? this.serialConnected === true : null,
+      serialConnected:
+        this.meta.scanner.mode === 'web_serial' ? this.serialConnected === true : null,
       lastScanAt: this.lastScanAt,
       verifiedAt: this.verifiedAt,
       runStartedAt: this.runStartedAt,
@@ -507,13 +521,18 @@ export class StationController {
       }
     } else {
       this.serialConnected = null;
-      this.keyboard = new KeyboardWedgeCapture(this.deps.win, () => frameConfigOf(this.config), this.sink, {
-        now: this.mono,
-        accept: () => {
-          this.deps.sound.unlock();
-          return true;
+      this.keyboard = new KeyboardWedgeCapture(
+        this.deps.win,
+        () => frameConfigOf(this.config),
+        this.sink,
+        {
+          now: this.mono,
+          accept: () => {
+            this.deps.sound.unlock();
+            return true;
+          },
         },
-      });
+      );
       this.keyboard.start();
     }
   }
@@ -604,7 +623,13 @@ export class StationController {
     if (!identity || !store) return;
     if (!this.wireSafe(frame.raw)) {
       // Cannot be sent as a scan envelope at all: treated as an invalid identifier (FR-003).
-      this.showResult('S7', null, false, { outcome: 'invalid_input', saved: 'none' }, frame.valueKey);
+      this.showResult(
+        'S7',
+        null,
+        false,
+        { outcome: 'invalid_input', saved: 'none' },
+        frame.valueKey,
+      );
       return;
     }
     this.clearIdle();
@@ -668,7 +693,10 @@ export class StationController {
       {
         store,
         api: this.api,
-        timings: { serverWaitMs: TIMINGS.serverWaitMs, notSavedDeadlineMs: TIMINGS.notSavedDeadlineMs },
+        timings: {
+          serverWaitMs: TIMINGS.serverWaitMs,
+          notSavedDeadlineMs: TIMINGS.notSavedDeadlineMs,
+        },
         now: this.now,
         hooks: {
           onAuthFailure: () => this.onAuthFailure(),
@@ -705,13 +733,25 @@ export class StationController {
             ? (r.display.short_name ?? null)
             : null;
         this.presence.record({ ...record, state: 'sent', server_outcome: r.outcome });
-        this.showResult(screen, name, false, { outcome: r.outcome, saved: 'server', readinessCheck: r.readiness_check === true }, frame.valueKey);
+        this.showResult(
+          screen,
+          name,
+          false,
+          { outcome: r.outcome, saved: 'server', readinessCheck: r.readiness_check === true },
+          frame.valueKey,
+        );
         return;
       }
       case 'local': {
         const screen = screenForOutcome(provisional.outcome, frame.validation.ok);
         this.presence.record(record);
-        this.showResult(screen, mayShowName(screen) ? provisional.shortName : null, true, { outcome: provisional.outcome, saved: 'station' }, frame.valueKey);
+        this.showResult(
+          screen,
+          mayShowName(screen) ? provisional.shortName : null,
+          true,
+          { outcome: provisional.outcome, saved: 'station' },
+          frame.valueKey,
+        );
         this.scheduleSync(1000);
         return;
       }
@@ -730,7 +770,11 @@ export class StationController {
     screen: ScreenId,
     shortName: string | null,
     provisional: boolean,
-    diag: { outcome: DiagnosticOutcome['outcome']; saved: DiagnosticOutcome['saved']; readinessCheck?: boolean },
+    diag: {
+      outcome: DiagnosticOutcome['outcome'];
+      saved: DiagnosticOutcome['saved'];
+      readinessCheck?: boolean;
+    },
     valueKey: string,
   ): void {
     const family: SoundFamily = screen === 'S9' ? 'not_saved' : this.familyOf(screen);
@@ -751,7 +795,7 @@ export class StationController {
     this.pushDiagnostic({
       at: new Date(this.now()).toISOString(),
       outcome: diag.outcome,
-      family: shown === 'S9' ? 'not_saved' : (this.familyOf(shown) as DiagnosticOutcome['family']),
+      family: shown === 'S9' ? 'not_saved' : this.familyOf(shown),
       saved: diag.saved,
       provisional,
       readinessCheck: diag.readinessCheck === true,
@@ -835,7 +879,12 @@ export class StationController {
       this.assistanceRepeatTimer = null;
     }
     this.screenSeq += 1;
-    this.screen = { id, shortName: mayShowName(id) ? shortName : null, provisional, seq: this.screenSeq };
+    this.screen = {
+      id,
+      shortName: mayShowName(id) ? shortName : null,
+      provisional,
+      seq: this.screenSeq,
+    };
     const ms = displayMsFor(id, this.config);
     if (ms !== null) {
       this.screenTimer = setTimeout(() => {
@@ -865,7 +914,8 @@ export class StationController {
       else this.emit();
       return;
     }
-    const scannerUnavailable = this.meta.scanner.mode === 'web_serial' && this.serialConnected !== true;
+    const scannerUnavailable =
+      this.meta.scanner.mode === 'web_serial' && this.serialConnected !== true;
     const target: ScreenId =
       !this.storageOk || this.needsEnrolment || scannerUnavailable ? 'S8' : 'S1';
     if (target !== current || force) this.setScreen(target);
@@ -1010,7 +1060,11 @@ export class StationController {
   // ---------------------------------------------------------------------------------------------
 
   private addStationEvent(type: StationEventType, detail?: StationEvent['detail']): void {
-    const event: StationEvent = { type, at: new Date(this.now()).toISOString(), ...(detail ? { detail } : {}) };
+    const event: StationEvent = {
+      type,
+      at: new Date(this.now()).toISOString(),
+      ...(detail ? { detail } : {}),
+    };
     this.meta.pendingEvents = [...this.meta.pendingEvents, event].slice(-STATION_EVENTS_MAX);
     void this.store?.putMeta({ pendingEvents: this.meta.pendingEvents }).catch(() => undefined);
     if (URGENT_EVENTS.has(type)) this.urgentHeartbeat();
@@ -1054,17 +1108,22 @@ export class StationController {
 
   heartbeatBody(): HeartbeatBody {
     const readiness = this.readiness();
-    const events = this.meta.pendingEvents.slice();
+    const synthesized: StationEvent[] = [];
     if (this.partialsUnreported > 0) {
-      events.push({
+      synthesized.push({
         type: 'partial_frame',
         at: new Date(this.now()).toISOString(),
         detail: { count: this.partialsUnreported },
       });
     }
     if (this.focusLossUnreported) {
-      events.push({ type: 'focus_lost', at: new Date(this.now()).toISOString() });
+      synthesized.push({ type: 'focus_lost', at: new Date(this.now()).toISOString() });
     }
+    // Oldest queued events first, so a backlog drains in order across heartbeats.
+    const events = [
+      ...this.meta.pendingEvents.slice(0, STATION_EVENTS_MAX - synthesized.length),
+      ...synthesized,
+    ];
     const body: HeartbeatBody = {
       app_version: STATION_APP_VERSION,
       queue_depth: this.queue.pending,
@@ -1076,11 +1135,13 @@ export class StationController {
           : null,
       scanner_mode: this.meta.scanner.mode,
       readiness: readiness.wire,
-      last_scan_at: readiness.lastScanAt === null ? null : new Date(readiness.lastScanAt).toISOString(),
+      last_scan_at:
+        readiness.lastScanAt === null ? null : new Date(readiness.lastScanAt).toISOString(),
       device_time: new Date(this.now()).toISOString(),
-      verified_at: readiness.verifiedAt === null ? null : new Date(readiness.verifiedAt).toISOString(),
+      verified_at:
+        readiness.verifiedAt === null ? null : new Date(readiness.verifiedAt).toISOString(),
     };
-    if (events.length > 0) body.station_events = events.slice(-STATION_EVENTS_MAX);
+    if (events.length > 0) body.station_events = events;
     return body;
   }
 
@@ -1091,7 +1152,9 @@ export class StationController {
     try {
       await this.refreshQueueStats();
       const body = this.heartbeatBody();
-      const sentEvents = this.meta.pendingEvents.length;
+      // Acknowledge exactly the events this body carried: events added while the request is out,
+      // or left out by the STATION_EVENTS_MAX cap, stay queued for the next heartbeat.
+      const sentEvents = new Set<StationEvent>(body.station_events ?? []);
       const partials = this.partialsUnreported;
       const focusLoss = this.focusLossUnreported;
       const outcome = await this.api.heartbeat(identity.deviceId, body);
@@ -1102,7 +1165,7 @@ export class StationController {
           this.updateReadyState();
         }
         const res = outcome.value;
-        this.meta.pendingEvents = this.meta.pendingEvents.slice(sentEvents);
+        this.meta.pendingEvents = this.meta.pendingEvents.filter((e) => !sentEvents.has(e));
         this.partialsUnreported -= partials;
         if (focusLoss) this.focusLossUnreported = false;
         const okAt = new Date(this.now()).toISOString();
@@ -1119,9 +1182,7 @@ export class StationController {
             pendingEvents: this.meta.pendingEvents,
             lastHeartbeatOkAt: okAt,
             clockOffsetS: res.clock_offset_s,
-            ...(settingsChanged
-              ? { settings: res.settings, settingsReceivedAt: okAt }
-              : {}),
+            ...(settingsChanged ? { settings: res.settings, settingsReceivedAt: okAt } : {}),
           })
           .catch(() => undefined);
         const rosterVersion = this.meta.rosterMeta?.version ?? -1;
@@ -1211,7 +1272,11 @@ export class StationController {
         fullFetchedAt: r.full ? fetchedAt : (cached?.fullFetchedAt ?? fetchedAt),
       };
       await this.store.applyRoster(meta, r.items, r.full ? 'full' : 'delta', r.removed ?? []);
-      if (!this.hasher || this.hasher.saltId !== meta.hashSaltId || cached?.hashSaltB64 !== meta.hashSaltB64) {
+      if (
+        !this.hasher ||
+        this.hasher.saltId !== meta.hashSaltId ||
+        cached?.hashSaltB64 !== meta.hashSaltB64
+      ) {
         await this.loadHasher(meta);
       }
       this.meta.rosterMeta = meta;
@@ -1282,11 +1347,15 @@ export class StationController {
   // Enrolment (FR-078, IMP-007, DATA-023)
   // ---------------------------------------------------------------------------------------------
 
-  async enrol(pairingCode: string, pin: string): Promise<EnrolResult> {
-    if (!isValidPinFormat(pin)) return { ok: false, reason: 'pin_format' };
+  /** Redeem a one-time pairing code (FR-078, IMP-007). */
+  private async redeem(
+    pairingCode: string,
+  ): Promise<
+    | { ok: true; value: StationEnrolmentRedeemResponse }
+    | { ok: false; reason: Exclude<EnrolResult, { ok: true }>['reason'] }
+  > {
     const code = pairingCode.trim();
     if (!/^[A-Za-z0-9-]{4,32}$/.test(code)) return { ok: false, reason: 'invalid_code' };
-    if (!this.store) return { ok: false, reason: 'storage' };
     const outcome = await this.api.redeemEnrolment({
       pairing_code: code,
       app_version: STATION_APP_VERSION,
@@ -1302,7 +1371,15 @@ export class StationController {
       return { ok: false, reason: 'server' };
     }
     if (outcome.kind !== 'ok') return { ok: false, reason: 'server' };
-    const res = outcome.value;
+    return { ok: true, value: outcome.value };
+  }
+
+  async enrol(pairingCode: string, pin: string): Promise<EnrolResult> {
+    if (!isValidPinFormat(pin)) return { ok: false, reason: 'pin_format' };
+    if (!this.store) return { ok: false, reason: 'storage' };
+    const redeemed = await this.redeem(pairingCode);
+    if (!redeemed.ok) return redeemed;
+    const res = redeemed.value;
     const identity: StationIdentity = {
       deviceId: res.device_id,
       centerId: res.center_id,
@@ -1329,15 +1406,59 @@ export class StationController {
     return { ok: true };
   }
 
-  /** DATA-023: de-enrolment clears all station data. Refused while scans wait unless confirmed. */
-  async deEnrol(confirmUnsentLoss: boolean): Promise<{ ok: boolean; pending: number }> {
+  /**
+   * Staff mode: pair this station again with a new one-time code (credential revoked or rotated,
+   * POST /devices/{id}/pairing-code). The queue, roster and PIN are kept, so scans saved while the
+   * credential was refused are still sent (FR-099). A code for a different station replaces the
+   * identity; scans queued under the old station are then refused by the server and counted as
+   * "Refused by the server" for staff.
+   */
+  async rePair(pairingCode: string): Promise<EnrolResult> {
+    this.staffTouch();
+    const old = this.meta.identity;
+    if (!this.store || !old) return { ok: false, reason: 'storage' };
+    const redeemed = await this.redeem(pairingCode);
+    if (!redeemed.ok) return redeemed;
+    const res = redeemed.value;
+    const sameStation = res.device_id === old.deviceId && res.center_id === old.centerId;
+    const identity: StationIdentity = {
+      deviceId: res.device_id,
+      centerId: res.center_id,
+      label: res.label,
+      credential: res.credential,
+      enrolledAt: sameStation ? old.enrolledAt : new Date(this.now()).toISOString(),
+    };
+    try {
+      await this.store.putMeta(sameStation ? { identity } : { identity, rosterMeta: null });
+      this.meta = { ...this.meta, identity, ...(sameStation ? {} : { rosterMeta: null }) };
+    } catch {
+      return { ok: false, reason: 'storage' };
+    }
+    if (!sameStation) this.hasher = null;
+    this.needsEnrolment = false;
+    this.offlineUntil = 0;
+    this.scheduleHeartbeat(0);
+    this.scheduleSync(0);
+    this.scheduleRoster(0);
+    this.updateReadyState();
+    return { ok: true };
+  }
+
+  /**
+   * DATA-023: de-enrolment clears all station data. `confirmedUnsent` is the number of waiting
+   * scans staff were told would be lost; if more are waiting now (a scan was saved while the
+   * question was open), it is refused and the new count is returned so staff can be asked again.
+   */
+  async deEnrol(confirmedUnsent: number): Promise<{ ok: boolean; pending: number }> {
     await this.refreshQueueStats();
-    if (this.queue.pending > 0 && !confirmUnsentLoss) return { ok: false, pending: this.queue.pending };
+    if (this.queue.pending > Math.max(0, confirmedUnsent))
+      return { ok: false, pending: this.queue.pending };
     this.keyboard?.stop();
     this.keyboard = null;
     await this.serialCapture?.stop();
     this.serialCapture = null;
-    for (const t of [this.heartbeatTimer, this.syncTimer, this.rosterTimer]) if (t !== null) clearTimeout(t);
+    for (const t of [this.heartbeatTimer, this.syncTimer, this.rosterTimer])
+      if (t !== null) clearTimeout(t);
     this.heartbeatTimer = this.syncTimer = this.rosterTimer = null;
     await this.store?.clearAll();
     this.meta = emptyMeta();
@@ -1371,6 +1492,8 @@ export class StationController {
       return check.locked ? 'locked' : 'wrong';
     }
     this.staffMode = true;
+    // Staff are at the station: an open 'Assistance required' is handled (Track 13 S10).
+    this.assistanceState = INITIAL_ASSISTANCE_STATE;
     this.frames.length = 0;
     this.keyboard?.reset();
     this.setScreen('S11');
@@ -1406,7 +1529,8 @@ export class StationController {
     this.staffTouch();
     const scanner: ScannerSettings = {
       mode: mode === 'web_serial' && this.deps.serial ? 'web_serial' : 'keyboard_wedge',
-      baudRate: Number.isInteger(baudRate) && baudRate >= 1200 && baudRate <= 921_600 ? baudRate : 9600,
+      baudRate:
+        Number.isInteger(baudRate) && baudRate >= 1200 && baudRate <= 921_600 ? baudRate : 9600,
     };
     this.meta.scanner = scanner;
     await this.store?.putMeta({ scanner }).catch(() => undefined);

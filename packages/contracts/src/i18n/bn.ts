@@ -1,3 +1,4 @@
+import { bnStaffAdmin } from './bn-staff-admin.ts';
 import type { MessageKey } from './en.ts';
 
 /**
@@ -403,4 +404,9 @@ export const bn: Record<MessageKey, string> = {
   'stn.staff.deenrol.confirm': '{n}টি স্ক্যান এখনও পাঠানো হয়নি, সেগুলো হারিয়ে যাবে। তবুও সরাবেন?',
   'stn.staff.deenrol.confirm_empty': 'এই স্টেশন সরাবেন? আবার চালু করতে নতুন কোড লাগবে।',
   'stn.staff.reenrol.needed': 'সার্ভার আর এই স্টেশন গ্রহণ করছে না। নতুন কোড দিয়ে আবার চালু করুন।',
+  'stn.staff.repair': 'নতুন কোড দিয়ে আবার চালু করুন',
+  'stn.staff.repair.done': 'স্টেশন আবার চালু হয়েছে',
+
+  // Staff administration screens (WP-D6 / WP-D8): drafts, see ./bn-staff-admin.ts
+  ...bnStaffAdmin,
 };

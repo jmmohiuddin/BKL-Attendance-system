@@ -490,7 +490,7 @@ export const SETTINGS = {
     default: 30,
     scope: 'global',
     editableBy: 'system',
-    station: false,
+    station: true,
     unit: 'min',
     source: 'FR-100 / NFR-031 / NFR-106: alert when the oldest unsent scan is older than 30 min',
     provisional: false,
@@ -504,6 +504,73 @@ export const SETTINGS = {
     unit: 'min',
     source:
       "FR-081 / DOC-016 §9: readiness 'Verified' for the configured window after a test-card scan (window not fixed by the documents)",
+    provisional: true,
+  }),
+
+  // --- Corrections and reporting periods (seeded by migration 0040, WP-C10/C11) ------------------
+  correction_undo_s: def({
+    schema: z.number().int().min(5).max(60),
+    default: 10,
+    scope: 'global',
+    editableBy: 'hq_admin',
+    station: false,
+    unit: 's',
+    source: 'FR-052 / DOC-027 §4: routine corrections offer a 10-second undo',
+    provisional: true,
+  }),
+  period_lock_reminder_day: def({
+    schema: z.number().int().min(1).max(28),
+    default: 5,
+    scope: 'global',
+    editableBy: 'hq_admin',
+    station: false,
+    unit: 'day of month',
+    source:
+      'FR-051 / BR-ATT-027: remind to lock the previous month from this day (reminder day per BKL)',
+    provisional: true,
+  }),
+
+  // --- Reporting (seeded by migration 0050, WP-C13/C14) ------------------------------------------
+  summary_incomplete_counts_as_attended: def({
+    schema: z.boolean(),
+    default: true,
+    scope: 'global',
+    editableBy: 'hq_admin',
+    station: false,
+    source:
+      'BR-ATT-036 / FR-056 / DOC-019 §16: an Incomplete visit counts as an attended day unless BKL decides otherwise (OQ-020)',
+    provisional: true,
+  }),
+
+  // --- Privacy and retention operations (seeded by migration 0060, WP-C15) -----------------------
+  retention_purge_enabled: def({
+    schema: z.boolean(),
+    default: false,
+    scope: 'global',
+    editableBy: 'hq_admin',
+    station: false,
+    source:
+      'OPS-027 / NFR-060: purge jobs delete only after BKL sets the periods (OQ-016); until then they report',
+    provisional: true,
+  }),
+  retention_station_log_days: def({
+    schema: z.number().int().min(30).max(365),
+    default: 90,
+    scope: 'global',
+    editableBy: 'hq_admin',
+    station: false,
+    unit: 'days',
+    source: 'DOC-013 §18: application and station logs 30-90 days',
+    provisional: true,
+  }),
+  dsr_response_days: def({
+    schema: z.number().int().min(1).max(30),
+    default: 30,
+    scope: 'global',
+    editableBy: 'hq_admin',
+    station: false,
+    unit: 'days',
+    source: 'NFR-061 / PRV-006 / DOC-050 §13: data-subject requests answered within 30 days',
     provisional: true,
   }),
 } as const;

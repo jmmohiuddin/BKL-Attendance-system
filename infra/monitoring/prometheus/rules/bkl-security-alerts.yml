@@ -1,0 +1,113 @@
+# Security-event alerting (WP-H5: SEC-028, SEC-044, NFR-035; DOC-024 §8 security signals).
+# These alerts start the incident playbook (docs/ops/incident/README.md).
+#
+# Source: the ops exporter (scripts/ops/ops-exporter.mts) counts audit_event rows by action over
+# sliding windows and publishes bkl_security_events{action,window} (window = 10m | 1h | 24h); the
+# audit-chain verifier (scripts/ops/verify-audit-chain.mts --metrics-file) publishes bkl_audit_chain_*.
+# Labels carry no personal data: never a login name, IP address or student identifier. Investigate
+# in the audit log (GET /api/v1/audit-log).
+groups:
+  - name: bkl-security
+    rules:
+      - alert: BklFailedLoginBurst
+        # SEC-028: password guessing / credential stuffing. Proposal threshold: more than 30 failed
+        # sign-ins or MFA checks in 10 minutes across the service.
+        expr: sum(bkl_security_events{action=~"auth.sign_in_failed|auth.mfa_failed",window="10m"}) > 30
+        labels: { severity: page, service: security, requirement: 'SEC-028' }
+        annotations:
+          summary: '{{ $value | humanize }} failed staff sign-ins or MFA checks in 10 minutes'
+          description: 'Possible password guessing. Review auth events in the audit log; lockout and rate limits are active.'
+          runbook: docs/ops/incident/README.md#playbook-account-compromise-or-brute-force
+
+      - alert: BklAccountLockouts
+        expr: sum(bkl_security_events{action="auth.account_locked",window="1h"}) > 3
+        labels: { severity: ticket, service: security, requirement: 'SEC-028' }
+        annotations:
+          summary: '{{ $value | humanize }} staff accounts locked in the last hour'
+          description: 'Several accounts hit the failed-sign-in limit. Confirm with the account holders before unlocking.'
+          runbook: docs/ops/incident/README.md#playbook-account-compromise-or-brute-force
+
+      - alert: BklBreakGlassUsed
+        # SEC-044: every break-glass activation is reviewed the same day.
+        expr: sum(bkl_security_events{action="break_glass.activated",window="10m"}) > 0
+        labels: { severity: page, service: security, requirement: 'SEC-044' }
+        annotations:
+          summary: 'Break-glass access was activated'
+          description: 'Confirm it was authorised, record the reason and review every action taken under it.'
+          runbook: docs/ops/incident/README.md#playbook-break-glass-use
+
+      - alert: BklAuditChainAlertRecorded
+        # The API's daily digest job writes audit.chain_alert when the chain or a digest does not verify.
+        expr: sum(bkl_security_events{action="audit.chain_alert",window="24h"}) > 0
+        labels: { severity: page, service: security, requirement: 'NFR-035' }
+        annotations:
+          summary: 'The API recorded an audit chain alert'
+          description: 'The audit log hash chain or a daily digest did not verify: possible tampering. Preserve evidence.'
+          runbook: docs/ops/incident/README.md#playbook-audit-chain-mismatch
+
+      - alert: BklAuditChainMismatch
+        # Independent verification (outside the API process) by scripts/ops/verify-audit-chain.mts.
+        expr: min(bkl_audit_chain_ok) == 0
+        labels: { severity: page, service: security, requirement: 'NFR-035' }
+        annotations:
+          summary: 'Audit log hash chain does NOT verify (independent check)'
+          description: 'The independent verifier found a break or a digest mismatch (see bkl_audit_chain_broken_at_seq). Preserve evidence; do not restore over the database.'
+          runbook: docs/ops/incident/README.md#playbook-audit-chain-mismatch
+
+      - alert: BklAuditChainCheckStale
+        expr: (time() - max(bkl_audit_chain_last_check_timestamp_seconds)) > 93600 or absent(bkl_audit_chain_last_check_timestamp_seconds)
+        for: 1h
+        labels: { severity: ticket, service: security, requirement: 'NFR-035' }
+        annotations:
+          summary: 'The audit chain has not been verified independently for 26 hours'
+          description: 'The daily verify-audit-chain timer is not running.'
+          runbook: docs/ops/incident/README.md#playbook-audit-chain-mismatch
+
+      - alert: BklPrivilegedRoleChanged
+        expr: sum(bkl_security_events{action=~"user.role_granted|user.role_ended|user.bootstrap_admin_created",window="10m"}) > 0
+        labels: { severity: notify, service: security, requirement: 'SEC-028' }
+        annotations:
+          summary: 'A staff role was granted or ended'
+          description: 'Confirm the change matches an approved request (audit log: user.role_* events).'
+          runbook: docs/ops/incident/README.md#playbook-account-compromise-or-brute-force
+
+      - alert: BklExportVolumeHigh
+        # Proposal: more than 5 exports created or downloaded in an hour.
+        expr: sum(bkl_security_events{action=~"export.created|export.downloaded|audit.exported|privacy.access_exported",window="1h"}) > 5
+        labels: { severity: ticket, service: security, requirement: 'SEC-028' }
+        annotations:
+          summary: '{{ $value | humanize }} exports in the last hour'
+          description: 'Check who exported which data and why (audit log: export events).'
+          runbook: docs/ops/incident/README.md#playbook-data-exposure
+
+      - alert: BklCredentialRevealsHigh
+        expr: sum(bkl_security_events{action="credential.revealed",window="1h"}) > 20
+        labels: { severity: ticket, service: security, requirement: 'SEC-028' }
+        annotations:
+          summary: '{{ $value | humanize }} card codes revealed in the last hour'
+          description: 'Unusual number of credential reveals; confirm they relate to card printing or replacement.'
+          runbook: docs/ops/incident/README.md#playbook-data-exposure
+
+      - alert: BklStationPairingFailures
+        expr: sum(bkl_security_events{action="device.pairing_failed",window="1h"}) > 10
+        labels: { severity: ticket, service: security, requirement: 'SEC-028' }
+        annotations:
+          summary: '{{ $value | humanize }} failed station pairing attempts in the last hour'
+          description: 'Someone is guessing pairing codes, or enrolment is misconfigured.'
+          runbook: docs/ops/incident/README.md#playbook-lost-or-stolen-station
+
+      - alert: BklScanEventIdConflicts
+        expr: sum(bkl_security_events{action="scan.event_id_conflict",window="1h"}) > 0
+        labels: { severity: ticket, service: security, requirement: 'SEC-028' }
+        annotations:
+          summary: 'Scan event-id conflicts detected'
+          description: 'The same event id arrived with different content: possible replay or a faulty station.'
+          runbook: docs/ops/incident/README.md#playbook-lost-or-stolen-station
+
+      - alert: BklSettingsChanged
+        expr: sum(bkl_security_events{action=~"settings.changed|period.unlocked",window="10m"}) > 0
+        labels: { severity: digest, service: security, requirement: 'SEC-028' }
+        annotations:
+          summary: 'Settings changed or a locked period was unlocked'
+          description: 'Included in the daily digest for review.'
+          runbook: docs/ops/incident/README.md#security-event-review

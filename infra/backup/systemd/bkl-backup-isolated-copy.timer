@@ -1,0 +1,10 @@
+# First Sunday of each month, 05:00 Asia/Dhaka.
+[Unit]
+Description=BKL monthly isolated copy timer
+
+[Timer]
+OnCalendar=Sun *-*-01..07 05:00:00 Asia/Dhaka
+Persistent=true
+
+[Install]
+WantedBy=timers.target

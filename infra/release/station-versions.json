@@ -1,0 +1,29 @@
+{
+  "$comment": "Station fleet version manifest (WP-I4: NFR-094, OPS-015). Edited only through a reviewed change; validated by scripts/ops/station-manifest.mts check. Policy: docs/ops/release/station-update-channel.md.",
+  "schema_version": 1,
+  "timezone": "Asia/Dhaka",
+  "min_supported": "0.1.0",
+  "update_windows": [
+    { "days": ["sun", "mon", "tue", "wed", "thu", "fri", "sat"], "from": "21:30", "to": "07:30" }
+  ],
+  "channels": {
+    "pilot": {
+      "version": "0.1.0",
+      "released_at": "2026-12-03",
+      "centers": []
+    },
+    "stable": {
+      "version": "0.1.0",
+      "released_at": "2026-12-03",
+      "centers": ["*"]
+    }
+  },
+  "history": [
+    {
+      "version": "0.1.0",
+      "released_at": "2026-12-03",
+      "channel": "stable",
+      "notes": "Initial pilot build."
+    }
+  ]
+}

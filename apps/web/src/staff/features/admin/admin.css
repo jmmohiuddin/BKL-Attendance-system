@@ -1,0 +1,248 @@
+/*
+ * Layout helpers for the staff administration features (students, import, users, settings).
+ * Built only on the DOC-010 design tokens (tokens.css); no new colours. Every layout reflows to a
+ * single column on phones (< 768 px, DOC-010 §17) and keeps 200 % text zoom usable (WCAG 1.4.4).
+ */
+
+.adm-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.adm-stack--tight {
+  gap: var(--space-2);
+}
+
+.adm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.adm-row > .bkl-field {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.adm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.adm-actions--end {
+  justify-content: flex-end;
+}
+
+.adm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.adm-grid--fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+
+.adm-dl {
+  display: grid;
+  grid-template-columns: minmax(8rem, max-content) 1fr;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.adm-dl dt {
+  color: var(--color-muted);
+  font-weight: var(--font-weight-regular);
+}
+
+.adm-dl dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.adm-muted {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.adm-mono {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.adm-fieldset {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  margin: 0;
+  min-width: 0;
+}
+
+.adm-fieldset > legend {
+  font-weight: var(--font-weight-bold);
+  padding: 0 var(--space-1);
+}
+
+.adm-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.adm-list > li {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.adm-list__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.adm-generated {
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+  letter-spacing: 0.08em;
+  padding: var(--space-3);
+  border: 2px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.adm-stepper {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  counter-reset: adm-step;
+}
+
+.adm-stepper > li {
+  counter-increment: adm-step;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.adm-stepper > li::before {
+  content: counter(adm-step);
+  font-weight: var(--font-weight-bold);
+}
+
+.adm-stepper > li[aria-current='step'] {
+  border-color: var(--color-primary);
+  color: var(--color-ink);
+  font-weight: var(--font-weight-bold);
+  background: var(--color-selected-bg);
+}
+
+.adm-stepper > li.is-done {
+  color: var(--color-ink);
+}
+
+.adm-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.adm-counts > div {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+}
+
+.adm-counts dt {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.adm-counts dd {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-bold);
+}
+
+.adm-file {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.adm-file input[type='file'] {
+  min-height: var(--control-height);
+  max-width: 100%;
+}
+
+.adm-file input[type='file']:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.adm-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.adm-link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--color-primary);
+  text-decoration: underline;
+  font: inherit;
+  cursor: pointer;
+  text-align: start;
+  min-height: var(--target-min);
+}
+
+.adm-link-button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-sm);
+}
+
+@media (max-width: 767px) {
+  .adm-dl {
+    grid-template-columns: 1fr;
+    gap: 0 var(--space-2);
+  }
+
+  .adm-dl dd {
+    margin-bottom: var(--space-2);
+  }
+
+  .adm-actions > .bkl-button {
+    flex: 1 1 auto;
+  }
+}

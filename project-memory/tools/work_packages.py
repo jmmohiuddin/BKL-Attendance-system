@@ -206,7 +206,7 @@ WORK_PACKAGES: List[WorkPackage] = [
          "Dry run shows row-level errors, duplicates and counts before commit; whole-batch reversal",
          "Bulk import limited to HQ Administrator (Center Lead only if BKL allows)"]),
     WorkPackage(
-        "WP-C8", "C", "Devices: enrolment, heartbeat, roster, readiness, silence and unsent alerts", "Backend Engineer (devices)", "1", "Planned",
+        "WP-C8", "C", "Devices: enrolment, heartbeat, roster, readiness, silence and unsent alerts", "Backend Engineer (devices)", "1", "Done (wave 2); TC-HW-013 / TC-E2E-001 on real hardware need the HIL bench and staging; FR-079 push lag up to 30 s after the 60 s read-time threshold (interpretation of TC-FR-010)",
         ids("FR-078", "FR-079", R("FR", 81, 83), "API-006", "DATA-017", "NFR-017", "NFR-048", "NFR-104", "NFR-105", "NFR-106", "SEC-002", "BR-ATT-020"),
         ids("FR-097", "FR-080", "NFR-031"), ["devices"], ["devices", "station"], ["apps/api/src/modules/devices/"], ["WP-F1", "WP-C6"],
         ["DOC-016", "DOC-015", "DOC-011", "DOC-024"],
@@ -214,7 +214,7 @@ WORK_PACKAGES: List[WorkPackage] = [
          "Missed heartbeat warning within 1 minute; silence prompt after configured minutes in class hours",
          "Roster versioned; values exposed only as salted hashes"]),
     WorkPackage(
-        "WP-C9", "C", "Live presence: Today API, present list, activity feed, attention queue, SSE stream", "Backend Engineer (live)", "2", "Planned",
+        "WP-C9", "C", "Live presence: Today API, present list, activity feed, attention queue, SSE stream", "Backend Engineer (live)", "2", "Partial (wave 2): NFR-006 / UX-012 5 s p95 push latency not measured (TC-PERF-004 needs the performance environment); staff Today UI is WP-D4",
         ids(R("FR", 36, 40), "API-010", "NFR-006", "NFR-021", "UX-012"), ids("BR-ATT-006", "FR-100"), ["live", "attendance"], ["today"],
         ["apps/api/src/modules/live/", "apps/api/src/modules/attendance/ (present.*)"], ["WP-C2", "WP-C8"],
         ["DOC-019", "DOC-015", "DOC-011", "DOC-009", "DOC-008"],
@@ -278,7 +278,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["Design tokens from DOC-010 s.4 with WCAG contrast; status never by colour alone",
          "Staff UI usable at 1366x768, 10-inch tablet and phone; keyboard operable with visible focus"]),
     WorkPackage(
-        "WP-D1", "D", "Station capture and child feedback (kiosk PWA states S0-S12)", "Frontend Engineer (station)", "1", "Planned",
+        "WP-D1", "D", "Station capture and child feedback (kiosk PWA states S0-S12)", "Frontend Engineer (station)", "1", "Partial (wave 2): FR-012 uses a station PIN (deviation awaiting BKL), FR-034 symbol mode waits for OQ-021, stn.* Bangla drafts need native review (LOC-04), HIL and child-usability cases open",
         ids(R("FR", 1, 3), "FR-007", "FR-009", "FR-011", "FR-012", "FR-023", R("FR", 31, 35), "BR-ATT-016", "BR-ATT-035",
             R("UX", 1, 7), "UX-030", "NFR-056", "NFR-067", "NFR-070", "NFR-071", "NFR-082", "NFR-084", "SEC-003", "SEC-004"),
         ids("FR-010", "UX-009", "NFR-068", "NFR-069"), ["attendance (client)"], ["station"], ["apps/web/src/station/ (capture, feedback, screens)"],
@@ -287,7 +287,7 @@ WORK_PACKAGES: List[WorkPackage] = [
          "Keyboard-wedge capture at page level with terminator, prefix/suffix strip, timeout, pattern validation, ~2 s debounce",
          "Amber not red; sound < 1 s and optional; reduced motion honoured"]),
     WorkPackage(
-        "WP-D2", "D", "Station durability and offline queue (IndexedDB outbox, roster cache, restart recovery)", "Frontend Engineer (station offline)", "1", "Planned",
+        "WP-D2", "D", "Station durability and offline queue (IndexedDB outbox, roster cache, restart recovery)", "Frontend Engineer (station offline)", "1", "Done (wave 2); power-loss and bench resilience cases (TC-RES-003..007) need the HIL bench",
         ids(R("FR", 4, 6), "FR-008", R("FR", 96, 98), "BR-ATT-018", "BR-ATT-019", "DATA-023",
             "NFR-002", "NFR-013", "NFR-024", "NFR-026", "NFR-027", "NFR-030", "NFR-031", "NFR-036", "NFR-091"),
         ids("FR-099", "FR-100", "BR-ATT-032"), ["attendance (client)", "devices (client)"], ["station"], ["apps/web/src/station/ (outbox, roster, sync)", "apps/web/src/shared/storage/"],
@@ -296,7 +296,7 @@ WORK_PACKAGES: List[WorkPackage] = [
          "3 s server wait then local confirm; 5 s without durable store -> S9 (CNF-30)",
          "Queue survives browser/PC restart; sent events kept 7 days for resend; persistence requested and shown"]),
     WorkPackage(
-        "WP-D3", "D", "Station readiness, scanner modes (keyboard wedge, Web Serial), test card, diagnostics", "Frontend Engineer (station devices)", "2", "Planned",
+        "WP-D3", "D", "Station readiness, scanner modes (keyboard wedge, Web Serial), test card, diagnostics", "Frontend Engineer (station devices)", "2", "Done (wave 2); scanner programming and symbology cases need the HIL bench (WP-HI1)",
         ids("FR-080", "HW-002", "HW-003", "HW-017", "UX-011", "NFR-096", "OPS-020"), ids("FR-010", "FR-081", "BR-ATT-020", "FR-009"), ["devices (client)"], ["station", "devices"],
         ["apps/web/src/station/ (readiness, web-serial, diagnostics)"], ["WP-D1", "WP-C8"], ["DOC-016", "DOC-043", "DOC-024", "DOC-009"],
         ["Keyboard mode shows 'Scan input ready / Last scan received hh:mm', never 'connected'",

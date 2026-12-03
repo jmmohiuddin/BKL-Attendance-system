@@ -37,8 +37,13 @@ interface StudentDay {
   lastDepartureMs: number | null;
 }
 
-/** Outcome that counts for presence: the server's once acknowledged, else the provisional one. */
+/**
+ * Outcome that counts for presence: the server's once acknowledged, else the provisional one.
+ * A refused record (the child was told 'Not saved', or the server refused it for good) never counts:
+ * FR-035 keeps the student's presence unchanged, also after a restart (FR-008) or a sync refusal.
+ */
 export function effectiveOutcome(record: OutboxRecord): ScanOutcome | null {
+  if (record.state === 'rejected') return null;
   return record.server_outcome ?? record.provisional_outcome;
 }
 
@@ -70,7 +75,8 @@ export class LocalPresence {
       list.push({ eventId: r.event_id, occurredMs, sequence: r.sequence, outcome });
       list.sort((a, b) => a.occurredMs - b.occurredMs || a.sequence - b.sequence);
     }
-    this.facts.set(r.student_id, list);
+    if (list.length > 0) this.facts.set(r.student_id, list);
+    else this.facts.delete(r.student_id);
   }
 
   /** Roll over to a new attendance day when needed. */

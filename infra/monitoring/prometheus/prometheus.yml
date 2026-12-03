@@ -1,0 +1,57 @@
+# Prometheus configuration for BKL (WP-I3). Scrape interval 1 minute meets NFR-102
+# ("health checked every minute, alert within 5 minutes"). Targets use compose service names;
+# change them for the chosen host (docs/ops/environments.md).
+global:
+  scrape_interval: 1m
+  evaluation_interval: 1m
+  # The environment label (local|staging|production) comes from the target files and the
+  # textfile metrics; Prometheus runs one per environment.
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+
+scrape_configs:
+  # API metrics endpoint GET /api/v1/ops/metrics (WP-C16). The scrape presents OPS_METRICS_TOKEN
+  # (>= 32 characters, set on the API) from a secret file mounted into the Prometheus container.
+  - job_name: bkl-api
+    metrics_path: /api/v1/ops/metrics
+    authorization:
+      type: Bearer
+      credentials_file: /run/secrets/metrics_token
+    static_configs:
+      - targets: ['api:3000']
+
+  # Host metrics plus the textfile collector (backup and synthetic-check metrics).
+  - job_name: node
+    static_configs:
+      - targets: ['node-exporter:9100']
+
+  - job_name: postgres
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+
+  # External view of the public endpoint: availability and certificate expiry (OPS-007, OPS-014).
+  - job_name: bkl-blackbox-health
+    metrics_path: /probe
+    params:
+      module: [bkl_health]
+    # The public /health URL of the environment, e.g. - targets: ["https://<domain>/health"]
+    # (written by infra/compose/generate-secrets.sh; per environment, not committed).
+    file_sd_configs:
+      - files: [/etc/prometheus/targets/public-health.yml]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115
+
+  - job_name: blackbox
+    static_configs:
+      - targets: ['blackbox:9115']

@@ -159,6 +159,8 @@ export class SyncEngine {
       for (const item of outcome.value.results) {
         const record = byId.get(item.event_id);
         if (!record) continue;
+        // Each event is reconciled once, even if the server listed it twice.
+        byId.delete(item.event_id);
         if ('outcome' in item) {
           results.set(record.event_id, item);
           updates.push(this.sentRecord(record, item));
@@ -174,6 +176,12 @@ export class SyncEngine {
           retryable = true;
           updates.push({ ...record, attempts: record.attempts + 1, last_error: slug });
         }
+      }
+      // An envelope the server answered nothing for stays pending and is retried after a backoff;
+      // without this the pass would ask for the same records again at once, without end.
+      for (const record of byId.values()) {
+        retryable = true;
+        updates.push({ ...record, attempts: record.attempts + 1, last_error: 'no-result' });
       }
       await this.save(updates);
       this.hooks.onReconciled(updates, results);

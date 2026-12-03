@@ -192,7 +192,7 @@ export class StationApi {
     }
     const parsed = schema.safeParse(json);
     if (!parsed.success) return { kind: 'invalid' };
-    return { kind: 'ok', value: parsed.data as z.infer<S> };
+    return { kind: 'ok', value: parsed.data };
   }
 }
 

@@ -54,9 +54,7 @@ export async function readStorageHealth(
   return { ...(await estimate(manager)), persisted };
 }
 
-async function estimate(
-  manager: StorageManagerLike,
-): Promise<Omit<StorageHealth, 'persisted'>> {
+async function estimate(manager: StorageManagerLike): Promise<Omit<StorageHealth, 'persisted'>> {
   try {
     const e = (await manager.estimate?.()) ?? {};
     const usage = typeof e.usage === 'number' ? e.usage : null;
@@ -80,9 +78,6 @@ export function usagePercent(health: StorageHealth): number | null {
 /** True for the DOMException a full disk / exhausted quota raises (TC-RES-012). */
 export function isQuotaError(err: unknown): boolean {
   return (
-    typeof err === 'object' &&
-    err !== null &&
-    'name' in err &&
-    (err as { name: unknown }).name === 'QuotaExceededError'
+    typeof err === 'object' && err !== null && 'name' in err && err.name === 'QuotaExceededError'
   );
 }

@@ -1,0 +1,296 @@
+# Continuous integration (WP-I1: OPS-002, OPS-003, OPS-013, TEST-001..TEST-004, NFR-091).
+# Every push and pull request: lint, format, typecheck, unit tests, API integration tests on a real
+# PostgreSQL 16, OpenAPI drift, build, Playwright E2E, dependency audit, secret scan, SBOM, container
+# image build + vulnerability scan, and the ops checks (shell, Dockerfiles, workflows, Prometheus
+# rules, Alertmanager, compose, backup retention tests, restore drill on synthetic data).
+#
+# Action references use major-version tags. Pin them to full commit SHAs (Dependabot keeps both
+# current, .github/dependabot.yml) - the SHAs could not be confirmed from the build environment.
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Nightly at 20:17 UTC (02:17 Asia/Dhaka, outside center hours): catches new advisories.
+    - cron: '17 20 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: '22'
+  # Synthetic-only test databases (SEC-042); never a real environment.
+  PGPASSWORD: postgres
+
+jobs:
+  static:
+    name: Lint, format, typecheck, OpenAPI drift
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: ESLint
+        run: pnpm lint
+      - name: Prettier
+        run: pnpm format:check
+      - name: Typecheck (all workspaces)
+        run: pnpm typecheck
+      - name: Typecheck ops scripts
+        run: npx tsc -p scripts/tsconfig.json
+      - name: OpenAPI document is current (no drift)
+        run: pnpm --filter @bkl/api openapi:check
+      - name: Station version manifest
+        run: node scripts/ops/station-manifest.mts check
+
+  unit:
+    name: Unit tests (web, contracts, domain)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r --filter '!@bkl/api' test
+
+  api-integration:
+    name: API integration tests (PostgreSQL 16)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: bkl_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL_TEST: postgres://postgres:postgres@localhost:5432/bkl_test
+      BKL_TEST_NS: ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @bkl/api test
+
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: apps/web/dist
+          retention-days: 7
+
+  e2e:
+    name: Playwright E2E
+    if: ${{ hashFiles('e2e/playwright.config.ts') != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
+          --health-retries 20
+    env:
+      CI: 'true'
+      E2E_DATABASE_URL: postgres://postgres:postgres@localhost:5432/bkl_e2e_scratch
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Run E2E suites
+        run: npx playwright test -c e2e/playwright.config.ts
+      - name: Upload report (no traces, videos or screenshots by configuration)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/test-results/playwright.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  security:
+    name: Dependency audit, secret scan, SBOM
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Dependency audit (fail on high and critical, OPS-013)
+        run: pnpm audit --prod --audit-level high
+      - name: Secret scan (gitleaks)
+        run: >-
+          docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:v8.21.2
+          detect --source /repo --no-banner --redact --exit-code 1
+      - name: SBOM (CycloneDX, syft)
+        run: >-
+          docker run --rm -v "$PWD:/src:ro" -w /src anchore/syft:v1.18.1
+          dir:/src --exclude './e2e/test-results/**' -o cyclonedx-json > sbom-source.cdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom-source
+          path: sbom-source.cdx.json
+          retention-days: 90
+
+  image:
+    name: Container image build and scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    needs: [static]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image (not pushed)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: bkl-attendance:ci
+          build-args: |
+            APP_VERSION=ci-${{ github.sha }}
+            GIT_COMMIT=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Image runs as the non-root user and ships the built assets
+        run: |
+          test "$(docker image inspect bkl-attendance:ci --format '{{.Config.User}}')" = "node"
+          docker run --rm bkl-attendance:ci node -e "for (const f of ['apps/api/dist/server.js','apps/web/dist/index.html','apps/api/migrations']) require('node:fs').accessSync(f)"
+      - name: Vulnerability scan (trivy; fail on fixable critical/high)
+        run: >-
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.57.1
+          image --exit-code 1 --ignore-unfixed --severity CRITICAL,HIGH --no-progress bkl-attendance:ci
+      - name: Image SBOM
+        run: >-
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock anchore/syft:v1.18.1
+          docker:bkl-attendance:ci -o cyclonedx-json > sbom-image.cdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom-image
+          path: sbom-image.cdx.json
+          retention-days: 90
+
+  ops:
+    name: Ops checks (infra, monitoring, backup drill)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Tools (PostgreSQL 16 client, age, PyYAML)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-16 age python3-yaml
+      - name: Shell syntax
+        run: |
+          for f in $(git ls-files '*.sh'); do bash -n "$f"; done
+      - name: ShellCheck
+        run: >-
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.10.0 -x
+          $(git ls-files '*.sh')
+      - name: Hadolint (Dockerfiles)
+        run: |
+          for f in Dockerfile infra/backup/Dockerfile; do
+            docker run --rm -i hadolint/hadolint:v2.12.0 < "$f"
+          done
+      - name: actionlint (workflows)
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.4 -color
+      - name: Prometheus rules (promtool) and Alertmanager config (amtool)
+        run: |
+          docker run --rm -v "$PWD/infra/monitoring:/m:ro" --entrypoint promtool prom/prometheus:v2.54.1 \
+            check rules /m/prometheus/rules/bkl-recording.yml /m/prometheus/rules/bkl-alerts.yml \
+            /m/prometheus/rules/bkl-security-alerts.yml
+          docker run --rm -v "$PWD/infra/monitoring:/m:ro" --entrypoint amtool prom/alertmanager:v0.27.0 \
+            check-config /m/alertmanager/alertmanager.yml
+      - name: Monitoring cross-checks (runbook links, metric producers, routes)
+        run: python3 infra/monitoring/tests/validate_monitoring.py
+      - name: Backup retention tests
+        run: bash infra/backup/tests/test-retention.sh
+      - name: Ops script unit tests (station manifest, semver, textfile writer)
+        run: node --test scripts/ops/tests/*.test.mts
+      - name: Compose files
+        run: |
+          bash infra/compose/generate-secrets.sh local
+          bash infra/compose/generate-secrets.sh staging --domain staging.invalid --acme-email ops@staging.invalid
+          docker compose -f docker-compose.yml config -q
+          BKL_IMAGE=bkl-attendance:ci docker compose -f docker-compose.staging.yml -f docker-compose.monitoring.yml config -q
+      - name: Restore drill (synthetic data, encrypted dump, restore, audit chain)
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+        run: >-
+          bash scripts/ops/restore-drill.sh --centers 2 --students 15
+          --record "$RUNNER_TEMP/drill-records"
+          --operator "CI operator A" --second-operator "CI operator B"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: restore-drill-record
+          path: ${{ runner.temp }}/drill-records
+          if-no-files-found: ignore
+          retention-days: 30

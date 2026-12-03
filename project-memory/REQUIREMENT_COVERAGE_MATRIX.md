@@ -14,37 +14,37 @@ Roll-up of REQUIREMENTS_TRACEABILITY.md: how the 454 REG-002 requirements are co
 | Requirements with >= 1 documented test case | 454 |
 | Requirements without a documented test case | 0 (none) |
 | Test cases in catalogue | 355 |
-| Test cases referenced by an automated test file (grep) | 71 |
-| Requirements referenced by an automated test file (grep, ID or its TCs) | 176 |
+| Test cases referenced by an automated test file (grep) | 149 |
+| Requirements referenced by an automated test file (grep, ID or its TCs) | 280 |
 | Requirements with recorded acceptance evidence | 0 |
 
 ## By requirement type
 
 | Type | Requirements | In scope | Deferred | With TCs | TC links | Automated refs (grep) | Accepted |
 |---|---|---|---|---|---|---|---|
-| BIZ | 12 | 0 | 0 | 12 | 19 | 1 | 0 |
-| FR | 115 | 114 | 1 | 115 | 162 | 84 | 0 |
-| BR-ATT | 36 | 36 | 0 | 36 | 40 | 33 | 0 |
-| NFR | 109 | 109 | 0 | 109 | 148 | 12 | 0 |
-| UX | 30 | 30 | 0 | 30 | 47 | 10 | 0 |
-| DATA | 24 | 24 | 0 | 24 | 27 | 13 | 0 |
-| API | 20 | 19 | 1 | 20 | 24 | 9 | 0 |
-| HW | 20 | 19 | 1 | 20 | 44 | 2 | 0 |
-| SEC | 44 | 42 | 2 | 44 | 56 | 11 | 0 |
-| OPS | 28 | 28 | 0 | 28 | 29 | 1 | 0 |
-| TEST | 16 | 16 | 0 | 16 | 31 | 0 | 0 |
+| BIZ | 12 | 0 | 0 | 12 | 19 | 2 | 0 |
+| FR | 115 | 114 | 1 | 115 | 162 | 111 | 0 |
+| BR-ATT | 36 | 36 | 0 | 36 | 40 | 36 | 0 |
+| NFR | 109 | 109 | 0 | 109 | 148 | 46 | 0 |
+| UX | 30 | 30 | 0 | 30 | 47 | 20 | 0 |
+| DATA | 24 | 24 | 0 | 24 | 27 | 19 | 0 |
+| API | 20 | 19 | 1 | 20 | 24 | 18 | 0 |
+| HW | 20 | 19 | 1 | 20 | 44 | 4 | 0 |
+| SEC | 44 | 42 | 2 | 44 | 56 | 18 | 0 |
+| OPS | 28 | 28 | 0 | 28 | 29 | 4 | 0 |
+| TEST | 16 | 16 | 0 | 16 | 31 | 2 | 0 |
 
 ## By work package
 
 | WP | Group | Title | Primary reqs | Types | Supporting reqs | Distinct TCs | Automated refs (grep) | Status |
 |---|---|---|---|---|---|---|---|---|
 | WP-K1 | Product and Requirements | Knowledge base and requirements registers | 0 | - | 13 | 0 | 0 | Done (this delivery) |
-| WP-A1 | Product and Requirements | Product acceptance, BKL decision log and change control | 12 | BIZ 12 | 0 | 16 | 1 | Planned |
-| WP-A2 | Product and Requirements | Bangla/English content catalogue and formats | 9 | FR 3, NFR 1, UX 5 | 3 | 9 | 7 | Planned |
-| WP-F1 | Architecture | API core, database foundation, access and centers | 41 | FR 10, NFR 8, DATA 7, API 8, SEC 8 | 3 | 36 | 19 | Done (foundation wave) |
+| WP-A1 | Product and Requirements | Product acceptance, BKL decision log and change control | 12 | BIZ 12 | 0 | 16 | 2 | Planned |
+| WP-A2 | Product and Requirements | Bangla/English content catalogue and formats | 9 | FR 3, NFR 1, UX 5 | 3 | 9 | 8 | Planned |
+| WP-F1 | Architecture | API core, database foundation, access and centers | 41 | FR 10, NFR 8, DATA 7, API 8, SEC 8 | 3 | 36 | 20 | Done (foundation wave) |
 | WP-F2 | Architecture | Domain rules engine (packages/domain) | 24 | FR 4, BR-ATT 20 | 11 | 25 | 24 | Done (foundation wave) |
-| WP-B1 | Architecture | API contract governance (OpenAPI, versioning, resource inventory) | 5 | FR 1, NFR 2, API 2 | 3 | 6 | 0 | Planned |
-| WP-B2 | Architecture | Integration readiness (dormant): external identifiers, outbox, event contract | 9 | FR 3, NFR 1, DATA 1, API 4 | 3 | 5 | 0 | Planned |
+| WP-B1 | Architecture | API contract governance (OpenAPI, versioning, resource inventory) | 5 | FR 1, NFR 2, API 2 | 3 | 6 | 2 | Planned |
+| WP-B2 | Architecture | Integration readiness (dormant): external identifiers, outbox, event contract | 9 | FR 3, NFR 1, DATA 1, API 4 | 3 | 5 | 9 | Planned |
 | WP-C1 | Backend | Scan ingestion: POST /scans, idempotency, raw scan ledger, rejections | 20 | FR 7, BR-ATT 2, NFR 6, DATA 2, API 2, SEC 1 | 6 | 21 | 20 | Partial (wave 1): NFR-003/004/005 load and latency targets need k6 on staging (only a local per-scan timing check exists) |
 | WP-C2 | Backend | Attendance events and sessions (arrival, departure, pairing, multi-visit, present list) | 9 | FR 6, NFR 1, DATA 2 | 6 | 13 | 9 | Partial (wave 1): NFR-015 is measured in the pilot from the scan log |
 | WP-C3 | Backend | Day close, long stays and unresolved-visits queue | 4 | FR 4 | 3 | 4 | 4 | Done (wave 1) |
@@ -52,31 +52,31 @@ Roll-up of REQUIREMENTS_TRACEABILITY.md: how the 454 REG-002 requirements are co
 | WP-C5 | Backend | Student register: minimum data, duplicates, status, assignments, enrollments, merge, consent reference | 10 | FR 8, DATA 2 | 2 | 9 | 10 | Done (wave 1); BKL number location (OQ-028) and consent-gate adoption (PRV-002) await BKL |
 | WP-C6 | Backend | Scan credentials: link, states, revoke/replace, several per student, opaque cards | 7 | FR 5, DATA 1, SEC 1 | 3 | 6 | 7 | Done (wave 1) |
 | WP-C7 | Backend | Student import with dry run, row-level errors and reversible batches | 5 | FR 4, DATA 1 | 2 | 3 | 5 | Done (wave 1) |
-| WP-C8 | Backend | Devices: enrolment, heartbeat, roster, readiness, silence and unsent alerts | 14 | FR 5, BR-ATT 1, NFR 5, DATA 1, API 1, SEC 1 | 3 | 12 | 1 | Planned |
-| WP-C9 | Backend | Live presence: Today API, present list, activity feed, attention queue, SSE stream | 9 | FR 5, NFR 2, UX 1, API 1 | 2 | 7 | 4 | Planned |
-| WP-C10 | Backend | Corrections: manual entries, convert repeat, void/replace/move, authority and approvals | 18 | FR 8, BR-ATT 6, NFR 3, DATA 1 | 2 | 12 | 14 | Planned |
-| WP-C11 | Backend | Reporting periods, changed-after-reporting and paper fallback back-entry | 5 | FR 3, BR-ATT 1, OPS 1 | 1 | 3 | 3 | Planned |
-| WP-C12 | Backend | Audit viewer and tamper evidence (hash chain, daily digest) | 7 | FR 2, BR-ATT 1, NFR 1, DATA 1, SEC 2 | 1 | 7 | 5 | Planned |
-| WP-C13 | Backend | History, search and daily reports (Daily Register, Unresolved, Corrections Log, Rejected Scans) | 11 | FR 9, NFR 1, UX 1 | 2 | 9 | 3 | Planned |
-| WP-C14 | Backend | Monthly student summary, attendance-summaries API and safe exports | 9 | FR 3, NFR 1, DATA 2, API 2, SEC 1 | 2 | 7 | 3 | Planned |
-| WP-C15 | Backend | Privacy operations: data-subject requests, anonymisation, retention jobs, consent gate | 8 | FR 1, NFR 4, DATA 1, SEC 1, OPS 1 | 2 | 8 | 0 | Planned |
-| WP-C16 | Backend | Ops module: health, readiness, metrics and fleet view | 3 | NFR 3 | 2 | 3 | 0 | Planned |
+| WP-C8 | Backend | Devices: enrolment, heartbeat, roster, readiness, silence and unsent alerts | 14 | FR 5, BR-ATT 1, NFR 5, DATA 1, API 1, SEC 1 | 3 | 12 | 14 | Done (wave 2); TC-HW-013 / TC-E2E-001 on real hardware need the HIL bench and staging; FR-079 push lag up to 30 s after the 60 s read-time threshold (interpretation of TC-FR-010) |
+| WP-C9 | Backend | Live presence: Today API, present list, activity feed, attention queue, SSE stream | 9 | FR 5, NFR 2, UX 1, API 1 | 2 | 7 | 9 | Partial (wave 2): NFR-006 / UX-012 5 s p95 push latency not measured (TC-PERF-004 needs the performance environment); staff Today UI is WP-D4 |
+| WP-C10 | Backend | Corrections: manual entries, convert repeat, void/replace/move, authority and approvals | 18 | FR 8, BR-ATT 6, NFR 3, DATA 1 | 2 | 12 | 18 | Planned |
+| WP-C11 | Backend | Reporting periods, changed-after-reporting and paper fallback back-entry | 5 | FR 3, BR-ATT 1, OPS 1 | 1 | 3 | 5 | Planned |
+| WP-C12 | Backend | Audit viewer and tamper evidence (hash chain, daily digest) | 7 | FR 2, BR-ATT 1, NFR 1, DATA 1, SEC 2 | 1 | 7 | 7 | Planned |
+| WP-C13 | Backend | History, search and daily reports (Daily Register, Unresolved, Corrections Log, Rejected Scans) | 11 | FR 9, NFR 1, UX 1 | 2 | 9 | 10 | Planned |
+| WP-C14 | Backend | Monthly student summary, attendance-summaries API and safe exports | 9 | FR 3, NFR 1, DATA 2, API 2, SEC 1 | 2 | 7 | 9 | Planned |
+| WP-C15 | Backend | Privacy operations: data-subject requests, anonymisation, retention jobs, consent gate | 8 | FR 1, NFR 4, DATA 1, SEC 1, OPS 1 | 2 | 8 | 8 | Planned |
+| WP-C16 | Backend | Ops module: health, readiness, metrics and fleet view | 3 | NFR 3 | 2 | 3 | 3 | Planned |
 | WP-F3 | Frontend | Web foundation: router, shell, API client, i18n hook, UI kit and design tokens | 12 | NFR 6, UX 5, HW 1 | 3 | 9 | 2 | Done (foundation wave) |
-| WP-D1 | Frontend | Station capture and child feedback (kiosk PWA states S0-S12) | 31 | FR 13, BR-ATT 2, NFR 6, UX 8, SEC 2 | 4 | 39 | 15 | Planned |
-| WP-D2 | Frontend | Station durability and offline queue (IndexedDB outbox, roster cache, restart recovery) | 19 | FR 7, BR-ATT 2, NFR 9, DATA 1 | 3 | 26 | 7 | Planned |
-| WP-D3 | Frontend | Station readiness, scanner modes (keyboard wedge, Web Serial), test card, diagnostics | 7 | FR 1, NFR 1, UX 1, HW 3, OPS 1 | 4 | 12 | 1 | Planned |
-| WP-D4 | Frontend | Staff Today screen (status strip, Needs attention, In the center now, activity) | 5 | FR 1, NFR 1, UX 3 | 8 | 6 | 0 | Planned |
+| WP-D1 | Frontend | Station capture and child feedback (kiosk PWA states S0-S12) | 31 | FR 13, BR-ATT 2, NFR 6, UX 8, SEC 2 | 4 | 39 | 28 | Partial (wave 2): FR-012 uses a station PIN (deviation awaiting BKL), FR-034 symbol mode waits for OQ-021, stn.* Bangla drafts need native review (LOC-04), HIL and child-usability cases open |
+| WP-D2 | Frontend | Station durability and offline queue (IndexedDB outbox, roster cache, restart recovery) | 19 | FR 7, BR-ATT 2, NFR 9, DATA 1 | 3 | 26 | 18 | Done (wave 2); power-loss and bench resilience cases (TC-RES-003..007) need the HIL bench |
+| WP-D3 | Frontend | Station readiness, scanner modes (keyboard wedge, Web Serial), test card, diagnostics | 7 | FR 1, NFR 1, UX 1, HW 3, OPS 1 | 4 | 12 | 6 | Done (wave 2); scanner programming and symbology cases need the HIL bench (WP-HI1) |
+| WP-D4 | Frontend | Staff Today screen (status strip, Needs attention, In the center now, activity) | 5 | FR 1, NFR 1, UX 3 | 8 | 6 | 3 | Planned |
 | WP-D5 | Frontend | Staff history and corrections UI (side panel, undo, approvals, close the day) | 6 | FR 1, NFR 1, UX 4 | 15 | 5 | 3 | Planned |
 | WP-D6 | Frontend | Staff students, codes and import UI | 0 | - | 17 | 0 | 0 | Planned |
 | WP-D7 | Frontend | Staff reports and exports UI | 0 | - | 8 | 0 | 0 | Planned |
 | WP-D8 | Frontend | Staff administration UI: center settings, users and roles, devices, audit, privacy | 0 | - | 16 | 0 | 0 | Planned |
 | WP-D9 | Frontend | Accessibility and responsive conformance (WCAG 2.2 AA, Bangla at 200%) | 2 | NFR 2 | 9 | 5 | 0 | Planned |
 | WP-E1 | Database | Data integrity, migrations governance, indexing and capacity review | 3 | NFR 1, DATA 1, OPS 1 | 5 | 4 | 1 | Planned |
-| WP-E2 | Database | Synthetic test data and large-scenario data sets | 3 | SEC 1, TEST 2 | 3 | 3 | 0 | Planned |
-| WP-HI1 | Hardware and Integration | Scanner bench test, configuration sheets and approved-configuration record | 8 | NFR 2, HW 5, TEST 1 | 3 | 18 | 1 | Blocked (DEP-001, DEP-006) |
-| WP-HI2 | Hardware and Integration | Station PC set-up, kiosk hardening, placement and replacement procedure | 18 | NFR 2, UX 1, HW 10, SEC 3, OPS 2 | 2 | 19 | 0 | Planned |
+| WP-E2 | Database | Synthetic test data and large-scenario data sets | 3 | SEC 1, TEST 2 | 3 | 3 | 1 | Planned |
+| WP-HI1 | Hardware and Integration | Scanner bench test, configuration sheets and approved-configuration record | 8 | NFR 2, HW 5, TEST 1 | 3 | 18 | 2 | Blocked (DEP-001, DEP-006) |
+| WP-HI2 | Hardware and Integration | Station PC set-up, kiosk hardening, placement and replacement procedure | 18 | NFR 2, UX 1, HW 10, SEC 3, OPS 2 | 2 | 19 | 1 | Planned |
 | WP-HI3 | Hardware and Integration | Companion device agent (deferred, phase 3 trigger only) | 1 | HW 1 | 0 | 1 | 0 | Deferred (P3) |
-| WP-G1 | Quality Assurance | Test strategy, RTM automation and core regression suite | 5 | NFR 1, TEST 4 | 1 | 5 | 0 | Planned |
+| WP-G1 | Quality Assurance | Test strategy, RTM automation and core regression suite | 5 | NFR 1, TEST 4 | 1 | 5 | 2 | Planned |
 | WP-G2 | Quality Assurance | End-to-end suites (Playwright): station and staff journeys | 0 | - | 9 | 0 | 0 | Planned |
 | WP-G3 | Quality Assurance | Performance and load testing | 3 | NFR 3 | 7 | 4 | 0 | Planned |
 | WP-G4 | Quality Assurance | Resilience testing: offline, network, power loss, restart | 1 | TEST 1 | 8 | 2 | 0 | Planned |
@@ -84,14 +84,14 @@ Roll-up of REQUIREMENTS_TRACEABILITY.md: how the 454 REG-002 requirements are co
 | WP-G6 | Quality Assurance | Child and staff usability study protocols and instrumentation | 5 | NFR 3, TEST 2 | 3 | 17 | 0 | Blocked (needs BKL centers, guardian permission) |
 | WP-G7 | Quality Assurance | UAT scripts, pilot reconciliation tooling and parallel paper record | 4 | NFR 1, OPS 1, TEST 2 | 13 | 3 | 0 | Planned |
 | WP-G8 | Quality Assurance | Smoke/sanity checklists and supported-configuration matrix | 1 | NFR 1 | 2 | 1 | 0 | Planned |
-| WP-H1 | Security and Reliability | Application security hardening and security test suite | 17 | NFR 6, SEC 10, TEST 1 | 4 | 16 | 2 | Planned |
+| WP-H1 | Security and Reliability | Application security hardening and security test suite | 17 | NFR 6, SEC 10, TEST 1 | 4 | 16 | 4 | Planned |
 | WP-H2 | Security and Reliability | Authorization matrix test (role x endpoint x own/other center) | 1 | TEST 1 | 7 | 1 | 0 | Planned |
 | WP-H3 | Security and Reliability | Privacy and child-protection compliance pack (DPIA support, notices, consent, hosting approval) | 9 | NFR 1, SEC 8 | 3 | 8 | 1 | Blocked (counsel/BKL decisions) |
 | WP-H4 | Security and Reliability | Backup, PITR and restore drills | 16 | NFR 10, SEC 2, OPS 3, TEST 1 | 1 | 15 | 0 | Planned |
 | WP-H5 | Security and Reliability | Incident response and security event alerting | 1 | NFR 1 | 2 | 1 | 0 | Planned |
 | WP-I1 | DevOps | CI/CD pipeline and release mechanics | 5 | NFR 2, OPS 3 | 2 | 5 | 0 | Planned |
 | WP-I2 | DevOps | Containerisation, environments, hosting portability and infrastructure hardening | 9 | NFR 2, SEC 3, OPS 4 | 2 | 8 | 0 | Planned |
-| WP-I3 | DevOps | Monitoring, alerting and synthetic checks | 8 | NFR 4, OPS 4 | 5 | 8 | 0 | Planned |
+| WP-I3 | DevOps | Monitoring, alerting and synthetic checks | 8 | NFR 4, OPS 4 | 5 | 8 | 1 | Planned |
 | WP-I4 | DevOps | Station update channel and fleet version control | 3 | NFR 2, OPS 1 | 1 | 3 | 0 | Planned |
 | WP-J1 | Documentation | API documentation and integration guide alignment | 0 | - | 5 | 0 | 0 | Planned |
 | WP-J2 | Documentation | User manuals: station card, staff manual (bn/en), quick guide, fallback and opening/closing checks | 3 | UX 1, OPS 2 | 2 | 3 | 0 | Planned |
@@ -157,7 +157,7 @@ A requirement appears under every module of its primary work package.
 | BIZ-007 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-G7 | 1 | no | pending |
 | BIZ-008 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-G2, WP-G7 | 3 | no | pending |
 | BIZ-009 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-G7 | 2 | no | pending |
-| BIZ-010 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-G7 | 2 | no | pending |
+| BIZ-010 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-G7 | 2 | yes | pending |
 | BIZ-011 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-G7 | 1 | no | pending |
 | BIZ-012 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-G7 | 1 | no | pending |
 | FR-001 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D1 | WP-G2 | 1 | yes | pending |
@@ -165,13 +165,13 @@ A requirement appears under every module of its primary work package.
 | FR-003 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D1 | WP-C6 | 2 | yes | pending |
 | FR-004 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D2 | - | 1 | yes | pending |
 | FR-005 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D2 | - | 3 | yes | pending |
-| FR-006 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D2 | - | 2 | no | pending |
+| FR-006 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D2 | - | 2 | yes | pending |
 | FR-007 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D1 | - | 2 | yes | pending |
-| FR-008 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D2 | WP-G4 | 4 | no | pending |
+| FR-008 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D2 | WP-G4 | 4 | yes | pending |
 | FR-009 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D1 | WP-D3 | 1 | yes | pending |
 | FR-010 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C1 | WP-D1, WP-D3 | 1 | yes | pending |
 | FR-011 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D1 | - | 1 | yes | pending |
-| FR-012 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D1 | - | 1 | no | pending |
+| FR-012 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D1 | - | 1 | yes | pending |
 | FR-013 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C1 | - | 1 | yes | pending |
 | FR-014 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C1 | - | 3 | yes | pending |
 | FR-015 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C1 | - | 1 | yes | pending |
@@ -194,16 +194,16 @@ A requirement appears under every module of its primary work package.
 | FR-032 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D1 | - | 1 | yes | pending |
 | FR-033 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D1 | - | 1 | no | pending |
 | FR-034 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D1 | - | 1 | yes | pending |
-| FR-035 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D1 | - | 1 | no | pending |
+| FR-035 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D1 | - | 1 | yes | pending |
 | FR-036 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C9 | WP-D4, WP-G2 | 2 | yes | pending |
 | FR-037 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C9 | WP-D4, WP-G2 | 2 | yes | pending |
 | FR-038 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C9 | WP-D4 | 2 | yes | pending |
-| FR-039 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C9 | WP-D4 | 1 | no | pending |
-| FR-040 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C9 | WP-D4 | 1 | no | pending |
-| FR-041 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C13 | - | 1 | no | pending |
-| FR-042 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C13 | WP-D5 | 2 | no | pending |
-| FR-043 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C13 | WP-D5 | 1 | no | pending |
-| FR-044 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C13 | WP-D5 | 1 | no | pending |
+| FR-039 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C9 | WP-D4 | 1 | yes | pending |
+| FR-040 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C9 | WP-D4 | 1 | yes | pending |
+| FR-041 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C13 | - | 1 | yes | pending |
+| FR-042 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C13 | WP-D5 | 2 | yes | pending |
+| FR-043 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C13 | WP-D5 | 1 | yes | pending |
+| FR-044 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C13 | WP-D5 | 1 | yes | pending |
 | FR-045 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C10 | WP-D5 | 1 | yes | pending |
 | FR-046 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C10 | WP-D5 | 1 | yes | pending |
 | FR-047 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C10 | WP-D5 | 1 | yes | pending |
@@ -237,18 +237,18 @@ A requirement appears under every module of its primary work package.
 | FR-075 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-F1 | WP-D8 | 2 | no | pending |
 | FR-076 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-F1 | WP-D8 | 1 | yes | pending |
 | FR-077 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-F1 | WP-D8 | 1 | yes | pending |
-| FR-078 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C8 | WP-D8 | 1 | no | pending |
-| FR-079 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C8 | WP-D8 | 1 | no | pending |
-| FR-080 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D3 | WP-C8 | 3 | no | pending |
-| FR-081 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C8 | WP-D3, WP-D8 | 1 | no | pending |
-| FR-082 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C8 | WP-D8 | 1 | no | pending |
-| FR-083 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C8 | WP-D8 | 1 | no | pending |
+| FR-078 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C8 | WP-D8 | 1 | yes | pending |
+| FR-079 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C8 | WP-D8 | 1 | yes | pending |
+| FR-080 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D3 | WP-C8 | 3 | yes | pending |
+| FR-081 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C8 | WP-D3, WP-D8 | 1 | yes | pending |
+| FR-082 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C8 | WP-D8 | 1 | yes | pending |
+| FR-083 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C8 | WP-D8 | 1 | yes | pending |
 | FR-084 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C13 | WP-D7 | 2 | yes | pending |
 | FR-085 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C13 | WP-D7 | 1 | yes | pending |
-| FR-086 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C13 | WP-D7 | 1 | no | pending |
-| FR-087 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C13 | WP-D7 | 1 | no | pending |
+| FR-086 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C13 | WP-D7 | 1 | yes | pending |
+| FR-087 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C13 | WP-D7 | 1 | yes | pending |
 | FR-088 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C14 | WP-D7 | 2 | yes | pending |
-| FR-089 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C14 | WP-D7 | 1 | no | pending |
+| FR-089 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C14 | WP-D7 | 1 | yes | pending |
 | FR-090 | FR | P1P | In scope (P1/P1P) | DOC-003 | WP-C11 | WP-D7 | 1 | yes | pending |
 | FR-091 | FR | P2 | Deferred (P2/P3) | DOC-003 | WP-C13 | - | 1 | no | pending |
 | FR-092 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C7 | WP-D6 | 2 | yes | pending |
@@ -259,20 +259,20 @@ A requirement appears under every module of its primary work package.
 | FR-097 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D2 | WP-C8 | 2 | yes | pending |
 | FR-098 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D2 | WP-F2, WP-C4 | 1 | yes | pending |
 | FR-099 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C4 | WP-C1, WP-D2, WP-G4 | 3 | yes | pending |
-| FR-100 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D4 | WP-C9, WP-D2 | 3 | no | pending |
-| FR-101 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C10 | - | 1 | no | pending |
+| FR-100 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-D4 | WP-C9, WP-D2 | 3 | yes | pending |
+| FR-101 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C10 | - | 1 | yes | pending |
 | FR-102 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-F1 | WP-C12 | 3 | yes | pending |
 | FR-103 | FR | P1P | In scope (P1/P1P) | DOC-003 | WP-C12 | - | 1 | yes | pending |
-| FR-104 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C12 | WP-D8 | 1 | no | pending |
-| FR-105 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C11 | WP-D5, WP-J2 | 1 | no | pending |
+| FR-104 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C12 | WP-D8 | 1 | yes | pending |
+| FR-105 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C11 | WP-D5, WP-J2 | 1 | yes | pending |
 | FR-106 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-A2 | - | 1 | yes | pending |
 | FR-107 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-A2 | - | 1 | yes | pending |
 | FR-108 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-A2 | - | 2 | yes | pending |
 | FR-109 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-B1 | WP-I1, WP-J1 | 1 | no | pending |
-| FR-110 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-B2 | - | 1 | no | pending |
-| FR-111 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-B2 | - | 1 | no | pending |
-| FR-112 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-B2 | - | 1 | no | pending |
-| FR-113 | FR | P1P | In scope (P1/P1P) | DOC-003 | WP-C15 | WP-D8 | 1 | no | pending |
+| FR-110 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-B2 | - | 1 | yes | pending |
+| FR-111 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-B2 | - | 1 | yes | pending |
+| FR-112 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-B2 | - | 1 | yes | pending |
+| FR-113 | FR | P1P | In scope (P1/P1P) | DOC-003 | WP-C15 | WP-D8 | 1 | yes | pending |
 | FR-114 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C5 | WP-C15 | 1 | yes | pending |
 | FR-115 | FR | P1 | In scope (P1/P1P) | DOC-003 | WP-C14 | WP-B2 | 1 | yes | pending |
 | BR-ATT-001 | BR-ATT | P1 | In scope (P1/P1P) | DOC-005 | WP-F2 | WP-C1, WP-C6 | 1 | yes | pending |
@@ -292,9 +292,9 @@ A requirement appears under every module of its primary work package.
 | BR-ATT-015 | BR-ATT | P1 | In scope (P1/P1P) | DOC-005 | WP-F2 | WP-C3 | 1 | yes | pending |
 | BR-ATT-016 | BR-ATT | P1 | In scope (P1/P1P) | DOC-005 | WP-D1 | WP-F2 | 1 | yes | pending |
 | BR-ATT-017 | BR-ATT | P1 | In scope (P1/P1P) | DOC-005 | WP-C1 | - | 1 | yes | pending |
-| BR-ATT-018 | BR-ATT | P1 | In scope (P1/P1P) | DOC-005 | WP-D2 | WP-G4 | 1 | no | pending |
-| BR-ATT-019 | BR-ATT | P1 | In scope (P1/P1P) | DOC-005 | WP-D2 | WP-G4 | 1 | no | pending |
-| BR-ATT-020 | BR-ATT | P1 | In scope (P1/P1P) | DOC-005 | WP-C8 | WP-D3 | 1 | no | pending |
+| BR-ATT-018 | BR-ATT | P1 | In scope (P1/P1P) | DOC-005 | WP-D2 | WP-G4 | 1 | yes | pending |
+| BR-ATT-019 | BR-ATT | P1 | In scope (P1/P1P) | DOC-005 | WP-D2 | WP-G4 | 1 | yes | pending |
+| BR-ATT-020 | BR-ATT | P1 | In scope (P1/P1P) | DOC-005 | WP-C8 | WP-D3 | 1 | yes | pending |
 | BR-ATT-021 | BR-ATT | P1 | In scope (P1/P1P) | DOC-005 | WP-C10 | - | 1 | yes | pending |
 | BR-ATT-022 | BR-ATT | P1 | In scope (P1/P1P) | DOC-005 | WP-C10 | - | 1 | yes | pending |
 | BR-ATT-023 | BR-ATT | P1 | In scope (P1/P1P) | DOC-005 | WP-C10 | - | 1 | yes | pending |
@@ -312,14 +312,14 @@ A requirement appears under every module of its primary work package.
 | BR-ATT-035 | BR-ATT | P1 | In scope (P1/P1P) | DOC-005 | WP-D1 | WP-A2 | 1 | yes | pending |
 | BR-ATT-036 | BR-ATT | P1 | In scope (P1/P1P) | DOC-005 | WP-F2 | WP-C13, WP-C14 | 2 | yes | pending |
 | NFR-001 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-G3 | WP-C1 | 2 | no | pending |
-| NFR-002 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D2 | - | 1 | no | pending |
+| NFR-002 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D2 | - | 1 | yes | pending |
 | NFR-003 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C1 | WP-G3 | 1 | yes | pending |
 | NFR-004 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C1 | WP-G3 | 1 | yes | pending |
 | NFR-005 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C1 | WP-E1, WP-E2, WP-G3 | 2 | yes | pending |
-| NFR-006 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C9 | WP-G3 | 2 | no | pending |
+| NFR-006 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C9 | WP-G3 | 2 | yes | pending |
 | NFR-007 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-F3 | WP-G3 | 1 | no | pending |
-| NFR-008 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C13 | WP-E1, WP-E2, WP-G3 | 1 | no | pending |
-| NFR-009 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C14 | WP-D7, WP-G3 | 1 | no | pending |
+| NFR-008 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C13 | WP-E1, WP-E2, WP-G3 | 1 | yes | pending |
+| NFR-009 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C14 | WP-D7, WP-G3 | 1 | yes | pending |
 | NFR-010 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-G3 | WP-E2 | 2 | no | pending |
 | NFR-011 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C1 | - | 1 | yes | pending |
 | NFR-012 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C1 | - | 1 | yes | pending |
@@ -327,26 +327,26 @@ A requirement appears under every module of its primary work package.
 | NFR-014 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C1 | - | 2 | yes | pending |
 | NFR-015 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C2 | WP-G7 | 1 | yes | pending |
 | NFR-016 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-HI1 | - | 1 | no | pending |
-| NFR-017 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C8 | - | 1 | no | pending |
-| NFR-018 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C16 | - | 1 | no | pending |
+| NFR-017 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C8 | - | 1 | yes | pending |
+| NFR-018 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C16 | - | 1 | yes | pending |
 | NFR-019 | NFR | P1P | In scope (P1/P1P) | DOC-018 | WP-I2 | - | 1 | no | pending |
-| NFR-020 | NFR | P1P | In scope (P1/P1P) | DOC-018 | WP-C16 | - | 1 | no | pending |
+| NFR-020 | NFR | P1P | In scope (P1/P1P) | DOC-018 | WP-C16 | - | 1 | yes | pending |
 | NFR-021 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C9 | WP-D4 | 1 | yes | pending |
 | NFR-022 | NFR | P1P | In scope (P1/P1P) | DOC-018 | WP-I2 | - | 1 | no | pending |
 | NFR-023 | NFR | P1P | In scope (P1/P1P) | DOC-018 | WP-I1 | - | 1 | no | pending |
-| NFR-024 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D2 | WP-G4 | 3 | no | pending |
+| NFR-024 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D2 | WP-G4 | 3 | yes | pending |
 | NFR-025 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-F1 | - | 1 | no | pending |
-| NFR-026 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D2 | - | 4 | no | pending |
-| NFR-027 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D2 | - | 1 | no | pending |
+| NFR-026 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D2 | - | 4 | yes | pending |
+| NFR-027 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D2 | - | 1 | yes | pending |
 | NFR-028 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C10 | - | 1 | yes | pending |
 | NFR-029 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C4 | - | 1 | yes | pending |
 | NFR-030 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D2 | WP-G4 | 1 | no | pending |
-| NFR-031 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D2 | WP-C8 | 1 | no | pending |
-| NFR-032 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-B2 | - | 1 | no | pending |
+| NFR-031 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D2 | WP-C8 | 1 | yes | pending |
+| NFR-032 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-B2 | - | 1 | yes | pending |
 | NFR-033 | NFR | P1P | In scope (P1/P1P) | DOC-018 | WP-H4 | - | 2 | no | pending |
 | NFR-034 | NFR | P1P | In scope (P1/P1P) | DOC-018 | WP-H4 | - | 3 | no | pending |
 | NFR-035 | NFR | P1P | In scope (P1/P1P) | DOC-018 | WP-H5 | WP-H4 | 1 | no | pending |
-| NFR-036 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D2 | WP-C4 | 1 | no | pending |
+| NFR-036 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D2 | WP-C4 | 1 | yes | pending |
 | NFR-037 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-HI2 | WP-J3 | 1 | no | pending |
 | NFR-038 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-H4 | - | 3 | no | pending |
 | NFR-039 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-H4 | - | 1 | no | pending |
@@ -358,20 +358,20 @@ A requirement appears under every module of its primary work package.
 | NFR-045 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-F1 | WP-I2 | 1 | no | pending |
 | NFR-046 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-F1 | - | 1 | no | pending |
 | NFR-047 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-F1 | - | 1 | no | pending |
-| NFR-048 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C8 | WP-H2 | 1 | no | pending |
+| NFR-048 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C8 | WP-H2 | 1 | yes | pending |
 | NFR-049 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-F1 | WP-H2 | 1 | no | pending |
-| NFR-050 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C12 | - | 1 | no | pending |
+| NFR-050 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C12 | - | 1 | yes | pending |
 | NFR-051 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-F1 | WP-I2 | 1 | no | pending |
 | NFR-052 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-H1 | - | 1 | no | pending |
 | NFR-053 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-H1 | - | 1 | no | pending |
 | NFR-054 | NFR | P1P | In scope (P1/P1P) | DOC-018 | WP-H1 | - | 1 | no | pending |
-| NFR-055 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C10 | WP-H2 | 1 | no | pending |
-| NFR-056 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D1 | WP-H3 | 1 | no | pending |
-| NFR-057 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C15 | WP-H3 | 1 | no | pending |
+| NFR-055 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C10 | WP-H2 | 1 | yes | pending |
+| NFR-056 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D1 | WP-H3 | 1 | yes | pending |
+| NFR-057 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C15 | WP-H3 | 1 | yes | pending |
 | NFR-058 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-H1 | - | 1 | no | pending |
 | NFR-059 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-H1 | - | 1 | no | pending |
-| NFR-060 | NFR | P1P | In scope (P1/P1P) | DOC-018 | WP-C15 | - | 1 | no | pending |
-| NFR-061 | NFR | P1P | In scope (P1/P1P) | DOC-018 | WP-C15 | - | 1 | no | pending |
+| NFR-060 | NFR | P1P | In scope (P1/P1P) | DOC-018 | WP-C15 | - | 1 | yes | pending |
+| NFR-061 | NFR | P1P | In scope (P1/P1P) | DOC-018 | WP-C15 | - | 1 | yes | pending |
 | NFR-062 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-H3 | - | 1 | no | pending |
 | NFR-063 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-G3 | - | 2 | no | pending |
 | NFR-064 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-I3 | - | 1 | no | pending |
@@ -380,13 +380,13 @@ A requirement appears under every module of its primary work package.
 | NFR-067 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D1 | - | 1 | no | pending |
 | NFR-068 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-G6 | WP-D1 | 15 | no | pending |
 | NFR-069 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-G6 | WP-D1 | 3 | no | pending |
-| NFR-070 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D1 | - | 1 | no | pending |
-| NFR-071 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D1 | - | 1 | no | pending |
+| NFR-070 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D1 | - | 1 | yes | pending |
+| NFR-071 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D1 | - | 1 | yes | pending |
 | NFR-072 | NFR | P1P | In scope (P1/P1P) | DOC-018 | WP-G7 | WP-G6 | 1 | no | pending |
-| NFR-073 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D4 | WP-G6 | 1 | no | pending |
+| NFR-073 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D4 | WP-G6 | 1 | yes | pending |
 | NFR-074 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D5 | WP-G6 | 1 | no | pending |
 | NFR-075 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-G6 | - | 1 | no | pending |
-| NFR-076 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C10 | - | 1 | no | pending |
+| NFR-076 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C10 | - | 1 | yes | pending |
 | NFR-077 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-A2 | WP-F3 | 2 | yes | pending |
 | NFR-078 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-F3 | - | 1 | no | pending |
 | NFR-079 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-F3 | WP-D9 | 1 | no | pending |
@@ -394,44 +394,44 @@ A requirement appears under every module of its primary work package.
 | NFR-081 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-F3 | WP-D9 | 1 | no | pending |
 | NFR-082 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D1 | - | 1 | no | pending |
 | NFR-083 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-F3 | WP-D9, WP-G5 | 1 | no | pending |
-| NFR-084 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D1 | - | 1 | no | pending |
+| NFR-084 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D1 | - | 1 | yes | pending |
 | NFR-085 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-F3 | WP-D9, WP-G5 | 1 | no | pending |
 | NFR-086 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D9 | WP-G5 | 1 | no | pending |
 | NFR-087 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-G8 | WP-HI2 | 1 | no | pending |
 | NFR-088 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-B1 | - | 2 | no | pending |
 | NFR-089 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-HI1 | - | 1 | no | pending |
 | NFR-090 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-HI2 | - | 1 | no | pending |
-| NFR-091 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D2 | - | 1 | no | pending |
+| NFR-091 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D2 | - | 1 | yes | pending |
 | NFR-092 | NFR | P1P | In scope (P1/P1P) | DOC-018 | WP-I4 | WP-G8 | 1 | no | pending |
 | NFR-093 | NFR | P1P | In scope (P1/P1P) | DOC-018 | WP-I1 | - | 1 | no | pending |
 | NFR-094 | NFR | P1P | In scope (P1/P1P) | DOC-018 | WP-I4 | WP-G8 | 1 | no | pending |
 | NFR-095 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-F1 | - | 1 | no | pending |
-| NFR-096 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D3 | - | 1 | no | pending |
-| NFR-097 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-G1 | WP-I1 | 1 | no | pending |
+| NFR-096 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-D3 | - | 1 | yes | pending |
+| NFR-097 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-G1 | WP-I1 | 1 | yes | pending |
 | NFR-098 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-B1 | WP-J1 | 1 | no | pending |
 | NFR-099 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-J3 | - | 1 | no | pending |
 | NFR-100 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-H1 | - | 1 | no | pending |
 | NFR-101 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-I3 | - | 1 | no | pending |
-| NFR-102 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-I3 | WP-C16 | 1 | no | pending |
+| NFR-102 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-I3 | WP-C16 | 1 | yes | pending |
 | NFR-103 | NFR | P1P | In scope (P1/P1P) | DOC-018 | WP-I3 | WP-C16 | 1 | no | pending |
-| NFR-104 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C8 | WP-I3 | 1 | no | pending |
-| NFR-105 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C8 | WP-I3 | 1 | no | pending |
-| NFR-106 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C8 | WP-I3 | 1 | no | pending |
+| NFR-104 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C8 | WP-I3 | 1 | yes | pending |
+| NFR-105 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C8 | WP-I3 | 1 | yes | pending |
+| NFR-106 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C8 | WP-I3 | 1 | yes | pending |
 | NFR-107 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-H4 | WP-I3 | 1 | no | pending |
-| NFR-108 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C16 | WP-I3 | 1 | no | pending |
-| NFR-109 | NFR | P1P | In scope (P1/P1P) | DOC-018 | WP-C15 | - | 1 | no | pending |
+| NFR-108 | NFR | P1 | In scope (P1/P1P) | DOC-018 | WP-C16 | WP-I3 | 1 | yes | pending |
+| NFR-109 | NFR | P1P | In scope (P1/P1P) | DOC-018 | WP-C15 | - | 1 | yes | pending |
 | UX-001 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-D1 | - | 2 | yes | pending |
-| UX-002 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-D1 | - | 1 | no | pending |
+| UX-002 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-D1 | - | 1 | yes | pending |
 | UX-003 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-D1 | - | 1 | yes | pending |
-| UX-004 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-D1 | - | 1 | no | pending |
-| UX-005 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-D1 | - | 1 | no | pending |
-| UX-006 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-D1 | - | 1 | no | pending |
-| UX-007 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-D1 | - | 1 | no | pending |
+| UX-004 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-D1 | - | 1 | yes | pending |
+| UX-005 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-D1 | - | 1 | yes | pending |
+| UX-006 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-D1 | - | 1 | yes | pending |
+| UX-007 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-D1 | - | 1 | yes | pending |
 | UX-008 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-HI2 | - | 1 | no | pending |
-| UX-009 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-A2 | WP-D1 | 1 | no | pending |
-| UX-010 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-D4 | - | 1 | no | pending |
-| UX-011 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-D3 | - | 1 | no | pending |
-| UX-012 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-C9 | WP-D4 | 1 | no | pending |
+| UX-009 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-A2 | WP-D1 | 1 | yes | pending |
+| UX-010 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-D4 | - | 1 | yes | pending |
+| UX-011 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-D3 | - | 1 | yes | pending |
+| UX-012 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-C9 | WP-D4 | 1 | yes | pending |
 | UX-013 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-C13 | - | 1 | yes | pending |
 | UX-014 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-D5 | - | 1 | no | pending |
 | UX-015 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-D4 | - | 1 | no | pending |
@@ -449,7 +449,7 @@ A requirement appears under every module of its primary work package.
 | UX-027 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-A2 | WP-D9 | 2 | yes | pending |
 | UX-028 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-A2 | - | 1 | yes | pending |
 | UX-029 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-J2 | WP-A2 | 1 | no | pending |
-| UX-030 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-D1 | - | 16 | no | pending |
+| UX-030 | UX | P1 | In scope (P1/P1P) | DOC-007 | WP-D1 | - | 16 | yes | pending |
 | DATA-001 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-F1 | - | 1 | no | pending |
 | DATA-002 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-F1 | - | 1 | no | pending |
 | DATA-003 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-C5 | - | 1 | yes | pending |
@@ -457,24 +457,24 @@ A requirement appears under every module of its primary work package.
 | DATA-005 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-C1 | - | 1 | yes | pending |
 | DATA-006 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-C2 | - | 1 | yes | pending |
 | DATA-007 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-C2 | - | 1 | yes | pending |
-| DATA-008 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-C10 | - | 1 | no | pending |
+| DATA-008 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-C10 | - | 1 | yes | pending |
 | DATA-009 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-C12 | - | 2 | yes | pending |
 | DATA-010 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-F1 | - | 1 | yes | pending |
 | DATA-011 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-E1 | WP-C2 | 2 | yes | pending |
 | DATA-012 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-F1 | WP-E1 | 1 | yes | pending |
 | DATA-013 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-F1 | WP-E1 | 1 | no | pending |
-| DATA-014 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-B2 | - | 1 | no | pending |
+| DATA-014 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-B2 | - | 1 | yes | pending |
 | DATA-015 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-C7 | - | 1 | yes | pending |
 | DATA-016 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-F1 | - | 1 | no | pending |
-| DATA-017 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-C8 | - | 1 | no | pending |
+| DATA-017 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-C8 | - | 1 | yes | pending |
 | DATA-018 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-C1 | - | 1 | yes | pending |
-| DATA-019 | DATA | P1P | In scope (P1/P1P) | DOC-004 | WP-C15 | - | 1 | no | pending |
+| DATA-019 | DATA | P1P | In scope (P1/P1P) | DOC-004 | WP-C15 | - | 1 | yes | pending |
 | DATA-020 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-F1 | - | 1 | no | pending |
-| DATA-021 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-C14 | - | 1 | no | pending |
+| DATA-021 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-C14 | - | 1 | yes | pending |
 | DATA-022 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-C5 | - | 1 | yes | pending |
 | DATA-023 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-D2 | - | 2 | yes | pending |
-| DATA-024 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-C14 | - | 1 | no | pending |
-| API-001 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-F1 | WP-B1, WP-J1 | 2 | no | pending |
+| DATA-024 | DATA | P1 | In scope (P1/P1P) | DOC-004 | WP-C14 | - | 1 | yes | pending |
+| API-001 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-F1 | WP-B1, WP-J1 | 2 | yes | pending |
 | API-002 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-F1 | WP-B1, WP-J1 | 1 | yes | pending |
 | API-003 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-C1 | - | 1 | yes | pending |
 | API-004 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-C1 | - | 2 | yes | pending |
@@ -482,18 +482,18 @@ A requirement appears under every module of its primary work package.
 | API-006 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-C8 | WP-H2 | 1 | yes | pending |
 | API-007 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-F1 | - | 2 | no | pending |
 | API-008 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-F1 | - | 1 | yes | pending |
-| API-009 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-B1 | - | 1 | no | pending |
-| API-010 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-C9 | - | 1 | no | pending |
+| API-009 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-B1 | - | 1 | yes | pending |
+| API-010 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-C9 | - | 1 | yes | pending |
 | API-011 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-F1 | WP-H1 | 1 | no | pending |
-| API-012 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-B1 | - | 1 | no | pending |
-| API-013 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-B2 | - | 1 | no | pending |
-| API-014 | API | P2 | Deferred (P2/P3) | DOC-015 | WP-B2 | - | 1 | no | pending |
-| API-015 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-B2 | WP-B1, WP-C14, WP-J1 | 1 | no | pending |
-| API-016 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-B2 | - | 1 | no | pending |
+| API-012 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-B1 | - | 1 | yes | pending |
+| API-013 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-B2 | - | 1 | yes | pending |
+| API-014 | API | P2 | Deferred (P2/P3) | DOC-015 | WP-B2 | - | 1 | yes | pending |
+| API-015 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-B2 | WP-B1, WP-C14, WP-J1 | 1 | yes | pending |
+| API-016 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-B2 | - | 1 | yes | pending |
 | API-017 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-F1 | WP-H1 | 1 | yes | pending |
 | API-018 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-F1 | WP-H1 | 1 | yes | pending |
 | API-019 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-C14 | - | 1 | yes | pending |
-| API-020 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-C14 | - | 1 | no | pending |
+| API-020 | API | P1 | In scope (P1/P1P) | DOC-015 | WP-C14 | - | 1 | yes | pending |
 | HW-001 | HW | P1 | In scope (P1/P1P) | DOC-012 | WP-HI1 | - | 4 | no | pending |
 | HW-002 | HW | P1 | In scope (P1/P1P) | DOC-016 | WP-D3 | WP-HI1 | 3 | yes | pending |
 | HW-003 | HW | P1 | In scope (P1/P1P) | DOC-016 | WP-D3 | WP-HI1 | 3 | no | pending |
@@ -509,20 +509,20 @@ A requirement appears under every module of its primary work package.
 | HW-013 | HW | P1 | In scope (P1/P1P) | DOC-016 | WP-HI1 | - | 1 | no | pending |
 | HW-014 | HW | P1 | In scope (P1/P1P) | DOC-012 | WP-F3 | WP-HI2 | 1 | no | pending |
 | HW-015 | HW | P1 | In scope (P1/P1P) | DOC-021 | WP-HI2 | - | 1 | no | pending |
-| HW-016 | HW | P1 | In scope (P1/P1P) | DOC-016 | WP-HI1 | - | 1 | no | pending |
-| HW-017 | HW | P1 | In scope (P1/P1P) | DOC-016 | WP-D3 | WP-HI1 | 1 | no | pending |
+| HW-016 | HW | P1 | In scope (P1/P1P) | DOC-016 | WP-HI1 | - | 1 | yes | pending |
+| HW-017 | HW | P1 | In scope (P1/P1P) | DOC-016 | WP-D3 | WP-HI1 | 1 | yes | pending |
 | HW-018 | HW | P3 | Deferred (P2/P3) | DOC-021 | WP-HI3 | - | 1 | no | pending |
 | HW-019 | HW | P1P | In scope (P1/P1P) | DOC-016 | WP-HI2 | - | 1 | no | pending |
 | HW-020 | HW | P1 | In scope (P1/P1P) | DOC-021 | WP-HI2 | - | 2 | no | pending |
-| SEC-001 | SEC | P1 | In scope (P1/P1P) | DOC-017 | WP-HI2 | - | 2 | no | pending |
-| SEC-002 | SEC | P1 | In scope (P1/P1P) | DOC-017 | WP-C8 | - | 2 | no | pending |
-| SEC-003 | SEC | P1 | In scope (P1/P1P) | DOC-004 | WP-D1 | WP-H3 | 1 | no | pending |
+| SEC-001 | SEC | P1 | In scope (P1/P1P) | DOC-017 | WP-HI2 | - | 2 | yes | pending |
+| SEC-002 | SEC | P1 | In scope (P1/P1P) | DOC-017 | WP-C8 | - | 2 | yes | pending |
+| SEC-003 | SEC | P1 | In scope (P1/P1P) | DOC-004 | WP-D1 | WP-H3 | 1 | yes | pending |
 | SEC-004 | SEC | P1 | In scope (P1/P1P) | DOC-017 | WP-D1 | WP-H1 | 3 | yes | pending |
 | SEC-005 | SEC | P1 | In scope (P1/P1P) | DOC-004 | WP-C6 | - | 2 | yes | pending |
 | SEC-006 | SEC | P1 | In scope (P1/P1P) | DOC-004 | WP-F1 | WP-H2 | 3 | yes | pending |
 | SEC-007 | SEC | P1 | In scope (P1/P1P) | DOC-004 | WP-F1 | - | 2 | yes | pending |
 | SEC-008 | SEC | P1 | In scope (P1/P1P) | DOC-004 | WP-H1 | WP-F1 | 1 | yes | pending |
-| SEC-009 | SEC | P1 | In scope (P1/P1P) | DOC-004 | WP-C14 | - | 2 | no | pending |
+| SEC-009 | SEC | P1 | In scope (P1/P1P) | DOC-004 | WP-C14 | - | 2 | yes | pending |
 | SEC-010 | SEC | P1 | In scope (P1/P1P) | DOC-004 | WP-F1 | - | 1 | no | pending |
 | SEC-011 | SEC | P1 | In scope (P1/P1P) | DOC-004 | WP-F1 | - | 2 | no | pending |
 | SEC-012 | SEC | P1 | In scope (P1/P1P) | DOC-004 | WP-F1 | - | 1 | no | pending |
@@ -530,7 +530,7 @@ A requirement appears under every module of its primary work package.
 | SEC-014 | SEC | P1P | In scope (P1/P1P) | DOC-004 | WP-F1 | - | 1 | no | pending |
 | SEC-015 | SEC | P1 | In scope (P1/P1P) | DOC-004 | WP-C12 | - | 1 | yes | pending |
 | SEC-016 | SEC | P1 | In scope (P1/P1P) | DOC-004 | WP-C1 | - | 1 | yes | pending |
-| SEC-017 | SEC | P1P | In scope (P1/P1P) | DOC-021 | WP-H1 | - | 1 | no | pending |
+| SEC-017 | SEC | P1P | In scope (P1/P1P) | DOC-021 | WP-H1 | - | 1 | yes | pending |
 | SEC-018 | SEC | P1P | In scope (P1/P1P) | DOC-021 | WP-H1 | - | 1 | no | pending |
 | SEC-019 | SEC | P1 | In scope (P1/P1P) | DOC-021 | WP-I2 | - | 1 | no | pending |
 | SEC-020 | SEC | P1P | In scope (P1/P1P) | DOC-021 | WP-F1 | - | 1 | no | pending |
@@ -541,7 +541,7 @@ A requirement appears under every module of its primary work package.
 | SEC-025 | SEC | P1P | In scope (P1/P1P) | DOC-017 | WP-HI2 | - | 1 | no | pending |
 | SEC-026 | SEC | P1 | In scope (P1/P1P) | DOC-021 | WP-H4 | - | 3 | no | pending |
 | SEC-027 | SEC | P1 | In scope (P1/P1P) | DOC-021 | WP-H4 | - | 1 | no | pending |
-| SEC-028 | SEC | P1 | In scope (P1/P1P) | DOC-021 | WP-H1 | WP-H5 | 1 | no | pending |
+| SEC-028 | SEC | P1 | In scope (P1/P1P) | DOC-021 | WP-H1 | WP-H5 | 1 | yes | pending |
 | SEC-029 | SEC | P1P | In scope (P1/P1P) | DOC-021 | WP-C12 | - | 1 | yes | pending |
 | SEC-030 | SEC | P1 | In scope (P1/P1P) | DOC-021 | WP-H1 | - | 1 | yes | pending |
 | SEC-031 | SEC | P1 | In scope (P1/P1P) | DOC-021 | WP-H3 | - | 1 | no | pending |
@@ -550,7 +550,7 @@ A requirement appears under every module of its primary work package.
 | SEC-034 | SEC | P3 | Deferred (P2/P3) | DOC-021 | WP-H1 | - | 1 | no | pending |
 | SEC-035 | SEC | P1 | In scope (P1/P1P) | DOC-017 | WP-H3 | - | 1 | no | pending |
 | SEC-036 | SEC | P1 | In scope (P1/P1P) | DOC-017 | WP-H3 | - | 1 | no | pending |
-| SEC-037 | SEC | P1P | In scope (P1/P1P) | DOC-017 | WP-C15 | - | 1 | no | pending |
+| SEC-037 | SEC | P1P | In scope (P1/P1P) | DOC-017 | WP-C15 | - | 1 | yes | pending |
 | SEC-038 | SEC | P1 | In scope (P1/P1P) | DOC-017 | WP-H1 | - | 1 | no | pending |
 | SEC-039 | SEC | P1 | In scope (P1/P1P) | DOC-017 | WP-H3 | - | 1 | yes | pending |
 | SEC-040 | SEC | P1 | In scope (P1/P1P) | DOC-017 | WP-H3 | - | 1 | no | pending |
@@ -573,20 +573,20 @@ A requirement appears under every module of its primary work package.
 | OPS-013 | OPS | P1 | In scope (P1/P1P) | DOC-021 | WP-I2 | - | 1 | no | pending |
 | OPS-014 | OPS | P1 | In scope (P1/P1P) | DOC-021 | WP-I2 | - | 1 | no | pending |
 | OPS-015 | OPS | P1 | In scope (P1/P1P) | DOC-021 | WP-I4 | - | 1 | no | pending |
-| OPS-016 | OPS | P1 | In scope (P1/P1P) | DOC-021 | WP-C11 | WP-J2 | 1 | no | pending |
+| OPS-016 | OPS | P1 | In scope (P1/P1P) | DOC-021 | WP-C11 | WP-J2 | 1 | yes | pending |
 | OPS-017 | OPS | P1 | In scope (P1/P1P) | DOC-021 | WP-J2 | - | 1 | no | pending |
 | OPS-018 | OPS | P1P | In scope (P1/P1P) | DOC-021 | WP-J3 | - | 1 | no | pending |
 | OPS-019 | OPS | P1 | In scope (P1/P1P) | DOC-021 | WP-J3 | - | 1 | no | pending |
-| OPS-020 | OPS | P1 | In scope (P1/P1P) | DOC-021 | WP-D3 | - | 1 | no | pending |
+| OPS-020 | OPS | P1 | In scope (P1/P1P) | DOC-021 | WP-D3 | - | 1 | yes | pending |
 | OPS-021 | OPS | P1 | In scope (P1/P1P) | DOC-021 | WP-C4 | WP-E1 | 1 | yes | pending |
 | OPS-022 | OPS | P1P | In scope (P1/P1P) | DOC-021 | WP-I3 | - | 1 | no | pending |
 | OPS-023 | OPS | P1 | In scope (P1/P1P) | DOC-021 | WP-J2 | - | 1 | no | pending |
 | OPS-024 | OPS | P1 | In scope (P1/P1P) | DOC-021 | WP-HI2 | - | 1 | no | pending |
 | OPS-025 | OPS | P1 | In scope (P1/P1P) | DOC-021 | WP-HI2 | - | 1 | no | pending |
 | OPS-026 | OPS | P1P | In scope (P1/P1P) | DOC-021 | WP-J3 | - | 1 | no | pending |
-| OPS-027 | OPS | P1P | In scope (P1/P1P) | DOC-021 | WP-C15 | - | 1 | no | pending |
+| OPS-027 | OPS | P1P | In scope (P1/P1P) | DOC-021 | WP-C15 | - | 1 | yes | pending |
 | OPS-028 | OPS | P1 | In scope (P1/P1P) | DOC-021 | WP-G7 | - | 1 | no | pending |
-| TEST-001 | TEST | P1 | In scope (P1/P1P) | DOC-020 | WP-G1 | WP-K1 | 1 | no | pending |
+| TEST-001 | TEST | P1 | In scope (P1/P1P) | DOC-020 | WP-G1 | WP-K1 | 1 | yes | pending |
 | TEST-002 | TEST | P1 | In scope (P1/P1P) | DOC-020 | WP-G1 | WP-G1 | 1 | no | pending |
 | TEST-003 | TEST | P1 | In scope (P1/P1P) | DOC-020 | WP-G1 | - | 1 | no | pending |
 | TEST-004 | TEST | P1 | In scope (P1/P1P) | DOC-020 | WP-G1 | - | 1 | no | pending |
@@ -601,4 +601,4 @@ A requirement appears under every module of its primary work package.
 | TEST-013 | TEST | P1 | In scope (P1/P1P) | DOC-020 | WP-H1 | - | 1 | no | pending |
 | TEST-014 | TEST | P1 | In scope (P1/P1P) | DOC-020 | WP-G7 | WP-J4 | 1 | no | pending |
 | TEST-015 | TEST | P1 | In scope (P1/P1P) | DOC-020 | WP-G7 | - | 1 | no | pending |
-| TEST-016 | TEST | P1 | In scope (P1/P1P) | DOC-020 | WP-E2 | - | 1 | no | pending |
+| TEST-016 | TEST | P1 | In scope (P1/P1P) | DOC-020 | WP-E2 | - | 1 | yes | pending |

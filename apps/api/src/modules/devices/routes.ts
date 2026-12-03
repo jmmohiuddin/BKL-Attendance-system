@@ -26,13 +26,14 @@ import {
   type Permission,
 } from '@bkl/contracts';
 import { SYSTEM_SCOPE, withTransaction, type Tx } from '../../core/db/tx.ts';
-import { forbidden } from '../../core/errors/problem.ts';
+import { forbidden, unauthenticated } from '../../core/errors/problem.ts';
 import { requireDevice, requirePermission, txScope } from '../../core/rbac/authorize.ts';
 import type { UserPrincipal } from '../../core/auth/types.ts';
 import { expectedVersion } from '../students/common.ts';
 import { recordHeartbeat } from './heartbeat.ts';
 import { rosterFor } from './roster.ts';
 import {
+  PAIRING_REDEEM_FAILED,
   centerStations,
   deviceCenter,
   enrolDevice,
@@ -112,6 +113,8 @@ export function deviceRoutes(app: FastifyInstance): void {
       const res = await withTransaction(db, SYSTEM_SCOPE, (tx) =>
         redeemPairingCode(tx, request, request.body),
       );
+      // The refusal was audited in the committed transaction; every reason answers the same 401.
+      if ('failed' in res) throw unauthenticated(PAIRING_REDEEM_FAILED);
       return reply.header('cache-control', 'no-store').send(res);
     },
   );
@@ -166,16 +169,19 @@ export function deviceRoutes(app: FastifyInstance): void {
     {
       schema: {
         tags: ['devices'],
-        summary: 'Rename a station or change its scanner mode (If-Match or body version)',
+        summary: 'Rename a station or change its scanner mode (If-Match or body version required)',
         params: deviceIdParamSchema,
         body: deviceUpdateBodySchema,
         response: { 200: deviceSchema },
       },
     },
     async (request) => {
-      const version = expectedVersion(request, request.body.version, false);
+      const given = expectedVersion(request, request.body.version, false);
       return withTransaction(db, txScope(request), async (tx) => {
         await authorise(tx, request, request.params.id, ['devices.manage']);
+        // INTEGRATION_CONTRACTS §2 / FR-053: an edit must name the version it was based on
+        // (checked after authorisation so callers without the right still get 403 / 404).
+        const version = expectedVersion(request, given, true);
         return updateDevice(tx, deps, request, request.params.id, request.body, version);
       });
     },

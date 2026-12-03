@@ -182,7 +182,9 @@ async function rebuild(
     }
     // The stored value is the normalised value (FR-013); it never changes for a credential, so a
     // hash computed with the current salt can be reused.
-    const hash = prev ? prev.value_hash : rosterValueHash(inputs.salt, revealValue(config, c.value_enc));
+    const hash = prev
+      ? prev.value_hash
+      : rosterValueHash(inputs.salt, revealValue(config, c.value_enc));
     upserts.push({ id: c.credential_id, hash, student: c.student_id, name: c.short_display_name });
   }
   const removals = existingRows

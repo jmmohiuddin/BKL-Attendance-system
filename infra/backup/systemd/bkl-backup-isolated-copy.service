@@ -1,0 +1,12 @@
+# Monthly isolated copy (NFR-040).
+[Unit]
+Description=BKL monthly isolated (object-lock / offline) backup copy
+
+[Service]
+Type=oneshot
+User=bkl-backup
+Group=bkl-backup
+EnvironmentFile=/etc/bkl-backup/env
+ExecStart=/opt/bkl/infra/backup/bin/bkl-backup-isolated-copy.sh
+PrivateTmp=true
+NoNewPrivileges=true

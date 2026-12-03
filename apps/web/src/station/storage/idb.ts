@@ -180,7 +180,9 @@ export class IndexedDbStationStore implements StationStore {
   async purgeSentBefore(cutoffIso: string): Promise<number> {
     const tx = this.db.transaction('outbox', 'readwrite', STRICT);
     let removed = 0;
-    let cursor = await tx.store.index('by_created').openCursor(IDBKeyRange.upperBound(cutoffIso, true));
+    let cursor = await tx.store
+      .index('by_created')
+      .openCursor(IDBKeyRange.upperBound(cutoffIso, true));
     while (cursor) {
       if (cursor.value.state !== 'pending') {
         await cursor.delete();

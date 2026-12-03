@@ -1,11 +1,18 @@
 import type { FastifyPluginAsync } from 'fastify';
 import type { ModuleDefinition } from '../registry.ts';
+import { registerAuditJobs } from './digest.ts';
+import { auditRoutes } from './routes.ts';
 
 /**
- * Module 'audit': Audit search, digests and chain verification (owned by the audit work package).
- * Registered (empty) by the API core so that the work package only fills in routes and jobs.
+ * Module 'audit' (WP-C12): audit viewer and export, hash-chain verification and the daily digest.
  */
-// Routes are added by the owning work package.
-const plugin: FastifyPluginAsync = () => Promise.resolve();
+const plugin: FastifyPluginAsync = (app) => {
+  auditRoutes(app);
+  return Promise.resolve();
+};
 
-export const auditModule: ModuleDefinition = { name: 'audit', plugin };
+export const auditModule: ModuleDefinition = {
+  name: 'audit',
+  plugin,
+  registerJobs: registerAuditJobs,
+};

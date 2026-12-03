@@ -30,8 +30,8 @@ Rules for every WP (from INTEGRATION_CONTRACTS.md and ARCHITECTURE_DECISIONS.md)
 | WP-C5 | C | Student register: minimum data, duplicates, status, assignments, enrollments, merge, consent reference | Backend Engineer (students) | 1 | Done (wave 1); BKL number location (OQ-028) and consent-gate adoption (PRV-002) await BKL | 10 | 9 | WP-F1 |
 | WP-C6 | C | Scan credentials: link, states, revoke/replace, several per student, opaque cards | Backend Engineer (credentials) | 1 | Done (wave 1) | 7 | 6 | WP-C5 |
 | WP-C7 | C | Student import with dry run, row-level errors and reversible batches | Backend Engineer (import) | 2 | Done (wave 1) | 5 | 3 | WP-C5, WP-C6 |
-| WP-C8 | C | Devices: enrolment, heartbeat, roster, readiness, silence and unsent alerts | Backend Engineer (devices) | 1 | Planned | 14 | 12 | WP-F1, WP-C6 |
-| WP-C9 | C | Live presence: Today API, present list, activity feed, attention queue, SSE stream | Backend Engineer (live) | 2 | Planned | 9 | 7 | WP-C2, WP-C8 |
+| WP-C8 | C | Devices: enrolment, heartbeat, roster, readiness, silence and unsent alerts | Backend Engineer (devices) | 1 | Done (wave 2); TC-HW-013 / TC-E2E-001 on real hardware need the HIL bench and staging; FR-079 push lag up to 30 s after the 60 s read-time threshold (interpretation of TC-FR-010) | 14 | 12 | WP-F1, WP-C6 |
+| WP-C9 | C | Live presence: Today API, present list, activity feed, attention queue, SSE stream | Backend Engineer (live) | 2 | Partial (wave 2): NFR-006 / UX-012 5 s p95 push latency not measured (TC-PERF-004 needs the performance environment); staff Today UI is WP-D4 | 9 | 7 | WP-C2, WP-C8 |
 | WP-C10 | C | Corrections: manual entries, convert repeat, void/replace/move, authority and approvals | Backend Engineer (corrections) | 2 | Planned | 18 | 12 | WP-C2, WP-F1 |
 | WP-C11 | C | Reporting periods, changed-after-reporting and paper fallback back-entry | Backend Engineer (corrections) | 3 | Planned | 5 | 3 | WP-C10 |
 | WP-C12 | C | Audit viewer and tamper evidence (hash chain, daily digest) | Backend Engineer (audit) | 2 | Planned | 7 | 7 | WP-F1 |
@@ -40,9 +40,9 @@ Rules for every WP (from INTEGRATION_CONTRACTS.md and ARCHITECTURE_DECISIONS.md)
 | WP-C15 | C | Privacy operations: data-subject requests, anonymisation, retention jobs, consent gate | Backend Engineer (privacy) | 3 | Planned | 8 | 8 | WP-C5, WP-C12 |
 | WP-C16 | C | Ops module: health, readiness, metrics and fleet view | Backend Engineer (ops) | 3 | Planned | 3 | 3 | WP-C8 |
 | WP-F3 | D | Web foundation: router, shell, API client, i18n hook, UI kit and design tokens | Frontend Platform Engineer | 0 (foundation) | Done (foundation wave) | 12 | 9 | - |
-| WP-D1 | D | Station capture and child feedback (kiosk PWA states S0-S12) | Frontend Engineer (station) | 1 | Planned | 31 | 39 | WP-F3, WP-A2 |
-| WP-D2 | D | Station durability and offline queue (IndexedDB outbox, roster cache, restart recovery) | Frontend Engineer (station offline) | 1 | Planned | 19 | 26 | WP-D1, WP-C1, WP-C8 |
-| WP-D3 | D | Station readiness, scanner modes (keyboard wedge, Web Serial), test card, diagnostics | Frontend Engineer (station devices) | 2 | Planned | 7 | 12 | WP-D1, WP-C8 |
+| WP-D1 | D | Station capture and child feedback (kiosk PWA states S0-S12) | Frontend Engineer (station) | 1 | Partial (wave 2): FR-012 uses a station PIN (deviation awaiting BKL), FR-034 symbol mode waits for OQ-021, stn.* Bangla drafts need native review (LOC-04), HIL and child-usability cases open | 31 | 39 | WP-F3, WP-A2 |
+| WP-D2 | D | Station durability and offline queue (IndexedDB outbox, roster cache, restart recovery) | Frontend Engineer (station offline) | 1 | Done (wave 2); power-loss and bench resilience cases (TC-RES-003..007) need the HIL bench | 19 | 26 | WP-D1, WP-C1, WP-C8 |
+| WP-D3 | D | Station readiness, scanner modes (keyboard wedge, Web Serial), test card, diagnostics | Frontend Engineer (station devices) | 2 | Done (wave 2); scanner programming and symbology cases need the HIL bench (WP-HI1) | 7 | 12 | WP-D1, WP-C8 |
 | WP-D4 | D | Staff Today screen (status strip, Needs attention, In the center now, activity) | Frontend Engineer (staff) | 2 | Planned | 5 | 6 | WP-F3, WP-C9 |
 | WP-D5 | D | Staff history and corrections UI (side panel, undo, approvals, close the day) | Frontend Engineer (staff) | 2 | Planned | 6 | 5 | WP-F3, WP-C10, WP-C13 |
 | WP-D6 | D | Staff students, codes and import UI | Frontend Engineer (staff) | 2 | Planned | 0 | 0 | WP-F3, WP-C5, WP-C6, WP-C7 |
@@ -488,7 +488,7 @@ Reading list:
 |---|---|
 | Owner role | Backend Engineer (devices) |
 | Group lead | LEAD-C (Head of Backend Engineering) |
-| Wave / status | 1 / Planned |
+| Wave / status | 1 / Done (wave 2); TC-HW-013 / TC-E2E-001 on real hardware need the HIL bench and staging; FR-079 push lag up to 30 s after the 60 s read-time threshold (interpretation of TC-FR-010) |
 | Primary requirements | FR-078, FR-079, FR-081, FR-082, FR-083, API-006, DATA-017, NFR-017, NFR-048, NFR-104, NFR-105, NFR-106, SEC-002, BR-ATT-020 |
 | Deferred among them | - |
 | Supporting requirements | FR-097, FR-080, NFR-031 |
@@ -514,7 +514,7 @@ Reading list:
 |---|---|
 | Owner role | Backend Engineer (live) |
 | Group lead | LEAD-C (Head of Backend Engineering) |
-| Wave / status | 2 / Planned |
+| Wave / status | 2 / Partial (wave 2): NFR-006 / UX-012 5 s p95 push latency not measured (TC-PERF-004 needs the performance environment); staff Today UI is WP-D4 |
 | Primary requirements | FR-036, FR-037, FR-038, FR-039, FR-040, API-010, NFR-006, NFR-021, UX-012 |
 | Deferred among them | - |
 | Supporting requirements | BR-ATT-006, FR-100 |
@@ -755,7 +755,7 @@ Reading list:
 |---|---|
 | Owner role | Frontend Engineer (station) |
 | Group lead | LEAD-D (Head of Frontend Engineering) |
-| Wave / status | 1 / Planned |
+| Wave / status | 1 / Partial (wave 2): FR-012 uses a station PIN (deviation awaiting BKL), FR-034 symbol mode waits for OQ-021, stn.* Bangla drafts need native review (LOC-04), HIL and child-usability cases open |
 | Primary requirements | FR-001, FR-002, FR-003, FR-007, FR-009, FR-011, FR-012, FR-023, FR-031, FR-032, FR-033, FR-034, FR-035, BR-ATT-016, BR-ATT-035, UX-001, UX-002, UX-003, UX-004, UX-005, UX-006, UX-007, UX-030, NFR-056, NFR-067, NFR-070, NFR-071, NFR-082, NFR-084, SEC-003, SEC-004 |
 | Deferred among them | - |
 | Supporting requirements | FR-010, UX-009, NFR-068, NFR-069 |
@@ -784,7 +784,7 @@ Reading list:
 |---|---|
 | Owner role | Frontend Engineer (station offline) |
 | Group lead | LEAD-D (Head of Frontend Engineering) |
-| Wave / status | 1 / Planned |
+| Wave / status | 1 / Done (wave 2); power-loss and bench resilience cases (TC-RES-003..007) need the HIL bench |
 | Primary requirements | FR-004, FR-005, FR-006, FR-008, FR-096, FR-097, FR-098, BR-ATT-018, BR-ATT-019, DATA-023, NFR-002, NFR-013, NFR-024, NFR-026, NFR-027, NFR-030, NFR-031, NFR-036, NFR-091 |
 | Deferred among them | - |
 | Supporting requirements | FR-099, FR-100, BR-ATT-032 |
@@ -811,7 +811,7 @@ Reading list:
 |---|---|
 | Owner role | Frontend Engineer (station devices) |
 | Group lead | LEAD-D (Head of Frontend Engineering) |
-| Wave / status | 2 / Planned |
+| Wave / status | 2 / Done (wave 2); scanner programming and symbology cases need the HIL bench (WP-HI1) |
 | Primary requirements | FR-080, HW-002, HW-003, HW-017, UX-011, NFR-096, OPS-020 |
 | Deferred among them | - |
 | Supporting requirements | FR-010, FR-081, BR-ATT-020, FR-009 |

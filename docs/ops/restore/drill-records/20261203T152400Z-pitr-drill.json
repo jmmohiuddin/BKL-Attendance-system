@@ -1,0 +1,12 @@
+{
+  "stamp": "20261203T152400Z",
+  "result": "SUCCESS",
+  "base_backup_s": 2.76,
+  "archive_wait_s": 0.6,
+  "recover_s": 4.14,
+  "verify_s": 0.48,
+  "rto_s": 4.65,
+  "rpo_s": 1.1,
+  "drill_s": 35.74,
+  "failures": 0
+}

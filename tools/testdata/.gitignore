@@ -1,0 +1,3 @@
+# Generated manifests and secrets files are written outside the repository by default (--out);
+# if a run is pointed here, never commit its output.
+out/

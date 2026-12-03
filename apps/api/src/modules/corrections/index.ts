@@ -1,11 +1,19 @@
 import type { FastifyPluginAsync } from 'fastify';
 import type { ModuleDefinition } from '../registry.ts';
+import { registerPeriodJobs } from './periods.ts';
+import { correctionsRoutes } from './routes.ts';
 
 /**
- * Module 'corrections': Corrections, approvals and period controls (owned by the corrections work package).
- * Registered (empty) by the API core so that the work package only fills in routes and jobs.
+ * Module 'corrections' (WP-C10, WP-C11): corrections with the authority matrix and approvals,
+ * reversal and undo, reporting-period locks and the paper-fallback back-entry tool.
  */
-// Routes are added by the owning work package.
-const plugin: FastifyPluginAsync = () => Promise.resolve();
+const plugin: FastifyPluginAsync = (app) => {
+  correctionsRoutes(app);
+  return Promise.resolve();
+};
 
-export const correctionsModule: ModuleDefinition = { name: 'corrections', plugin };
+export const correctionsModule: ModuleDefinition = {
+  name: 'corrections',
+  plugin,
+  registerJobs: registerPeriodJobs,
+};

@@ -120,7 +120,11 @@ export class KeyboardWedgeCapture {
   private emit(events: readonly CaptureEvent[]): void {
     for (const e of events) {
       if (e.type === 'frame') {
-        this.sink.onFrame(e.raw, { startedAt: e.startedAt, endedAt: e.endedAt, maxGapMs: e.maxGapMs });
+        this.sink.onFrame(e.raw, {
+          startedAt: e.startedAt,
+          endedAt: e.endedAt,
+          maxGapMs: e.maxGapMs,
+        });
       } else {
         this.sink.onPartial(e.reason, e.length);
       }

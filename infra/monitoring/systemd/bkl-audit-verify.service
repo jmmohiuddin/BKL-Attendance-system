@@ -1,0 +1,21 @@
+# Independent daily audit hash-chain verification (WP-H5: NFR-035, SEC-028). Exit 1 = mismatch; the
+# metrics file drives BklAuditChainMismatch / BklAuditChainCheckStale.
+[Unit]
+Description=BKL audit chain verification
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=bkl-monitor
+Group=bkl-monitor
+EnvironmentFile=/etc/bkl/monitor.env
+WorkingDirectory=/opt/bkl
+ExecStart=/usr/bin/node scripts/ops/verify-audit-chain.mts --json \
+  --metrics-file /var/lib/node_exporter/textfile/bkl_audit_chain.prom
+SuccessExitStatus=0 1
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/node_exporter/textfile

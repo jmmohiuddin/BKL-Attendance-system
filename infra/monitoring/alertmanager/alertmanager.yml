@@ -1,0 +1,97 @@
+# Alertmanager routing (WP-I3 / WP-H5; DOC-024 §8-§9, NFR-101, NFR-102).
+#   page    -> on-call phone (webhook to the chosen push/SMS service) INSIDE center hours, plus the ops channel; outside
+#              center hours it is held as a ticket for the next morning, except security and
+#              database/backup pages, which always page (SEC-028, NFR-043).
+#   ticket  -> ops ticket mailbox / channel, same business day.
+#   notify  -> security reviewer channel (informational, reviewed the same day).
+#   digest  -> daily digest mailbox (grouped for 24 hours).
+# Receiver endpoints are secrets: every URL/address is read from a file under /etc/alertmanager/secrets
+# (mounted read-only, never committed). Create them with infra/compose/generate-secrets.sh or the
+# hosting secret manager (OPS-012).
+global:
+  resolve_timeout: 10m
+
+time_intervals:
+  # Provisional 08:00-21:00 Asia/Dhaka, all days, until BKL confirms center hours (OQ-054). Keep in
+  # step with bkl:operating_hours in prometheus/rules/bkl-recording.yml.
+  - name: center-hours
+    time_intervals:
+      - times:
+          - start_time: '08:00'
+            end_time: '21:00'
+        location: Asia/Dhaka
+  - name: outside-center-hours
+    time_intervals:
+      - times:
+          - start_time: '00:00'
+            end_time: '08:00'
+          - start_time: '21:00'
+            end_time: '24:00'
+        location: Asia/Dhaka
+
+route:
+  receiver: ops-ticket
+  group_by: [alertname, center, env]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    # Security and data-protection pages always wake someone (incident playbook, SEC-028/SEC-044).
+    - matchers: ['severity="page"', 'service=~"security|database|backup"']
+      receiver: oncall-page
+      repeat_interval: 30m
+      continue: true
+    - matchers: ['severity="page"', 'service=~"security|database|backup"']
+      receiver: ops-ticket
+    # Other pages: phone inside center hours; held as a ticket outside them.
+    - matchers: ['severity="page"']
+      receiver: oncall-page
+      repeat_interval: 30m
+      active_time_intervals: [center-hours]
+      continue: true
+    - matchers: ['severity="page"']
+      receiver: ops-ticket
+    - matchers: ['severity="ticket"']
+      receiver: ops-ticket
+    - matchers: ['severity="notify"']
+      receiver: security-review
+    - matchers: ['severity="digest"']
+      receiver: daily-digest
+      group_by: [env]
+      group_wait: 1h
+      group_interval: 24h
+      repeat_interval: 24h
+
+inhibit_rules:
+  # API down explains failing synthetic scans, error rates and latency; do not page three times.
+  - source_matchers: ['alertname="BklApiDown"']
+    target_matchers:
+      [
+        'alertname=~"BklSyntheticScanFailing|BklErrorRateHigh|BklErrorSpike|BklScanLatency.*|BklStaffLatencyHigh|BklApiNotReady"',
+      ]
+  # Database down explains not-ready and job lag.
+  - source_matchers: ['alertname="BklDatabaseDown"']
+    target_matchers: ['alertname=~"BklApiNotReady|BklJobQueueLag|BklOpsExporterStale"']
+  # A critical latency alert supersedes the warning-level one.
+  - source_matchers: ['alertname="BklScanLatencyCritical"']
+    target_matchers: ['alertname="BklScanLatencyHigh"']
+  - source_matchers: ['alertname="BklErrorSpike"']
+    target_matchers: ['alertname="BklErrorRateHigh"']
+
+receivers:
+  - name: oncall-page
+    webhook_configs:
+      - url_file: /etc/alertmanager/secrets/oncall_webhook_url
+        send_resolved: true
+  - name: ops-ticket
+    webhook_configs:
+      - url_file: /etc/alertmanager/secrets/ops_ticket_webhook_url
+        send_resolved: true
+  - name: security-review
+    webhook_configs:
+      - url_file: /etc/alertmanager/secrets/security_webhook_url
+        send_resolved: false
+  - name: daily-digest
+    webhook_configs:
+      - url_file: /etc/alertmanager/secrets/digest_webhook_url
+        send_resolved: false

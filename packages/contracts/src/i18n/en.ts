@@ -1,3 +1,5 @@
+import { enStaffAdmin } from './en-staff-admin.ts';
+
 /**
  * English UI string catalogue (DOC-052 §12, FR-106, USE-011 / LOC-01).
  *
@@ -425,6 +427,11 @@ export const en = {
     'Remove this station? It must be set up again with a new code.',
   'stn.staff.reenrol.needed':
     'The server no longer accepts this station. Set it up again with a new code.',
+  'stn.staff.repair': 'Set up again with a new code',
+  'stn.staff.repair.done': 'Station set up again',
+
+  // Staff administration screens (WP-D6 / WP-D8), see ./en-staff-admin.ts
+  ...enStaffAdmin,
 } as const;
 
 export type MessageKey = keyof typeof en;

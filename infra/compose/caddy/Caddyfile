@@ -1,0 +1,33 @@
+# Staging/production edge proxy (SEC-021, NFR-045, OPS-014): automatic ACME certificates with
+# renewal (Caddy renews ~30 days before expiry; the synthetic check alerts at 14 days), TLS 1.2+
+# only, HSTS, HTTP->HTTPS redirect. The API sets its own security headers (CSP etc.).
+{
+	email {$ACME_EMAIL}
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$BKL_DOMAIN} {
+	tls {
+		protocols tls1.2 tls1.3
+	}
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	# Server-sent events (live presence) must not be buffered.
+	@sse path_regexp sse ^/api/v1/centers/[^/]+/stream$
+	reverse_proxy @sse api:3000 {
+		flush_interval -1
+	}
+	reverse_proxy api:3000 {
+		health_uri /health
+		health_interval 15s
+	}
+	log {
+		output stdout
+		format json
+	}
+}

@@ -1,0 +1,13 @@
+# Blackbox exporter modules (WP-I3: OPS-007, OPS-014, NFR-102).
+modules:
+  bkl_health:
+    prober: http
+    timeout: 10s
+    http:
+      method: GET
+      valid_status_codes: [200]
+      fail_if_not_ssl: true
+      fail_if_body_not_matches_regexp: ['"status"\s*:\s*"ok"']
+      preferred_ip_protocol: ip4
+      tls_config:
+        min_version: TLS12

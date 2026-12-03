@@ -1,0 +1,14 @@
+# Weekly automated restore check RB-A (OPS-009). Runs on the ISOLATED verify host, which holds the
+# restore key; never on the production database host.
+[Unit]
+Description=BKL weekly automated restore check (RB-A)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=bkl-restore
+Group=bkl-restore
+EnvironmentFile=/etc/bkl-backup/verify.env
+ExecStart=/opt/bkl/infra/backup/bin/bkl-backup-verify.sh --verify-cmd "node /opt/bkl/scripts/ops/verify-audit-chain.mts"
+PrivateTmp=true
+NoNewPrivileges=true

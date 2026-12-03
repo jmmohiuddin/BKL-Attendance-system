@@ -1,0 +1,21 @@
+# Nightly encrypted logical dump (OPS-008). Installed by docs/ops/backup/README.md.
+[Unit]
+Description=BKL nightly encrypted logical dump
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=bkl-backup
+Group=bkl-backup
+EnvironmentFile=/etc/bkl-backup/env
+ExecStart=/opt/bkl/infra/backup/bin/bkl-backup-dump.sh
+ExecStartPost=/opt/bkl/infra/backup/bin/bkl-backup-retention.sh --kind dumps
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/bkl-backup /var/lib/node_exporter/textfile
+NoNewPrivileges=true

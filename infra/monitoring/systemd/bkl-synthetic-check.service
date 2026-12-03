@@ -1,0 +1,29 @@
+# External synthetic check (WP-I3: NFR-102, NFR-103, OPS-007, OPS-014). Run it OUTSIDE the hosting
+# provider (a small VM or office machine), so it sees what centers see. Device token and test card
+# are secret files readable only by bkl-monitor.
+[Unit]
+Description=BKL synthetic health and scan check
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=bkl-monitor
+Group=bkl-monitor
+EnvironmentFile=/etc/bkl/synthetic.env
+WorkingDirectory=/opt/bkl
+ExecStart=/usr/bin/node scripts/ops/synthetic-check.mts --loop --interval-s 60 --scan-every-s 300 \
+  --base-url ${BKL_SYNTHETIC_BASE_URL} \
+  --device-token-file /etc/bkl/secrets/synthetic_device_token \
+  --test-card-file /etc/bkl/secrets/synthetic_test_card \
+  --metrics-file /var/lib/node_exporter/textfile/bkl_synthetic.prom
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/node_exporter/textfile
+
+[Install]
+WantedBy=multi-user.target

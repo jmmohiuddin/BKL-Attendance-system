@@ -12,7 +12,13 @@ import {
   raiseStationCondition,
   type StationConditionKind,
 } from '../live/attention-store.ts';
-import { DEVICE_SELECT, connectionOf, lastScanAt, testCardVerifiedAt, type DeviceRow } from './status.ts';
+import {
+  DEVICE_SELECT,
+  connectionOf,
+  lastScanAt,
+  testCardVerifiedAt,
+  type DeviceRow,
+} from './status.ts';
 
 /**
  * Station watch (FR-079, FR-082, FR-100, NFR-017, NFR-031, NFR-105, NFR-106). Evaluated for every
@@ -333,7 +339,13 @@ export async function runStationWatch(
       ).rows.map((r) => r.center_id),
     { readOnly: true },
   );
-  const total: WatchResult = { centers: centers.length, stations: 0, raised: 0, cleared: 0, stale: 0 };
+  const total: WatchResult = {
+    centers: centers.length,
+    stations: 0,
+    raised: 0,
+    cleared: 0,
+    stale: 0,
+  };
   for (const centerId of centers) {
     try {
       const r = await watchCenter(db, settings, centerId, now);

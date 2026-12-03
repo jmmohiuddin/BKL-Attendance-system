@@ -1,0 +1,20 @@
+# Weekly base backup for PITR on self-hosted PostgreSQL (OPS-008).
+[Unit]
+Description=BKL weekly base backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=bkl-backup
+Group=bkl-backup
+EnvironmentFile=/etc/bkl-backup/env
+Environment=PGUSER=bkl_replication
+ExecStart=/opt/bkl/infra/backup/bin/bkl-backup-basebackup.sh
+ExecStartPost=/opt/bkl/infra/backup/bin/bkl-backup-retention.sh --kind base --daily 1 --weekly 5 --monthly 0
+Nice=10
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/bkl-backup /var/lib/node_exporter/textfile
+NoNewPrivileges=true

@@ -1,0 +1,13 @@
+{
+  "stamp": "20261203T152144Z",
+  "result": "SUCCESS",
+  "backup": "bkl-drill-20261203T152319Z",
+  "encrypted_bytes": 2046527,
+  "migrate_s": 2.36,
+  "seed_s": 91.67,
+  "backup_s": 1.22,
+  "restore_verify_s": 3.95,
+  "drill_s": 109.27,
+  "rpo_s": 2,
+  "failures": 0
+}

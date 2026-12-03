@@ -1,0 +1,191 @@
+# Release pipeline (WP-I1: OPS-002, OPS-004, OPS-005, NFR-093).
+#   tag vX.Y.Z -> verify (version matches the tag; lint, typecheck, OpenAPI drift, all tests, audit;
+#   the tag push also runs the full ci.yml) -> build and push the image to GHCR (immutable tag + digest) -> SBOM + provenance
+#   -> changelog from the commits since the previous tag -> GitHub release (draft until approved)
+#   -> staging deploy record -> production approval behind the manual "production" environment
+#      (required reviewers configured in the repository settings).
+# The deploy jobs record the approved image digest and the exact RB-03 commands; they do not reach a
+# host yet because the hosting provider is not decided (OQ-031). Once it is, add the provider's
+# deploy step (SSH + docker compose, or the platform CLI) to deploy-staging / deploy-production.
+#
+# Production deploys happen outside center hours with 48 hours' notice (OPS-005); the approver checks
+# the window. Rollback = redeploy the previous tag (docs/ops/release/README.md, <= 15 min, NFR-093).
+# Action references use major-version tags; pin to full SHAs once they can be confirmed (dependabot).
+name: release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/bkl-attendance
+
+jobs:
+  verify:
+    name: Verify tag and run the release gates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: bkl_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL_TEST: postgres://postgres:postgres@localhost:5432/bkl_test
+      BKL_TEST_NS: release
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag matches the package versions (OPS-004 semantic versions)
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          for f in package.json apps/api/package.json apps/web/package.json; do
+            v="$(node -p "require('./$f').version")"
+            if [ "$v" != "$version" ]; then
+              echo "::error file=$f::version $v does not match tag $GITHUB_REF_NAME"; exit 1
+            fi
+          done
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm --filter @bkl/api openapi:check
+      - run: pnpm test
+      - name: Station manifest lists this version (WP-I4)
+        run: node scripts/ops/station-manifest.mts check
+      - run: pnpm audit --prod --audit-level high
+
+  image:
+    name: Build and push image
+    needs: [verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: |
+            ${{ env.IMAGE }}:${{ needs.verify.outputs.version }}
+          labels: |
+            org.opencontainers.image.version=${{ needs.verify.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          build-args: |
+            APP_VERSION=${{ needs.verify.outputs.version }}
+            GIT_COMMIT=${{ github.sha }}
+      - uses: actions/attest-build-provenance@v1
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - name: Vulnerability scan of the pushed image
+        run: >-
+          docker run --rm aquasec/trivy:0.57.1 image --exit-code 1 --ignore-unfixed
+          --severity CRITICAL,HIGH --no-progress
+          "${{ env.IMAGE }}@${{ steps.push.outputs.digest }}"
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+
+  release-notes:
+    name: Changelog and draft release
+    needs: [verify, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Changelog since the previous tag
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: bash scripts/ops/release-notes.sh "$GITHUB_REF_NAME" > release-notes.md
+      - name: Draft GitHub release (published by the approver after the production deploy)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag
+          --title "BKL Attendance $GITHUB_REF_NAME" --notes-file release-notes.md
+          $([[ "$GITHUB_REF_NAME" == *-* ]] && echo --prerelease)
+
+  deploy-staging:
+    name: Staging (release candidate)
+    needs: [verify, image]
+    runs-on: ubuntu-24.04
+    environment: staging
+    timeout-minutes: 15
+    steps:
+      - name: Deployment record
+        run: |
+          {
+            echo "### Deploy ${{ env.IMAGE }}:${{ needs.verify.outputs.version }} to staging"
+            echo "Digest: \`${{ needs.image.outputs.digest }}\`"
+            echo
+            echo "On the staging host (RB-03):"
+            echo '```'
+            echo "BKL_IMAGE=${{ env.IMAGE }}@${{ needs.image.outputs.digest }} \\"
+            echo "  docker compose -f docker-compose.staging.yml up -d migrate api"
+            echo "node scripts/ops/synthetic-check.mts --base-url https://<staging host> --force-scan ..."
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-production:
+    name: Production (manual approval)
+    needs: [verify, image, deploy-staging]
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-24.04
+    # Required reviewers on this environment give the manual production approval (OPS-002). The
+    # approver confirms: staging soak passed, 48 h notice sent, deploy window outside center hours.
+    environment: production
+    timeout-minutes: 15
+    steps:
+      - name: Deployment record
+        run: |
+          {
+            echo "### Approved: ${{ env.IMAGE }}:${{ needs.verify.outputs.version }} to production"
+            echo "Approved by the production environment reviewers at $(date -u +%FT%TZ)."
+            echo "Digest: \`${{ needs.image.outputs.digest }}\`"
+            echo
+            echo "Follow RB-03 (docs/ops/runbooks/README.md#rb-03-deploy-a-release); rollback RB-04."
+          } >> "$GITHUB_STEP_SUMMARY"

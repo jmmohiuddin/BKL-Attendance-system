@@ -1,0 +1,161 @@
+# Staging environment (OPS-001: release candidates, UAT, migration and rollback rehearsal with
+# generated or irreversibly anonymised data only; DOC-022 §5). One host, Package A shape:
+#   edge (Caddy: ACME TLS 1.2+, HSTS) -> api (the release image) -> db (PostgreSQL 16, private
+#   network only) + backup (nightly encrypted dump, retention, heartbeat/metrics).
+#
+#   infra/compose/generate-secrets.sh staging --domain <host> --acme-email <ops mailbox>
+#   BKL_IMAGE=ghcr.io/<org>/bkl-attendance:1.4.0 docker compose -f docker-compose.staging.yml up -d
+#
+# Rollback (NFR-093, <= 15 min): set BKL_IMAGE to the previous tag and run `up -d api` again; the
+# schema stays (expand-then-contract). The database is never published on a host port.
+name: bkl-staging
+
+x-app-hardening: &app-hardening
+  read_only: true
+  tmpfs:
+    - /tmp:size=128m,mode=1777
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  init: true
+  logging:
+    driver: json-file
+    options:
+      max-size: '50m'
+      max-file: '10'
+
+services:
+  db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_superuser_password
+      POSTGRES_INITDB_ARGS: --data-checksums --encoding=UTF8 --locale=C.UTF-8
+      TZ: UTC
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - log_min_duration_statement=500
+      - -c
+      - password_encryption=scram-sha-256
+    secrets:
+      - db_superuser_password
+      - db_owner_password
+      - db_api_password
+      - db_backup_password
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./infra/compose/postgres/init:/docker-entrypoint-initdb.d:ro
+    networks: [backend]
+    shm_size: 256mb
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d bkl -h 127.0.0.1']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  migrate:
+    image: ${BKL_IMAGE:?set BKL_IMAGE to the release image, e.g. ghcr.io/org/bkl-attendance:1.4.0}
+    <<: *app-hardening
+    command: ['node', 'apps/api/dist/core/db/migrate-cli.js']
+    env_file:
+      - ./infra/compose/secrets/staging/migrate.env
+    networks: [backend]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: 'no'
+
+  api:
+    image: ${BKL_IMAGE:?set BKL_IMAGE to the release image, e.g. ghcr.io/org/bkl-attendance:1.4.0}
+    <<: *app-hardening
+    restart: unless-stopped
+    env_file:
+      - ./infra/compose/secrets/staging/api.env
+    environment:
+      PORT: '3000'
+    networks: [backend, edge]
+    expose: ['3000']
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    stop_grace_period: 30s
+
+  edge:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    env_file:
+      - ./infra/compose/secrets/staging/edge.env
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./infra/compose/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      api:
+        condition: service_healthy
+
+  backup:
+    build:
+      context: ./infra/backup
+    image: bkl-backup:staging
+    restart: unless-stopped
+    env_file:
+      - ./infra/compose/secrets/staging/backup.env
+    secrets:
+      - pgpass_backup
+      - backup_recipients
+    volumes:
+      - backup-data:/var/lib/bkl-backup
+      - backup-metrics:/var/lib/node_exporter/textfile
+    # backend for the database, egress for the off-site bucket (BACKUP_REMOTE).
+    networks: [backend, egress]
+    read_only: true
+    tmpfs:
+      - /tmp:size=2g,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      db:
+        condition: service_healthy
+
+secrets:
+  db_superuser_password:
+    file: ./infra/compose/secrets/staging/db_superuser_password
+  db_owner_password:
+    file: ./infra/compose/secrets/staging/db_owner_password
+  db_api_password:
+    file: ./infra/compose/secrets/staging/db_api_password
+  db_backup_password:
+    file: ./infra/compose/secrets/staging/db_backup_password
+  pgpass_backup:
+    file: ./infra/compose/secrets/staging/pgpass_backup
+  backup_recipients:
+    file: ./infra/compose/secrets/staging/backup_recipients
+
+networks:
+  backend:
+    internal: true
+  edge:
+  egress:
+
+volumes:
+  db-data:
+  backup-data:
+  backup-metrics:
+  caddy-data:
+  caddy-config:

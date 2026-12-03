@@ -9,6 +9,13 @@ import {
   type ProblemFieldError,
 } from '@bkl/contracts';
 import { unprocessable } from '../../core/errors/problem.ts';
+import {
+  IMPORT_MAX_COLUMNS,
+  checkXlsxArchive,
+  csvRecordLimiter,
+  importLimitOf,
+  limitProblem,
+} from './import-limits.ts';
 
 /**
  * Reading an import file (FR-092, DOC-046 §4-5): CSV UTF-8 or .xlsx in the BKL template. The file is
@@ -157,10 +164,14 @@ function parseCsv(bytes: Buffer): RawImportRow[] {
       bom: true,
       relax_column_count: true,
       skip_empty_lines: false,
+      // Row / column limits are enforced while parsing (a file over a limit is never materialised).
+      on_record: csvRecordLimiter(),
     });
     // Without `columns`, csv-parse returns one string array per record.
     records = parsed as string[][];
   } catch (err) {
+    const limit = importLimitOf(err);
+    if (limit) limitProblem(limit.limit);
     const line = (err as { lines?: number }).lines;
     fileError(
       'The CSV file could not be read',
@@ -204,6 +215,8 @@ function cellText(v: ExcelJS.CellValue): string {
 }
 
 async function parseXlsx(bytes: Buffer): Promise<RawImportRow[]> {
+  // Zip-bomb defence: decompressed size, part and sheet counts are checked before ExcelJS loads it.
+  checkXlsxArchive(bytes);
   const wb = new ExcelJS.Workbook();
   try {
     await wb.xlsx.load(bytes as unknown as ArrayBuffer);
@@ -221,7 +234,9 @@ async function parseXlsx(bytes: Buffer): Promise<RawImportRow[]> {
       [{ path: 'content_base64', message: 'No sheet' }],
       'no_rows',
     );
+  if (ws.actualRowCount > IMPORT_MAX_ROWS + 1) limitProblem('too_many_rows');
   const width = ws.columnCount;
+  if (width > IMPORT_MAX_COLUMNS) limitProblem('too_many_columns');
   const lines: string[][] = [];
   ws.eachRow({ includeEmpty: true }, (r, n) => {
     const values: string[] = [];

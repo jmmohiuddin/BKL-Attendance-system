@@ -23,9 +23,9 @@ import type { Tx } from '../../core/db/tx.ts';
 import {
   AppError,
   assertVersion,
+  badRequest,
   conflict,
   notFound,
-  unauthenticated,
 } from '../../core/errors/problem.ts';
 import { decodeCursor, page } from '../../core/http/pagination.ts';
 import { publishLive } from '../../core/live/feed.ts';
@@ -53,6 +53,8 @@ import {
  */
 
 export const PAIRING_REDEEM_FAILED = 'pairing_code_invalid';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface DeviceDeps {
   settings: SettingsService;
@@ -157,12 +159,25 @@ async function assertCenterActive(tx: Tx, centerId: string): Promise<void> {
   }
 }
 
+function labelInUse(): AppError {
+  return new AppError('conflict', {
+    detail: 'Another station of this center already has this name',
+    code: 'label_in_use',
+    errors: [{ path: 'body.label', message: 'Name already used in this center' }],
+  });
+}
+
 async function assertLabelFree(
   tx: Tx,
   centerId: string,
   label: string,
   exceptDeviceId: string | null,
 ): Promise<void> {
+  // Name checks of one center are serialised (until commit) so two enrolments or renames sent at
+  // the same moment cannot both pass the check and leave two stations with one name.
+  await tx.query(`SELECT pg_advisory_xact_lock(hashtext('bkl:device-label:' || $1::text))`, [
+    centerId,
+  ]);
   const { rows } = await tx.query(
     `SELECT 1 FROM device
       WHERE center_id = $1 AND lower(label) = lower($2) AND status <> 'revoked'
@@ -170,13 +185,7 @@ async function assertLabelFree(
       LIMIT 1`,
     [centerId, label, exceptDeviceId],
   );
-  if (rows[0]) {
-    throw new AppError('conflict', {
-      detail: 'Another station of this center already has this name',
-      code: 'label_in_use',
-      errors: [{ path: 'body.label', message: 'Name already used in this center' }],
-    });
-  }
+  if (rows[0]) throw labelInUse();
 }
 
 async function insertPendingDevice(
@@ -244,19 +253,49 @@ export async function enrolDevice(
   };
 }
 
+/** Why a pairing code was refused (audit only; the caller always gets the same 401). */
+export type PairingFailure = 'malformed' | 'unknown' | 'expired' | 'revoked' | 'center_inactive';
+
+/**
+ * A refused pairing attempt is recorded in the audit log (security monitoring: guessing pairing
+ * codes, a stolen code used after revocation) without the code itself. It is written in the same
+ * transaction, which commits; the route answers 401 afterwards.
+ */
+async function auditPairingFailure(
+  tx: Tx,
+  request: FastifyRequest,
+  reason: PairingFailure,
+  device: { device_id: string; center_id: string } | null,
+): Promise<{ failed: PairingFailure }> {
+  await writeAudit(tx, {
+    actorType: 'system',
+    actorId: null,
+    ipOrDevice: request.ip,
+    requestId: String(request.id),
+    action: 'device.pairing_failed',
+    objectType: 'device',
+    objectId: device?.device_id ?? null,
+    objectRef: device ? null : 'unknown',
+    centerId: device?.center_id ?? null,
+    after: { reason },
+  });
+  return { failed: reason };
+}
+
 /**
  * POST /devices/enrolment/redeem (station, unauthenticated, rate limited). Runs in the system scope
  * because the caller has no identity yet; the pairing-code hash is the only lookup key. Unknown,
- * expired and revoked codes all answer the same 401 so codes cannot be probed.
+ * malformed, expired and revoked codes are audited and all answer the same 401 (the route throws
+ * PAIRING_REDEEM_FAILED for `{ failed }`) so codes cannot be probed.
  */
 export async function redeemPairingCode(
   tx: Tx,
   request: FastifyRequest,
   body: StationEnrolmentRedeemBody,
   now: Date = new Date(),
-): Promise<StationEnrolmentRedeemResponse> {
+): Promise<StationEnrolmentRedeemResponse | { failed: PairingFailure }> {
   const digits = normalisePairingCode(body.pairing_code);
-  if (!digits) throw unauthenticated(PAIRING_REDEEM_FAILED);
+  if (!digits) return auditPairingFailure(tx, request, 'malformed', null);
   const { rows } = await tx.query<{
     device_id: string;
     center_id: string;
@@ -275,9 +314,10 @@ export async function redeemPairingCode(
     [sha256(digits)],
   );
   const d = rows[0];
-  if (!d || d.status === 'revoked' || d.center_status !== 'active' || d.pairing_expires_at <= now) {
-    throw unauthenticated(PAIRING_REDEEM_FAILED);
-  }
+  if (!d) return auditPairingFailure(tx, request, 'unknown', null);
+  if (d.status === 'revoked') return auditPairingFailure(tx, request, 'revoked', d);
+  if (d.center_status !== 'active') return auditPairingFailure(tx, request, 'center_inactive', d);
+  if (d.pairing_expires_at <= now) return auditPairingFailure(tx, request, 'expired', d);
   const rotation = d.status === 'active';
   const credential = randomToken(32);
   await tx.query(
@@ -337,21 +377,17 @@ export async function listDevices(
 ): Promise<{ items: Device[]; next_cursor: string | null }> {
   const scope = scopedCenters(user, 'devices.read', query.center_id);
   const cursor = decodeCursor(query.cursor);
+  if (cursor && !UUID_RE.test(cursor.id)) {
+    throw badRequest('Invalid cursor', [{ path: 'query.cursor', message: 'Invalid cursor' }]);
+  }
   const { rows } = await tx.query<DeviceRow>(
     `${DEVICE_SELECT}
       WHERE ($1::boolean OR d.center_id = ANY($2::uuid[]))
         AND ($3::text IS NULL OR d.status = $3)
-        AND ($4::timestamptz IS NULL OR (d.created_at, d.device_id) > ($4::timestamptz, $5::uuid))
-      ORDER BY d.created_at, d.device_id
-      LIMIT $6`,
-    [
-      scope.all,
-      scope.centerIds,
-      query.status ?? null,
-      cursor ? String(cursor.k) : null,
-      cursor ? cursor.id : null,
-      query.limit + 1,
-    ],
+        AND ($4::uuid IS NULL OR d.device_id > $4::uuid)
+      ORDER BY d.device_id
+      LIMIT $5`,
+    [scope.all, scope.centerIds, query.status ?? null, cursor ? cursor.id : null, query.limit + 1],
   );
   const contexts = new Map<string, StatusContext>();
   const items: Array<{ dto: Device; row: DeviceRow }> = [];
@@ -363,10 +399,8 @@ export async function listDevices(
     }
     items.push({ dto: toDeviceDto(row, ctx), row });
   }
-  const p = page(items, query.limit, (x) => ({
-    k: x.row.created_at.toISOString(),
-    id: x.row.device_id,
-  }));
+  // Device ids are time-ordered (UUID v7), so the id alone is a stable enrolment-order cursor.
+  const p = page(items, query.limit, (x) => ({ k: x.row.device_id, id: x.row.device_id }));
   return { items: p.items.map((x) => x.dto), next_cursor: p.next_cursor };
 }
 
@@ -422,7 +456,10 @@ export async function updateDevice(
     before: { label: row.label, mode: row.mode },
     after: { label, mode },
   });
-  await publishLive(tx, row.center_id, 'station.status', { device_id: deviceId, change: 'updated' });
+  await publishLive(tx, row.center_id, 'station.status', {
+    device_id: deviceId,
+    change: 'updated',
+  });
   return dto(tx, deps, (await loadRow(tx, deviceId))!, now);
 }
 
@@ -600,6 +637,9 @@ export async function stationStatusLog(
   query: { event?: StationStatusLogItem['event']; limit: number; cursor?: string },
 ): Promise<{ items: StationStatusLogItem[]; next_cursor: string | null }> {
   const cursor = decodeCursor(query.cursor);
+  if (cursor && !/^\d{1,18}$/.test(cursor.id)) {
+    throw badRequest('Invalid cursor', [{ path: 'query.cursor', message: 'Invalid cursor' }]);
+  }
   const { rows } = await tx.query<{
     id: string;
     device_id: string;
@@ -646,6 +686,8 @@ export async function centerStations(
   centerId: string,
   now: Date = new Date(),
 ): Promise<CenterStationsResponse> {
+  const center = await tx.query('SELECT 1 FROM center WHERE center_id = $1', [centerId]);
+  if (center.rowCount !== 1) throw notFound();
   const { rows } = await tx.query<DeviceRow>(
     `${DEVICE_SELECT} WHERE d.center_id = $1 AND d.status <> 'revoked'
       ORDER BY d.label, d.device_id`,

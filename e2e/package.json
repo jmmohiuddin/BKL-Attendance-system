@@ -1,0 +1,5 @@
+{
+  "//": "Marks e2e/ as ES modules (Playwright suites; not a pnpm workspace package, no dependencies of its own: @playwright/test comes from the repository root).",
+  "private": true,
+  "type": "module"
+}

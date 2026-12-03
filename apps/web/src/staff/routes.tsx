@@ -102,7 +102,7 @@ export const STAFF_FEATURES: readonly StaffFeature[] = [
     path: 'users',
     labelKey: 'stf.nav.users',
     icon: 'user-shield',
-    permissions: ['users.read'],
+    permissions: ['users.read', 'break_glass.activate', 'break_glass.review'],
     group: 'admin',
     mobile: false,
     Component: lazy(() => import('./features/users/index.tsx')),

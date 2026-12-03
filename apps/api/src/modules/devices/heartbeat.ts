@@ -9,7 +9,7 @@ import type { DevicePrincipal } from '../../core/auth/types.ts';
 import { requestActor } from '../../core/audit/context.ts';
 import { writeAudit } from '../../core/audit/writer.ts';
 import type { Tx } from '../../core/db/tx.ts';
-import { forbidden, unauthenticated } from '../../core/errors/problem.ts';
+import { badRequest, forbidden, unauthenticated } from '../../core/errors/problem.ts';
 import { publishLive } from '../../core/live/feed.ts';
 import {
   recordStationEvent,
@@ -38,26 +38,67 @@ const EVENT_ATTENTION: Partial<Record<StationEvent['type'], StationEventKind>> =
   storage_failed: 'storage_failed',
 };
 
+/** Keys of a station event's detail that are kept (counts, reasons and instants). */
+const STATION_EVENT_DETAIL_KEYS = 16;
+
 /** A station event older than this is still logged but no longer raised as an attention item. */
 const EVENT_ATTENTION_MAX_AGE_MS = 24 * 3600_000;
 
 const iso = (d: Date | null | undefined): string | null => (d ? d.toISOString() : null);
 
-function laterOf(a: Date | null, b: string | null | undefined): Date | null {
-  if (!b) return a;
-  const d = new Date(b);
-  return !a || d > a ? d : a;
+/** Largest value of a PostgreSQL integer column (queue_depth, last_clock_offset_s). */
+const INT4_MAX = 2_147_483_647;
+/** A stored station instant later than this past the server clock is treated as corrupt. */
+const FUTURE_TOLERANCE_MS = 60_000;
+
+/**
+ * Station clock (BR-ATT-031): instants the station reports (last scan, test-card verification,
+ * oldest queued scan, station events) are read on the station's clock. They are moved onto the
+ * server clock with the offset measured by this very heartbeat and never placed after the moment
+ * the heartbeat arrived. Otherwise a station whose clock runs ahead would store "future" instants
+ * that suppress the silence prompt and the Verified state until the clock catches up, and a clock
+ * that runs behind would raise the unsent alert too early.
+ */
+export function toServerClock(
+  reported: string | null | undefined,
+  offsetMs: number,
+  now: Date,
+): Date | null {
+  if (!reported) return null;
+  const t = Date.parse(reported) - offsetMs;
+  if (!Number.isFinite(t)) return null;
+  return new Date(Math.min(t, now.getTime()));
 }
+
+/** The later of a stored and a reported instant; a stored instant in the future is dropped. */
+function laterOf(stored: Date | null, reported: Date | null, now: Date): Date | null {
+  const s = stored && stored.getTime() <= now.getTime() + FUTURE_TOLERANCE_MS ? stored : null;
+  if (!reported) return s;
+  return !s || reported > s ? reported : s;
+}
+
+/** Clamp a byte count into the exactly representable range (bigint column, JSON number). */
+const bytes = (n: number): number => Math.min(Math.round(n), Number.MAX_SAFE_INTEGER);
 
 async function recordStationEvents(
   tx: Tx,
   request: FastifyRequest,
   device: DeviceRow,
   events: readonly StationEvent[],
+  offsetMs: number,
   now: Date,
 ): Promise<void> {
   const actor = requestActor(request);
-  for (const e of events) {
+  for (const raw of events) {
+    // The contract bounds each value but not the number of keys; keep what a person can read.
+    const e: StationEvent = raw.detail
+      ? {
+          ...raw,
+          detail: Object.fromEntries(
+            Object.entries(raw.detail).slice(0, STATION_EVENT_DETAIL_KEYS),
+          ),
+        }
+      : raw;
     const { rowCount } = await tx.query(
       `INSERT INTO station_status_log (device_id, center_id, event, detail, at)
        SELECT $1, $2, 'station_event', $3::jsonb, $4
@@ -68,7 +109,11 @@ async function recordStationEvents(
       [
         device.device_id,
         device.center_id,
-        JSON.stringify({ type: e.type, occurred_at: e.at, ...(e.detail ? { detail: e.detail } : {}) }),
+        JSON.stringify({
+          type: e.type,
+          occurred_at: e.at,
+          ...(e.detail ? { detail: e.detail } : {}),
+        }),
         now,
         e.type,
         e.at,
@@ -76,14 +121,14 @@ async function recordStationEvents(
     );
     const kind = EVENT_ATTENTION[e.type];
     if (!rowCount || !kind) continue;
-    const at = new Date(e.at);
+    const at = toServerClock(e.at, offsetMs, now)!;
     if (now.getTime() - at.getTime() > EVENT_ATTENTION_MAX_AGE_MS) continue;
     await recordStationEvent(tx, {
       centerId: device.center_id,
       deviceId: device.device_id,
       kind,
       subjectId: stationEventSubjectId(device.device_id, e.type, e.at),
-      raisedAt: at > now ? now : at,
+      raisedAt: at,
       detail: { event_type: e.type, occurred_at: e.at, ...(e.detail ?? {}) },
       actor,
     });
@@ -110,7 +155,17 @@ export async function recordHeartbeat(
   // Revoked between authentication and this transaction: the credential no longer works.
   if (!before || before.status !== 'active') throw unauthenticated('device_revoked');
 
-  const clockOffsetS = Math.round((new Date(body.device_time).getTime() - now.getTime()) / 1000);
+  if (body.queue_depth > INT4_MAX) {
+    throw badRequest('queue_depth is out of range', [
+      { path: 'body.queue_depth', message: `At most ${INT4_MAX}` },
+    ]);
+  }
+  const offsetMs = Date.parse(body.device_time) - now.getTime();
+  // A wildly wrong station clock is still answered (the station needs server_time to correct it);
+  // the stored offset saturates at the column range instead of failing the heartbeat.
+  const clockOffsetS = Math.max(-INT4_MAX, Math.min(INT4_MAX, Math.round(offsetMs / 1000)));
+  const oldestQueuedAt =
+    body.queue_depth > 0 ? toServerClock(body.oldest_queued_at, offsetMs, now) : null;
   const readinessChanged =
     before.scanner_readiness !== body.readiness || before.scanner_mode !== body.scanner_mode;
   const recovered = before.stale_since !== null;
@@ -132,15 +187,16 @@ export async function recordHeartbeat(
       clockOffsetS,
       body.app_version,
       body.queue_depth,
-      body.queue_depth > 0 ? (body.oldest_queued_at ?? null) : null,
+      oldestQueuedAt,
       body.persistence_granted,
-      storage ? Math.round(storage.usage) : null,
-      storage ? Math.round(storage.quota) : null,
+      storage ? bytes(storage.usage) : null,
+      storage ? bytes(storage.quota) : null,
       body.scanner_mode,
       body.readiness,
-      readinessChanged,
-      laterOf(before.last_scan_at, body.last_scan_at),
-      laterOf(before.reported_verified_at, body.verified_at),
+      // FR-081: after a reconnection (or a readiness change) the test card must be scanned again.
+      readinessChanged || recovered,
+      laterOf(before.last_scan_at, toServerClock(body.last_scan_at, offsetMs, now), now),
+      laterOf(before.reported_verified_at, toServerClock(body.verified_at, offsetMs, now), now),
     ],
   );
 
@@ -159,9 +215,9 @@ export async function recordHeartbeat(
       body.app_version,
       JSON.stringify({
         scanner_mode: body.scanner_mode,
-        oldest_queued_at: body.oldest_queued_at ?? null,
-        storage_usage: storage?.usage ?? null,
-        storage_quota: storage?.quota ?? null,
+        oldest_queued_at: iso(oldestQueuedAt),
+        storage_usage: storage ? bytes(storage.usage) : null,
+        storage_quota: storage ? bytes(storage.quota) : null,
       }),
       now,
     ],
@@ -177,7 +233,10 @@ export async function recordHeartbeat(
         before.center_id,
         body.readiness,
         body.queue_depth,
-        JSON.stringify({ stale_since: iso(before.stale_since), last_seen_at: iso(before.last_seen_at) }),
+        JSON.stringify({
+          stale_since: iso(before.stale_since),
+          last_seen_at: iso(before.last_seen_at),
+        }),
         now,
       ],
     );
@@ -230,13 +289,12 @@ export async function recordHeartbeat(
   }
 
   if (body.station_events && body.station_events.length > 0) {
-    await recordStationEvents(tx, request, before, body.station_events, now);
+    await recordStationEvents(tx, request, before, body.station_events, offsetMs, now);
   }
 
   const ctx = await watchContext(tx, deps.settings, before.center_id, now);
-  const after = (
-    await tx.query<DeviceRow>(`${DEVICE_SELECT} WHERE d.device_id = $1`, [deviceId])
-  ).rows[0]!;
+  const after = (await tx.query<DeviceRow>(`${DEVICE_SELECT} WHERE d.device_id = $1`, [deviceId]))
+    .rows[0]!;
   await applyConditions(tx, after, ctx);
 
   const resolved = await deps.settings.resolve(tx, before.center_id);

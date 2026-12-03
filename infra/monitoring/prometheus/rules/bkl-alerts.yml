@@ -1,0 +1,409 @@
+# Symptom-based alerts (WP-I3: OPS-006, OPS-007, OPS-010, NFR-038, NFR-064, NFR-101..NFR-107;
+# DOC-024 §8 signals table). Severity decides the route (alertmanager.yml):
+#   page    - phones the on-call engineer INSIDE center hours; outside hours it becomes a ticket
+#   ticket  - same-business-day ticket
+#   digest  - daily digest for trends
+# Every alert names its runbook entry (docs/ops/runbooks/README.md). Thresholds marked "proposal"
+# are Nimikh proposals awaiting BKL (DOC-024 §19); change them here, in one place.
+groups:
+  - name: bkl-availability
+    rules:
+      - alert: BklApiDown
+        # NFR-102 / OPS-007: external check every minute; 2 consecutive failures (DOC-024 §8).
+        expr: max by (instance) (probe_success{job="bkl-blackbox-health"}) == 0
+        for: 2m
+        labels: { severity: page, service: bkl-api, requirement: 'NFR-102' }
+        annotations:
+          summary: 'BKL API health check failing from outside ({{ $labels.instance }})'
+          description: 'External /health probe has failed for 2+ minutes. Stations keep queuing; tell centers to keep scanning.'
+          runbook: docs/ops/runbooks/README.md#rb-05-api-down-or-error-spike
+
+      - alert: BklApiNotReady
+        expr: max by (target) (bkl_synthetic_up{check="ready"}) == 0
+        for: 3m
+        labels: { severity: page, service: bkl-api, requirement: 'OPS-007' }
+        annotations:
+          summary: 'BKL API is up but not ready (database or schema) on {{ $labels.target }}'
+          description: '/ready has failed for 3 minutes: database unavailable or schema not current.'
+          runbook: docs/ops/runbooks/README.md#rb-07-database-problem
+
+      - alert: BklSyntheticScanFailing
+        # NFR-103 / OPS-007: synthetic scan every 5 minutes in operating hours; two failed runs.
+        expr: max by (target) (bkl_synthetic_scan_success) == 0
+        for: 6m
+        labels: { severity: page, service: bkl-api, requirement: 'NFR-103' }
+        annotations:
+          summary: 'Synthetic scan failing on {{ $labels.target }}'
+          description: "The synthetic station's test-card scan failed twice in a row: stations cannot record online."
+          runbook: docs/ops/runbooks/README.md#rb-05-api-down-or-error-spike
+
+      - alert: BklSyntheticScanNotRunning
+        expr: (time() - max by (target) (bkl_synthetic_scan_last_timestamp_seconds)) > 900 and on() bkl:operating_hours == 1
+        for: 5m
+        labels: { severity: ticket, service: monitoring, requirement: 'NFR-103' }
+        annotations:
+          summary: 'Synthetic scan has not run for 15 minutes during operating hours'
+          description: 'The synthetic checker is not scanning; availability evidence for NFR-019 is missing.'
+          runbook: docs/ops/monitoring/README.md#synthetic-checks
+
+      - alert: BklSyntheticCheckerStale
+        expr: (time() - max by (target) (bkl_synthetic_last_run_timestamp_seconds)) > 300
+        for: 5m
+        labels: { severity: ticket, service: monitoring, requirement: 'NFR-102' }
+        annotations:
+          summary: 'Synthetic checker has not reported for 5 minutes'
+          description: 'External health checks are not running; outages would go unnoticed.'
+          runbook: docs/ops/monitoring/README.md#synthetic-checks
+
+      - alert: BklErrorRateHigh
+        # NFR-018 (<= 0.1% 5xx) and NFR-101 (alert within 15 min of an error spike).
+        expr: bkl:http_5xx_ratio:rate15m > 0.001 and on() bkl:http_requests:rate5m > 0.05
+        for: 5m
+        labels: { severity: page, service: bkl-api, requirement: 'NFR-101' }
+        annotations:
+          summary: '5xx rate {{ $value | humanizePercentage }} over 15 minutes (target <= 0.1%)'
+          description: 'Server errors above the NFR-018 target. Check recent deploys; roll back if the spike followed a release.'
+          runbook: docs/ops/runbooks/README.md#rb-05-api-down-or-error-spike
+
+      - alert: BklErrorSpike
+        expr: bkl:http_5xx_ratio:rate5m > 0.05 and on() bkl:http_requests:rate5m > 0.05
+        for: 2m
+        labels: { severity: page, service: bkl-api, requirement: 'NFR-101' }
+        annotations:
+          summary: 'Error spike: {{ $value | humanizePercentage }} of requests failing'
+          description: 'More than 5% of requests return 5xx for 2 minutes.'
+          runbook: docs/ops/runbooks/README.md#rb-05-api-down-or-error-spike
+
+      - alert: BklScanLatencyHigh
+        # NFR-003: API p95 <= 200 ms for scans (proposal threshold for a ticket).
+        expr: bkl:scan_request_duration_seconds:p95_10m > 0.2
+        for: 15m
+        labels: { severity: ticket, service: bkl-api, requirement: 'NFR-003' }
+        annotations:
+          summary: 'Scan p95 {{ $value | humanizeDuration }} over 10 minutes (target 200 ms)'
+          description: 'Scan processing is slower than NFR-003. Check database load and slow queries.'
+          runbook: docs/ops/runbooks/README.md#rb-07-database-problem
+
+      - alert: BklScanLatencyCritical
+        # NFR-001: end-to-end p95 <= 1 s; server time alone above 1 s means children wait.
+        expr: bkl:scan_request_duration_seconds:p95_10m > 1
+        for: 10m
+        labels: { severity: page, service: bkl-api, requirement: 'NFR-001' }
+        annotations:
+          summary: 'Scan p95 {{ $value | humanizeDuration }}: children wait at stations'
+          description: 'Server-side scan time alone exceeds the 1 s confirmation budget.'
+          runbook: docs/ops/runbooks/README.md#rb-05-api-down-or-error-spike
+
+      - alert: BklStaffLatencyHigh
+        expr: bkl:http_request_duration_seconds:p95_10m > 0.2
+        for: 30m
+        labels: { severity: ticket, service: bkl-api, requirement: 'NFR-003' }
+        annotations:
+          summary: 'API p95 {{ $value | humanizeDuration }} for 30 minutes (target 200 ms)'
+          description: 'Staff and station endpoints are slower than NFR-003.'
+          runbook: docs/ops/runbooks/README.md#rb-07-database-problem
+
+      - alert: BklApiRestarting
+        expr: resets(bkl_process_uptime_seconds{job="bkl-api"}[30m]) > 3
+        labels: { severity: ticket, service: bkl-api, requirement: 'OPS-006' }
+        annotations:
+          summary: 'BKL API restarted {{ $value }} times in 30 minutes'
+          description: 'Crash loop or failing health checks.'
+          runbook: docs/ops/runbooks/README.md#rb-05-api-down-or-error-spike
+
+      - alert: BklScrapeTargetDown
+        expr: up{job=~"bkl-api|node|postgres|blackbox"} == 0
+        for: 5m
+        labels: { severity: ticket, service: monitoring, requirement: 'OPS-006' }
+        annotations:
+          summary: 'Monitoring cannot scrape {{ $labels.job }} ({{ $labels.instance }})'
+          description: 'Alerts that depend on this target cannot fire.'
+          runbook: docs/ops/monitoring/README.md#targets
+
+  - name: bkl-jobs
+    rules:
+      - alert: BklJobQueueLag
+        # DOC-024 §8: background work falling behind (retention, reports, day close, station watch).
+        expr: max(bkl_job_oldest_due_seconds) > 600
+        for: 10m
+        labels: { severity: ticket, service: bkl-jobs, requirement: 'OPS-006' }
+        annotations:
+          summary: 'Background jobs lagging: oldest due job waited {{ $value | humanizeDuration }}'
+          description: 'The job runner is not keeping up or is stopped (check /api/v1/ops/ready and /api/v1/ops/status).'
+          runbook: docs/ops/runbooks/README.md#rb-08-disk-storage-or-job-failure
+
+      - alert: BklJobsDead
+        expr: max(bkl_jobs{status="dead"}) > 0
+        for: 5m
+        labels: { severity: ticket, service: bkl-jobs, requirement: 'OPS-006' }
+        annotations:
+          summary: '{{ $value }} background jobs failed permanently in the last 24 hours'
+          description: 'Jobs exhausted their retries (status dead). Read the job errors in /api/v1/ops/status.'
+          runbook: docs/ops/runbooks/README.md#rb-08-disk-storage-or-job-failure
+
+      - alert: BklRetentionStale
+        # Retention runs daily; 36 hours without success means it failed or stopped (OPS-011).
+        expr: max(bkl_retention_last_success_age_seconds) > 129600 or max(bkl_retention_last_success_age_seconds) == -1
+        for: 1h
+        labels: { severity: ticket, service: bkl-jobs, requirement: 'OPS-011' }
+        annotations:
+          summary: 'Data retention has not succeeded for 36 hours'
+          description: 'Personal data may be kept longer than the retention schedule allows.'
+          runbook: docs/ops/runbooks/README.md#rb-08-disk-storage-or-job-failure
+
+      - alert: BklPrivacyRequestOverdue
+        expr: max(bkl_privacy_requests_overdue) > 0
+        for: 1h
+        labels: { severity: ticket, service: privacy, requirement: 'OPS-006' }
+        annotations:
+          summary: '{{ $value }} data-subject requests are past their due date'
+          description: 'Escalate to the privacy contact.'
+          runbook: docs/ops/runbooks/README.md#privacy-request-overdue
+
+  - name: bkl-stations
+    rules:
+      # Station conditions are decided by the API's station watch (devices.station_watch job, every
+      # 30 s) with each center's own settings: class session, station_stale_after_s, silence_min,
+      # unsent_alert_min. The ops exporter (scripts/ops/ops-exporter.mts) publishes the open items as
+      # bkl_attention_open{center,kind}; these alerts escalate what the center dashboard already shows.
+      - alert: BklStationOffline
+        # NFR-104: no heartbeat within station_stale_after_s during a class session.
+        expr: max by (center) (bkl_attention_open{kind="station_offline"}) > 0
+        for: 5m
+        labels: { severity: ticket, service: stations, requirement: 'NFR-104' }
+        annotations:
+          summary: '{{ $value }} station(s) offline at center {{ $labels.center }} during a session'
+          description: 'No heartbeat: PC off, browser closed or no internet. Scans keep queuing on the station while it runs.'
+          runbook: docs/ops/runbooks/README.md#rb-06-center-offline
+
+      - alert: BklStationSilent
+        # NFR-105 / OBS-006: connected, in session, no scan or test card for silence_min (default 10).
+        expr: max by (center) (bkl_attention_open{kind="silence"}) > 0
+        for: 1m
+        labels: { severity: ticket, service: stations, requirement: 'NFR-105' }
+        annotations:
+          summary: 'No scans at center {{ $labels.center }} during a session'
+          description: 'Scanner not scanning, focus lost or keyboard layout wrong; staff are asked to scan the test card.'
+          runbook: docs/ops/runbooks/README.md#rb-11-scanner-not-scanning-or-station-silent
+
+      - alert: BklStationUnsentScans
+        # NFR-106 / OBS-007: connected while the oldest queued scan is older than unsent_alert_min.
+        expr: max by (center) (bkl_attention_open{kind="unsent"}) > 0
+        for: 2m
+        labels: { severity: ticket, service: stations, requirement: 'NFR-106' }
+        annotations:
+          summary: 'Scans unsent at center {{ $labels.center }}'
+          description: 'Sync is blocked although the station is online. Do not clear the browser; check the sync log.'
+          runbook: docs/ops/runbooks/README.md#rb-06-center-offline
+
+      - alert: BklStationOldestUnsentAge
+        # Fleet-wide guard independent of per-center settings: 30 minutes (NFR-106).
+        expr: max by (center, device) (bkl_station_oldest_unsent_age_seconds) > 1800
+        for: 5m
+        labels: { severity: ticket, service: stations, requirement: 'NFR-106' }
+        annotations:
+          summary: 'Station {{ $labels.device }} at {{ $labels.center }} holds scans for {{ $value | humanizeDuration }}'
+          description: 'The oldest queued scan (last heartbeat) is older than 30 minutes.'
+          runbook: docs/ops/runbooks/README.md#rb-06-center-offline
+
+      - alert: BklStationQueueDeep
+        # Proposal threshold: more than 100 queued scans at one center for 15 minutes (API metric).
+        expr: max by (center) (bkl_station_queued_scans) > 100
+        for: 15m
+        labels: { severity: ticket, service: stations, requirement: 'NFR-106' }
+        annotations:
+          summary: '{{ $value }} scans queued on stations at center {{ $labels.center }}'
+          description: 'Many scans are waiting on the stations; check connectivity.'
+          runbook: docs/ops/runbooks/README.md#rb-06-center-offline
+
+      - alert: BklStationStorage
+        expr: max by (center) (bkl_attention_open{kind=~"station_storage|storage_failed|not_saved"}) > 0
+        for: 5m
+        labels: { severity: ticket, service: stations, requirement: 'OPS-006' }
+        annotations:
+          summary: 'Station storage problem at center {{ $labels.center }}'
+          description: 'Persistent storage refused, quota nearly full or a scan could not be saved (RISK-009).'
+          runbook: docs/ops/runbooks/README.md#rb-11-scanner-not-scanning-or-station-silent
+
+      - alert: BklScannerNotReady
+        expr: max by (center) (bkl_attention_open{kind="scanner_not_ready"}) > 0
+        for: 5m
+        labels: { severity: ticket, service: stations, requirement: 'OPS-006' }
+        annotations:
+          summary: 'Scanner not ready at center {{ $labels.center }} during a session'
+          description: 'The station reports its scan input as not detected or degraded.'
+          runbook: docs/ops/runbooks/README.md#rb-11-scanner-not-scanning-or-station-silent
+
+      - alert: BklStationOutdated
+        # NFR-094 / OPS-015: station below min_supported in infra/release/station-versions.json.
+        expr: max by (center, device) (bkl_station_version_supported) == 0
+        for: 30m
+        labels: { severity: ticket, service: stations, requirement: 'NFR-094' }
+        annotations:
+          summary: 'Station {{ $labels.device }} at {{ $labels.center }} runs an unsupported version'
+          description: 'It should update at the next quiet time. If not, follow the station update runbook.'
+          runbook: docs/ops/release/station-update-channel.md#stuck-or-outdated-stations
+
+      - alert: BklUnknownCodeSpike
+        # More than 20% unknown codes (and more than 20) at a center over the last 24 hours (API metric).
+        expr: >
+          sum by (center) (bkl_scans_last_24h{outcome="unknown"}) > 20
+          and on (center)
+          (sum by (center) (bkl_scans_last_24h{outcome="unknown"})
+            / clamp_min(sum by (center) (bkl_scans_last_24h), 1)) > 0.2
+        for: 30m
+        labels: { severity: ticket, service: stations, requirement: 'OPS-006' }
+        annotations:
+          summary: 'Unknown-code spike at center {{ $labels.center }}'
+          description: 'More than 20% of scans are unknown codes: new code batch, missed import or keyboard layout.'
+          runbook: docs/ops/runbooks/README.md#rb-12-unknown-code-spike
+
+      - alert: BklOpsExporterStale
+        expr: (time() - max(bkl_ops_exporter_last_success_timestamp_seconds)) > 300 or absent(bkl_ops_exporter_last_success_timestamp_seconds)
+        for: 5m
+        labels: { severity: ticket, service: monitoring, requirement: 'OPS-006' }
+        annotations:
+          summary: 'The ops exporter has not succeeded for 5 minutes'
+          description: 'Station, attention and security-event alerts cannot fire while it is down.'
+          runbook: docs/ops/monitoring/README.md#ops-exporter
+
+  - name: bkl-data
+    rules:
+      - alert: BklDatabaseDown
+        expr: max(pg_up) == 0 or min(bkl_database_up) == 0
+        for: 1m
+        labels: { severity: page, service: database, requirement: 'OPS-006' }
+        annotations:
+          summary: 'PostgreSQL is not reachable by the exporter'
+          description: 'Database connectivity lost (DOC-024 §8: page).'
+          runbook: docs/ops/runbooks/README.md#rb-07-database-problem
+
+      - alert: BklWalArchiveFailing
+        # DOC-023 §4: a failing archive command fills the WAL directory and stops the server.
+        expr: increase(pg_stat_archiver_failed_count[10m]) > 0
+        for: 5m
+        labels: { severity: page, service: database, requirement: 'NFR-033' }
+        annotations:
+          summary: 'WAL archiving is failing'
+          description: 'archive_command keeps failing: PITR coverage is shrinking and pg_wal is growing.'
+          runbook: docs/ops/backup/README.md#wal-archiving-failing
+
+      - alert: BklWalArchiveLagHigh
+        # DOC-023 §3: archive lag under 5 minutes in operating hours (archive_timeout = 300 s).
+        expr: max(pg_stat_archiver_last_archive_age) > 600 and on() bkl:operating_hours == 1
+        for: 5m
+        labels: { severity: ticket, service: database, requirement: 'NFR-033' }
+        annotations:
+          summary: 'Last WAL archived {{ $value | humanizeDuration }} ago'
+          description: 'The 15-minute RPO is at risk.'
+          runbook: docs/ops/backup/README.md#wal-archiving-failing
+
+      - alert: BklBackupFailed
+        # NFR-038 / NFR-107 / OPS-010: failure alert within 1 hour (fires on the next scrape).
+        expr: max by (kind, env) (bkl_backup_last_status{kind=~"dump|basebackup|isolated_copy"}) == 0
+        labels: { severity: page, service: backup, requirement: 'NFR-038' }
+        annotations:
+          summary: 'Backup job {{ $labels.kind }} failed ({{ $labels.env }})'
+          description: 'The last {{ $labels.kind }} run failed. Fix the same day (OPS-010); no successful backup for 24 h is a P1.'
+          runbook: docs/ops/runbooks/README.md#rb-09-backup-missed-or-failed
+
+      - alert: BklBackupTooOld
+        # Dead man's switch on the nightly dump: older than 26 hours.
+        expr: (time() - max by (env) (bkl_backup_last_success_timestamp_seconds{kind="dump"})) > 93600
+        labels: { severity: page, service: backup, requirement: 'NFR-038' }
+        annotations:
+          summary: 'No successful nightly backup for {{ $value | humanizeDuration }} ({{ $labels.env }})'
+          description: 'The nightly encrypted dump has not succeeded for more than 26 hours.'
+          runbook: docs/ops/runbooks/README.md#rb-09-backup-missed-or-failed
+
+      - alert: BklBackupMetricsMissing
+        expr: absent(bkl_backup_last_success_timestamp_seconds{kind="dump"})
+        for: 1h
+        labels: { severity: ticket, service: backup, requirement: 'OPS-010' }
+        annotations:
+          summary: 'No backup metrics are being collected'
+          description: 'The backup textfile metrics are absent: backup age cannot be monitored.'
+          runbook: docs/ops/backup/README.md#monitoring
+
+      - alert: BklBaseBackupTooOld
+        expr: (time() - max by (env) (bkl_backup_last_success_timestamp_seconds{kind="basebackup"})) > 691200
+        labels: { severity: ticket, service: backup, requirement: 'OPS-008' }
+        annotations:
+          summary: 'Weekly base backup older than 8 days ({{ $labels.env }})'
+          description: 'PITR window depends on a recent base backup.'
+          runbook: docs/ops/runbooks/README.md#rb-09-backup-missed-or-failed
+
+      - alert: BklRestoreCheckFailed
+        # NFR-043: a failed restore check/drill is a P1 incident.
+        expr: max by (env) (bkl_backup_last_status{kind="verify"}) == 0
+        labels: { severity: page, service: backup, requirement: 'NFR-043' }
+        annotations:
+          summary: 'Automated restore check failed ({{ $labels.env }})'
+          description: 'The weekly restore check (RB-A) failed: treat as a P1 incident.'
+          runbook: docs/ops/restore/README.md#rb-a-weekly-automated-restore-check
+
+      - alert: BklRestoreCheckTooOld
+        expr: (time() - max by (env) (bkl_backup_last_success_timestamp_seconds{kind="verify"})) > 691200
+        labels: { severity: ticket, service: backup, requirement: 'OPS-009' }
+        annotations:
+          summary: 'No successful restore check for 8 days ({{ $labels.env }})'
+          description: 'The weekly automated restore check (RB-A) is overdue.'
+          runbook: docs/ops/restore/README.md#rb-a-weekly-automated-restore-check
+
+      - alert: BklIsolatedCopyTooOld
+        expr: (time() - max by (env) (bkl_backup_last_success_timestamp_seconds{kind="isolated_copy"})) > 2851200
+        labels: { severity: ticket, service: backup, requirement: 'NFR-040' }
+        annotations:
+          summary: 'Monthly isolated backup copy older than 33 days ({{ $labels.env }})'
+          description: 'The immutable/offline copy is overdue (NFR-040).'
+          runbook: docs/ops/backup/README.md#isolated-copy
+
+  - name: bkl-infrastructure
+    rules:
+      - alert: BklDiskUsageHigh
+        # NFR-064: alert at 70% of allocated storage.
+        expr: (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) > 0.70
+        for: 15m
+        labels: { severity: ticket, service: host, requirement: 'NFR-064' }
+        annotations:
+          summary: 'Disk {{ $labels.mountpoint }} on {{ $labels.instance }} is {{ $value | humanizePercentage }} full'
+          description: 'Above the 70% storage alert level (NFR-064).'
+          runbook: docs/ops/runbooks/README.md#rb-08-disk-storage-or-job-failure
+
+      - alert: BklDiskFullSoon
+        # DOC-024 §10: growth predicts full within 30 days.
+        expr: predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"}[7d], 30 * 86400) < 0
+        for: 1h
+        labels: { severity: ticket, service: host, requirement: 'NFR-064' }
+        annotations:
+          summary: 'Disk {{ $labels.mountpoint }} on {{ $labels.instance }} predicted full within 30 days'
+          description: 'Plan a storage extension.'
+          runbook: docs/ops/runbooks/README.md#rb-08-disk-storage-or-job-failure
+
+      - alert: BklDatabaseStorageHigh
+        expr: bkl:db_storage_used_ratio > 0.70
+        for: 30m
+        labels: { severity: ticket, service: database, requirement: 'NFR-064' }
+        annotations:
+          summary: 'Database uses {{ $value | humanizePercentage }} of allocated storage'
+          description: 'Above the 70% storage alert level (NFR-064); resize the plan or review retention.'
+          runbook: docs/ops/runbooks/README.md#rb-08-disk-storage-or-job-failure
+
+      - alert: BklCertificateExpiringSoon
+        # OPS-014: alert 14 days before expiry (renewal is automatic).
+        expr: min by (instance) ((probe_ssl_earliest_cert_expiry{job="bkl-blackbox-health"} - time()) / 86400) < 14
+        for: 1h
+        labels: { severity: ticket, service: edge, requirement: 'OPS-014' }
+        annotations:
+          summary: 'TLS certificate for {{ $labels.instance }} expires in {{ $value | humanize }} days'
+          description: 'Automatic ACME renewal has not happened; check the edge proxy logs.'
+          runbook: docs/ops/runbooks/README.md#rb-14-certificate-or-domain-issue
+
+      - alert: BklHostMemoryLow
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 15m
+        labels: { severity: ticket, service: host, requirement: 'OPS-006' }
+        annotations:
+          summary: 'Less than 10% memory available on {{ $labels.instance }}'
+          description: 'Risk of the OOM killer stopping the API or database.'
+          runbook: docs/ops/runbooks/README.md#rb-08-disk-storage-or-job-failure

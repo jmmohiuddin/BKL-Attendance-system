@@ -96,7 +96,10 @@ export const heartbeatBodySchema = z.strictObject({
    * types occurs, so staff can be alerted within seconds (FR-011, FR-035, NFR-071, BR-ATT-019,
    * NFR-091). Contains no names, codes or values.
    */
-  station_events: z.array(z.lazy(() => stationEventSchema)).max(50).optional(),
+  station_events: z
+    .array(z.lazy(() => stationEventSchema))
+    .max(50)
+    .optional(),
   /** Additive: when readiness was last verified by the reserved test card (FR-081). */
   verified_at: instantSchema.nullable().optional(),
 });

@@ -1,0 +1,187 @@
+# Monitoring overlay (WP-I3: OPS-006, OPS-007, NFR-101..NFR-107; WP-H5 security alerting).
+# Use together with the staging file (BKL_ENV selects the secrets directory, default staging):
+#
+#   BKL_IMAGE=ghcr.io/<org>/bkl-attendance:<tag> docker compose \
+#     -f docker-compose.staging.yml -f docker-compose.monitoring.yml up -d
+#
+# Adds Prometheus (rules in infra/monitoring/prometheus/rules), Alertmanager, node_exporter (host +
+# textfile metrics written by the backup job, the ops exporter and the audit verifier),
+# postgres_exporter, blackbox_exporter, the ops exporter and a daily audit-chain verifier.
+# The external synthetic scan check (scripts/ops/synthetic-check.mts) must run OUTSIDE this host;
+# see docs/ops/monitoring/README.md. Prometheus and Alertmanager listen on 127.0.0.1 of the host
+# only: reach them through an SSH tunnel (docs/ops/monitoring/README.md#access).
+#
+# Before the first start fill infra/compose/secrets/<env>/alertmanager/*_webhook_url. The monitor
+# role (infra/monitoring/sql/monitor-role.sql) is created by the one-shot monitor-init service after
+# the migrations have run.
+x-mon-hardening: &mon-hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: '20m'
+      max-file: '5'
+
+services:
+  monitor-init:
+    image: postgres:16-bookworm
+    restart: 'no'
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGDATABASE: bkl
+    entrypoint: ['bash', '-c']
+    command:
+      - >-
+        PGPASSWORD="$$(cat /run/secrets/db_superuser_password)"
+        psql -X -q -v ON_ERROR_STOP=1 -v monitor_password="$$(cat /run/secrets/db_monitor_password)"
+        -f /sql/monitor-role.sql
+    secrets: [db_superuser_password, db_monitor_password]
+    volumes:
+      - ./infra/monitoring/sql:/sql:ro
+    networks: [backend]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  ops-exporter:
+    image: ${BKL_IMAGE:?set BKL_IMAGE to the release image}
+    <<: *mon-hardening
+    command:
+      - node
+      - scripts/ops/ops-exporter.mts
+      - --loop
+      - --interval-s
+      - '60'
+      - --metrics-file
+      - /var/lib/node_exporter/textfile/bkl_ops.prom
+      - --station-manifest
+      - infra/release/station-versions.json
+    env_file:
+      - ./infra/compose/secrets/${BKL_ENV:-staging}/monitor.env
+    # Same uid as the backup container, which created the shared textfile volume.
+    user: '10001:10001'
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    volumes:
+      - backup-metrics:/var/lib/node_exporter/textfile
+    networks: [backend]
+    depends_on:
+      monitor-init:
+        condition: service_completed_successfully
+
+  audit-verifier:
+    image: ${BKL_IMAGE:?set BKL_IMAGE to the release image}
+    <<: *mon-hardening
+    # Daily at 01:40 Asia/Dhaka (19:40 UTC, after the API's audit digest), outside the API process.
+    entrypoint: ['sh', '-c']
+    command:
+      - >-
+        while true; do
+          node scripts/ops/verify-audit-chain.mts --json
+          --metrics-file /var/lib/node_exporter/textfile/bkl_audit_chain.prom;
+          now=$$(date -u +%s); next=$$(( (now / 86400) * 86400 + 70800 ));
+          [ "$$next" -le "$$now" ] && next=$$(( next + 86400 ));
+          sleep $$(( next - now ));
+        done
+    env_file:
+      - ./infra/compose/secrets/${BKL_ENV:-staging}/monitor.env
+    environment:
+      BKL_VERIFY_DATABASE_URL: postgres://bkl_monitor@db:5432/bkl
+    user: '10001:10001'
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    volumes:
+      - backup-metrics:/var/lib/node_exporter/textfile
+    networks: [backend]
+    depends_on:
+      monitor-init:
+        condition: service_completed_successfully
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    <<: *mon-hardening
+    command:
+      - --path.rootfs=/host
+      - --collector.textfile.directory=/var/lib/node_exporter/textfile
+    pid: host
+    volumes:
+      - type: bind
+        source: /
+        target: /host
+        read_only: true
+        bind:
+          propagation: rslave
+      - backup-metrics:/var/lib/node_exporter/textfile:ro
+    networks: [monitoring]
+
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.15.0
+    <<: *mon-hardening
+    environment:
+      DATA_SOURCE_URI: db:5432/bkl?sslmode=disable
+      DATA_SOURCE_USER: bkl_monitor
+      DATA_SOURCE_PASS_FILE: /run/secrets/db_monitor_password
+    secrets: [db_monitor_password]
+    networks: [backend, monitoring]
+    depends_on:
+      monitor-init:
+        condition: service_completed_successfully
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.25.0
+    <<: *mon-hardening
+    command: ['--config.file=/etc/blackbox/blackbox.yml']
+    volumes:
+      - ./infra/monitoring/blackbox/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    networks: [monitoring, egress]
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    <<: *mon-hardening
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # 400 days so the monthly service report (OPS-022) can compare a year of months.
+      - --storage.tsdb.retention.time=400d
+    ports:
+      - '127.0.0.1:9090:9090'
+    volumes:
+      - ./infra/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/monitoring/prometheus/rules:/etc/prometheus/rules:ro
+      - ./infra/compose/secrets/${BKL_ENV:-staging}/targets:/etc/prometheus/targets:ro
+      - prometheus-data:/prometheus
+    secrets: [metrics_token]
+    networks: [monitoring, backend, egress]
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    <<: *mon-hardening
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    ports:
+      - '127.0.0.1:9093:9093'
+    volumes:
+      - ./infra/monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./infra/compose/secrets/${BKL_ENV:-staging}/alertmanager:/etc/alertmanager/secrets:ro
+      - alertmanager-data:/alertmanager
+    networks: [monitoring, egress]
+
+secrets:
+  db_monitor_password:
+    file: ./infra/compose/secrets/${BKL_ENV:-staging}/db_monitor_password
+  metrics_token:
+    file: ./infra/compose/secrets/${BKL_ENV:-staging}/metrics_token
+
+networks:
+  monitoring:
+    internal: true
+
+volumes:
+  prometheus-data:
+  alertmanager-data:

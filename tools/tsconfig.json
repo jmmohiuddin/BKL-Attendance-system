@@ -1,0 +1,14 @@
+{
+  "//": "QA tooling (WP-E2 synthetic data, WP-G1 RTM automation). Not a workspace package: run with `npx tsc -p tools/tsconfig.json` and `npx vitest run --config tools/vitest.config.ts`. Imports API/domain sources by relative path so their own dependencies resolve from apps/api.",
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": [
+    "testdata/**/*.ts",
+    "rtm/**/*.ts",
+    "vitest.config.ts",
+    "../apps/api/src/core/testing/global-setup.ts"
+  ]
+}

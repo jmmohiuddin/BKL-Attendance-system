@@ -1,0 +1,3 @@
+# Playwright output, reports and the per-run secrets of the scratch database (never commit).
+test-results/
+playwright-report/

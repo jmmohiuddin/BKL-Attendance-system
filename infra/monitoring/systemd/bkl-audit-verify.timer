@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily BKL audit chain verification (after the API's 01:00 digest, outside center hours)
+
+[Timer]
+OnCalendar=*-*-* 01:40:00 Asia/Dhaka
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target

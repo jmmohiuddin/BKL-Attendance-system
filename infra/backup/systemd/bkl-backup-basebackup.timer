@@ -1,0 +1,10 @@
+# Weekly, completes before center opening (DOC-023 §3): Sunday 03:30 Asia/Dhaka.
+[Unit]
+Description=BKL weekly base backup timer
+
+[Timer]
+OnCalendar=Sun *-*-* 03:30:00 Asia/Dhaka
+Persistent=true
+
+[Install]
+WantedBy=timers.target

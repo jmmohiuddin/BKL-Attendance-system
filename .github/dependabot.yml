@@ -1,0 +1,29 @@
+# Keeps GitHub Actions and npm dependencies current (OPS-013: critical within 7 days, high within 30).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: sunday
+      time: '20:00'
+      timezone: Asia/Dhaka
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: sunday
+      time: '20:00'
+      timezone: Asia/Dhaka
+    open-pull-requests-limit: 10
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /infra/backup
+    schedule:
+      interval: weekly

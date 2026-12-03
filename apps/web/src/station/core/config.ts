@@ -38,7 +38,10 @@ export interface StationConfig {
   readonly scanPattern: ScanPattern;
   readonly frameTimeoutMs: number;
   readonly heartbeatIntervalS: number;
+  /** FR-097: roster refresh period, never longer than 15 minutes while online. */
   readonly rosterRefreshS: number;
+  /** NFR-031 / FR-100: oldest unsent scan older than this (while online) raises the alert. */
+  readonly unsentAlertMs: number;
   readonly offlineQueueWarnPct: number;
   readonly silenceMin: number;
   /** FR-081: a test-card check keeps readiness 'Verified' this long (test_card_valid_min). */
@@ -81,8 +84,6 @@ export const QUEUE = Object.freeze({
   /** FR-099: backoff between failed sync attempts. */
   backoffBaseMs: 2000,
   backoffMaxMs: 60_000,
-  /** NFR-031 / FR-100: alert when the oldest unsent scan is older than 30 min while online. */
-  unsentAlertMs: 30 * 60_000,
   /** A network failure marks the station offline for this long (fast local confirms, NFR-002). */
   offlineHoldMs: 30_000,
   /** Last-alive mark written at most this often (BR-ATT-019 downtime period). */
@@ -97,6 +98,9 @@ export const DIAGNOSTIC_OUTCOMES_KEPT = 20;
 export const ASSISTANCE = DEFAULT_ASSISTANCE_CONFIG;
 
 const DEFAULT_TIME_ZONE = 'Asia/Dhaka';
+
+/** FR-097: the cached roster is refreshed at least every 15 minutes while online. */
+export const ROSTER_REFRESH_MAX_S = 15 * 60;
 
 function valueOf<K extends SettingKey>(settings: Record<string, unknown>, key: K) {
   const def = SETTINGS[key];
@@ -153,7 +157,9 @@ export function stationConfigFromSettings(settings: Record<string, unknown> = {}
     scanPattern,
     frameTimeoutMs: valueOf(settings, 'scanner_frame_timeout_ms'),
     heartbeatIntervalS: valueOf(settings, 'heartbeat_interval_s'),
-    rosterRefreshS: valueOf(settings, 'roster_refresh_s'),
+    rosterRefreshS: Math.min(ROSTER_REFRESH_MAX_S, valueOf(settings, 'roster_refresh_s')),
+    // unsent_alert_min (station setting): same threshold as the server's `unsent` attention item.
+    unsentAlertMs: valueOf(settings, 'unsent_alert_min') * 60_000,
     offlineQueueWarnPct: valueOf(settings, 'offline_queue_warn_pct'),
     silenceMin: valueOf(settings, 'silence_min'),
     testCardValidMin: valueOf(settings, 'test_card_valid_min'),

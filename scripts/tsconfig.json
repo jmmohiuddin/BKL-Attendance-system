@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.base.json",
+  "//": "Operations scripts (WP-H4, WP-I3). They run with Node 22 native type stripping and reuse API modules by relative import; type-checked by `npx tsc -p scripts/tsconfig.json` (CI job ops-scripts).",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"],
+    "typeRoots": ["../apps/api/node_modules/@types", "../node_modules/@types"]
+  },
+  "include": ["ops/**/*.mts"]
+}

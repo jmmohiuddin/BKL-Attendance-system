@@ -124,7 +124,8 @@ export class WebSerialCapture {
     this.stopped = false;
     this.serial.addEventListener('connect', this.onConnect);
     this.serial.addEventListener('disconnect', this.onDisconnect);
-    this.expireTimer = setInterval(() => this.framer.expire(this.now()), 250);
+    // start() runs again on a `connect` event without a port target: keep a single expiry timer.
+    this.expireTimer ??= setInterval(() => this.framer.expire(this.now()), 250);
     const ports = await this.serial.getPorts();
     const port = ports[0];
     if (!port) {
@@ -164,7 +165,10 @@ export class WebSerialCapture {
 
   private readonly onDisconnect = (event: Event) => {
     const target = event.target as SerialPortLike | null;
-    if (this.port && (target === this.port || target === null || (target as unknown) === this.serial)) {
+    if (
+      this.port &&
+      (target === this.port || target === null || (target as unknown) === this.serial)
+    ) {
       this.framer.reset();
       this.port = null;
       this.reader = null;

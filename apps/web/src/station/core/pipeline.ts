@@ -1,5 +1,10 @@
 import type { ScanEnvelope, ScanResult } from '@bkl/contracts';
-import { classifyStatus, type ApiOutcome, type FailureClass, type StationApi } from '../api/stationApi.ts';
+import {
+  classifyStatus,
+  type ApiOutcome,
+  type FailureClass,
+  type StationApi,
+} from '../api/stationApi.ts';
 import { isQuotaError } from '../storage/persistence.ts';
 import { WriteAbortedError, type OutboxRecord, type StationStore } from '../storage/types.ts';
 
@@ -101,8 +106,7 @@ export function saveScan(
     if (server === 'definitive') {
       return finish({ kind: 'rejected', slug: serverSlug, failure: serverFailure });
     }
-    const serverGaveUp =
-      server === 'none' || server === 'retryable' || server === 'auth';
+    const serverGaveUp = server === 'none' || server === 'retryable' || server === 'auth';
     if (local === 'ok' && (afterServerWait || serverGaveUp)) return finish({ kind: 'local' });
     if (local === 'failed' && serverGaveUp) {
       return finish({ kind: 'not_saved', reason: localFull ? 'storage_full' : 'storage' });
@@ -143,10 +147,19 @@ export function saveScan(
     },
   );
 
+  // The online request never outlives the 5 s budget, even after the child already saw the local
+  // result: a hung connection must not keep the event out of the sync queue (FR-099).
+  const requestTimer = req.submitOnline
+    ? setTimeout(
+        () => requestAbort.abort(new DOMException('Scan request timed out', 'TimeoutError')),
+        Math.max(0, timings.notSavedDeadlineMs - req.elapsedMs),
+      )
+    : null;
   const request: Promise<ApiOutcome<ScanResult> | null> = req.submitOnline
     ? api.submitScan(req.envelope, requestAbort.signal)
     : Promise.resolve(null);
   const serverDone = request.then((outcome) => {
+    if (requestTimer !== null) clearTimeout(requestTimer);
     if (!outcome) return;
     switch (outcome.kind) {
       case 'ok':
