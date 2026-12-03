@@ -1,4 +1,4 @@
-import type { Me, MfaSessionState } from '@bkl/contracts';
+import { SETTINGS, type Locale, type Me, type MfaSessionState } from '@bkl/contracts';
 import type { AppConfig } from '../../config.ts';
 import {
   csrfTokenFor,
@@ -29,6 +29,47 @@ async function centersFor(tx: Tx, all: boolean, ids: readonly string[]): Promise
     [all, ids],
   );
   return rows;
+}
+
+/**
+ * FR-106 language of the staff interface: the user's own choice when one is saved (locale_saved);
+ * otherwise the `staff_default_locale` setting of the user's center when exactly one center is in
+ * scope (center-scoped roles of one center), else the global value of that setting. Resolution
+ * mirrors the settings service: latest effective center row (value not null) -> latest effective
+ * global row -> contract default. A malformed stored value is ignored (never trusted).
+ */
+export async function effectiveLocale(
+  tx: Tx,
+  userId: string,
+  storedLocale: Locale,
+  access: { allCenters: boolean; centerIds: readonly string[] },
+): Promise<Locale> {
+  const singleCenter =
+    !access.allCenters && access.centerIds.length === 1 ? access.centerIds[0]! : null;
+  const { rows } = await tx.query<{
+    locale_saved: boolean;
+    center_value: unknown;
+    global_value: unknown;
+  }>(
+    `SELECT u.locale_saved,
+            (SELECT c.value FROM configuration c
+              WHERE c.center_id = $2 AND c.key = 'staff_default_locale' AND c.effective_from <= now()
+              ORDER BY c.effective_from DESC, c.seq DESC LIMIT 1) AS center_value,
+            (SELECT c.value FROM configuration c
+              WHERE c.center_id IS NULL AND c.key = 'staff_default_locale' AND c.effective_from <= now()
+              ORDER BY c.effective_from DESC, c.seq DESC LIMIT 1) AS global_value
+       FROM staff_user u WHERE u.user_id = $1`,
+    [userId, singleCenter],
+  );
+  const row = rows[0];
+  if (!row || row.locale_saved) return storedLocale;
+  const schema = SETTINGS.staff_default_locale.schema;
+  for (const candidate of [row.center_value, row.global_value]) {
+    if (candidate === null || candidate === undefined) continue;
+    const parsed = schema.safeParse(candidate);
+    if (parsed.success) return parsed.data;
+  }
+  return SETTINGS.staff_default_locale.default;
 }
 
 export function meFromPrincipalRows(
@@ -86,7 +127,8 @@ export function meFromPrincipalRows(
 /** Me for the current principal (GET /auth/me). */
 export async function buildMe(tx: Tx, config: AppConfig, principal: UserPrincipal): Promise<Me> {
   const centers = await centersFor(tx, principal.access.allCenters, principal.access.centerIds);
-  return meFromPrincipalRows(config, principal, centers);
+  const locale = await effectiveLocale(tx, principal.userId, principal.locale, principal.access);
+  return meFromPrincipalRows(config, { ...principal, locale }, centers);
 }
 
 /** Me for a session that was just created or upgraded (sign-in, MFA, password change). */
@@ -126,7 +168,7 @@ export async function buildMeForSession(
       userId,
       login: u.login,
       displayName: u.display_name,
-      locale: u.locale,
+      locale: await effectiveLocale(tx, userId, u.locale, access),
       roles,
       breakGlass,
       access,

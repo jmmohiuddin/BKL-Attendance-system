@@ -6,13 +6,17 @@ import { hashPin } from '../core/staffPin.ts';
 import { createRosterHasher } from '../roster/rosterHash.ts';
 import { MemoryStationStore } from '../testing/memoryStore.ts';
 import {
+  answerStaffAuth,
   CENTER_ID,
   json,
   outboxRecord,
   problem,
   scanResult,
+  staffAuthServer,
+  staffMe,
   STATION_ID,
   STUDENT_ID,
+  type StaffAuthServer,
 } from '../testing/fixtures.ts';
 
 // Captured before fake timers are installed: lets real async work (WebCrypto) run between steps.
@@ -28,6 +32,8 @@ interface Server {
   scanAnswer: (e: ScanEnvelope) => Response;
   heartbeatAnswer: () => Response;
   settings: Record<string, unknown>;
+  /** Staff sign-in endpoints (FR-012). */
+  auth: StaffAuthServer;
 }
 
 function makeServer(): Server & { fetch: typeof fetch } {
@@ -37,6 +43,7 @@ function makeServer(): Server & { fetch: typeof fetch } {
     heartbeats: [],
     calls: [],
     settings: {},
+    auth: staffAuthServer(),
     scanAnswer: (e) => json(scanResult(e.event_id)),
     heartbeatAnswer: () =>
       json({
@@ -51,6 +58,8 @@ function makeServer(): Server & { fetch: typeof fetch } {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     server.calls.push({ url, init });
     if (!server.online) throw new TypeError('Failed to fetch');
+    const authAnswer = answerStaffAuth(server.auth, url, init);
+    if (authAnswer) return authAnswer;
     if (url.endsWith('/api/v1/scans')) {
       const body = JSON.parse(init?.body as string) as ScanEnvelope | ScanBatch;
       if ('batch' in body) {
@@ -136,6 +145,16 @@ function makeController(store: MemoryStationStore, server: ReturnType<typeof mak
 }
 
 let controller: StationController | null = null;
+
+/** FR-012: staff sign in at the station with their own account (no PIN). */
+async function signInStaff(
+  c: StationController,
+  server: ReturnType<typeof makeServer>,
+  me = staffMe(),
+) {
+  server.auth.accounts.set('teacher.one', { password: 'correct horse battery', me });
+  return c.staffSignIn('teacher.one', 'correct horse battery');
+}
 
 beforeEach(() => {
   vi.useFakeTimers({
@@ -379,7 +398,7 @@ describe('Station controller (WP-D1/D2/D3)', () => {
     expect(controller.getSnapshot().needsEnrolment).toBe(true);
     await store.addEvent(outboxRecord({ at: START - 60_000, sequence: 1 }));
     revoked = false;
-    expect(await controller.enterStaffMode('482913')).toBe('ok');
+    expect(await signInStaff(controller, server)).toEqual({ kind: 'ok' });
     expect(await controller.rePair('1234-5678-9012')).toEqual({ ok: true });
     await flush(300);
     expect(controller.getSnapshot().needsEnrolment).toBe(false);
@@ -396,7 +415,13 @@ describe('Station controller (WP-D1/D2/D3)', () => {
     controller.handleFrame('BKL-0042');
     await flush(100);
     expect(server.calls.length).toBeGreaterThan(0);
-    for (const call of server.calls) {
+    // The only same-origin calls are the start-up check for a staff sign-in left open (FR-012).
+    const authCalls = server.calls.filter((c) => c.url.includes('/api/v1/auth/'));
+    expect(authCalls.map((c) => c.url)).toEqual(['/api/v1/auth/me']);
+    for (const call of authCalls) {
+      expect((call.init?.headers as Record<string, string>).Authorization).toBeUndefined();
+    }
+    for (const call of server.calls.filter((c) => !c.url.includes('/api/v1/auth/'))) {
       expect(call.init?.credentials).toBe('omit');
       expect((call.init?.headers as Record<string, string>).Authorization).toBe(
         'Bearer device-credential-secret-0001',
@@ -410,23 +435,26 @@ describe('Station controller (WP-D1/D2/D3)', () => {
     expect(controller.diagnosticsText()).not.toContain('BKL-0042');
   });
 
-  it('FR-012 staff mode: PIN required, scans become a masked scanner test and are not sent', async () => {
+  it('FR-012 staff mode: staff sign-in required, scans become a masked scanner test and are not sent', async () => {
     const store = await enrolledStore();
     const server = makeServer();
     controller = makeController(store, server);
     await controller.boot();
     await flush(200);
-    expect(await controller.enterStaffMode('000000')).toBe('wrong');
-    expect(await controller.enterStaffMode('482913')).toBe('ok');
+    server.auth.accounts.set('teacher.one', { password: 'right', me: staffMe() });
+    expect(await controller.staffSignIn('teacher.one', 'wrong')).toEqual({ kind: 'invalid' });
+    expect(controller.getSnapshot().staffMode).toBe(false);
+    expect(await signInStaff(controller, server)).toEqual({ kind: 'ok' });
     expect(controller.getSnapshot().screen.id).toBe('S11');
     controller.handleFrame('BKL-0042', 60);
     await flush(50);
     const s = controller.getSnapshot();
     expect(s.lastStaffTest).toMatchObject({ length: 8, valid: true, masked: '•••••042' });
     expect(server.scans).toHaveLength(0);
-    // Auto-exit after 2 minutes without staff interaction.
+    // Auto-exit after 2 minutes without staff interaction, and the staff member is signed out.
     await flush(121_000, 1000);
     expect(controller.getSnapshot().staffMode).toBe(false);
+    expect(server.auth.signOuts).toEqual(['csrf-token-of-staff-0001']);
   });
 
   it('FR-003: an invalid identifier is sent raw for the server log and shows Ask your teacher', async () => {

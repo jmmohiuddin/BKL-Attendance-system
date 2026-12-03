@@ -391,6 +391,8 @@ export async function updateUser(
   }
   if (body.locale !== undefined && body.locale !== current.locale) {
     set('locale', body.locale);
+    // FR-106: an explicit language on the account replaces the center default.
+    sets.push('locale_saved = true');
     before.locale = current.locale;
     after.locale = body.locale;
   }
@@ -548,20 +550,25 @@ export async function updateOwnProfile(
   userId: string,
   body: UpdateOwnProfileBody,
 ): Promise<void> {
-  const { rows } = await tx.query<{ locale: string }>(
-    `SELECT locale FROM staff_user WHERE user_id = $1 FOR UPDATE`,
+  const { rows } = await tx.query<{ locale: string; locale_saved: boolean }>(
+    `SELECT locale, locale_saved FROM staff_user WHERE user_id = $1 FOR UPDATE`,
     [userId],
   );
   const current = rows[0];
   if (!current) throw notFound('User not found');
-  if (current.locale === body.locale) return;
-  await tx.query(`UPDATE staff_user SET locale = $2 WHERE user_id = $1`, [userId, body.locale]);
+  // A user who never chose a language follows the center default (FR-106): choosing the stored
+  // value explicitly is still a change, because it stops following the default.
+  if (current.locale === body.locale && current.locale_saved) return;
+  await tx.query(`UPDATE staff_user SET locale = $2, locale_saved = true WHERE user_id = $1`, [
+    userId,
+    body.locale,
+  ]);
   await writeAudit(tx, {
     ...requestActor(request),
     action: 'user.locale_changed',
     objectType: 'staff_user',
     objectId: userId,
-    before: { locale: current.locale },
-    after: { locale: body.locale },
+    before: { locale: current.locale, locale_saved: current.locale_saved },
+    after: { locale: body.locale, locale_saved: true },
   });
 }
