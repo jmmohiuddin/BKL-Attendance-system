@@ -1,4 +1,5 @@
 import { bnStaffAdmin } from './bn-staff-admin.ts';
+import { bnStaffLive } from './bn-staff-live.ts';
 import type { MessageKey } from './en.ts';
 
 /**
@@ -409,4 +410,6 @@ export const bn: Record<MessageKey, string> = {
 
   // Staff administration screens (WP-D6 / WP-D8): drafts, see ./bn-staff-admin.ts
   ...bnStaffAdmin,
+  // Today screen (WP-D4) and stations (WP-D8 devices): drafts, see ./bn-staff-live.ts
+  ...bnStaffLive,
 };
