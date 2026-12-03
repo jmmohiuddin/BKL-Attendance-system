@@ -8,7 +8,6 @@ import {
 import { useId, useState, type ReactNode } from 'react';
 import type { StationController, StationSnapshot } from '../core/controller.ts';
 import { STATION_APP_VERSION } from '../core/diagnostics.ts';
-import { isValidPinFormat } from '../core/staffPin.ts';
 import type { StationUpdater } from '../core/update.ts';
 import { usagePercent } from '../storage/persistence.ts';
 import { ENROL_ERROR_KEYS } from './EnrolmentScreen.tsx';
@@ -17,7 +16,11 @@ import { UpdateSection } from './UpdateSection.tsx';
 
 /**
  * Station staff panel - staff mode S11 (FR-012, FR-079..FR-083, NFR-027, NFR-036, NFR-091,
- * OPS-020, WP-D3). Shown only after the station staff PIN; "Not for students" stays visible.
+ * OPS-020, WP-D3). Shown only after a staff sign-in (FR-012: the staff member's own account, held
+ * in memory, signed out on exit or after 2 minutes without use); "Not for students" stays visible.
+ * UX-024: "Help a student scan" returns to the child screen and marks those scans as assisted.
+ * UX-016: one primary button per screen ("Set up again" while the station needs it, else "Back to
+ * scanning").
  *
  * Readiness wording is honest (BR-ATT-020, IMP-020): in keyboard mode it says "Scan input: ready to
  * receive" and "Last scan received ...", never "connected". Queue counts appear here only, never on
@@ -51,10 +54,9 @@ export function StaffPanel({ snapshot: s, controller, locale, updater }: StaffPa
   const time = (v: number | string | null) => formatTime(v, locale, tz);
   const [notice, setNotice] = useState<string | null>(null);
   const [diagText, setDiagText] = useState<string | null>(null);
-  const [newPin, setNewPin] = useState('');
   const [confirmRemove, setConfirmRemove] = useState<number | null>(null);
   const [repairCode, setRepairCode] = useState('');
-  const ids = { mode: useId(), baud: useId(), pin: useId(), diag: useId(), repair: useId() };
+  const ids = { mode: useId(), baud: useId(), diag: useId(), repair: useId() };
 
   const say = (text: string) => setNotice(text);
   const r = s.readiness;
@@ -135,13 +137,19 @@ export function StaffPanel({ snapshot: s, controller, locale, updater }: StaffPa
           <h1>{t('stn.staff.title')}</h1>
           <button
             type="button"
-            className="stn-button stn-button-primary"
+            className={s.needsEnrolment ? 'stn-button' : 'stn-button stn-button-primary'}
             onClick={() => controller.exitStaffMode()}
           >
             {t('stn.staff.exit')}
           </button>
         </header>
         {s.identity ? <p>{t('stn.staff.station', { label: s.identity.label })}</p> : null}
+        {s.staffUser ? (
+          <p className="stn-hint">
+            {t('stn.staff.signed_in', { name: s.staffUser.displayName })}{' '}
+            {t('stn.staff.signout_hint')}
+          </p>
+        ) : null}
         {notice ? (
           <p className="stn-notice" role="status">
             {notice}
@@ -355,37 +363,21 @@ export function StaffPanel({ snapshot: s, controller, locale, updater }: StaffPa
           ) : null}
         </Section>
 
-        <Section title={t('stn.staff.pin.change')}>
-          <form
-            className="stn-row"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!isValidPinFormat(newPin)) {
-                say(t('stn.enrol.err.pin_format'));
-                return;
-              }
-              void controller.changePin(newPin).then((ok) => {
-                setNewPin('');
-                say(ok ? t('stn.staff.pin.changed') : t('stn.enrol.err.pin_format'));
-              });
-            }}
-          >
-            <label htmlFor={ids.pin}>{t('stn.staff.pin.new')}</label>
-            <input
-              id={ids.pin}
-              type="password"
-              inputMode="numeric"
-              autoComplete="new-password"
-              maxLength={12}
-              value={newPin}
-              onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ''))}
-            />
-            <button type="submit" className="stn-button">
-              {t('common.save')}
+        <Section title={t('stn.assist.title')}>
+          <p className="stn-hint">{t('stn.assist.hint')}</p>
+          <div className="stn-actions">
+            <button
+              type="button"
+              className="stn-button"
+              disabled={s.needsEnrolment}
+              onClick={() => controller.startAssisting()}
+            >
+              {t('stn.assist.start')}
             </button>
-          </form>
+          </div>
         </Section>
 
+        {s.staffUser?.canRemove ? (
         <Section title={t('stn.staff.deenrol')}>
           {confirmRemove === null ? (
             <button
@@ -417,6 +409,7 @@ export function StaffPanel({ snapshot: s, controller, locale, updater }: StaffPa
             </div>
           )}
         </Section>
+        ) : null}
 
         {updater ? <UpdateSection snapshot={s} updater={updater} locale={locale} /> : null}
 

@@ -28,15 +28,18 @@ import { WebAudioPlayer } from './core/sound.ts';
 import { IndexedDbStationStore } from './storage/idb.ts';
 import { ChildScreen } from './ui/ChildScreen.tsx';
 import { EnrolmentScreen } from './ui/EnrolmentScreen.tsx';
-import { PinDialog } from './ui/PinDialog.tsx';
+import { AssistBar } from './ui/AssistBar.tsx';
 import { StaffPanel } from './ui/StaffPanel.tsx';
+import { StaffSignInDialog } from './ui/StaffSignInDialog.tsx';
 
 /**
- * Station kiosk PWA (/station/*; WP-D1, WP-D2, WP-D3, IMP-014). No staff session and no cookies:
- * the station authenticates with its device credential from IndexedDB (FR-012, TC-CHD-010).
+ * Station kiosk PWA (/station/*; WP-D1, WP-D2, WP-D3, IMP-014). The station runs under its device
+ * credential from IndexedDB only, never a staff session or cookies (FR-012, TC-CHD-010).
  *
- * Staff mode is opened by a 2-second press on the top-right corner or Ctrl+Alt+Shift+S, then the
- * station staff PIN (set at enrolment). Nothing on the child screen hints at it.
+ * Staff mode is opened by a 2-second press on the top-right corner or Ctrl+Alt+Shift+S, then a
+ * real staff sign-in (with the 6-digit code when the account uses one). The staff session lives in
+ * memory and is signed out when staff mode closes, by hand or after 2 minutes without use.
+ * Nothing on the child screen hints at it.
  */
 
 export type ControllerFactory = () => StationController;
@@ -194,25 +197,28 @@ function StationView({
     updater.start();
     return () => updater.stop();
   }, [updater]);
-  const [pinOpen, setPinOpen] = useState(false);
+  const [signInOpen, setSignInOpen] = useState(false);
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const locale = languagesOf(s.config.languageOrder)[0] ?? 'bn';
 
-  const openPin = useCallback(() => {
-    if (s.phase === 'running' && !s.staffMode) setPinOpen(true);
+  const openSignIn = useCallback(() => {
+    if (s.phase === 'running' && !s.staffMode) setSignInOpen(true);
   }, [s.phase, s.staffMode]);
-  const closePin = useCallback(() => setPinOpen(false), []);
+  const closeSignIn = useCallback(() => {
+    setSignInOpen(false);
+    controller.cancelStaffSignIn();
+  }, [controller]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.altKey && e.shiftKey && (e.key === 'S' || e.key === 's')) {
         e.preventDefault();
-        openPin();
+        openSignIn();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [openPin]);
+  }, [openSignIn]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -226,7 +232,7 @@ function StationView({
   if (s.phase === 'enrol') {
     return <EnrolmentScreen locale={locale} onEnrol={(code, pin) => controller.enrol(code, pin)} />;
   }
-  if (s.staffMode && s.phase === 'running') {
+  if (s.staffMode && s.phase === 'running' && !s.assisting) {
     return <StaffPanel snapshot={s} controller={controller} locale={locale} updater={updater} />;
   }
 
@@ -248,7 +254,8 @@ function StationView({
         savedOnStation={s.queue.pending > 0}
         staffNote={staffNote}
       />
-      {s.phase === 'running' ? (
+      {s.assisting ? <AssistBar locale={locale} controller={controller} /> : null}
+      {s.phase === 'running' && !s.staffMode ? (
         <button
           type="button"
           className="stn-staff-corner"
@@ -256,7 +263,7 @@ function StationView({
           tabIndex={-1}
           onPointerDown={() => {
             cancelPress();
-            pressTimer.current = setTimeout(openPin, LONG_PRESS_MS);
+            pressTimer.current = setTimeout(openSignIn, LONG_PRESS_MS);
           }}
           onPointerUp={cancelPress}
           onPointerLeave={cancelPress}
@@ -264,17 +271,20 @@ function StationView({
           onContextMenu={(e) => e.preventDefault()}
         />
       ) : null}
-      {pinOpen ? (
-        <PinDialog
+      {signInOpen && !s.staffMode ? (
+        <StaffSignInDialog
           locale={locale}
-          timeZone={s.config.timeZone}
-          lockedUntil={s.pinLockedUntil}
-          onSubmit={async (pin) => {
-            const result = await controller.enterStaffMode(pin);
-            if (result === 'ok') setPinOpen(false);
+          onSignIn={async (login, password) => {
+            const result = await controller.staffSignIn(login, password);
+            if (result.kind === 'ok') setSignInOpen(false);
             return result;
           }}
-          onClose={closePin}
+          onVerify={async (code) => {
+            const result = await controller.staffVerifyMfa(code);
+            if (result.kind === 'ok') setSignInOpen(false);
+            return result;
+          }}
+          onClose={closeSignIn}
         />
       ) : null}
     </>

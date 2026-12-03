@@ -244,6 +244,12 @@ export const todayStatusStripSchema = z.object({
   attention_count: z.number().int().min(0),
   /** Freshness of the station data: age of the newest heartbeat of a non-revoked station. */
   stations_freshness: z.enum(FRESHNESS_STATES),
+  /**
+   * FR-062 "incomplete records": draft student records whose home center is this center. Drafts
+   * cannot be scanned until they are completed. Always sent by this API; optional in the schema so
+   * that older clients and fixtures stay valid.
+   */
+  incomplete_records_count: z.number().int().min(0).optional(),
 });
 
 /**

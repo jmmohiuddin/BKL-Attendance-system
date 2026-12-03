@@ -1,12 +1,14 @@
 import type { StaffPinRecord } from '../storage/types.ts';
 
 /**
- * Station staff-mode PIN (Track 13 §15 "Staff mode is PIN-protected", INT-12, FR-012, TC-CHD-010).
+ * Station staff PIN (Track 13 §15, INT-12) - kept as a station-local secret only.
  *
- * Staff mode (S11) is entered by a staff-only method - a hidden key combination or a long press in
- * the top-left corner - plus this PIN. The PIN is chosen by the staff member who enrols the station
- * and is stored only as a PBKDF2-SHA-256 hash with a random salt in the station's IndexedDB; it is
- * never sent anywhere. Five wrong PINs lock staff mode for five minutes.
+ * FR-012 (REG-002): staff mode is reached ONLY through authenticated staff sign-in
+ * (api/staffAuth.ts); the PIN is no longer a way into staff mode. It is still chosen at enrolment
+ * and stored only as a PBKDF2-SHA-256 hash with a random salt in the station's IndexedDB (never
+ * sent anywhere), so that a BKL-approved PIN fallback for offline staff mode can be switched on by
+ * a center setting without re-enrolling stations (see project-memory/COMPLETENESS_AUDIT.md FR-012).
+ * Verification keeps the five-tries / five-minutes lock.
  */
 
 export const PIN_MIN_LENGTH = 6;

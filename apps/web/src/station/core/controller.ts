@@ -21,6 +21,13 @@ import {
   type ScanValueResult,
   type ScanValueValidator,
 } from '@bkl/domain';
+import {
+  mayOpenStation,
+  STATION_REMOVE_PERMISSION,
+  StaffAuthClient,
+  type StaffMfaOutcome,
+  type StaffSignInOutcome,
+} from '../api/staffAuth.ts';
 import { StationApi } from '../api/stationApi.ts';
 import { KeyboardWedgeCapture, type FrameSink } from '../capture/keyboardWedge.ts';
 import { WebSerialCapture, type SerialLike } from '../capture/webSerial.ts';
@@ -64,8 +71,9 @@ import {
   type ScreenId,
 } from './screens.ts';
 import type { SoundFamily, SoundPlayer } from './sound.ts';
-import { hashPin, isLocked, isValidPinFormat, verifyPin } from './staffPin.ts';
+import { hashPin, isValidPinFormat } from './staffPin.ts';
 import { SyncEngine } from './sync.ts';
+import { recordConfirmTiming } from './timing.ts';
 import { uuidv7 as defaultUuid, type UuidV7Generator } from './uuid.ts';
 
 /**
@@ -131,7 +139,16 @@ export interface StationSnapshot {
   readonly partialFrames: number;
   readonly outcomes: readonly DiagnosticOutcome[];
   readonly lastStaffTest: StaffScanTest | null;
-  readonly pinLockedUntil: string | null;
+  /**
+   * FR-012: the staff member signed in for staff mode (held in memory only; null outside staff
+   * mode). `canRemove` = may remove (de-enrol) this station.
+   */
+  readonly staffUser: { readonly displayName: string; readonly canRemove: boolean } | null;
+  /**
+   * UX-024: staff mode is helping a student scan. The child screen is shown and every scan is a
+   * normal scan sent with `assisted: true`; staff mode (and its sign-in) stays open.
+   */
+  readonly assisting: boolean;
   readonly presentCount: number;
   /**
    * NFR-094: this build against the server's minimum supported version. `outdated` = the station
@@ -160,6 +177,8 @@ export interface ControllerDeps {
   readonly isOnline?: () => boolean;
   readonly userAgent?: string;
   readonly random?: () => number;
+  /** Staff sign-in client for staff mode (FR-012); default: same-origin /api/v1/auth. */
+  readonly staffAuth?: StaffAuthClient;
 }
 
 interface CapturedFrame {
@@ -168,6 +187,8 @@ interface CapturedFrame {
   readonly capturedMono: number;
   readonly validation: ScanValueResult;
   readonly valueKey: string;
+  /** UX-024: captured while staff were helping the student (staff mode, assisted scanning). */
+  readonly assisted: boolean;
 }
 
 export type EnrolResult =
@@ -178,7 +199,27 @@ export type EnrolResult =
         'invalid_code' | 'pin_format' | 'network' | 'rate_limited' | 'server' | 'storage';
     };
 
-export type PinResult = 'ok' | 'wrong' | 'locked' | 'no_pin';
+/** Result of a staff sign-in step at the station (FR-012). */
+export type StaffSignInResult =
+  | { readonly kind: 'ok' }
+  /** Password accepted: enter the 6-digit code next (staffVerifyMfa). */
+  | { readonly kind: 'mfa' }
+  | { readonly kind: 'invalid' }
+  | { readonly kind: 'locked'; readonly retryAfterS: number | null }
+  /** Signed in, but this account may not open this station (permission or center scope). */
+  | { readonly kind: 'not_allowed' }
+  /** The account must first set up its second factor in the staff app. */
+  | { readonly kind: 'mfa_setup_needed' }
+  /** The account must first change its password in the staff app. */
+  | { readonly kind: 'password_change_needed' }
+  | { readonly kind: 'network' }
+  | { readonly kind: 'server' };
+
+interface StaffSession {
+  readonly csrf: string;
+  readonly displayName: string;
+  readonly canRemove: boolean;
+}
 
 const EMPTY_QUEUE: QueueStats = { pending: 0, oldestPendingAt: null, sentKept: 0, rejected: 0 };
 const EMPTY_STORAGE: StorageHealth = {
@@ -212,6 +253,9 @@ export class StationController {
   private readonly isOnline: () => boolean;
   private readonly random: () => number;
   private readonly api: StationApi;
+  private readonly staffAuth: StaffAuthClient;
+  /** NFR-002: confirmation timings are recorded only on the real monotonic clock. */
+  private readonly realClock: boolean;
 
   private store: StationStore | null = null;
   private meta: StationMeta = emptyMeta();
@@ -227,6 +271,12 @@ export class StationController {
   private screen: ScreenState = { id: 'S0', shortName: null, provisional: false, seq: 0 };
   private processingVisible = false;
   private staffMode = false;
+  /** FR-012: in-memory staff session of staff mode (never stored). */
+  private staffSession: StaffSession | null = null;
+  /** CSRF token of a signed-in session still waiting for its 6-digit code. */
+  private pendingMfaCsrf: string | null = null;
+  /** UX-024: staff are helping students scan (child screen shown, scans flagged assisted). */
+  private assisting = false;
   private storageOk = true;
   private storageHealth: StorageHealth = EMPTY_STORAGE;
   private queue: QueueStats = EMPTY_QUEUE;
@@ -282,12 +332,16 @@ export class StationController {
     this.uuid = deps.uuid ?? defaultUuid;
     this.isOnline = deps.isOnline ?? (() => globalThis.navigator?.onLine !== false);
     this.random = deps.random ?? Math.random;
+    this.realClock = deps.mono === undefined;
     this.runStartedAt = this.now();
     this.presence = new LocalPresence(this.config.timeZone, this.now());
     this.api = new StationApi({
       credential: () => this.meta.identity?.credential ?? null,
       ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
     });
+    this.staffAuth =
+      deps.staffAuth ??
+      new StaffAuthClient(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : undefined);
     this.snapshot = this.buildSnapshot();
   }
 
@@ -360,7 +414,11 @@ export class StationController {
       partialFrames: this.partialFrames,
       outcomes: this.meta.diagnostics,
       lastStaffTest: this.lastStaffTest,
-      pinLockedUntil: this.meta.staffPin?.lockedUntil ?? null,
+      staffUser:
+        this.staffMode && this.staffSession
+          ? { displayName: this.staffSession.displayName, canRemove: this.staffSession.canRemove }
+          : null,
+      assisting: this.staffMode && this.assisting,
       presentCount: this.presence.presentCount(),
       version: {
         current: STATION_APP_VERSION,
@@ -446,6 +504,10 @@ export class StationController {
       this.storageOk = false;
     }
     this.phase = this.meta.identity ? 'running' : 'enrol';
+    // FR-012: a staff session left open by a reload or crash during staff mode is ended now.
+    if (this.phase === 'running' && this.isOnline()) {
+      void this.staffAuth.endLingeringSession().catch(() => false);
+    }
     this.installWindowListeners();
     if (this.phase === 'running') await this.startRunning();
     this.emit();
@@ -576,7 +638,7 @@ export class StationController {
     const capturedAt = this.now();
     const capturedMono = this.mono();
     const validation = this.validate(raw);
-    if (this.staffMode) {
+    if (this.staffMode && !this.assisting) {
       this.staffTouch();
       this.lastStaffTest = {
         at: capturedAt,
@@ -609,7 +671,15 @@ export class StationController {
       this.emit();
       return;
     }
-    this.frames.push({ raw, capturedAt, capturedMono, validation, valueKey });
+    if (this.assisting) this.staffTouch();
+    this.frames.push({
+      raw,
+      capturedAt,
+      capturedMono,
+      validation,
+      valueKey,
+      assisted: this.staffMode && this.assisting,
+    });
     this.pump();
   }
 
@@ -682,6 +752,7 @@ export class StationController {
       occurred_at: new Date(frame.capturedAt).toISOString(),
       sequence,
       value: frame.raw,
+      ...(frame.assisted ? { assisted: true } : {}),
     };
 
     // Local resolution for the provisional result and for presence after a restart (FR-097/098).
@@ -775,6 +846,7 @@ export class StationController {
           { outcome: r.outcome, saved: 'server', readinessCheck: r.readiness_check === true },
           frame.valueKey,
         );
+        this.timeConfirm(frame, 'server');
         return;
       }
       case 'local': {
@@ -787,6 +859,7 @@ export class StationController {
           { outcome: provisional.outcome, saved: 'station' },
           frame.valueKey,
         );
+        this.timeConfirm(frame, 'station');
         this.scheduleSync(1000);
         return;
       }
@@ -797,8 +870,14 @@ export class StationController {
           reason: decision.kind === 'rejected' ? decision.slug : decision.reason,
         });
         this.showResult('S9', null, false, { outcome: 'not_saved', saved: 'none' }, frame.valueKey);
+        this.timeConfirm(frame, 'none');
         return;
     }
+  }
+
+  /** NFR-002: capture-to-result time of this scan (User Timing measure, station only). */
+  private timeConfirm(frame: CapturedFrame, saved: 'server' | 'station' | 'none'): void {
+    if (this.realClock) recordConfirmTiming(frame.capturedMono, this.mono(), saved);
   }
 
   private showResult(
@@ -944,7 +1023,7 @@ export class StationController {
       this.emit();
       return;
     }
-    if (this.staffMode) {
+    if (this.staffMode && !this.assisting) {
       if (current !== 'S11') this.setScreen('S11');
       else this.emit();
       return;
@@ -985,7 +1064,11 @@ export class StationController {
     if (this.disposed) return;
     const doc = this.deps.win.document;
     const has = doc.hasFocus() && doc.visibilityState !== 'hidden';
-    if (!has && !this.staffMode && this.meta.scanner.mode === 'keyboard_wedge') {
+    if (
+      !has &&
+      (!this.staffMode || this.assisting) &&
+      this.meta.scanner.mode === 'keyboard_wedge'
+    ) {
       // Try to take focus back (works when the kiosk browser is the foreground app).
       try {
         this.deps.win.focus();
@@ -1510,7 +1593,7 @@ export class StationController {
     this.presence = new LocalPresence(this.config.timeZone, this.now());
     this.applySettings(null);
     this.needsEnrolment = false;
-    this.staffMode = false;
+    this.closeStaffSession();
     this.phase = 'enrol';
     this.setScreen('S0');
     return { ok: true, pending: 0 };
@@ -1520,25 +1603,90 @@ export class StationController {
   // Staff mode S11 (FR-012, Track 13 INT-12) and staff tools (WP-D3)
   // ---------------------------------------------------------------------------------------------
 
-  async enterStaffMode(pin: string): Promise<PinResult> {
-    const record = this.meta.staffPin;
-    if (!record || !this.store) return 'no_pin';
-    if (isLocked(record, this.now())) return 'locked';
-    const check = await verifyPin(record, pin, this.now());
-    this.meta.staffPin = check.record;
-    await this.store.putMeta({ staffPin: check.record }).catch(() => undefined);
-    if (!check.ok) {
-      this.emit();
-      return check.locked ? 'locked' : 'wrong';
+  /**
+   * FR-012: staff mode is reached only through staff sign-in. The account must hold
+   * `stations.status` for this station's center; a session that does not qualify is ended at once.
+   * A role with a second factor continues with staffVerifyMfa. Nothing is stored.
+   */
+  async staffSignIn(login: string, password: string): Promise<StaffSignInResult> {
+    if (this.phase !== 'running' || this.staffMode) return { kind: 'server' };
+    this.pendingMfaCsrf = null;
+    const outcome = await this.staffAuth.signIn(login, password);
+    return this.afterStaffAuth(outcome);
+  }
+
+  async staffVerifyMfa(code: string): Promise<StaffSignInResult> {
+    const csrf = this.pendingMfaCsrf;
+    if (csrf === null || this.phase !== 'running') return { kind: 'invalid' };
+    const outcome = await this.staffAuth.verifyMfa(code, csrf);
+    if (outcome.kind === 'ok') this.pendingMfaCsrf = null;
+    return this.afterStaffAuth(outcome);
+  }
+
+  /** The sign-in dialog was closed: end a half-finished (password only) session. */
+  cancelStaffSignIn(): void {
+    const csrf = this.pendingMfaCsrf;
+    this.pendingMfaCsrf = null;
+    if (csrf !== null) void this.staffAuth.signOut(csrf).catch(() => false);
+  }
+
+  private async afterStaffAuth(
+    outcome: StaffSignInOutcome | StaffMfaOutcome,
+  ): Promise<StaffSignInResult> {
+    switch (outcome.kind) {
+      case 'mfa':
+        this.pendingMfaCsrf = outcome.csrf;
+        return { kind: 'mfa' };
+      case 'mfa_enrolment_required':
+        void this.staffAuth.signOut(outcome.csrf).catch(() => false);
+        return { kind: 'mfa_setup_needed' };
+      case 'invalid':
+      case 'network':
+      case 'server':
+        return { kind: outcome.kind };
+      case 'locked':
+        return { kind: 'locked', retryAfterS: outcome.retryAfterS };
+      case 'ok':
+        break;
     }
+    const me = outcome.me;
+    const identity = this.meta.identity;
+    if (me.must_change_password) {
+      void this.staffAuth.signOut(me.csrf_token).catch(() => false);
+      return { kind: 'password_change_needed' };
+    }
+    if (me.mfa_state !== 'verified' && me.mfa_state !== 'not_required') {
+      void this.staffAuth.signOut(me.csrf_token).catch(() => false);
+      return me.mfa_state === 'pending_enrolment'
+        ? { kind: 'mfa_setup_needed' }
+        : { kind: 'invalid' };
+    }
+    if (!identity || !mayOpenStation(me, identity.centerId)) {
+      void this.staffAuth.signOut(me.csrf_token).catch(() => false);
+      return { kind: 'not_allowed' };
+    }
+    if (this.disposed || this.phase !== 'running') {
+      void this.staffAuth.signOut(me.csrf_token).catch(() => false);
+      return { kind: 'server' };
+    }
+    this.staffSession = {
+      csrf: me.csrf_token,
+      displayName: me.display_name,
+      canRemove: me.permissions.includes(STATION_REMOVE_PERMISSION),
+    };
+    this.openStaffMode();
+    return { kind: 'ok' };
+  }
+
+  private openStaffMode(): void {
     this.staffMode = true;
+    this.assisting = false;
     // Staff are at the station: an open 'Assistance required' is handled (Track 13 S10).
     this.assistanceState = INITIAL_ASSISTANCE_STATE;
     this.frames.length = 0;
     this.keyboard?.reset();
     this.setScreen('S11');
     this.staffTouch();
-    return 'ok';
   }
 
   /** Any staff interaction keeps staff mode open; it closes by itself after 2 minutes. */
@@ -1548,15 +1696,50 @@ export class StationController {
     this.staffIdleTimer = setTimeout(() => this.exitStaffMode(), TIMINGS.staffModeIdleMs);
   }
 
+  /** Leaves staff mode (staff exit or automatic idle exit) and signs the staff member out. */
   exitStaffMode(): void {
     if (this.staffIdleTimer !== null) clearTimeout(this.staffIdleTimer);
     this.staffIdleTimer = null;
     if (!this.staffMode) return;
-    this.staffMode = false;
+    this.closeStaffSession();
     this.lastStaffTest = null;
     // Track 13 S11: staff returns to kiosk -> S0, then Ready when healthy.
     this.setScreen('S0');
     this.updateReadyState(true);
+  }
+
+  private closeStaffSession(): void {
+    const session = this.staffSession;
+    this.staffSession = null;
+    this.staffMode = false;
+    this.assisting = false;
+    if (this.staffIdleTimer !== null) clearTimeout(this.staffIdleTimer);
+    this.staffIdleTimer = null;
+    if (session) void this.staffAuth.signOut(session.csrf).catch(() => false);
+  }
+
+  /**
+   * UX-024: staff help a student scan. The child screen comes back and each scan is a normal scan,
+   * sent with `assisted: true` (same record as a self-scan, flagged 'assisted', never a failure).
+   * Staff mode stays signed in; it still closes by itself after 2 minutes without a scan or touch.
+   */
+  startAssisting(): void {
+    if (!this.staffMode || this.assisting) return;
+    this.assisting = true;
+    this.lastStaffTest = null;
+    this.keyboard?.reset();
+    this.staffTouch();
+    this.setScreen('S0');
+    this.updateReadyState(true);
+  }
+
+  /** Back from assisted scanning to the station settings (S11). */
+  stopAssisting(): void {
+    if (!this.staffMode || !this.assisting) return;
+    this.assisting = false;
+    this.frames.length = 0;
+    this.staffTouch();
+    this.setScreen('S11');
   }
 
   /** S10 is held until staff dismiss it (or 30 s pass). */
@@ -1590,15 +1773,6 @@ export class StationController {
     } finally {
       this.emit();
     }
-  }
-
-  async changePin(pin: string): Promise<boolean> {
-    this.staffTouch();
-    if (!this.staffMode || !isValidPinFormat(pin) || !this.store) return false;
-    const staffPin = await hashPin(pin);
-    await this.store.putMeta({ staffPin });
-    this.meta.staffPin = staffPin;
-    return true;
   }
 
   /** NFR-036: send again every event of the last 7 days (after a server restore). */

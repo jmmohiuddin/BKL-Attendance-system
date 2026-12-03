@@ -225,6 +225,40 @@ export type ImportBatchStatus = (typeof IMPORT_BATCH_STATUSES)[number];
 export const CONFIRMATION_MODES = values(['generic', 'symbol', 'short_name'] as const);
 export type ConfirmationMode = (typeof CONFIRMATION_MODES)[number];
 
+/**
+ * Personal symbols (FR-034 confirmation mode 'symbol', OQ-021). A fixed, documented set of literal,
+ * everyday pictures a young child recognises (DOC-007 / DOC-052 §11: literal pictures, culturally
+ * neutral, "for example a mango or a boat"). Deliberately excluded: religious, political, national
+ * or flag symbols, animals with religious significance, letters, digits and colours alone (colour is
+ * never the only cue, UX-008). PROVISIONAL until reviewed by Bangladeshi educators (DOC-052 §11);
+ * HQ narrows the usable set with the `allowed_student_symbols` setting. A symbol identifies nothing
+ * on its own: several students may share one (it is a confirmation cue, not a credential). Codes
+ * are stable wire/database values; the station maps each code to its picture.
+ */
+export const STUDENT_SYMBOLS = values([
+  'mango',
+  'jackfruit',
+  'banana',
+  'pineapple',
+  'boat',
+  'fish',
+  'water_lily',
+  'sun',
+  'tree',
+  'leaf',
+  'bird',
+  'duck',
+  'butterfly',
+  'elephant',
+  'rabbit',
+  'cat',
+  'kite',
+  'ball',
+  'umbrella',
+  'house',
+] as const);
+export type StudentSymbol = (typeof STUDENT_SYMBOLS)[number];
+
 export const LANGUAGE_ORDERS = values(['bn,en', 'en,bn', 'bn', 'en'] as const);
 export type LanguageOrder = (typeof LANGUAGE_ORDERS)[number];
 

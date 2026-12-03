@@ -47,17 +47,17 @@ Rules for every WP (from INTEGRATION_CONTRACTS.md and ARCHITECTURE_DECISIONS.md)
 | WP-D5 | D | Staff history and corrections UI (side panel, undo, approvals, close the day) | Frontend Engineer (staff) | 2 | Partial (wave 11): history (with program filter), corrections panel, undo, approvals, close the day, review queue, periods and paper back-entry done; UX-024/TC-UX-007 done in API and staff UI (assisted arrival, history, Today, register), station PWA does not yet send assisted (apps/web/src/station owner); NFR-074 30 s and UX-023 timings need usability task T3; TC-E2E-002/TC-BK-007 need staging; hist/cor/apr/cday/per/ppr/aud Bangla drafts need native review (LOC-04) | 6 | 5 | WP-F3, WP-C10, WP-C13 |
 | WP-D6 | D | Staff students, codes and import UI | Frontend Engineer (staff) | 2 | Done (wave 5); UX-023 timings not measured, transfer/merge/program dialogs have no component tests, staff-admin Bangla drafts need native review (LOC-04) | 0 | 0 | WP-F3, WP-C5, WP-C6, WP-C7 |
 | WP-D7 | D | Staff reports and exports UI | Frontend Engineer (staff) | 3 | Partial (wave 11): all six reports, print view, exports, export log, DOC-019 s.12 program filter and FR-090 changed-after-reporting list with student name/number and bounded export done; TC-E2E-008 and TC-COR-006 E2E need staging; rpt.* Bangla drafts need native review (LOC-04) | 0 | 0 | WP-F3, WP-C13, WP-C14 |
-| WP-D8 | D | Staff administration UI: center settings, users and roles, devices, audit, privacy | Frontend Engineer (staff admin) | 2 | Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device screens FR-078..083 done (wave 6, hardware-bench TC-HW-013/TC-STF-006 not run); audit viewer FR-104 (filters, MFA export, chain verification, digests) done (wave 7); privacy screen FR-113 owned by the privacy UI work; FR-074 left to the app shell | 0 | 0 | WP-F3, WP-F1, WP-C8, WP-C12, WP-C15 |
+| WP-D8 | D | Staff administration UI: center settings, users and roles, devices, audit, privacy | Frontend Engineer (staff admin) | 2 | Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device screens FR-078..083 done (wave 6, hardware-bench TC-HW-013/TC-STF-006 not run); audit viewer FR-104 (filters, MFA export, chain verification, digests) done (wave 7); privacy screen FR-113 (requests, consent check, retention panel) and the Operations screen done (wave 9); FR-074 left to the app shell | 0 | 0 | WP-F3, WP-F1, WP-C8, WP-C12, WP-C15 |
 | WP-D9 | D | Accessibility and responsive conformance (WCAG 2.2 AA, Bangla at 200%) | Frontend Accessibility Engineer | 3 | Planned | 2 | 5 | WP-F3 |
 | WP-E1 | E | Data integrity, migrations governance, indexing and capacity review | Database Engineer | 2 | Partial (wave 5): DATA-011 and OPS-003 done (schema-compat check per migration, rollback reads newer schema); NFR-066 thresholds Blocked - BKL decision pending | 3 | 4 | WP-F1 |
 | WP-E2 | E | Synthetic test data and large-scenario data sets | Test Data Engineer | 1 | Done (wave 5); H-1..H-6 volumes hypothetical until BKL confirms them; NFR-010 soak not run | 3 | 3 | WP-F1 |
 | WP-HI1 | F | Scanner bench test, configuration sheets and approved-configuration record | Hardware Integration Engineer | 2 | Blocked (DEP-001, DEP-006) | 8 | 18 | WP-D1, WP-D3 |
 | WP-HI2 | F | Station PC set-up, kiosk hardening, placement and replacement procedure | Field Integration Engineer | 2 | Partial (wave 8): procedures written (docs/station/); bench/HIL verification needs scanner model and PCs (DEP-001, DEP-006, OQ-023), drills need a pilot center (OQ-009), SEC-025 at-rest deviation needs BKL acceptance (XB-10) | 18 | 19 | WP-D1, WP-D2 |
 | WP-HI3 | F | Companion device agent (deferred, phase 3 trigger only) | Hardware Integration Engineer | Deferred | Deferred (P3) | 1 | 1 | WP-HI1 |
-| WP-G1 | G | Test strategy, RTM automation and core regression suite | QA Lead (automation) | 1 | Partial (wave 5): RTM --gate done; TEST-003 restart 9/19 and permission 3/4 core cases, NFR-097 gate not yet in ci.yml, TEST-004 HIL evidence manual | 5 | 5 | WP-K1, WP-F1 |
+| WP-G1 | G | Test strategy, RTM automation and core regression suite | QA Lead (automation) | 1 | Partial (wave 12): NFR-097 gate wired in ci.yml (rtm-evidence job, merge_group trigger, validated baseline) and passing locally (1534/1534 tests, 0 lost IDs); no green CI run yet; TEST-003 restart 10/19 and permission 3/4 core cases; TEST-004 HIL evidence manual | 5 | 5 | WP-K1, WP-F1 |
 | WP-G2 | G | End-to-end suites (Playwright): station and staff journeys | QA Engineer (E2E) | 3 | Planned | 0 | 0 | WP-D1, WP-D2, WP-D4, WP-D5 |
-| WP-G3 | G | Performance and load testing | Performance Engineer | 3 | Planned | 3 | 4 | WP-E2, WP-C1, WP-C9 |
-| WP-G4 | G | Resilience testing: offline, network, power loss, restart | QA Engineer (resilience) | 3 | Planned | 1 | 2 | WP-D2, WP-C4 |
+| WP-G3 | G | Performance and load testing | Performance Engineer | 3 | Partial (wave 9): tools/perf harness and lab runs done (NFR-001/005/006/008/009/010 met in lab, soak shortened to 15 min); NFR-063/TC-PERF-007/008 only 25 centers x 12 months and the 500-simultaneous case fails NFR-003 (F-3); NFR-004 needs pg_stat_statements; NFR-007 INP and PERF-10 slow network not measured; GET today fails NFR-003 (F-1, live module) | 3 | 4 | WP-E2, WP-C1, WP-C9 |
+| WP-G4 | G | Resilience testing: offline, network, power loss, restart | QA Engineer (resilience) | 3 | Partial (wave 9): e2e/resilience suite done in lab (50 power-cut trials, 30 cut before confirmation, 0 confirmed-but-missing); hardware power-loss bench (TEST-006 HIL, TC-HW-016) pending; NFR-030 2-hour outage not run (OQ-004); API-002 503+Retry-After on DB loss not fixed (foundation core/errors) | 1 | 2 | WP-D2, WP-C4 |
 | WP-G5 | G | Accessibility testing (automated and manual) | QA Engineer (accessibility) | 3 | Planned | 1 | 1 | WP-D9 |
 | WP-G6 | G | Child and staff usability study protocols and instrumentation | UX Researcher | 4 | Blocked (needs BKL centers, guardian permission) | 5 | 17 | WP-D1, WP-D4 |
 | WP-G7 | G | UAT scripts, pilot reconciliation tooling and parallel paper record | QA Lead (UAT) | 4 | Planned | 4 | 3 | WP-C13, WP-C14 |
@@ -67,14 +67,14 @@ Rules for every WP (from INTEGRATION_CONTRACTS.md and ARCHITECTURE_DECISIONS.md)
 | WP-H3 | H | Privacy and child-protection compliance pack (DPIA support, notices, consent, hosting approval) | Privacy Engineer | 3 | Partial (wave 8): docs/privacy/ pack done (DPIA inventory covers every migration table); SEC-031/035/036/040/041/044, NFR-057/062 blocked on counsel/BKL decisions XB-01..XB-11 | 9 | 8 | WP-C15 |
 | WP-H4 | H | Backup, PITR and restore drills | Site Reliability Engineer (data) | 3 | Partial (wave 4): NFR-039 / OPS-009 off-site bucket and the real-host drill (TC-BK-011, TC-RES-014) wait on OQ-031 (hosting); off-site copy enforced in code | 16 | 15 | WP-I2 |
 | WP-H5 | H | Incident response and security event alerting | Security Operations Engineer | 4 | Done (wave 4); tabletop rehearsal and the P1 restore drill are BKL operational activities | 1 | 1 | WP-I3 |
-| WP-I1 | I | CI/CD pipeline and release mechanics | DevOps Engineer | 1 | Partial (wave 4): OPS-002 hosted deploy step blocked on OQ-031 (no host chosen); rolling deploy/rollback rehearsed in CI | 5 | 5 | WP-F1, WP-F3 |
-| WP-I2 | I | Containerisation, environments, hosting portability and infrastructure hardening | Infrastructure Engineer | 2 | Done (wave 4); the edge serves the web build from the release image instead of the API (deviation); region-agnostic IaC waits on OQ-031 | 9 | 8 | WP-I1 |
+| WP-I1 | I | CI/CD pipeline and release mechanics | DevOps Engineer | 1 | Partial (wave 12): docs/OpenAPI/reference and release-notes checks in CI and release.yml, merge_group trigger; OPS-002 hosted deploy step blocked on OQ-031 (no host chosen); rolling deploy/rollback rehearsed in CI | 5 | 5 | WP-F1, WP-F3 |
+| WP-I2 | I | Containerisation, environments, hosting portability and infrastructure hardening | Infrastructure Engineer | 2 | Done (wave 12): OPS-012 key/pepper rotation tooling (rotate-keys, migration 0130) added; the edge serves the web build from the release image instead of the API (deviation); region-agnostic IaC waits on OQ-031; secrets manager and two named key holders BKL-pending (OQ-034, SEC-022 partial) | 9 | 8 | WP-I1 |
 | WP-I3 | I | Monitoring, alerting and synthetic checks | Site Reliability Engineer | 3 | Done (wave 4) | 8 | 8 | WP-C16, WP-I2 |
-| WP-I4 | I | Station update channel and fleet version control | DevOps Engineer (station releases) | 3 | Partial (wave 4): NFR-094 station/API version gate not built (needs apps/api + station); OPS-015 / NFR-092 service-worker update prompt and crash-loop rollback are apps/web (WP-D2); channel manifest and edge caching done | 3 | 3 | WP-D2, WP-I1 |
+| WP-I4 | I | Station update channel and fleet version control | DevOps Engineer (station releases) | 3 | Partial (wave 9): NFR-094 version gate (426 station_outdated, station_min_version) and NFR-092 prompt-mode updater with fleet versions board done; OPS-015 update window and crash-loop recovery done, pilot channel/soak is release process and rollback depends on the server image rollback | 3 | 3 | WP-D2, WP-I1 |
 | WP-J1 | J | API documentation and integration guide alignment | Technical Writer (API) | 3 | Partial (wave 8): docs/api/ done with 10-rule gate; CI wiring is WP-I1; NFR-088 bench measurement and TC-INT-008 staging run are QA | 0 | 0 | WP-B1 |
 | WP-J2 | J | User manuals: station card, staff manual (bn/en), quick guide, fallback and opening/closing checks | Technical Writer (users) | 4 | Partial (wave 8): English done; Bangla manual and quick guide await native review (LOC-04); OPS-023 sign-off forms become evidence only when signed at centers | 3 | 3 | WP-D4, WP-D5 |
-| WP-J3 | J | Admin and operations manuals, deployment guide and runbooks | Technical Writer (operations) | 4 | Partial (wave 8): docs/admin, docs/deployment, docs/runbooks done; OPS-018 tier/targets and helpdesk owner BKL-pending (OQ-035), named owners pending (OQ-049, OQ-034), drills not run; no re-key tooling for CREDENTIAL_PEPPER/DATA_ENCRYPTION_KEY | 4 | 4 | WP-I2, WP-H4 |
-| WP-J4 | J | Release notes, change log and go-live readiness evidence | Release Manager / Technical Writer | 4 | Planned | 0 | 0 | WP-G8, WP-G7 |
+| WP-J3 | J | Admin and operations manuals, deployment guide and runbooks | Technical Writer (operations) | 4 | Partial (wave 12): docs/admin, docs/deployment, docs/runbooks done; OPS-018 tier/targets and helpdesk owner BKL-pending (OQ-035), named owners pending (OQ-049, OQ-034), drills not run; key and pepper rotation runbook + rotate-keys tooling added (wave 12) | 4 | 4 | WP-I2, WP-H4 |
+| WP-J4 | J | Release notes, change log and go-live readiness evidence | Release Manager / Technical Writer | 4 | Partial (wave 12): release notes v1.0.0-rc1, CHANGELOG and DOC-048 go-live checklist with real evidence, enforced by docs/release/check-release-notes.mjs; BKL approval and go-live gates blocked (BLK-01..BLK-11, UAT BLK-09); package and station manifest version bump pending | 0 | 0 | WP-G8, WP-G7 |
 
 Waves: 0 = foundation (running now); 1 = core capture path and registers; 2 = staff operations; 3 = reporting, hardening and quality; 4 = pilot readiness. A WP may start when its dependencies have delivered their contracts (not necessarily finished).
 
@@ -943,7 +943,7 @@ Reading list:
 |---|---|
 | Owner role | Frontend Engineer (staff admin) |
 | Group lead | LEAD-D (Head of Frontend Engineering) |
-| Wave / status | 2 / Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device screens FR-078..083 done (wave 6, hardware-bench TC-HW-013/TC-STF-006 not run); audit viewer FR-104 (filters, MFA export, chain verification, digests) done (wave 7); privacy screen FR-113 owned by the privacy UI work; FR-074 left to the app shell |
+| Wave / status | 2 / Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device screens FR-078..083 done (wave 6, hardware-bench TC-HW-013/TC-STF-006 not run); audit viewer FR-104 (filters, MFA export, chain verification, digests) done (wave 7); privacy screen FR-113 (requests, consent check, retention panel) and the Operations screen done (wave 9); FR-074 left to the app shell |
 | Primary requirements | - (coordination package) |
 | Deferred among them | - |
 | Supporting requirements | FR-069, FR-070, FR-071, FR-072, FR-073, FR-074, FR-075, FR-076, FR-077, FR-078, FR-079, FR-081, FR-082, FR-083, FR-104, FR-113 |
@@ -1137,7 +1137,7 @@ Lead: **LEAD-G** (QA Architect). Owns the RTM, automated suites (unit/integratio
 |---|---|
 | Owner role | QA Lead (automation) |
 | Group lead | LEAD-G (QA Architect) |
-| Wave / status | 1 / Partial (wave 5): RTM --gate done; TEST-003 restart 9/19 and permission 3/4 core cases, NFR-097 gate not yet in ci.yml, TEST-004 HIL evidence manual |
+| Wave / status | 1 / Partial (wave 12): NFR-097 gate wired in ci.yml (rtm-evidence job, merge_group trigger, validated baseline) and passing locally (1534/1534 tests, 0 lost IDs); no green CI run yet; TEST-003 restart 10/19 and permission 3/4 core cases; TEST-004 HIL evidence manual |
 | Primary requirements | TEST-001, TEST-002, TEST-003, TEST-004, NFR-097 |
 | Deferred among them | - |
 | Supporting requirements | TEST-002 |
@@ -1191,7 +1191,7 @@ Reading list:
 |---|---|
 | Owner role | Performance Engineer |
 | Group lead | LEAD-G (QA Architect) |
-| Wave / status | 3 / Planned |
+| Wave / status | 3 / Partial (wave 9): tools/perf harness and lab runs done (NFR-001/005/006/008/009/010 met in lab, soak shortened to 15 min); NFR-063/TC-PERF-007/008 only 25 centers x 12 months and the 500-simultaneous case fails NFR-003 (F-3); NFR-004 needs pg_stat_statements; NFR-007 INP and PERF-10 slow network not measured; GET today fails NFR-003 (F-1, live module) |
 | Primary requirements | NFR-001, NFR-010, NFR-063 |
 | Deferred among them | - |
 | Supporting requirements | NFR-003, NFR-004, NFR-005, NFR-006, NFR-007, NFR-008, NFR-009 |
@@ -1217,7 +1217,7 @@ Reading list:
 |---|---|
 | Owner role | QA Engineer (resilience) |
 | Group lead | LEAD-G (QA Architect) |
-| Wave / status | 3 / Planned |
+| Wave / status | 3 / Partial (wave 9): e2e/resilience suite done in lab (50 power-cut trials, 30 cut before confirmation, 0 confirmed-but-missing); hardware power-loss bench (TEST-006 HIL, TC-HW-016) pending; NFR-030 2-hour outage not run (OQ-004); API-002 503+Retry-After on DB loss not fixed (foundation core/errors) |
 | Primary requirements | TEST-006 |
 | Deferred among them | - |
 | Supporting requirements | NFR-013, NFR-024, NFR-030, BR-ATT-018, BR-ATT-019, FR-008, FR-096, FR-099 |
@@ -1488,7 +1488,7 @@ Lead: **LEAD-I** (DevOps and SRE Lead). Owns CI/CD, environments and hosting por
 |---|---|
 | Owner role | DevOps Engineer |
 | Group lead | LEAD-I (DevOps and SRE Lead) |
-| Wave / status | 1 / Partial (wave 4): OPS-002 hosted deploy step blocked on OQ-031 (no host chosen); rolling deploy/rollback rehearsed in CI |
+| Wave / status | 1 / Partial (wave 12): docs/OpenAPI/reference and release-notes checks in CI and release.yml, merge_group trigger; OPS-002 hosted deploy step blocked on OQ-031 (no host chosen); rolling deploy/rollback rehearsed in CI |
 | Primary requirements | OPS-001, OPS-002, OPS-004, NFR-023, NFR-093 |
 | Deferred among them | - |
 | Supporting requirements | NFR-097, FR-109 |
@@ -1514,7 +1514,7 @@ Reading list:
 |---|---|
 | Owner role | Infrastructure Engineer |
 | Group lead | LEAD-I (DevOps and SRE Lead) |
-| Wave / status | 2 / Done (wave 4); the edge serves the web build from the release image instead of the API (deviation); region-agnostic IaC waits on OQ-031 |
+| Wave / status | 2 / Done (wave 12): OPS-012 key/pepper rotation tooling (rotate-keys, migration 0130) added; the edge serves the web build from the release image instead of the API (deviation); region-agnostic IaC waits on OQ-031; secrets manager and two named key holders BKL-pending (OQ-034, SEC-022 partial) |
 | Primary requirements | SEC-019, SEC-021, SEC-022, OPS-012, OPS-013, OPS-014, NFR-019, NFR-022, OPS-005 |
 | Deferred among them | - |
 | Supporting requirements | NFR-045, NFR-051 |
@@ -1567,7 +1567,7 @@ Reading list:
 |---|---|
 | Owner role | DevOps Engineer (station releases) |
 | Group lead | LEAD-I (DevOps and SRE Lead) |
-| Wave / status | 3 / Partial (wave 4): NFR-094 station/API version gate not built (needs apps/api + station); OPS-015 / NFR-092 service-worker update prompt and crash-loop rollback are apps/web (WP-D2); channel manifest and edge caching done |
+| Wave / status | 3 / Partial (wave 9): NFR-094 version gate (426 station_outdated, station_min_version) and NFR-092 prompt-mode updater with fleet versions board done; OPS-015 update window and crash-loop recovery done, pilot channel/soak is release process and rollback depends on the server image rollback |
 | Primary requirements | OPS-015, NFR-092, NFR-094 |
 | Deferred among them | - |
 | Supporting requirements | OPS-004 |
@@ -1646,7 +1646,7 @@ Reading list:
 |---|---|
 | Owner role | Technical Writer (operations) |
 | Group lead | LEAD-J (Technical Writing Lead) |
-| Wave / status | 4 / Partial (wave 8): docs/admin, docs/deployment, docs/runbooks done; OPS-018 tier/targets and helpdesk owner BKL-pending (OQ-035), named owners pending (OQ-049, OQ-034), drills not run; no re-key tooling for CREDENTIAL_PEPPER/DATA_ENCRYPTION_KEY |
+| Wave / status | 4 / Partial (wave 12): docs/admin, docs/deployment, docs/runbooks done; OPS-018 tier/targets and helpdesk owner BKL-pending (OQ-035), named owners pending (OQ-049, OQ-034), drills not run; key and pepper rotation runbook + rotate-keys tooling added (wave 12) |
 | Primary requirements | NFR-099, OPS-018, OPS-019, OPS-026 |
 | Deferred among them | - |
 | Supporting requirements | OPS-008, OPS-009, NFR-037 |
@@ -1673,7 +1673,7 @@ Reading list:
 |---|---|
 | Owner role | Release Manager / Technical Writer |
 | Group lead | LEAD-J (Technical Writing Lead) |
-| Wave / status | 4 / Planned |
+| Wave / status | 4 / Partial (wave 12): release notes v1.0.0-rc1, CHANGELOG and DOC-048 go-live checklist with real evidence, enforced by docs/release/check-release-notes.mjs; BKL approval and go-live gates blocked (BLK-01..BLK-11, UAT BLK-09); package and station manifest version bump pending |
 | Primary requirements | - (coordination package) |
 | Deferred among them | - |
 | Supporting requirements | OPS-004, TEST-014 |

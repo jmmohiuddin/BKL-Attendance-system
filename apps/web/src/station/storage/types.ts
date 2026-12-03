@@ -87,6 +87,11 @@ export interface OutboxRecord {
   /** Problem slug or `network` of the last failed attempt (no values). */
   readonly last_error: string | null;
   readonly readiness_check: boolean;
+  /**
+   * UX-024: staff helped the student scan (staff mode, assisted scanning); sent as
+   * `assisted: true`. Absent on records saved before this field existed (= not assisted).
+   */
+  readonly assisted?: boolean;
 }
 
 /** One line of the diagnostics ring (OPS-020: last 20 outcomes, no names, no values). */

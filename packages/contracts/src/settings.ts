@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { CONFIRMATION_MODES, LANGUAGE_ORDERS, MULTI_VISIT_POLICIES } from './enums.ts';
+import {
+  CONFIRMATION_MODES,
+  LANGUAGE_ORDERS,
+  LOCALES,
+  MULTI_VISIT_POLICIES,
+  STUDENT_SYMBOLS,
+} from './enums.ts';
 
 /**
  * Configuration keys (DOC-013 21.18, FR-069, FR-034, DATA-016). Values are stored as versioned rows in
@@ -274,6 +280,21 @@ export const SETTINGS = {
     editableBy: 'hq_admin',
     station: false,
     source: 'FR-034: confirmation mode within HQ limits',
+    provisional: true,
+  }),
+  allowed_student_symbols: def({
+    // FR-034 / OQ-021: the personal symbols staff may give a student (mode 'symbol'). HQ removes a
+    // symbol here after the educator review (DOC-052 §11); a student keeps a removed symbol until it
+    // is changed, but it can no longer be chosen.
+    schema: z
+      .array(z.enum(STUDENT_SYMBOLS))
+      .min(1)
+      .refine((v) => new Set(v).size === v.length, 'A symbol may be listed once'),
+    default: [...STUDENT_SYMBOLS],
+    scope: 'global',
+    editableBy: 'hq_admin',
+    station: false,
+    source: 'FR-034 / DOC-052 §11: personal symbols are literal, culturally neutral pictures (OQ-021)',
     provisional: true,
   }),
   volume_max: def({
@@ -610,6 +631,19 @@ export const SETTINGS = {
     editableBy: 'system',
     station: true,
     source: 'OPS-015: end of the station update window (local time; may span midnight)',
+    provisional: true,
+  }),
+
+  // --- Staff interface (seeded by migration 0140) -----------------------------------------------
+  staff_default_locale: def({
+    // FR-106: language of the staff interface for a user who has not chosen one yet. A user's own
+    // choice (sign-in page or header, PATCH /users/me) always wins over this default.
+    schema: z.enum(LOCALES),
+    default: 'bn',
+    scope: 'center',
+    editableBy: 'center_lead',
+    station: false,
+    source: 'FR-106 / DOC-052: Bangla and English staff interface with a per-center default',
     provisional: true,
   }),
 } as const;

@@ -194,7 +194,8 @@
 
 .stn-button {
   min-height: var(--control-height);
-  min-width: var(--target-row);
+  /* NFR-082: every station staff control is at least 44 x 44 px. */
+  min-width: var(--control-height);
   padding: var(--space-2) var(--space-4);
   font: inherit;
   font-weight: var(--font-weight-bold);
@@ -333,7 +334,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: var(--target-row);
+  min-height: var(--control-height);
   margin-top: var(--space-1);
   font-weight: var(--font-weight-regular);
 }
@@ -350,4 +351,24 @@
   padding: var(--space-3) var(--space-4);
   background: var(--color-attention-bg);
   border-radius: var(--radius-md);
+}
+
+/* UX-024: staff bar over the child screen while staff help a student scan. */
+.stn-assist-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  color: var(--color-on-primary);
+  background: var(--color-ink);
+  font-weight: var(--font-weight-bold);
+}
+.stn-assist-bar p {
+  margin: 0;
 }

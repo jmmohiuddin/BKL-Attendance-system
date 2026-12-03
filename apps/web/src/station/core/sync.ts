@@ -59,6 +59,7 @@ export function toEnvelope(r: OutboxRecord): ScanEnvelope {
     offline: true,
   };
   if (r.provisional_outcome) envelope.provisional_outcome = r.provisional_outcome;
+  if (r.assisted === true) envelope.assisted = true;
   return envelope;
 }
 

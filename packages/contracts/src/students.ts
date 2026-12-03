@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { ENROLLMENT_STATUSES, IMPORT_BATCH_STATUSES, STUDENT_SOURCES } from './enums.ts';
+import {
+  ENROLLMENT_STATUSES,
+  IMPORT_BATCH_STATUSES,
+  STUDENT_SOURCES,
+  STUDENT_SYMBOLS,
+} from './enums.ts';
 import {
   boundedText,
   dateSchema,
@@ -67,6 +72,12 @@ export const studentSchema = z.object({
   inactive_reason: z.string().nullable(),
   merged_into: uuidSchema.nullable(),
   consent_reference: z.string().nullable(),
+  /**
+   * FR-034 personal symbol (STUDENT_SYMBOLS), shown at the station when the center's confirmation
+   * mode is 'symbol'; null when none is set. Always sent by this API; optional in the schema so
+   * that older clients and fixtures stay valid.
+   */
+  symbol: z.enum(STUDENT_SYMBOLS).nullable().optional(),
   /** Current home center (open assignment), null when none is open. */
   home_center_id: uuidSchema.nullable(),
   home_center_since: dateSchema.nullable(),
@@ -153,6 +164,8 @@ export const createStudentBodySchema = z
     short_display_name: studentShortNameSchema,
     student_number: studentNumberSchema.optional(),
     consent_reference: consentReferenceSchema.optional(),
+    /** FR-034: personal symbol; must be in the `allowed_student_symbols` setting. */
+    symbol: z.enum(STUDENT_SYMBOLS).optional(),
     center_id: uuidSchema,
     /** Home-center assignment start; defaults to today at the center. */
     assigned_from: dateSchema.optional(),
@@ -177,6 +190,8 @@ export const updateStudentBodySchema = z.strictObject({
   short_display_name: studentShortNameSchema.optional(),
   student_number: studentNumberSchema.nullable().optional(),
   consent_reference: consentReferenceSchema.nullable().optional(),
+  /** FR-034: personal symbol (null removes it); a new value must be in `allowed_student_symbols`. */
+  symbol: z.enum(STUDENT_SYMBOLS).nullable().optional(),
   status: z.enum(STUDENT_SETTABLE_STATUSES).optional(),
   inactive_reason: inactiveReasonSchema.optional(),
   /** Reason recorded in the audit trail for a status change. */

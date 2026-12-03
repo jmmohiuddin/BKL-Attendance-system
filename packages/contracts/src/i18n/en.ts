@@ -2,6 +2,7 @@ import { enStaffAdmin } from './en-staff-admin.ts';
 import { enStaffHistory } from './en-staff-history.ts';
 import { enStaffLive } from './en-staff-live.ts';
 import { enStaffPrivacyOps } from './en-staff-privacy-ops.ts';
+import { enStationStaff } from './en-station-staff.ts';
 import { enStaffReports } from './en-staff-reports.ts';
 
 /**
@@ -449,6 +450,8 @@ export const en = {
   // Privacy, operations and the station update / version gate (WP-D8, OPS-015, NFR-094),
   // see ./en-staff-privacy-ops.ts
   ...enStaffPrivacyOps,
+  // Station staff sign-in (FR-012) and assisted scanning (UX-024), see ./en-station-staff.ts
+  ...enStationStaff,
 } as const;
 
 export type MessageKey = keyof typeof en;

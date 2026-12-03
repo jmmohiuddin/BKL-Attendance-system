@@ -18,4 +18,5 @@ export * from './station-version.ts';
 export * from './integration.ts';
 export * from './corrections.ts';
 export * from './audit.ts';
+export * from './account-audit.ts';
 export * from './i18n/index.ts';

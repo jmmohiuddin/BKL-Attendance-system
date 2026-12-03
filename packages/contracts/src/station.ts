@@ -5,6 +5,7 @@ import {
   SCAN_OUTCOMES,
   SCANNER_READINESS,
   STUDENT_STATUSES,
+  STUDENT_SYMBOLS,
 } from './enums.ts';
 import { instantSchema, uuidSchema } from './common.ts';
 
@@ -54,6 +55,12 @@ export type ScanRequest = z.infer<typeof scanRequestSchema>;
 export const scanDisplaySchema = z.object({
   family: z.enum(DISPLAY_FAMILIES),
   short_name: z.string().max(20).optional(),
+  /**
+   * FR-034: the student's personal symbol (STUDENT_SYMBOLS code), present only on arrival and
+   * departure when the center's confirmation mode is 'symbol' and the student has one. The station
+   * shows the matching picture; without it the station shows the generic confirmation.
+   */
+  symbol: z.enum(STUDENT_SYMBOLS).optional(),
 });
 
 /** Response for one scan: outcome and child-screen display content only (no times, IDs or durations). */
@@ -131,6 +138,11 @@ export const rosterItemSchema = z.object({
   student_id: uuidSchema,
   short_display_name: z.string(),
   status: z.enum(STUDENT_STATUSES),
+  /**
+   * Additive (FR-034): the student's personal symbol, or null when none is set, so that an offline
+   * station can confirm in 'symbol' mode. Absent from servers older than this field.
+   */
+  symbol: z.enum(STUDENT_SYMBOLS).nullable().optional(),
 });
 export type RosterItem = z.infer<typeof rosterItemSchema>;
 

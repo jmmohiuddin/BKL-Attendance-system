@@ -327,7 +327,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["DOC-019", "DOC-009", "DOC-052"],
         ["Each report shows numerator/denominator, 'Provisional' flag and filters within scope; export MFA step-up"]),
     WorkPackage(
-        "WP-D8", "D", "Staff administration UI: center settings, users and roles, devices, audit, privacy", "Frontend Engineer (staff admin)", "2", "Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device screens FR-078..083 done (wave 6, hardware-bench TC-HW-013/TC-STF-006 not run); audit viewer FR-104 (filters, MFA export, chain verification, digests) done (wave 7); privacy screen FR-113 owned by the privacy UI work; FR-074 left to the app shell",
+        "WP-D8", "D", "Staff administration UI: center settings, users and roles, devices, audit, privacy", "Frontend Engineer (staff admin)", "2", "Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device screens FR-078..083 done (wave 6, hardware-bench TC-HW-013/TC-STF-006 not run); audit viewer FR-104 (filters, MFA export, chain verification, digests) done (wave 7); privacy screen FR-113 (requests, consent check, retention panel) and the Operations screen done (wave 9); FR-074 left to the app shell",
         [], ids(R("FR", 69, 79), R("FR", 81, 83), "FR-104", "FR-113"), [], ["settings", "users", "devices", "audit", "privacy"],
         ["apps/web/src/staff/features/settings/", "apps/web/src/staff/features/users/", "apps/web/src/staff/features/devices/",
          "apps/web/src/staff/features/audit/", "apps/web/src/staff/features/privacy/"],
@@ -374,7 +374,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["Built only if the pilot shows a trigger listed in HW-018"], "Not in phase-one scope (IMP-020)."),
     # ------------------------------------------------------------------ G QA
     WorkPackage(
-        "WP-G1", "G", "Test strategy, RTM automation and core regression suite", "QA Lead (automation)", "1", "Partial (wave 5): RTM --gate done; TEST-003 restart 9/19 and permission 3/4 core cases, NFR-097 gate not yet in ci.yml, TEST-004 HIL evidence manual",
+        "WP-G1", "G", "Test strategy, RTM automation and core regression suite", "QA Lead (automation)", "1", "Partial (wave 12): NFR-097 gate wired in ci.yml (rtm-evidence job, merge_group trigger, validated baseline) and passing locally (1534/1534 tests, 0 lost IDs); no green CI run yet; TEST-003 restart 10/19 and permission 3/4 core cases; TEST-004 HIL evidence manual",
         ids(R("TEST", 1, 4), "NFR-097"), ids("TEST-002"), [], [], ["e2e/ (structure, helpers)", "project-memory/tools/ (RTM grep, with WP-K1)"], ["WP-K1", "WP-F1"],
         ["DOC-020", "DOC-021", "DOC-034", "DOC-037", "DOC-036"],
         ["Every requirement has >= 1 test before G1; test names carry TC/requirement IDs",
@@ -386,12 +386,12 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["e2e/station/", "e2e/staff/"], ["WP-D1", "WP-D2", "WP-D4", "WP-D5"], ["DOC-021", "DOC-020", "DOC-038", "DOC-009"],
         ["TC-E2E-* and journey TCs (ARR, DEP, DUP, UNK, COR) automated against a real API + PostgreSQL"]),
     WorkPackage(
-        "WP-G3", "G", "Performance and load testing", "Performance Engineer", "3", "Planned",
+        "WP-G3", "G", "Performance and load testing", "Performance Engineer", "3", "Partial (wave 9): tools/perf harness and lab runs done (NFR-001/005/006/008/009/010 met in lab, soak shortened to 15 min); NFR-063/TC-PERF-007/008 only 25 centers x 12 months and the 500-simultaneous case fails NFR-003 (F-3); NFR-004 needs pg_stat_statements; NFR-007 INP and PERF-10 slow network not measured; GET today fails NFR-003 (F-1, live module)",
         ids("NFR-001", "NFR-010", "NFR-063"), ids(R("NFR", 3, 9)), [], [], ["e2e/perf/"], ["WP-E2", "WP-C1", "WP-C9"], ["DOC-039", "DOC-018", "DOC-021"],
         ["30 scans/s for 15 min with 630 open dashboards; p95/p99 targets of NFR-001..NFR-009 reported"],
         "Load tool (k6/Locust) is not in the installed dependencies; record need or implement with Node built-ins."),
     WorkPackage(
-        "WP-G4", "G", "Resilience testing: offline, network, power loss, restart", "QA Engineer (resilience)", "3", "Planned",
+        "WP-G4", "G", "Resilience testing: offline, network, power loss, restart", "QA Engineer (resilience)", "3", "Partial (wave 9): e2e/resilience suite done in lab (50 power-cut trials, 30 cut before confirmation, 0 confirmed-but-missing); hardware power-loss bench (TEST-006 HIL, TC-HW-016) pending; NFR-030 2-hour outage not run (OQ-004); API-002 503+Retry-After on DB loss not fixed (foundation core/errors)",
         ids("TEST-006"), ids("NFR-013", "NFR-024", "NFR-030", "BR-ATT-018", "BR-ATT-019", "FR-008", "FR-096", "FR-099"), [], ["station"],
         ["e2e/resilience/"], ["WP-D2", "WP-C4"], ["DOC-044", "DOC-018", "DOC-021"],
         ["Power cut during write and within 1 s after confirmation, each >= 20 times; zero confirmed-but-missing events"]),
@@ -446,12 +446,12 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["Playbook steps rehearsed in a tabletop; P1 center restore within 4 business hours in drill"]),
     # ------------------------------------------------------------------ I DevOps
     WorkPackage(
-        "WP-I1", "I", "CI/CD pipeline and release mechanics", "DevOps Engineer", "1", "Partial (wave 4): OPS-002 hosted deploy step blocked on OQ-031 (no host chosen); rolling deploy/rollback rehearsed in CI",
+        "WP-I1", "I", "CI/CD pipeline and release mechanics", "DevOps Engineer", "1", "Partial (wave 12): docs/OpenAPI/reference and release-notes checks in CI and release.yml, merge_group trigger; OPS-002 hosted deploy step blocked on OQ-031 (no host chosen); rolling deploy/rollback rehearsed in CI",
         ids("OPS-001", "OPS-002", "OPS-004", "NFR-023", "NFR-093"), ids("NFR-097", "FR-109"), [], [], [".github/workflows/", "infra/ci/"], ["WP-F1", "WP-F3"],
         ["DOC-022", "DOC-024", "DOC-012", "DOC-037"],
         ["Pipeline: lint, typecheck, unit, integration against PostgreSQL, OpenAPI drift, build, E2E; manual production approval; rollback <= 15 min"]),
     WorkPackage(
-        "WP-I2", "I", "Containerisation, environments, hosting portability and infrastructure hardening", "Infrastructure Engineer", "2", "Done (wave 4); the edge serves the web build from the release image instead of the API (deviation); region-agnostic IaC waits on OQ-031",
+        "WP-I2", "I", "Containerisation, environments, hosting portability and infrastructure hardening", "Infrastructure Engineer", "2", "Done (wave 12): OPS-012 key/pepper rotation tooling (rotate-keys, migration 0130) added; the edge serves the web build from the release image instead of the API (deviation); region-agnostic IaC waits on OQ-031; secrets manager and two named key holders BKL-pending (OQ-034, SEC-022 partial)",
         ids("SEC-019", "SEC-021", "SEC-022", R("OPS", 12, 14), "NFR-019", "NFR-022", "OPS-005"), ids("NFR-045", "NFR-051"), [], [],
         ["infra/Dockerfile", "infra/compose/", "infra/iac/"], ["WP-I1"], ["DOC-022", "DOC-012", "DOC-023", "DOC-017"],
         ["One Docker image (API serves web assets); compose for local/staging; region-agnostic IaC (hosting region is a BKL decision, OQ-031)"]),
@@ -461,7 +461,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["infra/monitoring/"], ["WP-C16", "WP-I2"], ["DOC-024", "DOC-018", "DOC-025"],
         ["External health check every minute; synthetic scan every 5 min in operating hours; symptom-based paging"]),
     WorkPackage(
-        "WP-I4", "I", "Station update channel and fleet version control", "DevOps Engineer (station releases)", "3", "Partial (wave 4): NFR-094 station/API version gate not built (needs apps/api + station); OPS-015 / NFR-092 service-worker update prompt and crash-loop rollback are apps/web (WP-D2); channel manifest and edge caching done",
+        "WP-I4", "I", "Station update channel and fleet version control", "DevOps Engineer (station releases)", "3", "Partial (wave 9): NFR-094 version gate (426 station_outdated, station_min_version) and NFR-092 prompt-mode updater with fleet versions board done; OPS-015 update window and crash-loop recovery done, pilot channel/soak is release process and rollback depends on the server image rollback",
         ids("OPS-015", "NFR-092", "NFR-094"), ids("OPS-004"), ["devices"], ["station"], ["apps/web/ (service-worker update flow, with WP-D2)", "infra/release/"],
         ["WP-D2", "WP-I1"], ["DOC-024", "DOC-022", "DOC-037"],
         ["Pilot channel first; never during operating hours; outdated stations blocked with a clear message"]),
@@ -475,12 +475,12 @@ WORK_PACKAGES: List[WorkPackage] = [
         ids("UX-029", "OPS-017", "OPS-023"), ids("OPS-016", "FR-105"), [], [], ["docs/user/"], ["WP-D4", "WP-D5"], ["DOC-027", "DOC-026", "DOC-052", "DOC-006"],
         ["One-page quick guide per center; competence sign-off sheet; Bangla text only from approved catalogue"]),
     WorkPackage(
-        "WP-J3", "J", "Admin and operations manuals, deployment guide and runbooks", "Technical Writer (operations)", "4", "Partial (wave 8): docs/admin, docs/deployment, docs/runbooks done; OPS-018 tier/targets and helpdesk owner BKL-pending (OQ-035), named owners pending (OQ-049, OQ-034), drills not run; no re-key tooling for CREDENTIAL_PEPPER/DATA_ENCRYPTION_KEY",
+        "WP-J3", "J", "Admin and operations manuals, deployment guide and runbooks", "Technical Writer (operations)", "4", "Partial (wave 12): docs/admin, docs/deployment, docs/runbooks done; OPS-018 tier/targets and helpdesk owner BKL-pending (OQ-035), named owners pending (OQ-049, OQ-034), drills not run; key and pepper rotation runbook + rotate-keys tooling added (wave 12)",
         ids("NFR-099", "OPS-018", "OPS-019", "OPS-026"), ids("OPS-008", "OPS-009", "NFR-037"), [], [], ["docs/admin/", "docs/ops/"], ["WP-I2", "WP-H4"],
         ["DOC-024", "DOC-022", "DOC-025", "DOC-045", "DOC-054"],
         ["Runbooks for station swap, scanner swap, restore, outage communication; every task doable by two people"]),
     WorkPackage(
-        "WP-J4", "J", "Release notes, change log and go-live readiness evidence", "Release Manager / Technical Writer", "4", "Planned",
+        "WP-J4", "J", "Release notes, change log and go-live readiness evidence", "Release Manager / Technical Writer", "4", "Partial (wave 12): release notes v1.0.0-rc1, CHANGELOG and DOC-048 go-live checklist with real evidence, enforced by docs/release/check-release-notes.mjs; BKL approval and go-live gates blocked (BLK-01..BLK-11, UAT BLK-09); package and station manifest version bump pending",
         [], ids("OPS-004", "TEST-014"), [], [], ["docs/release/"], ["WP-G8", "WP-G7"], ["DOC-048", "DOC-049", "DOC-047", "DOC-031"],
         ["Release notes per version; DOC-048 checklist completed with real evidence only"]),
 ]
