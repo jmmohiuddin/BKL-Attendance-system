@@ -298,6 +298,10 @@ const RULES: Record<string, Rule> = {
 
   // ---- Users and break-glass (HQ objects) -------------------------------------------------------
   'GET /api/v1/users': staffRoute(['users.read'], 'none', () => get('/api/v1/users')),
+  // NFR-046 account audit: HQ-wide, users.read for all centers.
+  'GET /api/v1/users/account-audit': staffRoute(['users.read'], 'hq', () =>
+    get('/api/v1/users/account-audit'),
+  ),
   'POST /api/v1/users': staffRoute(['users.manage'], 'hq', (w, side) =>
     post('/api/v1/users', {
       login: u('matrix.new.'),

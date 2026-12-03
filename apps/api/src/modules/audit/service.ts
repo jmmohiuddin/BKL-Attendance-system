@@ -60,6 +60,7 @@ export function maskSummary(value: unknown, objectType: string, depth = 0): unkn
 interface AuditRow {
   audit_id: string;
   seq: string | number;
+  chain_seq: string | number | null;
   occurred_at: Date;
   actor_type: AuditEntryDto['actor_type'];
   actor_id: string | null;
@@ -81,6 +82,9 @@ export function toEntryDto(r: AuditRow): AuditEntryDto {
   return {
     audit_id: r.audit_id,
     seq: Number(r.seq),
+    // Position inside the row's chain (its center's chain, or the global chain; migration 0160).
+    chain_seq: r.chain_seq === null ? Number(r.seq) : Number(r.chain_seq),
+    chain_center_id: r.chain_seq === null ? null : r.center_id,
     occurred_at: r.occurred_at.toISOString(),
     actor_type: r.actor_type,
     actor_id: r.actor_id,
@@ -99,7 +103,7 @@ export function toEntryDto(r: AuditRow): AuditEntryDto {
   };
 }
 
-const AUDIT_SELECT = `SELECT e.audit_id, e.seq, e.occurred_at, e.actor_type, e.actor_id,
+const AUDIT_SELECT = `SELECT e.audit_id, e.seq, e.chain_seq, e.occurred_at, e.actor_type, e.actor_id,
          CASE WHEN e.actor_type = 'user' THEN u.display_name END AS actor_name,
          e.action, e.object_type, e.object_id, e.object_ref, e.center_id, e.before_summary,
          e.after_summary, e.reason, e.ip_or_device, e.request_id, e.hash
@@ -262,9 +266,20 @@ interface DigestRow {
   exported_at: Date | null;
   export_ref: string | null;
   alerted_at: Date | null;
+  chains_hash: Buffer | null;
 }
 
-export function toDigestDto(r: DigestRow): AuditDigest {
+/** One chain head of a daily digest (migration 0160): center null = global chain. */
+interface DigestChainRow {
+  digest_date: string;
+  center_id: string | null;
+  last_seq: string | number;
+  chain_seq: string | number;
+  last_hash: Buffer;
+  row_count: string | number;
+}
+
+export function toDigestDto(r: DigestRow, chains: DigestChainRow[] = []): AuditDigest {
   return {
     digest_date: r.digest_date,
     first_seq: r.first_seq === null ? null : Number(r.first_seq),
@@ -277,12 +292,40 @@ export function toDigestDto(r: DigestRow): AuditDigest {
     exported_at: r.exported_at?.toISOString() ?? null,
     export_ref: r.export_ref,
     alerted_at: r.alerted_at?.toISOString() ?? null,
+    chains_hash: r.chains_hash?.toString('hex') ?? null,
+    chains: chains.map((c) => ({
+      center_id: c.center_id,
+      last_seq: Number(c.last_seq),
+      chain_seq: Number(c.chain_seq),
+      last_hash: c.last_hash.toString('hex'),
+      row_count: Number(c.row_count),
+    })),
   };
 }
 
 const DIGEST_SELECT = `SELECT digest_date::text AS digest_date, first_seq, last_seq, last_hash, row_count,
-         verified, verify_error, created_at, exported_at, export_ref, alerted_at
+         verified, verify_error, created_at, exported_at, export_ref, alerted_at, chains_hash
     FROM audit_digest`;
+
+const DIGEST_CHAIN_SELECT = `SELECT digest_date::text AS digest_date, center_id, last_seq, chain_seq,
+         last_hash, row_count
+    FROM audit_digest_chain`;
+
+async function digestChains(tx: Tx, dates: string[]): Promise<Map<string, DigestChainRow[]>> {
+  const out = new Map<string, DigestChainRow[]>();
+  if (dates.length === 0) return out;
+  const { rows } = await tx.query<DigestChainRow>(
+    `${DIGEST_CHAIN_SELECT} WHERE digest_date = ANY($1::date[])
+      ORDER BY digest_date, center_id NULLS FIRST`,
+    [dates],
+  );
+  for (const r of rows) {
+    const list = out.get(r.digest_date) ?? [];
+    list.push(r);
+    out.set(r.digest_date, list);
+  }
+  return out;
+}
 
 export async function listDigests(
   tx: Tx,
@@ -304,7 +347,14 @@ export async function listDigests(
     params,
   );
   const p = page(rows, q.limit, (r) => ({ k: r.digest_date, id: r.digest_date }));
-  return { items: p.items.map(toDigestDto), next_cursor: p.next_cursor };
+  const chains = await digestChains(
+    tx,
+    p.items.map((d) => d.digest_date),
+  );
+  return {
+    items: p.items.map((d) => toDigestDto(d, chains.get(d.digest_date) ?? [])),
+    next_cursor: p.next_cursor,
+  };
 }
 
 type Mismatch = AuditVerification['digest_mismatches'][number];
@@ -322,23 +372,23 @@ async function hashesAt(tx: Tx, seqs: number[]): Promise<Map<number, string | nu
   return out;
 }
 
-/** Evidence that an older prefix of the chain left through the audit retention purge. */
+/** Evidence that an older prefix of the chains left through the audit retention purge. */
 interface RetentionEvidence {
-  /** First row still in the chain: digests and anchors below it are retained out. */
+  /** Lowest seq still present: digests and anchors below it are retained out. */
   floor: number;
   /** Latest cutoff of those purges: no row that occurred at or after it was purged. */
   cutoff: Date;
 }
 
 /**
- * Evidence for a chain that starts after seq 1, else null. The privacy module's audit retention purge
- * (policy `audit_events`) writes `retention.purged` with `policy`, `cutoff` and `rows_affected` in the
- * same transaction as the delete, so the evidence is itself a chain row newer than everything it
- * removed. A chain that starts after seq 1 WITHOUT that evidence is reported as broken (a prefix was
- * deleted outside the retention path).
+ * Evidence for chains that start after position 1, else null. The privacy module's audit retention
+ * purge (policy `audit_events`) deletes every row below one global seq and writes `retention.purged`
+ * with `policy`, `cutoff` and `rows_affected` in the same transaction, so the evidence is itself a
+ * chain row newer than everything it removed. A chain that starts after position 1 (or whose rows are
+ * all gone) WITHOUT that evidence is reported as broken (a prefix was deleted outside the purge).
  */
 async function purgeEvidence(tx: Tx, firstSeq: number | null): Promise<RetentionEvidence | null> {
-  if (firstSeq === null || firstSeq <= 1) return null;
+  if (firstSeq === null) return null;
   const { rows } = await tx.query<{ cutoff: Date | null }>(
     // object_type narrows the read to audit_event_object_idx (the chain can hold millions of rows).
     // CASE: a malformed cutoff is ignored (no evidence) instead of failing the verification.
@@ -355,77 +405,125 @@ async function purgeEvidence(tx: Tx, firstSeq: number | null): Promise<Retention
 }
 
 /**
- * Whether a stored digest may have left through retention: its chain row is below the first kept row
+ * Whether a stored digest value may have left through retention: its row is below the first kept row
  * AND its day could hold rows older than the purge cutoff. A digest of a day that started at or after
  * the cutoff (with rows that day) covers rows the purge never removes (the purge only deletes the
  * prefix before the first row inside the retention period), so its missing row is a mismatch.
  */
-function retainedOut(d: DigestRow, evidence: RetentionEvidence | null): boolean {
+function retainedOut(
+  d: { digest_date: string; last_seq: string | number; had_rows: boolean },
+  evidence: RetentionEvidence | null,
+): boolean {
   if (!evidence || Number(d.last_seq) >= evidence.floor) return false;
-  if (d.first_seq === null) return true;
+  if (!d.had_rows) return true;
   const dayStart = zonedLocalToInstant(d.digest_date, '00:00', DEFAULT_TIME_ZONE);
   return dayStart.getTime() < evidence.cutoff.getTime();
 }
 
+const chainLabel = (centerId: string | null) =>
+  centerId === null ? 'global chain' : `chain of center ${centerId}`;
+
 /**
- * Full verification: the chain itself (links, content hashes, head), every stored daily digest and
- * any digest values supplied from outside the system. Needs all-centers (RLS) scope.
+ * Full verification: every chain (links, content hashes, heads), every stored daily digest (global
+ * head and, since 0160, the head of every chain) and any digest values supplied from outside the
+ * system. Needs all-centers (RLS) scope.
  *
- * Retention (NFR-060, NFR-109): after the audit retention purge removed the oldest prefix, digests and
- * anchors whose `last_seq` lies below the first remaining row are "retained out": their rows are gone
- * by policy, so they are neither compared nor reported as mismatches. Digests whose last row is still
- * present are compared as usual, and so is a digest of a day newer than the purge cutoff (the purge
- * never removes such rows, so its absence is tampering or a faulty purge, not retention).
+ * Retention (NFR-060, NFR-109): after the audit retention purge removed the oldest rows (a prefix of
+ * every chain), digests and anchors whose `seq` lies below the first remaining row are "retained out":
+ * their rows are gone by policy, so they are neither compared nor reported as mismatches. Digests
+ * whose row is still present are compared as usual, and so is a digest of a day newer than the purge
+ * cutoff (the purge never removes such rows, so its absence is tampering or a faulty purge).
  */
 export async function verifyAll(tx: Tx, body: AuditVerifyBody = {}): Promise<AuditVerification> {
   const verified = await verifyAuditChain(tx);
   let chain = verified;
   const evidence = await purgeEvidence(tx, verified.firstSeq);
-  if (verified.ok && verified.firstSeq !== null && verified.firstSeq > 1 && evidence === null) {
-    chain = {
-      ...verified,
-      ok: false,
-      brokenAtSeq: 1,
-      problem: `chain starts at seq ${verified.firstSeq} without a recorded audit retention purge`,
-    };
+  if (verified.ok) {
+    for (const c of verified.chains.filter((x) => x.prefixRemoved)) {
+      // A fully purged chain: its newest row must lie below the first remaining row.
+      const outside =
+        c.rows === 0 && evidence !== null && c.headSeq !== null && c.headSeq >= evidence.floor;
+      if (evidence === null || outside) {
+        chain = {
+          ...verified,
+          ok: false,
+          brokenAtSeq: c.firstSeq ?? c.headSeq ?? 1,
+          brokenChainCenterId: c.centerId,
+          problem:
+            c.rows === 0
+              ? `${chainLabel(c.centerId)} has no rows left without a recorded audit retention purge`
+              : `${chainLabel(c.centerId)} starts at seq ${c.firstSeq} without a recorded audit retention purge`,
+        };
+        break;
+      }
+    }
   }
   /** Rows below this seq left through the retention purge; 0 when nothing was purged. */
   const floor = evidence?.floor ?? 0;
   const { rows: allDigests } = await tx.query<DigestRow>(`${DIGEST_SELECT} ORDER BY digest_date`);
-  const digests = allDigests.filter((d) => Number(d.last_seq) > 0 && !retainedOut(d, evidence));
+  const digests = allDigests.filter(
+    (d) =>
+      Number(d.last_seq) > 0 && !retainedOut({ ...d, had_rows: d.first_seq !== null }, evidence),
+  );
+  const { rows: allChainDigests } = await tx.query<DigestChainRow>(
+    `${DIGEST_CHAIN_SELECT} ORDER BY digest_date, center_id NULLS FIRST`,
+  );
+  // The global chain's head of a day is also the day's audit_digest value: compared once.
+  const dayHead = new Map(allDigests.map((d) => [d.digest_date, Number(d.last_seq)]));
+  const chainDigests = allChainDigests.filter(
+    (d) =>
+      !(d.center_id === null && dayHead.get(d.digest_date) === Number(d.last_seq)) &&
+      !retainedOut({ ...d, had_rows: Number(d.row_count) > 0 }, evidence),
+  );
   // External anchors carry no date: those below the first kept row are retained out.
   const anchors = (body.anchors ?? []).filter((a) => a.seq >= floor);
   const wanted = [
-    ...new Set([...digests.map((d) => Number(d.last_seq)), ...anchors.map((a) => a.seq)]),
+    ...new Set([
+      ...digests.map((d) => Number(d.last_seq)),
+      ...chainDigests.map((d) => Number(d.last_seq)),
+      ...anchors.map((a) => a.seq),
+    ]),
   ];
   const actual = await hashesAt(tx, wanted);
   const mismatches: Mismatch[] = [];
-  for (const d of digests) {
-    const seq = Number(d.last_seq);
-    const expected = d.last_hash.toString('hex');
+  const compare = (
+    source: Mismatch['source'],
+    digestDate: string | null,
+    seq: number,
+    expected: string,
+    centerId: string | null | undefined,
+  ) => {
     const got = actual.get(seq) ?? null;
     if (got !== expected) {
       mismatches.push({
-        source: 'stored_digest',
-        digest_date: d.digest_date,
+        source,
+        digest_date: digestDate,
         seq,
         expected_hash: expected,
         actual_hash: got,
+        ...(centerId !== undefined ? { center_id: centerId } : {}),
       });
     }
+  };
+  for (const d of digests) {
+    compare(
+      'stored_digest',
+      d.digest_date,
+      Number(d.last_seq),
+      d.last_hash.toString('hex'),
+      undefined,
+    );
   }
-  for (const a of anchors) {
-    const got = actual.get(a.seq) ?? null;
-    if (got !== a.hash) {
-      mismatches.push({
-        source: 'anchor',
-        digest_date: null,
-        seq: a.seq,
-        expected_hash: a.hash,
-        actual_hash: got,
-      });
-    }
+  for (const d of chainDigests) {
+    compare(
+      'stored_digest',
+      d.digest_date,
+      Number(d.last_seq),
+      d.last_hash.toString('hex'),
+      d.center_id,
+    );
   }
+  for (const a of anchors) compare('anchor', null, a.seq, a.hash, undefined);
   return {
     ok: chain.ok && mismatches.length === 0,
     checked: chain.checked,
@@ -433,10 +531,21 @@ export async function verifyAll(tx: Tx, body: AuditVerifyBody = {}): Promise<Aud
     last_seq: chain.lastSeq,
     last_hash: chain.lastHash,
     broken_at_seq: chain.brokenAtSeq,
+    broken_chain_center_id: chain.brokenChainCenterId,
     problem:
       chain.problem ?? (mismatches.length > 0 ? 'stored digest does not match the chain' : null),
-    digests_checked: digests.length + anchors.length,
+    digests_checked: digests.length + chainDigests.length + anchors.length,
     digest_mismatches: mismatches,
+    chains: verified.chains.map((c) => ({
+      center_id: c.centerId,
+      rows: c.rows,
+      first_seq: c.firstSeq,
+      last_seq: c.lastSeq,
+      first_position: c.firstPosition,
+      last_position: c.lastPosition,
+      last_hash: c.lastHash,
+      prefix_removed: c.prefixRemoved,
+    })),
     verified_at: new Date().toISOString(),
   };
 }

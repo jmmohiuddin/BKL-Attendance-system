@@ -2251,6 +2251,269 @@
         }
       }
     },
+    "/api/v1/users/account-audit": {
+      "get": {
+        "summary": "Staff account audit: roles, MFA state and last sign-in of every account",
+        "tags": [
+          "users"
+        ],
+        "description": "NFR-046 / TC-NFR-014: periodic review that every HQ, administrator and support account is a named, individual account with MFA. scope=privileged (default) lists accounts holding hq_viewer, hq_admin, technical_admin or auditor; scope=all lists every account. Needs users.read for all centers.",
+        "parameters": [
+          {
+            "schema": {
+              "default": "privileged",
+              "type": "string",
+              "enum": [
+                "privileged",
+                "all"
+              ]
+            },
+            "in": "query",
+            "name": "scope",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "include_deactivated",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 90,
+              "type": "integer",
+              "minimum": 7,
+              "maximum": 730
+            },
+            "in": "query",
+            "name": "dormant_days",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "generated_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    "scope": {
+                      "type": "string",
+                      "enum": [
+                        "privileged",
+                        "all"
+                      ]
+                    },
+                    "dormant_days": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "summary": {
+                      "type": "object",
+                      "properties": {
+                        "accounts": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "mfa_required": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "mfa_enrolled": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "compliant": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "with_findings": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "accounts",
+                        "mfa_required",
+                        "mfa_enrolled",
+                        "compliant",
+                        "with_findings"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "user_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "login": {
+                            "type": "string"
+                          },
+                          "display_name": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "active",
+                              "deactivated"
+                            ]
+                          },
+                          "roles": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "role": {
+                                  "type": "string",
+                                  "enum": [
+                                    "center_staff",
+                                    "center_lead",
+                                    "hq_viewer",
+                                    "hq_admin",
+                                    "technical_admin",
+                                    "auditor"
+                                  ]
+                                },
+                                "center_id": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "role",
+                                "center_id"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "privileged": {
+                            "type": "boolean"
+                          },
+                          "mfa_required": {
+                            "type": "boolean"
+                          },
+                          "mfa_enrolled": {
+                            "type": "boolean"
+                          },
+                          "mfa_enrolled_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "last_sign_in_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "password_changed_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "must_change_password": {
+                            "type": "boolean"
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "findings": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "mfa_missing",
+                                "privileged_without_mfa",
+                                "never_signed_in",
+                                "dormant",
+                                "password_change_pending",
+                                "generic_login"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "user_id",
+                          "login",
+                          "display_name",
+                          "status",
+                          "roles",
+                          "privileged",
+                          "mfa_required",
+                          "mfa_enrolled",
+                          "mfa_enrolled_at",
+                          "last_sign_in_at",
+                          "password_changed_at",
+                          "must_change_password",
+                          "created_at",
+                          "findings"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "generated_at",
+                    "scope",
+                    "dormant_days",
+                    "summary",
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/{id}": {
       "get": {
         "summary": "Get a staff account with its role assignments",
@@ -4437,6 +4700,7 @@
                               "offline_queue_warn_pct",
                               "idempotency_ttl_h",
                               "allowed_confirmation_modes",
+                              "allowed_student_symbols",
                               "volume_max",
                               "long_stay_min_range",
                               "silence_min_range",
@@ -4466,7 +4730,8 @@
                               "dsr_response_days",
                               "station_min_version",
                               "station_update_from",
-                              "station_update_to"
+                              "station_update_to",
+                              "staff_default_locale"
                             ]
                           },
                           "value": {},
@@ -4588,6 +4853,7 @@
                         "offline_queue_warn_pct",
                         "idempotency_ttl_h",
                         "allowed_confirmation_modes",
+                        "allowed_student_symbols",
                         "volume_max",
                         "long_stay_min_range",
                         "silence_min_range",
@@ -4617,7 +4883,8 @@
                         "dsr_response_days",
                         "station_min_version",
                         "station_update_from",
-                        "station_update_to"
+                        "station_update_to",
+                        "staff_default_locale"
                       ]
                     },
                     "additionalProperties": {}
@@ -4651,6 +4918,7 @@
                         "offline_queue_warn_pct",
                         "idempotency_ttl_h",
                         "allowed_confirmation_modes",
+                        "allowed_student_symbols",
                         "volume_max",
                         "long_stay_min_range",
                         "silence_min_range",
@@ -4680,7 +4948,8 @@
                         "dsr_response_days",
                         "station_min_version",
                         "station_update_from",
-                        "station_update_to"
+                        "station_update_to",
+                        "staff_default_locale"
                       ]
                     }
                   },
@@ -4768,6 +5037,7 @@
                               "offline_queue_warn_pct",
                               "idempotency_ttl_h",
                               "allowed_confirmation_modes",
+                              "allowed_student_symbols",
                               "volume_max",
                               "long_stay_min_range",
                               "silence_min_range",
@@ -4797,7 +5067,8 @@
                               "dsr_response_days",
                               "station_min_version",
                               "station_update_from",
-                              "station_update_to"
+                              "station_update_to",
+                              "staff_default_locale"
                             ]
                           },
                           "value": {},
@@ -4929,6 +5200,7 @@
                               "offline_queue_warn_pct",
                               "idempotency_ttl_h",
                               "allowed_confirmation_modes",
+                              "allowed_student_symbols",
                               "volume_max",
                               "long_stay_min_range",
                               "silence_min_range",
@@ -4958,7 +5230,8 @@
                               "dsr_response_days",
                               "station_min_version",
                               "station_update_from",
-                              "station_update_to"
+                              "station_update_to",
+                              "staff_default_locale"
                             ]
                           },
                           "value": {},
@@ -5078,6 +5351,7 @@
                         "offline_queue_warn_pct",
                         "idempotency_ttl_h",
                         "allowed_confirmation_modes",
+                        "allowed_student_symbols",
                         "volume_max",
                         "long_stay_min_range",
                         "silence_min_range",
@@ -5107,7 +5381,8 @@
                         "dsr_response_days",
                         "station_min_version",
                         "station_update_from",
-                        "station_update_to"
+                        "station_update_to",
+                        "staff_default_locale"
                       ]
                     },
                     "additionalProperties": {}
@@ -5175,6 +5450,7 @@
                               "offline_queue_warn_pct",
                               "idempotency_ttl_h",
                               "allowed_confirmation_modes",
+                              "allowed_student_symbols",
                               "volume_max",
                               "long_stay_min_range",
                               "silence_min_range",
@@ -5204,7 +5480,8 @@
                               "dsr_response_days",
                               "station_min_version",
                               "station_update_from",
-                              "station_update_to"
+                              "station_update_to",
+                              "staff_default_locale"
                             ]
                           },
                           "value": {},
@@ -5454,6 +5731,38 @@
                               "null"
                             ]
                           },
+                          "symbol": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "mango",
+                                  "jackfruit",
+                                  "banana",
+                                  "pineapple",
+                                  "boat",
+                                  "fish",
+                                  "water_lily",
+                                  "sun",
+                                  "tree",
+                                  "leaf",
+                                  "bird",
+                                  "duck",
+                                  "butterfly",
+                                  "elephant",
+                                  "rabbit",
+                                  "cat",
+                                  "kite",
+                                  "ball",
+                                  "umbrella",
+                                  "house"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "home_center_id": {
                             "anyOf": [
                               {
@@ -5589,6 +5898,31 @@
                     "minLength": 1,
                     "maxLength": 80
                   },
+                  "symbol": {
+                    "type": "string",
+                    "enum": [
+                      "mango",
+                      "jackfruit",
+                      "banana",
+                      "pineapple",
+                      "boat",
+                      "fish",
+                      "water_lily",
+                      "sun",
+                      "tree",
+                      "leaf",
+                      "bird",
+                      "duck",
+                      "butterfly",
+                      "elephant",
+                      "rabbit",
+                      "cat",
+                      "kite",
+                      "ball",
+                      "umbrella",
+                      "house"
+                    ]
+                  },
                   "center_id": {
                     "type": "string",
                     "format": "uuid",
@@ -5719,6 +6053,38 @@
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "symbol": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "mango",
+                            "jackfruit",
+                            "banana",
+                            "pineapple",
+                            "boat",
+                            "fish",
+                            "water_lily",
+                            "sun",
+                            "tree",
+                            "leaf",
+                            "bird",
+                            "duck",
+                            "butterfly",
+                            "elephant",
+                            "rabbit",
+                            "cat",
+                            "kite",
+                            "ball",
+                            "umbrella",
+                            "house"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "home_center_id": {
@@ -6293,6 +6659,38 @@
                         "null"
                       ]
                     },
+                    "symbol": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "mango",
+                            "jackfruit",
+                            "banana",
+                            "pineapple",
+                            "boat",
+                            "fish",
+                            "water_lily",
+                            "sun",
+                            "tree",
+                            "leaf",
+                            "bird",
+                            "duck",
+                            "butterfly",
+                            "elephant",
+                            "rabbit",
+                            "cat",
+                            "kite",
+                            "ball",
+                            "umbrella",
+                            "house"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "home_center_id": {
                       "anyOf": [
                         {
@@ -6617,6 +7015,38 @@
                       }
                     ]
                   },
+                  "symbol": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "mango",
+                          "jackfruit",
+                          "banana",
+                          "pineapple",
+                          "boat",
+                          "fish",
+                          "water_lily",
+                          "sun",
+                          "tree",
+                          "leaf",
+                          "bird",
+                          "duck",
+                          "butterfly",
+                          "elephant",
+                          "rabbit",
+                          "cat",
+                          "kite",
+                          "ball",
+                          "umbrella",
+                          "house"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "status": {
                     "type": "string",
                     "enum": [
@@ -6720,6 +7150,38 @@
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "symbol": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "mango",
+                            "jackfruit",
+                            "banana",
+                            "pineapple",
+                            "boat",
+                            "fish",
+                            "water_lily",
+                            "sun",
+                            "tree",
+                            "leaf",
+                            "bird",
+                            "duck",
+                            "butterfly",
+                            "elephant",
+                            "rabbit",
+                            "cat",
+                            "kite",
+                            "ball",
+                            "umbrella",
+                            "house"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "home_center_id": {
@@ -7605,6 +8067,38 @@
                         "null"
                       ]
                     },
+                    "symbol": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "mango",
+                            "jackfruit",
+                            "banana",
+                            "pineapple",
+                            "boat",
+                            "fish",
+                            "water_lily",
+                            "sun",
+                            "tree",
+                            "leaf",
+                            "bird",
+                            "duck",
+                            "butterfly",
+                            "elephant",
+                            "rabbit",
+                            "cat",
+                            "kite",
+                            "ball",
+                            "umbrella",
+                            "house"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "home_center_id": {
                       "anyOf": [
                         {
@@ -8003,6 +8497,38 @@
                           "type": [
                             "string",
                             "null"
+                          ]
+                        },
+                        "symbol": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "mango",
+                                "jackfruit",
+                                "banana",
+                                "pineapple",
+                                "boat",
+                                "fish",
+                                "water_lily",
+                                "sun",
+                                "tree",
+                                "leaf",
+                                "bird",
+                                "duck",
+                                "butterfly",
+                                "elephant",
+                                "rabbit",
+                                "cat",
+                                "kite",
+                                "ball",
+                                "umbrella",
+                                "house"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
                           ]
                         },
                         "home_center_id": {
@@ -15140,6 +15666,38 @@
                               "withdrawn",
                               "merged"
                             ]
+                          },
+                          "symbol": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "mango",
+                                  "jackfruit",
+                                  "banana",
+                                  "pineapple",
+                                  "boat",
+                                  "fish",
+                                  "water_lily",
+                                  "sun",
+                                  "tree",
+                                  "leaf",
+                                  "bird",
+                                  "duck",
+                                  "butterfly",
+                                  "elephant",
+                                  "rabbit",
+                                  "cat",
+                                  "kite",
+                                  "ball",
+                                  "umbrella",
+                                  "house"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -15375,6 +15933,31 @@
                             "short_name": {
                               "type": "string",
                               "maxLength": 20
+                            },
+                            "symbol": {
+                              "type": "string",
+                              "enum": [
+                                "mango",
+                                "jackfruit",
+                                "banana",
+                                "pineapple",
+                                "boat",
+                                "fish",
+                                "water_lily",
+                                "sun",
+                                "tree",
+                                "leaf",
+                                "bird",
+                                "duck",
+                                "butterfly",
+                                "elephant",
+                                "rabbit",
+                                "cat",
+                                "kite",
+                                "ball",
+                                "umbrella",
+                                "house"
+                              ]
                             }
                           },
                           "required": [
@@ -15447,6 +16030,31 @@
                                       "short_name": {
                                         "type": "string",
                                         "maxLength": 20
+                                      },
+                                      "symbol": {
+                                        "type": "string",
+                                        "enum": [
+                                          "mango",
+                                          "jackfruit",
+                                          "banana",
+                                          "pineapple",
+                                          "boat",
+                                          "fish",
+                                          "water_lily",
+                                          "sun",
+                                          "tree",
+                                          "leaf",
+                                          "bird",
+                                          "duck",
+                                          "butterfly",
+                                          "elephant",
+                                          "rabbit",
+                                          "cat",
+                                          "kite",
+                                          "ball",
+                                          "umbrella",
+                                          "house"
+                                        ]
                                       }
                                     },
                                     "required": [
@@ -17736,6 +18344,11 @@
                             "stale",
                             "offline"
                           ]
+                        },
+                        "incomplete_records_count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
@@ -29504,6 +30117,23 @@
                           },
                           "hash": {
                             "type": "string"
+                          },
+                          "chain_center_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "chain_seq": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -29804,6 +30434,18 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "center_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -29812,6 +30454,111 @@
                           "seq",
                           "expected_hash",
                           "actual_hash"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "broken_chain_center_id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "chains": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "center_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "rows": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "first_seq": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "last_seq": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "first_position": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "last_position": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "last_hash": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "prefix_removed": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "center_id",
+                          "rows",
+                          "first_seq",
+                          "last_seq",
+                          "first_position",
+                          "last_position",
+                          "last_hash",
+                          "prefix_removed"
                         ],
                         "additionalProperties": false
                       }
@@ -29957,6 +30704,58 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "chains_hash": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "chains": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "center_id": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "last_seq": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "chain_seq": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "last_hash": {
+                                  "type": "string"
+                                },
+                                "row_count": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "center_id",
+                                "last_seq",
+                                "chain_seq",
+                                "last_hash",
+                                "row_count"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [

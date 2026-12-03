@@ -97,12 +97,13 @@ test('TC-E2E-007 TC-E2E-006 TC-OFF-001 FR-008 FR-096 FR-097 FR-099 BIZ-008 offli
     // --- Restart mid-day with the queue waiting (TC-E2E-006, FR-008) ----------------------------
     // The kiosk reloads while the API is still unreachable (the dev server serves the app shell;
     // the production service worker is covered by e2e/resilience). Scans stay queued in IndexedDB.
-    await kiosk.setOffline(false);
-    // Only API calls: the dev server also serves modules whose paths contain "/api/".
+    // Only API calls: the dev server also serves modules whose paths contain "/api/". The block is
+    // in place before the network comes back, so the queue cannot slip out in between.
     await kiosk.route(
       (url) => url.pathname.startsWith('/api/'),
       (route) => route.abort('internetdisconnected'),
     );
+    await kiosk.setOffline(false);
     await station.reload();
     await stationReady(station);
     await expect(station.getByRole('img', { name: SAVED })).toBeVisible();

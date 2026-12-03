@@ -232,6 +232,12 @@ export function TodayScreen({ centerId }: { centerId: string }) {
           updatedAt={live.lastUpdatedAt}
           timeZone={timeZone}
           canOpenStations={hasPermission('devices.read')}
+          incompleteRecords={
+            hasPermission('students.read')
+              ? (data.status_strip.incomplete_records_count ?? null)
+              : null
+          }
+          canOpenStudents={hasPermission('students.read')}
         />
         {greyed ? <p className="tdy-greyed-note">{t('tdy.greyed')}</p> : null}
         <div className={cx('tdy-zones', greyed && 'is-greyed')}>

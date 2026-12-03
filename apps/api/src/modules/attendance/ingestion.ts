@@ -14,6 +14,7 @@ import {
 } from '@bkl/domain';
 import {
   OUTCOME_FAMILY,
+  STUDENT_SYMBOLS,
   type ScanEnvelope,
   type ScanOutcome,
   type ScanResult,
@@ -21,7 +22,7 @@ import {
 import type { FastifyBaseLogger } from 'fastify';
 import type { AppConfig } from '../../config.ts';
 import type { DevicePrincipal } from '../../core/auth/types.ts';
-import { writeAudit } from '../../core/audit/writer.ts';
+import { writeAudit, type AuditEntry } from '../../core/audit/writer.ts';
 import { credentialValueHashCandidates, maskValue } from '../../core/crypto/index.ts';
 import type { Db } from '../../core/db/pool.ts';
 import { scopeFor, withTransaction, type Tx } from '../../core/db/tx.ts';
@@ -143,6 +144,19 @@ async function shortNameOf(tx: Tx, studentId: string): Promise<string | null> {
   return rows[0]?.short_display_name ?? null;
 }
 
+const SYMBOLS = new Set<string>(STUDENT_SYMBOLS);
+
+async function symbolOf(tx: Tx, studentId: string): Promise<ScanResult['display']['symbol']> {
+  const { rows } = await tx.query<{ symbol: string | null }>(
+    'SELECT symbol FROM student WHERE student_id = $1',
+    [studentId],
+  );
+  const symbol = rows[0]?.symbol ?? null;
+  return symbol !== null && SYMBOLS.has(symbol)
+    ? (symbol as ScanResult['display']['symbol'])
+    : undefined;
+}
+
 async function displayFor(
   tx: Tx,
   cfg: CenterAttendanceConfig,
@@ -150,14 +164,16 @@ async function displayFor(
   studentId: string | null,
 ): Promise<ScanResult['display']> {
   const family = OUTCOME_FAMILY[outcome];
-  // BR-ATT-035 / FR-032: only arrival and departure may show the approved short name.
-  if (
-    cfg.confirmationMode === 'short_name' &&
-    studentId !== null &&
-    (outcome === 'arrival' || outcome === 'departure')
-  ) {
-    const name = await shortNameOf(tx, studentId);
-    if (name) return { family, short_name: name };
+  // BR-ATT-035 / FR-032: only arrival and departure may show the approved short name, or (FR-034
+  // mode 'symbol') the student's personal symbol. Without one the generic confirmation is shown.
+  if (studentId !== null && (outcome === 'arrival' || outcome === 'departure')) {
+    if (cfg.confirmationMode === 'short_name') {
+      const name = await shortNameOf(tx, studentId);
+      if (name) return { family, short_name: name };
+    } else if (cfg.confirmationMode === 'symbol') {
+      const symbol = await symbolOf(tx, studentId);
+      if (symbol) return { family, symbol };
+    }
   }
   return { family };
 }
@@ -185,8 +201,13 @@ export async function submitScan(
         ttlHours,
       });
       if (claim.kind === 'replay') return claim.result as ScanResult;
-      const result = await processScan(tx, deps, caller, envelope);
+      // The live path's `scan.recorded` entry is appended LAST, right before COMMIT: the append locks
+      // this center's audit chain head until the transaction ends, so nothing else may run inside
+      // that window (F-3, NFR-003/NFR-004).
+      const deferredAudit: AuditEntry[] = [];
+      const result = await processScan(tx, deps, caller, envelope, deferredAudit);
       await completeIdempotencyKey(tx, claim, 200, result);
+      for (const entry of deferredAudit) await writeAudit(tx, entry);
       return result;
     });
   } catch (err) {
@@ -259,6 +280,8 @@ async function processScan(
   deps: ScanDeps,
   caller: ScanCaller,
   envelope: ScanEnvelope,
+  /** Receives the live path's audit entry; the caller appends it as the last statement. */
+  deferredAudit: AuditEntry[],
 ): Promise<ScanResult> {
   const device = caller.device;
   const centerId = device.centerId;
@@ -515,9 +538,8 @@ async function processScan(
       reason: interp.alerts[0] ?? interp.reason,
     });
   }
-  // Display first: the audit append takes the (global) audit-chain lock until commit (NFR-004).
   const display = await displayFor(tx, cfg, outcome, applied.studentId);
-  await writeAudit(tx, {
+  deferredAudit.push({
     ...actor,
     action: 'scan.recorded',
     objectType: 'raw_scan_event',

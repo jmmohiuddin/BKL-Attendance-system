@@ -461,6 +461,7 @@ export const enStaffHistory = {
   'aud.col.request': 'Request ID',
   'aud.col.seq': 'Number',
   'aud.col.hash': 'Chain hash',
+  'aud.col.chain_position': 'Position in chain',
   'aud.caption': 'Audit log entries, newest first',
   'aud.empty': 'No entries match these filters.',
   'aud.hq_wide': 'HQ-wide',

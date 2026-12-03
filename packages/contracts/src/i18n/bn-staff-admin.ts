@@ -544,6 +544,11 @@ export const bnStaffAdmin: Record<keyof typeof enStaffAdmin, string> = {
   'set.key.retention_purge_enabled': 'রাখার সময় শেষ হলে রেকর্ড মুছে ফেলুন',
   'set.key.retention_station_log_days': 'স্টেশনের লগ রাখার সময়',
   'set.key.dsr_response_days': 'গোপনীয়তার অনুরোধের উত্তর দেওয়ার সময়সীমা',
+  // Draft wording (LOC-04 native review): staff_default_locale and allowed_student_symbols labels.
+  'set.key.staff_default_locale': 'ব্যবহারকারী ভাষা বেছে না নেওয়া পর্যন্ত কর্মীদের অ্যাপের ভাষা',
+  'set.opt.staff_default_locale.bn': 'বাংলা',
+  'set.opt.staff_default_locale.en': 'ইংরেজি',
+  'set.key.allowed_student_symbols': 'কর্মীরা শিক্ষার্থীকে যে নিজস্ব প্রতীক দিতে পারেন',
   'set.center.intro': 'কেন্দ্রের কোড স্থায়ী: এটি ইমপোর্ট ফাইল ও রিপোর্টে ব্যবহৃত হয়।',
   'set.center.add': 'কেন্দ্র যোগ করুন',
   'set.center.none': 'এখনো কোনো কেন্দ্র নেই।',

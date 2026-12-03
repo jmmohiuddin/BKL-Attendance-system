@@ -12,7 +12,8 @@ import {
 /**
  * Zone 1, the status strip (FR-036, DOC-008 §3 level 1, UX-011, UX-021, FR-100): station state
  * (worst station wins), each station's honest status, system freshness and the unsent count
- * "Saved on station, waiting to send (n)" with the last saved scan time. Words + icons, never
+ * "Saved on station, waiting to send (n)" with the last saved scan time, and the number of
+ * incomplete (draft) student records that cannot be scanned yet (FR-062). Words + icons, never
  * colour alone. Not a live region: changes are announced through the activity feed and the
  * freshness indicator in the header.
  */
@@ -57,6 +58,13 @@ export interface StatusStripProps {
   timeZone: string;
   /** Show the link to the Stations screen. */
   canOpenStations: boolean;
+  /**
+   * FR-062: draft student records of this center (null = not reported, or the role cannot see the
+   * student register). Shown only when there are some.
+   */
+  incompleteRecords?: number | null;
+  /** Show the link to the draft records in the student register. */
+  canOpenStudents?: boolean;
 }
 
 export function StatusStrip({
@@ -69,6 +77,8 @@ export function StatusStrip({
   updatedAt,
   timeZone,
   canOpenStations,
+  incompleteRecords = null,
+  canOpenStudents = false,
 }: StatusStripProps) {
   const t = useT();
   const f = useFormat(timeZone);
@@ -151,6 +161,20 @@ export function StatusStrip({
           <li className="tdy-strip__item">
             <Icon name={attentionCount > 0 ? 'warning' : 'check'} size={16} />
             {t('tdy.strip.attention', { n: f.number(attentionCount) })}
+          </li>
+        ) : null}
+        {incompleteRecords !== null && incompleteRecords > 0 ? (
+          <li className="tdy-strip__item" data-testid="tdy-incomplete">
+            <Icon name="info" size={16} />
+            {t('tdy.strip.incomplete', { n: f.number(incompleteRecords) })}
+            {canOpenStudents ? (
+              <>
+                {' · '}
+                <Link className="tdy-link" to="/staff/students?status=draft">
+                  {t('tdy.strip.incomplete_open')}
+                </Link>
+              </>
+            ) : null}
           </li>
         ) : null}
       </ul>

@@ -1,20 +1,117 @@
 /**
- * Generates apps/api/data/common-passwords.txt: the bundled blocklist of commonly used and
- * easily guessed passwords checked at password change (FR-076, NIST SP 800-63B-4 §3.1.1.2).
+ * Generates the bundled password blocklists checked at every password set and change (FR-076,
+ * NIST SP 800-63B-4 §3.1.1.2: "passwords obtained from previous breach corpuses" and "dictionary
+ * words, repetitive or sequential characters, context-specific words").
  *
- * The list is built offline and deterministically (no network): well-known weak base words from
- * public breach-frequency rankings, keyboard walks, digit sequences, dates and local terms, expanded
- * with the mutations people typically apply (capitalisation, digit/year/symbol suffixes, leet
- * substitutions). It is NOT a breach corpus; operators may replace the file with a larger list
- * (one lowercase entry per line) without code changes.
+ * 1. apps/api/data/common-passwords.txt (default run, fully offline and deterministic): well-known
+ *    weak base words from public breach-frequency rankings, keyboard walks, digit sequences, dates and
+ *    local (Bangladeshi) terms, expanded with the mutations people typically apply (capitalisation,
+ *    digit/year/symbol suffixes, leet substitutions). Pattern-derived, not a breach corpus.
+ *
+ * 2. apps/api/data/breached-passwords.txt (`--breach name=path`, repeatable): the breach-derived list.
+ *    Input files are downloaded by the operator (never by this script or the application, which run
+ *    without internet access) from the sources in BREACH_SOURCES, then normalised exactly like the
+ *    policy normalises a candidate (NFKC, lower case, trimmed), filtered (4..128 characters, no
+ *    control characters), de-duplicated and written with their provenance (URL, SHA-256, count,
+ *    licence) in the file header. Bundled sources (2026-12-03):
+ *      - ncsc: UK NCSC "PwnedPasswordsTop100k" - the 100,000 most frequent passwords in the Have I
+ *        Been Pwned breach corpus;
+ *      - xato: the top 100,000 of the "10 million passwords" breach compilation (M. Burnett, xato.net).
+ *    Both are taken from the SecLists repository (MIT licence).
+ *
+ * Operators may replace either file with a larger list (one entry per line, '#' comments) without code
+ * changes; the policy loads both (apps/api/src/modules/access/password-policy.ts).
  *
  * Run: pnpm --filter @bkl/api passwords:generate
+ *      pnpm --filter @bkl/api passwords:generate --breach ncsc=/path/100k-most-used-passwords-NCSC.txt \
+ *        --breach xato=/path/xato-net-10-million-passwords-100000.txt
  */
-import { writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const OUT = resolve(dirname(fileURLToPath(import.meta.url)), '../data/common-passwords.txt');
+const DATA = resolve(dirname(fileURLToPath(import.meta.url)), '../data');
+const OUT = resolve(DATA, 'common-passwords.txt');
+const BREACH_OUT = resolve(DATA, 'breached-passwords.txt');
+
+/** Known breach-derived sources (provenance written into the bundled file). */
+const BREACH_SOURCES: Record<string, { title: string; url: string; licence: string }> = {
+  ncsc: {
+    title:
+      'UK NCSC PwnedPasswordsTop100k (most frequent passwords in the Have I Been Pwned breach corpus)',
+    url: 'https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt',
+    licence: 'SecLists, MIT licence (Copyright (c) 2018 Daniel Miessler)',
+  },
+  xato: {
+    title: 'xato.net "10 million passwords" breach compilation, top 100,000 (M. Burnett)',
+    url: 'https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/Common-Credentials/xato-net-10-million-passwords-100000.txt',
+    licence: 'SecLists, MIT licence (Copyright (c) 2018 Daniel Miessler)',
+  },
+};
+
+/** Same normalisation as the policy applies to a candidate password. */
+function normaliseEntry(raw: string): string | null {
+  const v = raw.normalize('NFKC').trim().toLowerCase();
+  if ([...v].length < 4 || [...v].length > 128) return null;
+  if (/[\u0000-\u001f\u007f]/.test(v)) return null;
+  return v;
+}
+
+function parseBreachArgs(argv: string[]): Array<{ name: string; path: string }> {
+  const out: Array<{ name: string; path: string }> = [];
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] !== '--breach') continue;
+    const spec = argv[i + 1] ?? '';
+    const eq = spec.indexOf('=');
+    const name = spec.slice(0, eq);
+    if (eq <= 0 || !BREACH_SOURCES[name]) {
+      throw new Error(
+        `--breach expects name=path with name in: ${Object.keys(BREACH_SOURCES).join(', ')}`,
+      );
+    }
+    out.push({ name, path: spec.slice(eq + 1) });
+    i++;
+  }
+  return out;
+}
+
+function writeBreachList(inputs: Array<{ name: string; path: string }>): void {
+  const entries = new Set<string>();
+  const header: string[] = [];
+  for (const { name, path } of inputs) {
+    const bytes = readFileSync(path);
+    const sha = createHash('sha256').update(bytes).digest('hex');
+    let kept = 0;
+    for (const line of bytes.toString('utf8').split(/\r?\n/)) {
+      if (line.startsWith('#')) continue;
+      const v = normaliseEntry(line);
+      if (v === null) continue;
+      entries.add(v);
+      kept++;
+    }
+    const src = BREACH_SOURCES[name]!;
+    header.push(
+      `# source ${name}: ${src.title}`,
+      `#   url: ${src.url}`,
+      `#   sha256: ${sha}; usable entries: ${kept}; licence: ${src.licence}`,
+    );
+  }
+  const list = [...entries].sort();
+  writeFileSync(
+    BREACH_OUT,
+    `# Bundled breach-derived password blocklist (FR-076; generated by scripts/generate-common-passwords.ts --breach; ${list.length} entries).\n` +
+      `# One lowercase NFKC entry per line; lines starting with # are ignored. Operators may replace this file.\n` +
+      `${header.join('\n')}\n${list.join('\n')}\n`,
+  );
+  console.log(`wrote ${list.length} breach-derived entries to ${BREACH_OUT}`);
+}
+
+const breachInputs = parseBreachArgs(process.argv.slice(2));
+if (breachInputs.length > 0) {
+  writeBreachList(breachInputs);
+  process.exit(0);
+}
 
 const BASE_WORDS = `
 password passw0rd pass passwd secret letmein welcome login admin administrator root master

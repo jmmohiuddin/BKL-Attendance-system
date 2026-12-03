@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import {
+  accountAuditQuerySchema,
+  accountAuditResponseSchema,
   addRolesBodySchema,
   createUserBodySchema,
   endRoleBodySchema,
@@ -22,6 +24,7 @@ import {
   scopedCenters,
   txScope,
 } from '../../core/rbac/authorize.ts';
+import { accountAudit } from './account-audit.ts';
 import { buildMe } from './me.ts';
 import {
   addRoles,
@@ -53,6 +56,29 @@ export function usersRoutes(app: FastifyInstance): void {
       const user = requirePermission(request, 'users.read');
       const scope = scopedCenters(user, 'users.read', request.query.center_id);
       return withTransaction(db, txScope(request), (tx) => listUsers(tx, request.query, scope), {
+        readOnly: true,
+      });
+    },
+  );
+
+  r.get(
+    '/users/account-audit',
+    {
+      schema: {
+        tags: ['users'],
+        summary: 'Staff account audit: roles, MFA state and last sign-in of every account',
+        description:
+          'NFR-046 / TC-NFR-014: periodic review that every HQ, administrator and support account is ' +
+          'a named, individual account with MFA. scope=privileged (default) lists accounts holding ' +
+          'hq_viewer, hq_admin, technical_admin or auditor; scope=all lists every account. Needs ' +
+          'users.read for all centers.',
+        querystring: accountAuditQuerySchema,
+        response: { 200: accountAuditResponseSchema },
+      },
+    },
+    async (request) => {
+      requirePermission(request, 'users.read', { centerId: null });
+      return withTransaction(db, txScope(request), (tx) => accountAudit(tx, request.query), {
         readOnly: true,
       });
     },

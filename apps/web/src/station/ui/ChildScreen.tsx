@@ -1,8 +1,9 @@
-import { translate, type LanguageOrder, type MessageKey } from '@bkl/contracts';
+import { translate, type LanguageOrder, type MessageKey, type StudentSymbol } from '@bkl/contracts';
 import type { CSSProperties } from 'react';
 import { languagesOf } from '../core/config.ts';
 import { SCREEN_FAMILY, mayShowName, type ScreenFamily, type ScreenId } from '../core/screens.ts';
 import { FamilyIcon } from './icons.tsx';
+import { SymbolPicture } from './symbols.tsx';
 
 /**
  * Full-screen child feedback (FR-031..FR-035, UX-001..UX-009, DOC-010 §5, TC-CHD-001/002/008/012).
@@ -11,6 +12,8 @@ import { FamilyIcon } from './icons.tsx';
  *    same screen (FR-107) in the configured language order.
  *  - The short display name appears only on arrival / departure and only when the center chose
  *    'short_name' confirmation (FR-032, SEC-003) - the controller passes null otherwise.
+ *  - The personal symbol appears only on arrival / departure and only when the center chose
+ *    'symbol' confirmation and the student has one (FR-034); decorative for screen readers.
  *  - Never red; never counts, codes or reasons on the child screen (UX-005, UX-009).
  *  - Each new result is announced once through a polite live region (WCAG 4.1.3).
  */
@@ -59,6 +62,8 @@ export interface ChildScreenProps {
   readonly savedOnStation: boolean;
   /** Optional staff-facing footnote (e.g. storage failure on S8); never shown on result screens. */
   readonly staffNote?: string | null;
+  /** FR-034: personal symbol ('symbol' confirmation mode); shown on arrival / departure only. */
+  readonly symbol?: StudentSymbol | null;
 }
 
 export function ChildScreen({
@@ -68,11 +73,13 @@ export function ChildScreen({
   languageOrder,
   savedOnStation,
   staffNote = null,
+  symbol = null,
 }: ChildScreenProps) {
   const family = SCREEN_FAMILY[screen];
   const key = SCREEN_MESSAGE[screen];
   const locales = languagesOf(languageOrder);
   const name = mayShowName(screen) && shortName ? shortName : null;
+  const picture = mayShowName(screen) && symbol ? symbol : null;
   const primary = locales[0] ?? 'bn';
   const colours = screen === 'S12' ? DIMMED : FAMILY_COLOURS[family];
   const style = {
@@ -92,7 +99,14 @@ export function ChildScreen({
       style={style}
     >
       <div className="stn-card" key={seq}>
-        <FamilyIcon family={family} />
+        {picture ? (
+          <div className="stn-symbol-row">
+            <FamilyIcon family={family} />
+            <SymbolPicture symbol={picture} />
+          </div>
+        ) : (
+          <FamilyIcon family={family} />
+        )}
         {name ? (
           <p className="stn-name" lang="und">
             {name}

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { bn } from '@bkl/contracts';
 import { createHmac } from 'node:crypto';
 
 /**
@@ -20,6 +21,7 @@ interface Envelope {
   value: string;
   sequence: number;
   offline?: boolean;
+  assisted?: boolean;
 }
 
 interface MockApi {
@@ -28,6 +30,37 @@ interface MockApi {
   heartbeats: Record<string, unknown>[];
   authHeaders: string[];
   cookies: string[];
+  /** Extra roster codes (NFR-002 timing run). */
+  extraCodes: string[];
+  /** CSRF tokens presented to POST /auth/sign-out (FR-012). */
+  signOuts: string[];
+}
+
+const STAFF_LOGIN = 'teacher.one';
+const STAFF_PASSWORD = 'correct horse battery staple';
+const STAFF_CSRF = 'e2e-staff-csrf-token';
+
+function staffMe() {
+  return {
+    user_id: '0190a7c2-0000-7000-8000-00000000e001',
+    login: STAFF_LOGIN,
+    display_name: 'Nasrin Akter',
+    locale: 'bn',
+    roles: [{ role: 'center_staff', center_id: CENTER_ID }],
+    centers: [
+      { center_id: CENTER_ID, center_code: 'DHK-01', name: 'Mirpur', time_zone: 'Asia/Dhaka' },
+    ],
+    all_centers: false,
+    permissions: ['today.view', 'stations.status', 'devices.read', 'devices.revoke'],
+    mfa_enrolled: false,
+    mfa_required: false,
+    mfa_state: 'not_required',
+    must_change_password: false,
+    csrf_token: STAFF_CSRF,
+    session_expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+    idle_timeout_s: 1800,
+    break_glass: null,
+  };
 }
 
 function rosterHash(value: string): string {
@@ -35,7 +68,15 @@ function rosterHash(value: string): string {
 }
 
 async function mockApi(page: Page): Promise<MockApi> {
-  const api: MockApi = { online: true, scans: [], heartbeats: [], authHeaders: [], cookies: [] };
+  const api: MockApi = {
+    online: true,
+    scans: [],
+    heartbeats: [],
+    authHeaders: [],
+    cookies: [],
+    extraCodes: [],
+    signOuts: [],
+  };
   const reply = (route: Route, status: number, body: unknown) =>
     route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
   await page.route('**/api/v1/**', async (route) => {
@@ -45,6 +86,29 @@ async function mockApi(page: Page): Promise<MockApi> {
     const headers = req.headers();
     api.authHeaders.push(headers.authorization ?? '');
     if (headers.cookie) api.cookies.push(headers.cookie);
+    // FR-012 staff sign-in (staff mode only; never carries the device credential).
+    if (url.pathname.endsWith('/auth/sign-in')) {
+      const body = req.postDataJSON() as { login: string; password: string };
+      if (body.login !== STAFF_LOGIN || body.password !== STAFF_PASSWORD) {
+        return reply(route, 401, {
+          type: 'https://bkl.example/problems/unauthenticated',
+          title: 'Unauthenticated',
+          status: 401,
+        });
+      }
+      return reply(route, 200, { status: 'ok', csrf_token: STAFF_CSRF, user: staffMe() });
+    }
+    if (url.pathname.endsWith('/auth/sign-out')) {
+      api.signOuts.push(headers['x-csrf-token'] ?? '');
+      return route.fulfill({ status: 204, body: '' });
+    }
+    if (url.pathname.endsWith('/auth/me')) {
+      return reply(route, 401, {
+        type: 'https://bkl.example/problems/unauthenticated',
+        title: 'Unauthenticated',
+        status: 401,
+      });
+    }
     if (url.pathname.endsWith('/devices/enrolment/redeem')) {
       const body = req.postDataJSON() as { pairing_code: string };
       if (body.pairing_code !== '1234-5678-9012') {
@@ -86,6 +150,12 @@ async function mockApi(page: Page): Promise<MockApi> {
             short_display_name: 'Rafi',
             status: 'active',
           },
+          ...api.extraCodes.map((code, i) => ({
+            value_hash: rosterHash(code),
+            student_id: `0190a7c2-0000-7000-8000-${(0xf00000000000 + i).toString(16)}`,
+            short_display_name: `S${i}`,
+            status: 'active',
+          })),
         ],
       });
     }
@@ -114,6 +184,34 @@ async function mockApi(page: Page): Promise<MockApi> {
 async function scan(page: Page, value: string) {
   await page.keyboard.type(value, { delay: 5 });
   await page.keyboard.press('Enter');
+}
+
+/** FR-012: the station sign-in dialog is open; sign in with the staff account. */
+async function signInStaff(page: Page) {
+  await page.getByLabel(bn['auth.login_label']).fill(STAFF_LOGIN);
+  await page.getByLabel(bn['auth.password_label']).fill(STAFF_PASSWORD);
+  await page.getByRole('button', { name: bn['auth.submit'] }).click();
+  await expect(page.getByText(bn['stn.staff.title'], { exact: true })).toBeVisible();
+}
+
+/** Rendered sizes of every interactive control in `scope` (radio and checkbox: their label). */
+async function targetSizes(page: Page, scope: string) {
+  return page.locator(scope).evaluate((root) =>
+    [...root.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href]')]
+      .filter((el) => el.offsetParent !== null || getComputedStyle(el).position === 'fixed')
+      .map((el) => {
+        const target =
+          el instanceof HTMLInputElement && (el.type === 'radio' || el.type === 'checkbox')
+            ? (el.closest('label') ?? el)
+            : el;
+        const r = target.getBoundingClientRect();
+        return {
+          what: `${el.tagName.toLowerCase()} ${el.getAttribute('type') ?? ''} ${el.textContent?.trim().slice(0, 30) ?? ''}`,
+          w: Math.round(r.width),
+          h: Math.round(r.height),
+        };
+      }),
+  );
 }
 
 async function enrol(page: Page) {
@@ -173,21 +271,170 @@ test.describe('Station kiosk', () => {
     await expect(page.getByRole('img', { name: 'স্টেশনে সংরক্ষিত' })).toHaveCount(0);
   });
 
-  test('FR-012: staff mode needs the PIN and shows honest readiness wording', async ({ page }) => {
-    await mockApi(page);
+  test('FR-012 / TC-CHD-010: staff mode needs a staff sign-in, shows honest readiness wording and signs out on exit', async ({
+    page,
+  }) => {
+    const api = await mockApi(page);
     await enrol(page);
     await scan(page, 'BKL-0042');
     await expect(page.getByText('Show your code here', { exact: true })).toBeVisible({
       timeout: 6000,
     });
     await page.keyboard.press('Control+Alt+Shift+S');
-    await page.getByLabel('স্টেশনের কর্মী পিন লিখুন').fill(PIN);
-    await page.getByRole('button', { name: 'খুলুন' }).click();
+    await page.getByLabel(bn['auth.login_label']).fill(STAFF_LOGIN);
+    await page.getByLabel(bn['auth.password_label']).fill('wrong password');
+    await page.getByRole('button', { name: bn['auth.submit'] }).click();
+    await expect(page.getByText(bn['auth.error_invalid'])).toBeVisible();
+    await signInStaff(page);
     await expect(page.getByText('শিক্ষার্থীদের জন্য নয়')).toBeVisible();
     await expect(page.getByText('স্ক্যান ইনপুট: গ্রহণের জন্য প্রস্তুত')).toBeVisible();
     await expect(page.getByText('স্ক্যানার সংযুক্ত', { exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'স্ক্যানিংয়ে ফিরে যান' }).click();
     await expect(page.getByText('Show your code here', { exact: true })).toBeVisible();
+    await expect.poll(() => api.signOuts).toEqual([STAFF_CSRF]);
+    // The scans never carried a cookie or the staff session.
+    expect(api.scans.length).toBeGreaterThan(0);
+    expect(api.cookies).toEqual([]);
+  });
+
+  test('UX-024 / TC-UX-007: a scan helped by staff is sent as a normal scan marked assisted', async ({
+    page,
+  }) => {
+    const api = await mockApi(page);
+    await enrol(page);
+    await page.keyboard.press('Control+Alt+Shift+S');
+    await signInStaff(page);
+    await page.getByRole('button', { name: bn['stn.assist.start'] }).first().click();
+    await expect(page.getByText(bn['stn.assist.active'])).toBeVisible();
+    await scan(page, 'BKL-0042');
+    await expect(page.getByText("Welcome! You're checked in", { exact: true })).toBeVisible();
+    await expect.poll(() => api.scans.length).toBe(1);
+    expect(api.scans[0]).toMatchObject({ value: 'BKL-0042', assisted: true });
+    await page.getByRole('button', { name: bn['stn.assist.stop'] }).click();
+    await expect(page.getByText('শিক্ষার্থীদের জন্য নয়')).toBeVisible();
+  });
+
+  test('NFR-082 / TC-NFR-035: every station staff control is at least 44 x 44 px', async ({
+    page,
+  }) => {
+    await mockApi(page);
+    await enrol(page);
+    await page.keyboard.press('Control+Alt+Shift+S');
+    const dialogControls = await targetSizes(page, '[role="dialog"]');
+    expect(dialogControls.length).toBeGreaterThanOrEqual(4);
+    await signInStaff(page);
+    await expect(page.getByText('শিক্ষার্থীদের জন্য নয়')).toBeVisible();
+    for (const viewport of [
+      { width: 1280, height: 800 },
+      { width: 800, height: 1280 },
+    ]) {
+      await page.setViewportSize(viewport);
+      const controls = await targetSizes(page, 'main.stn-staff');
+      expect(controls.length).toBeGreaterThanOrEqual(8);
+      const small = [...dialogControls, ...controls].filter((c) => c.w < 44 || c.h < 44);
+      expect(small).toEqual([]);
+    }
+    await page.getByRole('button', { name: bn['stn.assist.start'] }).first().click();
+    const bar = await targetSizes(page, '.stn-assist-bar');
+    expect(bar).toHaveLength(1);
+    expect(bar.filter((c) => c.w < 44 || c.h < 44)).toEqual([]);
+  });
+
+  test('UX-007: with reduced motion the result screen and spinner do not animate', async ({
+    page,
+  }) => {
+    await mockApi(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await enrol(page);
+    await scan(page, 'BKL-0042');
+    await expect(page.locator('main[data-family="youre_in"]')).toBeVisible();
+    const reduced = await page
+      .locator('.stn-card')
+      .evaluate((el) => getComputedStyle(el).animationName);
+    expect(reduced).toBe('none');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.waitForTimeout(1100);
+    await scan(page, 'BKL-0042');
+    await expect(page.locator('.stn-card')).toBeVisible();
+    const normal = await page
+      .locator('.stn-card')
+      .evaluate((el) => [
+        getComputedStyle(el).animationName,
+        getComputedStyle(el).animationIterationCount,
+      ]);
+    expect(normal).toEqual(['stn-appear', '1']);
+  });
+
+  test('NFR-002 / TC-NFR-001: offline confirmation from the station queue, p95 <= 300 ms and p99 <= 500 ms over 120 scans', async ({
+    page,
+    context,
+  }, testInfo) => {
+    test.setTimeout(420_000);
+    const api = await mockApi(page);
+    const codes = Array.from({ length: 120 }, (_, i) => `BKL-${String(5000 + i)}`);
+    api.extraCodes = codes;
+    await enrol(page);
+    // The full roster is cached before the network goes away (FR-097).
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            new Promise<number>((resolve) => {
+              const open = indexedDB.open('bkl-station');
+              open.onsuccess = () => {
+                const db = open.result;
+                const name = [...db.objectStoreNames].find((n) => n.includes('roster'));
+                if (!name) return resolve(0);
+                const req = db.transaction(name).objectStore(name).count();
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => resolve(0);
+              };
+              open.onerror = () => resolve(0);
+            }),
+        ),
+      )
+      .toBeGreaterThanOrEqual(121);
+    await context.setOffline(true);
+    api.online = false;
+    await page.evaluate(() => performance.clearMeasures('bkl-station-confirm'));
+    for (let i = 0; i < codes.length; i++) {
+      await scan(page, codes[i]!);
+      await expect
+        .poll(() => page.evaluate(() => performance.getEntriesByName('bkl-station-confirm').length))
+        .toBe(i + 1);
+      // FR-007: the next code is taken 1 s after a result appeared; wait it out so that each
+      // measure is the station's own confirmation time, not the deliberate queueing pause.
+      await page.waitForTimeout(1050);
+    }
+    const measures = await page.evaluate(() =>
+      performance.getEntriesByName('bkl-station-confirm').map((e) => ({
+        ms: e.duration,
+        saved: ((e as PerformanceMeasure).detail as { saved?: string } | null)?.saved ?? '',
+      })),
+    );
+    await context.setOffline(false);
+    expect(measures).toHaveLength(codes.length);
+    expect(measures.every((m) => m.saved === 'station')).toBe(true);
+    const sorted = measures.map((m) => m.ms).sort((a, b) => a - b);
+    const pct = (p: number) =>
+      sorted[Math.min(sorted.length, Math.ceil((p / 100) * sorted.length)) - 1]!;
+    const report = {
+      requirement: 'NFR-002',
+      test_case: 'TC-NFR-001',
+      scans: sorted.length,
+      p50_ms: Math.round(pct(50) * 10) / 10,
+      p95_ms: Math.round(pct(95) * 10) / 10,
+      p99_ms: Math.round(pct(99) * 10) / 10,
+      max_ms: Math.round(sorted.at(-1)! * 10) / 10,
+      target: 'p95 <= 300 ms, p99 <= 500 ms (headless Chromium, network off)',
+    };
+    process.stdout.write(`NFR-002 station timing: ${JSON.stringify(report)}\n`);
+    await testInfo.attach('nfr-002-station-timing.json', {
+      body: JSON.stringify({ ...report, samples_ms: sorted }, null, 2),
+      contentType: 'application/json',
+    });
+    expect(report.p95_ms).toBeLessThanOrEqual(300);
+    expect(report.p99_ms).toBeLessThanOrEqual(500);
   });
 
   test('WCAG 2.2 AA: no axe violations on enrolment and Ready; Bangla reflows at 200% zoom', async ({

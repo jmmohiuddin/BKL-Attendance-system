@@ -32,6 +32,22 @@ const PROBLEM_SCANNER = new Set<Device['scanner_status']>([
   'disconnected',
 ]);
 
+/**
+ * FR-062 "incomplete records": draft student records whose current home center is this center. The
+ * student row has no center (DOC-013 §21.3); the open center assignment (RLS-scoped) places it.
+ */
+export async function incompleteRecordsCount(tx: Tx, centerId: string): Promise<number> {
+  const { rows } = await tx.query<{ n: number }>(
+    `SELECT count(*)::int AS n
+       FROM student s
+      WHERE s.record_state = 'draft'
+        AND EXISTS (SELECT 1 FROM student_center_assignment a
+                     WHERE a.student_id = s.student_id AND a.center_id = $1 AND a.valid_to IS NULL)`,
+    [centerId],
+  );
+  return rows[0]?.n ?? 0;
+}
+
 export function stripStationState(
   stations: readonly Device[],
   openConditions: number,
@@ -69,6 +85,7 @@ export async function today(
     now,
   );
   const present = await presentList(tx, settings, centerId);
+  const incompleteRecords = await incompleteRecordsCount(tx, centerId);
   const activity = await activityFeed(
     tx,
     settings,
@@ -105,6 +122,7 @@ export async function today(
       stations_freshness: freshnessOf(
         newestHeartbeat === null ? null : (now.getTime() - newestHeartbeat) / 1000,
       ),
+      incomplete_records_count: incompleteRecords,
     },
     needs_attention: {
       items: attention.items,

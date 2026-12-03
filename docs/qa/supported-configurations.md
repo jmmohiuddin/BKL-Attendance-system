@@ -96,7 +96,7 @@ mode, using the setup sheet in `docs/station/scanner-configuration.md`.
 | _next_  |      |             |                |              |                |                |        |          |
 
 Development baseline (not a release): journeys run on 3 December 2026 on Playwright Chromium
-(chromium-1243 from `/opt/pw-browsers`, headless, Linux container); see `docs/qa/e2e-report.md`.
+(Chromium 158.0.8127.36, Playwright 1.63 build chromium-1243, headless, Linux container); see `docs/qa/e2e-report.md`.
 No Windows, Edge or real-scanner run has been made yet - those rows are **not yet verified**.
 
 ## 6. Station versions (NFR-092, NFR-094)

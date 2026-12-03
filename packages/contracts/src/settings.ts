@@ -294,7 +294,8 @@ export const SETTINGS = {
     scope: 'global',
     editableBy: 'hq_admin',
     station: false,
-    source: 'FR-034 / DOC-052 §11: personal symbols are literal, culturally neutral pictures (OQ-021)',
+    source:
+      'FR-034 / DOC-052 §11: personal symbols are literal, culturally neutral pictures (OQ-021)',
     provisional: true,
   }),
   volume_max: def({

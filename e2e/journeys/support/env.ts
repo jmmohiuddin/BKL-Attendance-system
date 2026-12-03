@@ -20,6 +20,8 @@ export const JRN_DIR = join(E2E_DIR, 'test-results', 'journeys');
 export const JRN_RUN_DIR = join(JRN_DIR, 'run');
 /** Private synthetic-data secrets of this run (mode 0600, never attached to reports). */
 export const JRN_SECRETS_FILE = join(JRN_RUN_DIR, 'secrets-JRN.json');
+/** Students that own one of the seeded revoked codes: never handed to a journey as a scannable child. */
+export const JRN_RESERVED_FILE = join(JRN_RUN_DIR, 'reserved-students.json');
 /** Cross-worker TOTP step claims (one directory per used login + time step). */
 export const JRN_TOTP_DIR = join(JRN_RUN_DIR, 'totp');
 

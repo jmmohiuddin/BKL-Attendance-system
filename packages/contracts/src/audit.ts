@@ -55,6 +55,13 @@ export const auditEntrySchema = z.object({
   request_id: z.string().nullable(),
   /** Chain hash of the row (hex), for comparing with an off-system digest. */
   hash: z.string(),
+  /**
+   * Hash chain of the row (migration 0160): each center has its own chain, rows without a center and
+   * every row written before 0160 are in the global chain (`chain_center_id` null). `chain_seq` is the
+   * row's gapless position in that chain; `seq` stays the global order.
+   */
+  chain_center_id: uuidSchema.nullable().optional(),
+  chain_seq: z.number().int().min(1).optional(),
 });
 export type AuditEntry = z.infer<typeof auditEntrySchema>;
 
@@ -86,6 +93,22 @@ export const auditDigestSchema = z.object({
   exported_at: instantSchema.nullable(),
   export_ref: z.string().nullable(),
   alerted_at: instantSchema.nullable(),
+  /**
+   * Since migration 0160: SHA-256 over every chain head of the day (also in the off-system log line),
+   * and each chain's head (center null = global chain; `last_seq` is the global seq of that row).
+   */
+  chains_hash: z.string().nullable().optional(),
+  chains: z
+    .array(
+      z.object({
+        center_id: uuidSchema.nullable(),
+        last_seq: z.number().int(),
+        chain_seq: z.number().int(),
+        last_hash: z.string(),
+        row_count: z.number().int(),
+      }),
+    )
+    .optional(),
 });
 export type AuditDigest = z.infer<typeof auditDigestSchema>;
 
@@ -112,8 +135,28 @@ export const auditVerificationSchema = z.object({
       seq: z.number().int(),
       expected_hash: z.string(),
       actual_hash: z.string().nullable(),
+      /** Chain of a per-chain digest value (null = global chain); absent for the day's global head. */
+      center_id: uuidSchema.nullable().optional(),
     }),
   ),
+  /** Chain of `broken_at_seq` (null = global chain or nothing broken). */
+  broken_chain_center_id: uuidSchema.nullable().optional(),
+  /** Every chain checked (migration 0160: one per center plus the global chain). */
+  chains: z
+    .array(
+      z.object({
+        center_id: uuidSchema.nullable(),
+        rows: z.number().int(),
+        first_seq: z.number().int().nullable(),
+        last_seq: z.number().int().nullable(),
+        first_position: z.number().int().nullable(),
+        last_position: z.number().int().nullable(),
+        last_hash: z.string().nullable(),
+        /** Older rows (or all rows) of the chain left through the retention purge. */
+        prefix_removed: z.boolean(),
+      }),
+    )
+    .optional(),
   verified_at: instantSchema,
 });
 export type AuditVerification = z.infer<typeof auditVerificationSchema>;

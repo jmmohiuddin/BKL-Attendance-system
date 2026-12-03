@@ -14,6 +14,9 @@ import { isScratchDatabase } from '../../testdata/src/safety.ts';
  *   PERF_RUN_DIR       run directory (default <tmp>/bkl-perf)
  *   PERF_DATABASE_URL  owner URL of the scratch database (default postgres://postgres@localhost:5432/bkl_prf_perf_scratch)
  *   PERF_API_PORT      port of the API under test (default 3410)
+ *   PERF_API_ENTRY     built server entry, relative to the repository (default apps/api/dist/server.js);
+ *                      lets two builds (before/after a change) be measured without touching the shared
+ *                      dist directory. It must stay inside apps/api so the API's dependencies resolve.
  */
 
 export const REPO_ROOT = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
@@ -91,7 +94,11 @@ export async function startApi(
   run: PerfRun,
   opts: { jobs?: boolean; logLevel?: string; poolMax?: number; databaseUrl?: string } = {},
 ): Promise<ApiProcess> {
-  const child = spawn(process.execPath, ['apps/api/dist/server.js'], {
+  const entry = process.env.PERF_API_ENTRY ?? 'apps/api/dist/server.js';
+  if (!/^apps\/api\/[\w.-]+(\/[\w.-]+)*\.js$/.test(entry)) {
+    throw new Error('PERF_API_ENTRY must be a .js file under apps/api/');
+  }
+  const child = spawn(process.execPath, [entry], {
     cwd: REPO_ROOT,
     stdio: ['ignore', 'ignore', 'pipe'],
     env: {

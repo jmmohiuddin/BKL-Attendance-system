@@ -65,6 +65,15 @@ export const envSchema = z.object({
     .optional()
     .or(z.literal('').transform(() => undefined)),
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(200).default(20),
+  // Wait for a pooled connection before answering 503 + Retry-After (R-2, F-2): writes and scans,
+  // and the shorter one for interactive GET/HEAD reads (capped at the write value).
+  DATABASE_POOL_ACQUIRE_TIMEOUT_MS: z.coerce.number().int().min(100).max(60_000).default(10_000),
+  DATABASE_POOL_READ_ACQUIRE_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(100)
+    .max(60_000)
+    .default(3_000),
   DATABASE_URL_TEST: z.string().optional(),
   SESSION_SECRET: base64Secret(32),
   CREDENTIAL_PEPPER: base64Secret(32),
@@ -108,6 +117,10 @@ export interface AppConfig {
     migrationUrl: string;
     appLoginUser: string | undefined;
     poolMax: number;
+    /** Longest wait for a pooled connection (writes, scans, sync, jobs). */
+    acquireTimeoutMs: number;
+    /** Wait for a pooled connection on GET/HEAD requests (never above acquireTimeoutMs). */
+    readAcquireTimeoutMs: number;
   };
   secrets: {
     sessionSecret: Buffer;
@@ -174,6 +187,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       migrationUrl: e.DATABASE_MIGRATION_URL ?? e.DATABASE_URL,
       appLoginUser: e.DATABASE_APP_LOGIN_USER,
       poolMax: e.DATABASE_POOL_MAX,
+      acquireTimeoutMs: e.DATABASE_POOL_ACQUIRE_TIMEOUT_MS,
+      readAcquireTimeoutMs: Math.min(
+        e.DATABASE_POOL_READ_ACQUIRE_TIMEOUT_MS,
+        e.DATABASE_POOL_ACQUIRE_TIMEOUT_MS,
+      ),
     },
     secrets: {
       sessionSecret: e.SESSION_SECRET,

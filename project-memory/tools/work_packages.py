@@ -113,7 +113,7 @@ WORK_PACKAGES: List[WorkPackage] = [
     # ------------------------------------------------------------------ B Architecture
     WorkPackage(
         "WP-F1", "B", "API core, database foundation, access and centers", "Backend Platform Engineer", "0 (foundation)",
-        "Done (foundation wave)",
+        "Partial (wave 13): foundation done; wave 13 added DATA-013/SEC-020 RLS, view and definer-function guards, NFR-065 center_id, DATA-002 immutable UUIDv7 keys, DATA-020 version/updated_at, NFR-025 synchronous commit, FR-076 breached-password list, FR-106 per-center staff default language and the NFR-046 account audit; NFR-046 MFA for hq_viewer not enforced (requirement Proposed, awaits BKL); schema guard fails until migration 0160 (W9) classifies its two audit chain tables",
         ids(R("FR", 69, 77), "FR-102", "API-001", "API-002", "API-005", "API-007", "API-008", "API-011", "API-017", "API-018",
             "DATA-001", "DATA-002", "DATA-010", "DATA-012", "DATA-013", "DATA-016", "DATA-020",
             "NFR-025", "NFR-045", "NFR-046", "NFR-047", "NFR-049", "NFR-051", "NFR-065", "NFR-095",
@@ -185,7 +185,7 @@ WORK_PACKAGES: List[WorkPackage] = [
          "Duplicates dropped by event ID for all time (UNIQUE event_id), not only within the idempotency-key retention",
          "Daily station-sent vs server-received reconciliation and session rebuild-and-compare job"]),
     WorkPackage(
-        "WP-C5", "C", "Student register: minimum data, duplicates, status, assignments, enrollments, merge, consent reference", "Backend Engineer (students)", "1", "Done (wave 1); BKL number location (OQ-028) and consent-gate adoption (PRV-002) await BKL",
+        "WP-C5", "C", "Student register: minimum data, duplicates, status, assignments, enrollments, merge, consent reference", "Backend Engineer (students)", "1", "Done (wave 13): wave 13 added the FR-034 student symbol (provisional set, OQ-021) and the FR-062 incomplete-records count; BKL number location (OQ-028) and consent-gate adoption (PRV-002) await BKL; the staff student form has no symbol picker yet",
         ids(R("FR", 57, 63), "FR-114", "DATA-003", "DATA-022"), ids("BR-ATT-003", "BR-ATT-004"), ["students"], ["students"],
         ["apps/api/src/modules/students/"], ["WP-F1"], ["DOC-013", "DOC-014", "DOC-008", "DOC-046", "DOC-003"],
         ["Only minimum fields stored (DEC-016); optional BKL number goes to external_identifier, not the student table",
@@ -278,7 +278,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["Design tokens from DOC-010 s.4 with WCAG contrast; status never by colour alone",
          "Staff UI usable at 1366x768, 10-inch tablet and phone; keyboard operable with visible focus"]),
     WorkPackage(
-        "WP-D1", "D", "Station capture and child feedback (kiosk PWA states S0-S12)", "Frontend Engineer (station)", "1", "Partial (wave 2): FR-012 uses a station PIN (deviation awaiting BKL), FR-034 symbol mode waits for OQ-021, stn.* Bangla drafts need native review (LOC-04), HIL and child-usability cases open",
+        "WP-D1", "D", "Station capture and child feedback (kiosk PWA states S0-S12)", "Frontend Engineer (station)", "1", "Partial (wave 13): FR-012 staff mode now needs the staff member's own sign-in (PIN dialog removed); offline staff mode / PIN fallback not built (BKL decision and a migration range needed); FR-034 symbol mode built with 20 provisional pictures (OQ-021 educator review); NFR-071, NFR-082, NFR-084, UX-007, UX-024 assisted scans and NFR-002 timing done; NFR-002 30 fps check on real hardware manual; stn.* Bangla drafts need native review (LOC-04); HIL and child-usability cases open",
         ids(R("FR", 1, 3), "FR-007", "FR-009", "FR-011", "FR-012", "FR-023", R("FR", 31, 35), "BR-ATT-016", "BR-ATT-035",
             R("UX", 1, 7), "UX-030", "NFR-056", "NFR-067", "NFR-070", "NFR-071", "NFR-082", "NFR-084", "SEC-003", "SEC-004"),
         ids("FR-010", "UX-009", "NFR-068", "NFR-069"), ["attendance (client)"], ["station"], ["apps/web/src/station/ (capture, feedback, screens)"],
@@ -302,13 +302,13 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["Keyboard mode shows 'Scan input ready / Last scan received hh:mm', never 'connected'",
          "Web Serial mode (Chrome/Edge) shows true connect/disconnect; 'Copy diagnostics' contains no names"]),
     WorkPackage(
-        "WP-D4", "D", "Staff Today screen (status strip, Needs attention, In the center now, activity)", "Frontend Engineer (staff)", "2", "Partial (wave 11): Today, Close the day, resolve panel, FR-040 pending-approval attention item, FR-100 unsent banner on every staff screen and TC-FR-005 activity link done; NFR-073 10 s median needs the DOC-038 usability task; 5 s p95 freshness not measured (TC-PERF-004 needs the performance environment)",
+        "WP-D4", "D", "Staff Today screen (status strip, Needs attention, In the center now, activity)", "Frontend Engineer (staff)", "2", "Partial (wave 13): Today, Close the day, resolve panel, FR-040 pending-approval attention item, FR-100 unsent banner on every staff screen, TC-FR-005 activity link and the FR-062 incomplete-records count (wave 13) done; NFR-073 10 s median needs the DOC-038 usability task; 5 s p95 freshness not measured (TC-PERF-004 needs the performance environment)",
         ids("UX-010", "UX-015", "UX-021", "FR-100", "NFR-073"), ids(R("FR", 36, 40), "UX-012", "NFR-021", "FR-055"), [], ["today"],
         ["apps/web/src/staff/features/today/"], ["WP-F3", "WP-C9"], ["DOC-009", "DOC-008", "DOC-019", "DOC-010", "DOC-027"],
         ["Four zones in fixed order; no modal pop-ups for live events; offline banner with unsent count",
          "'Is this student here?' answered in <= 10 s median"]),
     WorkPackage(
-        "WP-D5", "D", "Staff history and corrections UI (side panel, undo, approvals, close the day)", "Frontend Engineer (staff)", "2", "Partial (wave 11): history (with program filter), corrections panel, undo, approvals, close the day, review queue, periods and paper back-entry done; UX-024/TC-UX-007 done in API and staff UI (assisted arrival, history, Today, register), station PWA does not yet send assisted (apps/web/src/station owner); NFR-074 30 s and UX-023 timings need usability task T3; TC-E2E-002/TC-BK-007 need staging; hist/cor/apr/cday/per/ppr/aud Bangla drafts need native review (LOC-04)",
+        "WP-D5", "D", "Staff history and corrections UI (side panel, undo, approvals, close the day)", "Frontend Engineer (staff)", "2", "Partial (wave 13): history (with program filter), corrections panel, undo, approvals, close the day, review queue, periods and paper back-entry done; UX-024/TC-UX-007 done end to end (station PWA sends assisted since wave 13); NFR-074 30 s and UX-023 timings need usability task T3; TC-E2E-002/TC-BK-007 need staging; hist/cor/apr/cday/per/ppr/aud Bangla drafts need native review (LOC-04)",
         ids("FR-052", "UX-014", "UX-022", "UX-023", "UX-024", "NFR-074"), ids(R("FR", 42, 51), "FR-053", R("FR", 54, 56), "FR-105"), [], ["history", "corrections"],
         ["apps/web/src/staff/features/history/", "apps/web/src/staff/features/corrections/"], ["WP-F3", "WP-C10", "WP-C13"],
         ["DOC-009", "DOC-006", "DOC-005", "DOC-010", "DOC-027"],

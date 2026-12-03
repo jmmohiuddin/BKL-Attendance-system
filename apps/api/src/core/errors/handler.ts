@@ -66,6 +66,84 @@ function isPgError(err: unknown): err is PgLikeError & Error {
   );
 }
 
+/** Retry-After (seconds) when the database cannot be reached or the pool has no free connection. */
+export const DB_UNAVAILABLE_RETRY_AFTER_S = 5;
+/** Retry-After (seconds) when a request gave up waiting for a pooled connection (overload). */
+export const POOL_BUSY_RETRY_AFTER_S = 2;
+
+/**
+ * SQLSTATEs that mean "the database is not available right now", not "the request is wrong":
+ * class 08 connection exception, 53300 too_many_connections, 53400 configuration_limit_exceeded,
+ * 57P01 admin_shutdown, 57P02 crash_shutdown, 57P03 cannot_connect_now, 57P05 idle_session_timeout.
+ */
+export function isUnavailableSqlState(code: string): boolean {
+  return (
+    code.startsWith('08') ||
+    code === '53300' ||
+    code === '53400' ||
+    code === '57P01' ||
+    code === '57P02' ||
+    code === '57P03' ||
+    code === '57P05'
+  );
+}
+
+/** Socket-level error codes raised by node-postgres when the server cannot be reached. */
+const UNAVAILABLE_SOCKET_CODES = new Set([
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'EPIPE',
+  'EHOSTUNREACH',
+  'EHOSTDOWN',
+  'ENETUNREACH',
+  'ENETDOWN',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'BKL_POOL_ACQUIRE_TIMEOUT',
+]);
+
+/** node-postgres / pg-pool messages for a lost or unobtainable connection (they carry no code). */
+const UNAVAILABLE_MESSAGE =
+  /^(timeout exceeded when trying to connect|connection terminated( unexpectedly| due to connection timeout)?|client has encountered a connection error and is not queryable|client was closed and is not queryable|cannot use a pool after calling end on the pool|connection timeout)\b/i;
+
+/**
+ * True for failures to reach or keep a database connection: refused / reset / unreachable
+ * sockets, pool acquire timeouts and "Connection terminated" (F-2, R-1). These have no SQLSTATE.
+ */
+export function isConnectionLevelDbError(err: unknown, depth = 0): boolean {
+  if (!(err instanceof Error) || depth > 3) return false;
+  const code = (err as { code?: unknown }).code;
+  if (typeof code === 'string' && UNAVAILABLE_SOCKET_CODES.has(code)) return true;
+  if (UNAVAILABLE_MESSAGE.test(err.message)) return true;
+  // Node reports a refused multi-address connect as an AggregateError of socket errors.
+  if (err instanceof AggregateError && err.errors.length > 0) {
+    return err.errors.every((e) => isConnectionLevelDbError(e, depth + 1));
+  }
+  return err.cause !== undefined && isConnectionLevelDbError(err.cause, depth + 1);
+}
+
+/** True when a request gave up waiting for a pooled connection because all were in use. */
+export function isPoolBusy(err: unknown): boolean {
+  const e = err as { code?: unknown; waitingFor?: unknown } | null;
+  return (
+    typeof e === 'object' &&
+    e !== null &&
+    e.code === 'BKL_POOL_ACQUIRE_TIMEOUT' &&
+    e.waitingFor !== 'new_connection'
+  );
+}
+
+function databaseUnavailable(err: unknown): AppError {
+  const busy = isPoolBusy(err);
+  const retryAfter = busy ? POOL_BUSY_RETRY_AFTER_S : DB_UNAVAILABLE_RETRY_AFTER_S;
+  return new AppError('service-unavailable', {
+    headers: { 'retry-after': String(retryAfter) },
+    code: busy ? 'database_busy' : 'database_unavailable',
+    cause: err,
+  });
+}
+
 /** Translate known failures into problems; unknown errors become 500 server-error. */
 export function toAppError(err: unknown): AppError {
   if (isAppError(err)) return err;
@@ -120,13 +198,14 @@ export function toAppError(err: unknown): AppError {
       case '40001':
       case '40P01':
       case '57014': // query_canceled (statement timeout)
-      case '53300': // too_many_connections
-      case '57P01': // admin_shutdown
         return new AppError('service-unavailable', { headers: { 'retry-after': '1' }, cause: err });
       default:
+        if (isUnavailableSqlState(err.code ?? '')) return databaseUnavailable(err);
         return new AppError('server-error', { cause: err });
     }
   }
+
+  if (isConnectionLevelDbError(err)) return databaseUnavailable(err);
 
   const fe = err as Partial<FastifyError> & { statusCode?: number };
   if (fe && typeof fe === 'object') {
@@ -236,7 +315,14 @@ export function redactErrorMessage(message: string): string {
 export function registerErrorHandling(app: FastifyInstance, baseUrl: string): void {
   app.setErrorHandler((err, request, reply) => {
     const appErr = toAppError(err);
-    if (appErr.status >= 500) {
+    if (appErr.status === 503 && appErr.code === 'database_busy') {
+      // Load shedding (R-2, DOC-039 §8): expected under overload and answered with Retry-After, so a
+      // warning without a stack, not one error entry with a stack trace per shed request.
+      request.log.warn(
+        { problem: appErr.slug, code: appErr.code, status: appErr.status },
+        'request shed: no database connection free',
+      );
+    } else if (appErr.status >= 500) {
       const cause = appErr.cause ?? err;
       request.log.error(
         {

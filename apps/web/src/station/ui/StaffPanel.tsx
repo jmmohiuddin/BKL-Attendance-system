@@ -378,37 +378,41 @@ export function StaffPanel({ snapshot: s, controller, locale, updater }: StaffPa
         </Section>
 
         {s.staffUser?.canRemove ? (
-        <Section title={t('stn.staff.deenrol')}>
-          {confirmRemove === null ? (
-            <button
-              type="button"
-              className="stn-button"
-              onClick={() => setConfirmRemove(s.queue.pending)}
-            >
-              {t('stn.staff.deenrol')}
-            </button>
-          ) : (
-            <div role="alertdialog" aria-live="assertive" className="stn-confirm">
-              <p>
-                {confirmRemove > 0
-                  ? t('stn.staff.deenrol.confirm', { n: confirmRemove })
-                  : t('stn.staff.deenrol.confirm_empty')}
-              </p>
-              <div className="stn-actions">
-                <button
-                  type="button"
-                  className="stn-button stn-button-danger"
-                  onClick={() => void remove(confirmRemove)}
-                >
-                  {t('common.confirm')}
-                </button>
-                <button type="button" className="stn-button" onClick={() => setConfirmRemove(null)}>
-                  {t('common.cancel')}
-                </button>
+          <Section title={t('stn.staff.deenrol')}>
+            {confirmRemove === null ? (
+              <button
+                type="button"
+                className="stn-button"
+                onClick={() => setConfirmRemove(s.queue.pending)}
+              >
+                {t('stn.staff.deenrol')}
+              </button>
+            ) : (
+              <div role="alertdialog" aria-live="assertive" className="stn-confirm">
+                <p>
+                  {confirmRemove > 0
+                    ? t('stn.staff.deenrol.confirm', { n: confirmRemove })
+                    : t('stn.staff.deenrol.confirm_empty')}
+                </p>
+                <div className="stn-actions">
+                  <button
+                    type="button"
+                    className="stn-button stn-button-danger"
+                    onClick={() => void remove(confirmRemove)}
+                  >
+                    {t('common.confirm')}
+                  </button>
+                  <button
+                    type="button"
+                    className="stn-button"
+                    onClick={() => setConfirmRemove(null)}
+                  >
+                    {t('common.cancel')}
+                  </button>
+                </div>
               </div>
-            </div>
-          )}
-        </Section>
+            )}
+          </Section>
         ) : null}
 
         {updater ? <UpdateSection snapshot={s} updater={updater} locale={locale} /> : null}

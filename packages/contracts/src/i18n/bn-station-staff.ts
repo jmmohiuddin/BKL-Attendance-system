@@ -1,7 +1,8 @@
 import type { enStationStaff } from './en-station-staff.ts';
 
 /**
- * Bangla DRAFTS for station staff sign-in (FR-012) and assisted scanning at the station (UX-024).
+ * Bangla DRAFTS for station staff sign-in (FR-012), assisted scanning at the station (UX-024) and
+ * the Today "incomplete records" count (FR-062).
  * Every string here was written for implementation and MUST be reviewed by the native Bangla
  * reviewer before the pilot (DOC-052 §1, §12-13; LOC-04). Same keys and placeholders as
  * ./en-station-staff.ts (type-checked). "কর্মীর সাহায্যে" follows the existing stf.flag.assisted draft.
@@ -26,4 +27,6 @@ export const bnStationStaff: Record<keyof typeof enStationStaff, string> = {
   'stn.assist.start': 'শিক্ষার্থীকে স্ক্যান করতে সাহায্য করুন',
   'stn.assist.active': 'কর্মী সাহায্য করছেন - স্ক্যানে "কর্মীর সাহায্যে" চিহ্ন থাকবে',
   'stn.assist.stop': 'স্টেশনের সেটিংসে ফিরে যান',
+  'tdy.strip.incomplete': '{n}টি অসম্পূর্ণ শিক্ষার্থী রেকর্ড',
+  'tdy.strip.incomplete_open': 'সম্পূর্ণ করুন',
 };

@@ -10,6 +10,7 @@ import {
   type StationEnrolmentRedeemResponse,
   type StationEvent,
   type StationEventType,
+  type StudentSymbol,
 } from '@bkl/contracts';
 import {
   assistanceDecide,
@@ -23,7 +24,7 @@ import {
 } from '@bkl/domain';
 import {
   mayOpenStation,
-  STATION_REMOVE_PERMISSION,
+  mayRemoveStation,
   StaffAuthClient,
   type StaffMfaOutcome,
   type StaffSignInOutcome,
@@ -94,6 +95,12 @@ export interface ScreenState {
   readonly provisional: boolean;
   /** Increments on every new screen so assistive technology announces each result once. */
   readonly seq: number;
+  /**
+   * FR-034: the student's personal symbol on arrival / departure when the center's confirmation
+   * mode is 'symbol' and the student has one (from the server answer, or the cached roster when
+   * the station decided offline). Null otherwise.
+   */
+  readonly symbol?: StudentSymbol | null;
 }
 
 export interface StaffScanTest {
@@ -275,6 +282,15 @@ export class StationController {
   private staffSession: StaffSession | null = null;
   /** CSRF token of a signed-in session still waiting for its 6-digit code. */
   private pendingMfaCsrf: string | null = null;
+  /**
+   * FR-012: increments whenever a sign-in starts or the sign-in dialog closes. An answer that
+   * arrives for an older attempt (the dialog was cancelled or closed itself while the request was
+   * on its way) never opens staff mode; the session it created is signed out at once.
+   */
+  private staffAuthAttempt = 0;
+  /** FR-012: the start-up check for a staff session left in this browser has reached the server. */
+  private lingeringChecked = false;
+  private lingeringCheckRunning = false;
   /** UX-024: staff are helping students scan (child screen shown, scans flagged assisted). */
   private assisting = false;
   private storageOk = true;
@@ -504,10 +520,9 @@ export class StationController {
       this.storageOk = false;
     }
     this.phase = this.meta.identity ? 'running' : 'enrol';
-    // FR-012: a staff session left open by a reload or crash during staff mode is ended now.
-    if (this.phase === 'running' && this.isOnline()) {
-      void this.staffAuth.endLingeringSession().catch(() => false);
-    }
+    // FR-012: a staff session left open by a reload or crash during staff mode is ended now (or,
+    // when the station starts offline, as soon as the network is back).
+    if (this.phase === 'running') this.endLingeringStaffSession();
     this.installWindowListeners();
     if (this.phase === 'running') await this.startRunning();
     this.emit();
@@ -539,6 +554,9 @@ export class StationController {
   }
 
   dispose(): void {
+    // FR-012: the staff sign-in never outlives the station screen (keepalive sign-out).
+    this.cancelStaffSignIn();
+    this.closeStaffSession();
     this.disposed = true;
     const w = this.deps.win;
     w.removeEventListener('online', this.onOnline);
@@ -732,6 +750,7 @@ export class StationController {
         { outcome: 'invalid_input', saved: 'none' },
         frame.valueKey,
       );
+      this.timeConfirm(frame, 'none');
       return;
     }
     this.clearIdle();
@@ -838,6 +857,10 @@ export class StationController {
           this.config.confirmationMode === 'short_name' && mayShowName(screen)
             ? (r.display.short_name ?? null)
             : null;
+        const symbol =
+          this.config.confirmationMode === 'symbol' && mayShowName(screen)
+            ? (r.display.symbol ?? null)
+            : null;
         this.presence.record({ ...record, state: 'sent', server_outcome: r.outcome });
         this.showResult(
           screen,
@@ -845,6 +868,7 @@ export class StationController {
           false,
           { outcome: r.outcome, saved: 'server', readinessCheck: r.readiness_check === true },
           frame.valueKey,
+          symbol,
         );
         this.timeConfirm(frame, 'server');
         return;
@@ -858,6 +882,7 @@ export class StationController {
           true,
           { outcome: provisional.outcome, saved: 'station' },
           frame.valueKey,
+          mayShowName(screen) ? provisional.symbol : null,
         );
         this.timeConfirm(frame, 'station');
         this.scheduleSync(1000);
@@ -890,6 +915,7 @@ export class StationController {
       readinessCheck?: boolean;
     },
     valueKey: string,
+    symbol: StudentSymbol | null = null,
   ): void {
     const family: SoundFamily = screen === 'S9' ? 'not_saved' : this.familyOf(screen);
     const failure = family === 'ask_teacher' || family === 'not_saved';
@@ -916,7 +942,7 @@ export class StationController {
     });
     this.deps.sound.play(family, this.config.volume);
     this.resultShownMono = this.mono();
-    this.setScreen(shown, shortName, provisional);
+    this.setScreen(shown, shortName, provisional, symbol);
     if (shown === 'S10') {
       // Track 13 INT-11: the attention sound is repeated once after 5 s.
       this.assistanceRepeatTimer = setTimeout(() => {
@@ -985,7 +1011,12 @@ export class StationController {
   // Screens and timers
   // ---------------------------------------------------------------------------------------------
 
-  private setScreen(id: ScreenId, shortName: string | null = null, provisional = false): void {
+  private setScreen(
+    id: ScreenId,
+    shortName: string | null = null,
+    provisional = false,
+    symbol: StudentSymbol | null = null,
+  ): void {
     if (this.screenTimer !== null) clearTimeout(this.screenTimer);
     this.screenTimer = null;
     if (id !== 'S10' && this.assistanceRepeatTimer !== null) {
@@ -996,6 +1027,7 @@ export class StationController {
     this.screen = {
       id,
       shortName: mayShowName(id) ? shortName : null,
+      symbol: mayShowName(id) ? symbol : null,
       provisional,
       seq: this.screenSeq,
     };
@@ -1091,6 +1123,7 @@ export class StationController {
 
   private readonly onOnline = () => {
     this.offlineUntil = 0;
+    if (this.phase === 'running') this.endLingeringStaffSession();
     // FR-099: sync starts within 60 s of reconnection - here at once.
     this.scheduleSync(0);
     this.scheduleHeartbeat(0);
@@ -1609,22 +1642,32 @@ export class StationController {
    * A role with a second factor continues with staffVerifyMfa. Nothing is stored.
    */
   async staffSignIn(login: string, password: string): Promise<StaffSignInResult> {
-    if (this.phase !== 'running' || this.staffMode) return { kind: 'server' };
-    this.pendingMfaCsrf = null;
+    if (this.phase !== 'running' || this.staffMode || this.disposed) return { kind: 'server' };
+    // A new sign-in replaces any half-finished one (its password-only session is ended). From
+    // now on a staff session in this browser is this start's own: no left-over check any more (a
+    // check already on its way cannot end it: its sign-out would carry the wrong CSRF token).
+    this.cancelStaffSignIn();
+    this.lingeringChecked = true;
+    const attempt = this.staffAuthAttempt;
     const outcome = await this.staffAuth.signIn(login, password);
-    return this.afterStaffAuth(outcome);
+    return this.afterStaffAuth(outcome, attempt);
   }
 
   async staffVerifyMfa(code: string): Promise<StaffSignInResult> {
     const csrf = this.pendingMfaCsrf;
-    if (csrf === null || this.phase !== 'running') return { kind: 'invalid' };
+    if (csrf === null || this.phase !== 'running' || this.disposed) return { kind: 'invalid' };
+    const attempt = this.staffAuthAttempt;
     const outcome = await this.staffAuth.verifyMfa(code, csrf);
-    if (outcome.kind === 'ok') this.pendingMfaCsrf = null;
-    return this.afterStaffAuth(outcome);
+    if (outcome.kind === 'ok' && attempt === this.staffAuthAttempt) this.pendingMfaCsrf = null;
+    return this.afterStaffAuth(outcome, attempt);
   }
 
-  /** The sign-in dialog was closed: end a half-finished (password only) session. */
+  /**
+   * The sign-in dialog was closed (Cancel, Escape or its own 1-minute close): end a half-finished
+   * (password only) session, and make sure an answer still on its way never opens staff mode.
+   */
   cancelStaffSignIn(): void {
+    this.staffAuthAttempt += 1;
     const csrf = this.pendingMfaCsrf;
     this.pendingMfaCsrf = null;
     if (csrf !== null) void this.staffAuth.signOut(csrf).catch(() => false);
@@ -1632,7 +1675,19 @@ export class StationController {
 
   private async afterStaffAuth(
     outcome: StaffSignInOutcome | StaffMfaOutcome,
+    attempt: number,
   ): Promise<StaffSignInResult> {
+    if (attempt !== this.staffAuthAttempt || this.disposed) {
+      // Stale answer: the dialog was closed meanwhile. Never open staff mode; end what was created.
+      const csrf =
+        outcome.kind === 'ok'
+          ? outcome.me.csrf_token
+          : outcome.kind === 'mfa' || outcome.kind === 'mfa_enrolment_required'
+            ? outcome.csrf
+            : null;
+      if (csrf !== null) void this.staffAuth.signOut(csrf).catch(() => false);
+      return { kind: 'server' };
+    }
     switch (outcome.kind) {
       case 'mfa':
         this.pendingMfaCsrf = outcome.csrf;
@@ -1672,10 +1727,23 @@ export class StationController {
     this.staffSession = {
       csrf: me.csrf_token,
       displayName: me.display_name,
-      canRemove: me.permissions.includes(STATION_REMOVE_PERMISSION),
+      canRemove: mayRemoveStation(me, identity.centerId),
     };
     this.openStaffMode();
     return { kind: 'ok' };
+  }
+
+  /** FR-012: end a staff session left in this browser by a reload or crash (once per start). */
+  private endLingeringStaffSession(): void {
+    if (this.lingeringChecked || this.lingeringCheckRunning || !this.isOnline()) return;
+    this.lingeringCheckRunning = true;
+    void this.staffAuth
+      .endLingeringSession()
+      .catch(() => 'network' as const)
+      .then((result) => {
+        this.lingeringCheckRunning = false;
+        if (result !== 'network') this.lingeringChecked = true;
+      });
   }
 
   private openStaffMode(): void {

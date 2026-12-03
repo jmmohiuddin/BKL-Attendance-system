@@ -578,6 +578,10 @@ export const enStaffAdmin = {
   'set.key.retention_purge_enabled': 'Delete records after their keeping period',
   'set.key.retention_station_log_days': 'Keep station logs for',
   'set.key.dsr_response_days': 'Answer privacy requests within',
+  'set.key.staff_default_locale': 'Staff app language until a user chooses one',
+  'set.opt.staff_default_locale.bn': 'Bangla',
+  'set.opt.staff_default_locale.en': 'English',
+  'set.key.allowed_student_symbols': 'Personal symbols staff may give a student',
 
   'set.center.intro': 'The center code is permanent: it is used in import files and reports.',
   'set.center.add': 'Add center',

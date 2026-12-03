@@ -1,10 +1,12 @@
 import type { FastifyRequest } from 'fastify';
-import type {
-  CenterAssignment,
-  Enrollment,
-  Permission,
-  Student,
-  StudentApiStatus,
+import {
+  STUDENT_SYMBOLS,
+  type CenterAssignment,
+  type Enrollment,
+  type Permission,
+  type Student,
+  type StudentApiStatus,
+  type StudentSymbol,
 } from '@bkl/contracts';
 import type { UserPrincipal } from '../../core/auth/types.ts';
 import type { Tx } from '../../core/db/tx.ts';
@@ -33,6 +35,7 @@ export interface StudentRow {
   inactive_reason: string | null;
   merged_into: string | null;
   consent_reference: string | null;
+  symbol: string | null;
   source: 'manual' | 'import';
   import_batch_id: string | null;
   created_at: Date;
@@ -44,7 +47,7 @@ export interface StudentRow {
 
 export const STUDENT_SELECT = `
   SELECT s.student_id, s.display_name, s.display_name_alt, s.short_display_name, s.student_number,
-         s.status, s.record_state, s.inactive_reason, s.merged_into, s.consent_reference, s.source,
+         s.status, s.record_state, s.inactive_reason, s.merged_into, s.consent_reference, s.symbol, s.source,
          s.import_batch_id, s.created_at, s.updated_at, s.version,
          ha.center_id AS home_center_id, ha.valid_from AS home_center_since
     FROM student s
@@ -58,6 +61,13 @@ export function apiStatus(r: Pick<StudentRow, 'status' | 'record_state'>): Stude
   return r.record_state === 'draft' ? 'draft' : r.status;
 }
 
+const SYMBOLS = new Set<string>(STUDENT_SYMBOLS);
+
+/** FR-034: a stored symbol outside the documented set (manual SQL) is never sent to clients. */
+export function symbolOf(value: string | null): StudentSymbol | null {
+  return value !== null && SYMBOLS.has(value) ? (value as StudentSymbol) : null;
+}
+
 export function toStudent(r: StudentRow): Student {
   return {
     student_id: r.student_id,
@@ -69,6 +79,7 @@ export function toStudent(r: StudentRow): Student {
     inactive_reason: r.inactive_reason,
     merged_into: r.merged_into,
     consent_reference: r.consent_reference,
+    symbol: symbolOf(r.symbol),
     home_center_id: r.home_center_id,
     home_center_since: r.home_center_since,
     source: r.source,

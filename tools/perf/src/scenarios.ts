@@ -11,6 +11,7 @@ import {
 import { loadCenterConfig } from '../../../apps/api/src/modules/attendance/repo.ts';
 import type { RunSecrets } from '../../testdata/src/generate.ts';
 import { summarise, uuidV7, type LatencySummary } from '../../testdata/src/api-load.ts';
+import { startLockSampler, type LockProfile } from './lock-sampler.ts';
 import { type ApiProcess, type PerfRun, processStats } from './run-env.ts';
 import type { PlannedScan, ScanSample } from './scan-worker.ts';
 import { account, readSecrets } from './setup.ts';
@@ -339,7 +340,13 @@ async function stress(ctx: ScenarioContext, secrets: RunSecrets) {
       plan.push(onlineScan(st, code, start, 0));
     }
   }
+  // F-3: sample lock waits and wait events of the scratch database during every stress step.
+  let sampler = startLockSampler(ctx.run.databaseUrl);
   const instant = scanSummary(await runScanWorkers(ctx.api.url, plan, start));
+  const instantLocks = await sampler.stop();
+  ctx.log(
+    `instant: p95 ${instant.latency.p95} ms; open tx age p95 ${instantLocks.openTransactionAgeMs.p95} ms; mean backends ${JSON.stringify(instantLocks.meanBackends)}`,
+  );
   // Ramp (DOC-039 §8): increasing rates for 30 s each until p95 > 1 s or errors > 5 %.
   const steps: Array<Record<string, unknown>> = [];
   let knee: number | null = null;
@@ -355,10 +362,15 @@ async function stress(ctx: ScenarioContext, secrets: RunSecrets) {
       p.push(onlineScan(st, code, stepStart, Math.floor((i * 1000) / rate)));
     }
     codeCursor += Math.ceil(n / ctx.run.stations.length);
+    sampler = startLockSampler(ctx.run.databaseUrl);
     const s = scanSummary(await runScanWorkers(ctx.api.url, p, stepStart));
+    const locks: LockProfile = await sampler.stop();
     const achieved = Math.round((s.requests / 30) * 10) / 10;
-    steps.push({ targetPerS: rate, achievedPerS: achieved, ...s });
+    steps.push({ targetPerS: rate, achievedPerS: achieved, ...s, locks });
     ctx.log(`ramp ${rate}/s: p95 ${s.latency.p95} ms, p99 ${s.latency.p99} ms, errors ${s.errors}`);
+    ctx.log(
+      `ramp ${rate}/s: open tx age p95 ${locks.openTransactionAgeMs.p95} ms; mean backends ${JSON.stringify(locks.meanBackends)}`,
+    );
     if (s.latency.p95 > 1000 || s.errorRatePct > 5) {
       knee = rate;
       break;
@@ -367,12 +379,13 @@ async function stress(ctx: ScenarioContext, secrets: RunSecrets) {
   const metrics = await serverHistogram((await sessions(ctx, secrets)).tech, '/api/v1/scans');
   return {
     summary: {
-      instant: { scans: plan.length, ...instant },
+      instant: { scans: plan.length, ...instant, locks: instantLocks },
       ramp: steps.map((s) => ({
         targetPerS: s.targetPerS,
         achievedPerS: s.achievedPerS,
         latency: s.latency,
         errorRatePct: s.errorRatePct,
+        locks: s.locks,
       })),
       kneePerS: knee,
     },

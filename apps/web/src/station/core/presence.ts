@@ -1,4 +1,4 @@
-import type { RosterItem, ScanOutcome } from '@bkl/contracts';
+import type { RosterItem, ScanOutcome, StudentSymbol } from '@bkl/contracts';
 import {
   businessDate,
   interpretScan,
@@ -160,6 +160,8 @@ export interface ProvisionalResult {
   readonly family: DisplayFamily;
   readonly showName: boolean;
   readonly shortName: string | null;
+  /** FR-034: personal symbol from the cached roster in 'symbol' mode (null when none). */
+  readonly symbol: StudentSymbol | null;
 }
 
 /** FR-098: the same validation and guard rules as the server, on the station's local facts. */
@@ -205,10 +207,12 @@ export function interpretProvisionally(input: ProvisionalInput): ProvisionalResu
     deviceClockOffsetS: null,
   });
   const showName = result.display.showName && config.confirmationMode === 'short_name';
+  const showSymbol = result.display.showName && config.confirmationMode === 'symbol';
   return {
     outcome: result.outcome,
     family: result.display.family,
     showName,
     shortName: showName && rosterItem ? rosterItem.short_display_name.slice(0, 20) : null,
+    symbol: showSymbol && rosterItem?.symbol ? rosterItem.symbol : null,
   };
 }

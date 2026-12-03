@@ -62,6 +62,25 @@ async function consentGateOn(tx: Tx, settings: SettingsService): Promise<boolean
   return (await settings.resolve(tx, null)).values.consent_gate;
 }
 
+/**
+ * FR-034: a newly chosen personal symbol must be in the HQ-approved set (`allowed_student_symbols`,
+ * a subset of STUDENT_SYMBOLS). The request schema already restricts values to the documented set.
+ */
+async function assertSymbolAllowed(
+  tx: Tx,
+  settings: SettingsService,
+  symbol: string | null | undefined,
+): Promise<void> {
+  if (symbol === null || symbol === undefined) return;
+  const allowed: readonly string[] = (await settings.resolve(tx, null)).values
+    .allowed_student_symbols;
+  if (!allowed.includes(symbol)) {
+    throw unprocessable('This symbol is not offered by HQ', [
+      { path: 'symbol', message: 'Not in the allowed symbols', code: 'symbol_not_allowed' },
+    ]);
+  }
+}
+
 async function assertCenterUsable(tx: Tx, centerId: string): Promise<void> {
   const { rows } = await tx.query<{ status: string }>(
     'SELECT status FROM center WHERE center_id = $1',
@@ -374,6 +393,7 @@ export async function createStudent(
   const displayName = normaliseName(body.display_name);
   const displayNameAlt = body.display_name_alt ? normaliseName(body.display_name_alt) : null;
   if (body.student_number) await assertStudentNumberFree(tx, body.student_number, null);
+  await assertSymbolAllowed(tx, deps.settings, body.symbol);
 
   const gate = await consentGateOn(tx, deps.settings);
   if (!body.draft) {
@@ -409,8 +429,8 @@ export async function createStudent(
   const { rows } = await tx
     .query<{ student_id: string }>(
       `INSERT INTO student (display_name, display_name_alt, short_display_name, student_number, status,
-                          inactive_reason, consent_reference, record_state, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING student_id`,
+                          inactive_reason, consent_reference, record_state, created_by, symbol)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING student_id`,
       [
         displayName,
         displayNameAlt,
@@ -421,6 +441,7 @@ export async function createStudent(
         body.consent_reference ?? null,
         body.draft ? 'draft' : 'complete',
         user.userId,
+        body.symbol ?? null,
       ],
     )
     .catch((err: unknown) => {
@@ -452,6 +473,7 @@ export async function createStudent(
       program_ids: body.programs.map((pr) => pr.program_id),
       has_student_number: Boolean(body.student_number),
       has_consent_reference: Boolean(body.consent_reference),
+      has_symbol: Boolean(body.symbol),
       duplicate_warning_confirmed: body.confirm_not_duplicate,
     },
   });
@@ -504,6 +526,7 @@ export async function updateStudent(
       body.student_number !== undefined ? body.student_number : current.student_number,
     consent_reference:
       body.consent_reference !== undefined ? body.consent_reference : current.consent_reference,
+    symbol: body.symbol !== undefined ? body.symbol : current.symbol,
     status: current.status as string,
     record_state: current.record_state as string,
     inactive_reason: current.inactive_reason,
@@ -544,6 +567,8 @@ export async function updateStudent(
   ) {
     await assertStudentNumberFree(tx, next.student_number, studentId);
   }
+
+  if (next.symbol !== current.symbol) await assertSymbolAllowed(tx, deps.settings, next.symbol);
 
   // FR-058: a renamed record is checked for look-alikes like a new one (never merged automatically).
   const renamed =
@@ -589,6 +614,7 @@ export async function updateStudent(
     'short_display_name',
     'student_number',
     'consent_reference',
+    'symbol',
     'inactive_reason',
   ] as const) {
     if (next[k] !== current[k]) changed.push(k);
@@ -601,7 +627,7 @@ export async function updateStudent(
     .query(
       `UPDATE student SET display_name = $2, display_name_alt = $3, short_display_name = $4,
             student_number = $5, consent_reference = $6, status = $7, record_state = $8,
-            inactive_reason = $9
+            inactive_reason = $9, symbol = $10
       WHERE student_id = $1`,
       [
         studentId,
@@ -613,6 +639,7 @@ export async function updateStudent(
         next.status,
         next.record_state,
         next.inactive_reason,
+        next.symbol,
       ],
     )
     .catch((err: unknown) => {
@@ -633,7 +660,9 @@ export async function updateStudent(
     effects.suspended_credentials = suspended.count;
   }
 
-  if (toStatus !== null || changed.includes('short_display_name')) {
+  // The station roster carries the short name and the personal symbol (FR-034): either change is a
+  // roster change for the home center.
+  if (toStatus !== null || changed.includes('short_display_name') || changed.includes('symbol')) {
     await bumpRosterForStudent(tx, studentId, [current.home_center_id]);
   }
 
@@ -643,6 +672,10 @@ export async function updateStudent(
     if (k === 'inactive_reason') {
       before[k] = current.inactive_reason;
       after[k] = next.inactive_reason;
+    } else if (k === 'symbol') {
+      // A symbol code is not a name; it is recorded so staff can see what the station showed.
+      before.symbol = current.symbol;
+      after.symbol = next.symbol;
     } else if (k === 'student_number' || k === 'consent_reference') {
       before[`has_${k}`] = current[k] !== null;
       after[`has_${k}`] = next[k] !== null;

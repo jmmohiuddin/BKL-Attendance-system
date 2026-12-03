@@ -1,4 +1,9 @@
-import type { RosterItem, RosterResponse } from '@bkl/contracts';
+import {
+  STUDENT_SYMBOLS,
+  type RosterItem,
+  type RosterResponse,
+  type StudentSymbol,
+} from '@bkl/contracts';
 import type { AppConfig } from '../../config.ts';
 import { rosterValueHash } from '../../core/crypto/index.ts';
 import type { Tx } from '../../core/db/tx.ts';
@@ -11,7 +16,8 @@ import { revealValue } from '../credentials/values.ts';
  *
  * The roster is the minimal list a station needs to resolve scans offline: for every code that the
  * server would accept at this center today, the HMAC-SHA256 of the normalised value with the
- * per-center roster salt (never the storage pepper), the student id and the short display name.
+ * per-center roster salt (never the storage pepper), the student id, the short display name and the
+ * personal symbol (FR-034 confirmation mode 'symbol'; null when none is set).
  *
  * It is materialised per center (roster_snapshot + roster_entry) so that:
  *  - stations can ask for a delta since the version they hold (`since_version`), including the hashes
@@ -116,6 +122,7 @@ interface Candidate {
   value_enc: Buffer;
   student_id: string;
   short_display_name: string;
+  symbol: string | null;
 }
 
 interface EntryRow {
@@ -123,7 +130,15 @@ interface EntryRow {
   value_hash: string;
   student_id: string;
   short_display_name: string;
+  symbol: string | null;
   removed: boolean;
+}
+
+const SYMBOLS = new Set<string>(STUDENT_SYMBOLS);
+
+/** Only documented symbol codes reach a station (a value outside the set is sent as null). */
+function rosterSymbol(value: string | null): StudentSymbol | null {
+  return value !== null && SYMBOLS.has(value) ? (value as StudentSymbol) : null;
 }
 
 async function rebuild(
@@ -141,7 +156,7 @@ async function rebuild(
   }
 
   const { rows: candidates } = await tx.query<Candidate>(
-    `SELECT c.credential_id, c.value_enc, ca.student_id, s.short_display_name
+    `SELECT c.credential_id, c.value_enc, ca.student_id, s.short_display_name, s.symbol
        FROM credential_assignment ca
        JOIN scan_credential c ON c.credential_id = ca.credential_id
        JOIN student s ON s.student_id = ca.student_id
@@ -161,13 +176,19 @@ async function rebuild(
     [centerId, inputs.today, now, inputs.consentGate],
   );
   const { rows: existingRows } = await tx.query<EntryRow>(
-    `SELECT credential_id, value_hash, student_id, short_display_name, removed
+    `SELECT credential_id, value_hash, student_id, short_display_name, symbol, removed
        FROM roster_entry WHERE center_id = $1`,
     [centerId],
   );
   const existing = new Map(existingRows.map((e) => [e.credential_id, e]));
 
-  const upserts: Array<{ id: string; hash: string; student: string; name: string }> = [];
+  const upserts: Array<{
+    id: string;
+    hash: string;
+    student: string;
+    name: string;
+    symbol: string | null;
+  }> = [];
   const seen = new Set<string>();
   for (const c of candidates) {
     seen.add(c.credential_id);
@@ -176,7 +197,8 @@ async function rebuild(
       prev &&
       !prev.removed &&
       prev.student_id === c.student_id &&
-      prev.short_display_name === c.short_display_name
+      prev.short_display_name === c.short_display_name &&
+      prev.symbol === rosterSymbol(c.symbol)
     ) {
       continue;
     }
@@ -185,7 +207,13 @@ async function rebuild(
     const hash = prev
       ? prev.value_hash
       : rosterValueHash(inputs.salt, revealValue(config, c.value_enc));
-    upserts.push({ id: c.credential_id, hash, student: c.student_id, name: c.short_display_name });
+    upserts.push({
+      id: c.credential_id,
+      hash,
+      student: c.student_id,
+      name: c.short_display_name,
+      symbol: rosterSymbol(c.symbol),
+    });
   }
   const removals = existingRows
     .filter((e) => !e.removed && !seen.has(e.credential_id))
@@ -198,14 +226,16 @@ async function rebuild(
   if (upserts.length > 0) {
     await tx.query(
       `INSERT INTO roster_entry
-              (center_id, credential_id, value_hash, student_id, short_display_name, removed,
+              (center_id, credential_id, value_hash, student_id, short_display_name, symbol, removed,
                changed_version, changed_at)
-       SELECT $1, u.id, u.hash, u.student, u.name, false, $6, $7
-         FROM unnest($2::uuid[], $3::text[], $4::uuid[], $5::text[]) AS u (id, hash, student, name)
+       SELECT $1, u.id, u.hash, u.student, u.name, u.symbol, false, $6, $7
+         FROM unnest($2::uuid[], $3::text[], $4::uuid[], $5::text[], $8::text[])
+              AS u (id, hash, student, name, symbol)
        ON CONFLICT (center_id, credential_id) DO UPDATE
           SET value_hash = EXCLUDED.value_hash, student_id = EXCLUDED.student_id,
-              short_display_name = EXCLUDED.short_display_name, removed = false,
-              changed_version = EXCLUDED.changed_version, changed_at = EXCLUDED.changed_at`,
+              short_display_name = EXCLUDED.short_display_name, symbol = EXCLUDED.symbol,
+              removed = false, changed_version = EXCLUDED.changed_version,
+              changed_at = EXCLUDED.changed_at`,
       [
         centerId,
         upserts.map((u) => u.id),
@@ -214,13 +244,15 @@ async function rebuild(
         upserts.map((u) => u.name),
         next,
         now,
+        upserts.map((u) => u.symbol),
       ],
     );
   }
   if (removals.length > 0) {
     await tx.query(
       `UPDATE roster_entry
-          SET removed = true, short_display_name = '', changed_version = $3, changed_at = $4
+          SET removed = true, short_display_name = '', symbol = NULL, changed_version = $3,
+              changed_at = $4
         WHERE center_id = $1 AND credential_id = ANY($2::uuid[])`,
       [centerId, removals, next, now],
     );
@@ -323,9 +355,10 @@ export async function rosterFor(
     value_hash: string;
     student_id: string;
     short_display_name: string;
+    symbol: string | null;
     removed: boolean;
   }>(
-    `SELECT value_hash, student_id, short_display_name, removed FROM roster_entry
+    `SELECT value_hash, student_id, short_display_name, symbol, removed FROM roster_entry
       WHERE center_id = $1 AND ($2::bigint IS NULL OR changed_version > $2)
         AND ($2::bigint IS NOT NULL OR NOT removed)
       ORDER BY value_hash`,
@@ -341,6 +374,7 @@ export async function rosterFor(
         student_id: r.student_id,
         short_display_name: r.short_display_name,
         status: 'active',
+        symbol: rosterSymbol(r.symbol),
       });
   }
   return full ? { ...base, items } : { ...base, items, removed };

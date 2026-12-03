@@ -206,7 +206,8 @@ function snapshot(overrides: Partial<StationSnapshot> = {}): StationSnapshot {
     partialFrames: 0,
     outcomes: [],
     lastStaffTest: null,
-    pinLockedUntil: null,
+    staffUser: { displayName: 'Nasrin Akter', canRemove: true },
+    assisting: false,
     presentCount: 0,
     version: { current: '0.1.0', minSupported: '0.1.0', outdated: false },
     ...overrides,
@@ -224,7 +225,8 @@ const fakeController = {
   deEnrol,
   setScanner: vi.fn(async () => undefined),
   chooseSerialPort: vi.fn(async () => false),
-  changePin: vi.fn(async () => true),
+  startAssisting: vi.fn(),
+  stopAssisting: vi.fn(),
 } as unknown as StationController;
 
 describe('Station staff panel (FR-012, FR-080, NFR-027, NFR-091, WP-D3)', () => {

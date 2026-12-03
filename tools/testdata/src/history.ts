@@ -1,6 +1,6 @@
 import {
   auditHash,
-  AUDIT_CHAIN_LOCK,
+  reserveChainPositions,
   type AuditRecordFields,
 } from '../../../apps/api/src/core/audit/writer.ts';
 import { toJsonValue } from '../../../apps/api/src/core/audit/canonical.ts';
@@ -87,7 +87,7 @@ interface Buffers {
   events: unknown[][];
   sessions: unknown[][];
   outbox: unknown[][];
-  audit: Array<Omit<AuditRecordFields, 'seq'>>;
+  audit: Array<Omit<AuditRecordFields, 'seq' | 'chain_seq'>>;
 }
 
 function emptyBuffers(): Buffers {
@@ -179,6 +179,7 @@ const OUTBOX_COLUMNS = [
 const AUDIT_COLUMNS = [
   { name: 'audit_id', type: 'uuid' },
   { name: 'seq', type: 'bigint' },
+  { name: 'chain_seq', type: 'bigint' },
   { name: 'actor_type', type: 'text' },
   { name: 'actor_id', type: 'uuid' },
   { name: 'action', type: 'text' },
@@ -474,44 +475,54 @@ function generateDay(
   return { sessions, incomplete };
 }
 
-/** Append audit rows to the chain head inside `tx` (same rules as core/audit/writer.ts). */
+/**
+ * Append audit rows to their chains inside `tx` (same rules as core/audit/writer.ts: one chain per
+ * center, the global chain for rows without a center; positions reserved under the chain head lock).
+ */
 async function appendAudit(tx: Tx, rows: Buffers['audit']): Promise<number> {
   if (rows.length === 0) return 0;
-  await tx.query('SELECT pg_advisory_xact_lock($1)', [AUDIT_CHAIN_LOCK]);
-  const head = await tx.query<{ last_seq: number; last_hash: Buffer }>(
-    'SELECT last_seq, last_hash FROM audit_chain_head WHERE id = 1',
-  );
-  let seq = head.rows[0]!.last_seq;
-  let prev = head.rows[0]!.last_hash;
-  const out: unknown[][] = [];
+  const byChain = new Map<string | null, Buffers['audit']>();
   for (const r of rows) {
-    seq++;
-    const fields: AuditRecordFields = {
-      ...r,
-      seq,
-      before_summary: toJsonValue(r.before_summary),
-      after_summary: toJsonValue(r.after_summary),
-    };
-    const hash = auditHash(prev, fields);
-    out.push([
-      fields.audit_id,
-      seq,
-      fields.actor_type,
-      fields.actor_id,
-      fields.action,
-      fields.object_type,
-      fields.object_id,
-      fields.center_id,
-      fields.after_summary === null ? null : JSON.stringify(fields.after_summary),
-      fields.reason,
-      fields.occurred_at,
-      fields.ip_or_device,
-      prev,
-      hash,
-    ]);
-    prev = hash;
+    const list = byChain.get(r.center_id) ?? [];
+    list.push(r);
+    byChain.set(r.center_id, list);
   }
-  return bulkInsert(tx, 'audit_event', AUDIT_COLUMNS, out, 2000);
+  let written = 0;
+  for (const [centerId, chainRows] of byChain) {
+    const reserved = await reserveChainPositions(tx, centerId, chainRows.length);
+    let prev = reserved.prevHash;
+    const out: unknown[][] = [];
+    chainRows.forEach((r, i) => {
+      const fields: AuditRecordFields = {
+        ...r,
+        seq: reserved.seqs[i]!,
+        chain_seq: reserved.chainSeqs[i]!,
+        before_summary: toJsonValue(r.before_summary),
+        after_summary: toJsonValue(r.after_summary),
+      };
+      const hash = auditHash(prev, fields);
+      out.push([
+        fields.audit_id,
+        fields.seq,
+        fields.chain_seq,
+        fields.actor_type,
+        fields.actor_id,
+        fields.action,
+        fields.object_type,
+        fields.object_id,
+        fields.center_id,
+        fields.after_summary === null ? null : JSON.stringify(fields.after_summary),
+        fields.reason,
+        fields.occurred_at,
+        fields.ip_or_device,
+        prev,
+        hash,
+      ]);
+      prev = hash;
+    });
+    written += await bulkInsert(tx, 'audit_event', AUDIT_COLUMNS, out, 2000);
+  }
+  return written;
 }
 
 async function flush(tx: Tx, buf: Buffers): Promise<{ audit: number }> {

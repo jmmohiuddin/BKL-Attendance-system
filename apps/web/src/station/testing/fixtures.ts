@@ -127,12 +127,20 @@ export function answerStaffAuth(
   const path = url.replace(/^.*\/api\/v1/, '');
   if (!path.startsWith('/auth/')) return null;
   const headers = (init?.headers ?? {}) as Record<string, string>;
-  const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, string>) : {};
+  const body =
+    typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, string>) : {};
   if (path === '/auth/sign-in') {
     if (server.locked) {
       return new Response(
-        JSON.stringify({ type: 'https://bkl.example/problems/rate-limited', title: 'x', status: 429 }),
-        { status: 429, headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '300' } },
+        JSON.stringify({
+          type: 'https://bkl.example/problems/rate-limited',
+          title: 'x',
+          status: 429,
+        }),
+        {
+          status: 429,
+          headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '300' },
+        },
       );
     }
     const account = server.accounts.get(body.login ?? '');

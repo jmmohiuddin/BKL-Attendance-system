@@ -418,6 +418,17 @@ function EntryDetail({ entry, centerName }: { entry: AuditEntry; centerName: str
           [t('aud.col.device'), entry.ip_or_device ?? t('common.no_data')],
           [t('aud.col.request'), entry.request_id ?? t('common.no_data')],
           [t('aud.col.seq'), f.number(entry.seq)],
+          // Migration 0160: each center has its own chain; HQ-wide entries (and older ones) the global chain.
+          ...(entry.chain_seq !== undefined
+            ? [
+                [
+                  t('aud.col.chain_position'),
+                  entry.chain_center_id
+                    ? f.number(entry.chain_seq)
+                    : `${f.number(entry.chain_seq)} (${t('aud.hq_wide')})`,
+                ] as const,
+              ]
+            : []),
           [t('aud.col.hash'), <code className="cor-mono">{entry.hash}</code>],
         ]}
       />

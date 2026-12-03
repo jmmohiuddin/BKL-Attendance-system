@@ -1,12 +1,12 @@
 import { spawn } from 'node:child_process';
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { migrate } from '../../../apps/api/src/core/db/migrate.ts';
 import { Db } from '../../../apps/api/src/core/db/pool.ts';
 import { generateRun } from '../../../tools/testdata/src/generate.ts';
 import { assertSafeTarget, isScratchDatabase } from '../../../tools/testdata/src/safety.ts';
 import { scenario } from '../../../tools/testdata/src/scenarios.ts';
 import { REPO_ROOT } from '../../fixtures/env.ts';
-import { journeyEnv, JRN_RUN_DIR, jrnApiUrl, jrnWebUrl } from './env.ts';
+import { journeyEnv, JRN_RESERVED_FILE, JRN_RUN_DIR, jrnApiUrl, jrnWebUrl } from './env.ts';
 
 /**
  * Playwright `webServer` command for the journey suite's API (WP-G2):
@@ -41,6 +41,30 @@ async function prepareDatabase(url: string): Promise<void> {
   await migrate({ connectionString: url });
 }
 
+/**
+ * Students who own a revoked code. The unknown-code journey scans those revoked codes, so these
+ * students are kept out of every other journey's children (no cross-journey interference).
+ */
+async function revokedCodeOwners(url: string): Promise<string[]> {
+  const db = new Db({
+    connectionString: url,
+    appRole: null,
+    max: 1,
+    applicationName: 'bkl-e2e-journeys',
+  });
+  try {
+    const r = await db.query<{ student_id: string }>(
+      `SELECT DISTINCT a.student_id
+         FROM credential_assignment a
+         JOIN scan_credential k USING (credential_id)
+        WHERE k.status = 'revoked'`,
+    );
+    return r.rows.map((row) => row.student_id);
+  } finally {
+    await db.close();
+  }
+}
+
 async function main(): Promise<void> {
   const env = journeyEnv();
   assertSafeTarget({ databaseUrl: env.JRN_DATABASE_URL, apiUrl: jrnApiUrl() });
@@ -59,6 +83,13 @@ async function main(): Promise<void> {
       dataEncryptionKey: Buffer.from(env.JRN_DATA_ENCRYPTION_KEY, 'base64'),
     },
   });
+  await writeFile(
+    JRN_RESERVED_FILE,
+    JSON.stringify(await revokedCodeOwners(env.JRN_DATABASE_URL)),
+    {
+      mode: 0o600,
+    },
+  );
   console.warn(
     `[journeys] scratch database seeded (${run.manifest.counts.students} synthetic students)`,
   );
@@ -84,7 +115,11 @@ async function main(): Promise<void> {
   const stop = () => child.kill('SIGTERM');
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);
-  child.on('exit', (code) => process.exit(code ?? 0));
+  child.on('exit', (code, signal) => {
+    // An API that stops in the middle of a run is reported, with how it stopped.
+    console.error(`[journeys] API process exited (code ${code ?? '-'}, signal ${signal ?? '-'})`);
+    process.exit(code ?? (signal ? 1 : 0));
+  });
 }
 
 main().catch((err: unknown) => {

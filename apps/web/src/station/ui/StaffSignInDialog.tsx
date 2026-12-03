@@ -81,7 +81,8 @@ export function StaffSignInDialog({ locale, onSignIn, onVerify, onClose }: Staff
         setPassword('');
         setProblem({
           kind: 'locked',
-          minutes: result.retryAfterS === null ? null : Math.max(1, Math.ceil(result.retryAfterS / 60)),
+          minutes:
+            result.retryAfterS === null ? null : Math.max(1, Math.ceil(result.retryAfterS / 60)),
         });
         return;
       default:
@@ -131,7 +132,9 @@ export function StaffSignInDialog({ locale, onSignIn, onVerify, onClose }: Staff
         }}
       >
         <form onSubmit={(e) => void submit(e)} noValidate>
-          <h2 id={ids.title}>{step === 'password' ? t('stn.signin.title') : t('auth.mfa_title')}</h2>
+          <h2 id={ids.title}>
+            {step === 'password' ? t('stn.signin.title') : t('auth.mfa_title')}
+          </h2>
           <p className="stn-hint">
             {step === 'password' ? t('stn.signin.intro') : t('auth.mfa_intro')}
           </p>

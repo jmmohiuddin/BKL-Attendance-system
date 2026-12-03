@@ -53,6 +53,12 @@ const API_VARS = {
     'Login that the migration runner grants `bkl_app` to (for example `bkl_api`).',
   ],
   DATABASE_POOL_MAX: ['Maximum database connections per API process.'],
+  DATABASE_POOL_ACQUIRE_TIMEOUT_MS: [
+    'Longest wait, in milliseconds, for a pooled database connection (including opening one) on scans, offline sync, other writes and background jobs. When it runs out the request is answered 503 with `Retry-After` and the station keeps the scan queued. Keep it well below the station and edge-proxy request timeouts.',
+  ],
+  DATABASE_POOL_READ_ACQUIRE_TIMEOUT_MS: [
+    'Wait, in milliseconds, for a pooled database connection on interactive reads (GET and HEAD: Today, present list, history, reports). Shorter than the write value so staff screens answer 503 with `Retry-After` quickly when the pool is exhausted or the database is unreachable, instead of hanging. Never above `DATABASE_POOL_ACQUIRE_TIMEOUT_MS` (capped).',
+  ],
   DATABASE_URL_TEST: [
     'Development only: a server on which the integration tests create throw-away databases. Never set it on servers.',
     true,

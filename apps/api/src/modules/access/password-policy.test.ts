@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { checkPassword, commonPasswords } from './password-policy.ts';
 import { hashPassword, needsRehash, verifyPassword } from './password-hash.ts';
 
@@ -28,6 +30,31 @@ describe('password policy (FR-076, NIST SP 800-63B-4)', () => {
     expect(checkPassword('qwertyuiop123456', ctx)).toContain('common');
     expect(checkPassword('1234567890123456', ctx)).toContain('sequential');
     expect(checkPassword('9876543210987654', ctx)).toContain('sequential');
+  });
+
+  it('TC-SEC-008 FR-076 bundles an offline breach-derived list and refuses breached passwords', () => {
+    const breached = readFileSync(
+      fileURLToPath(new URL('../../../data/breached-passwords.txt', import.meta.url)),
+      'utf8',
+    );
+    // Provenance header: the sources and their checksums are recorded with the data.
+    expect(breached).toMatch(/PwnedPasswordsTop100k/);
+    expect(breached).toMatch(/sha256: [0-9a-f]{64}/);
+    const list = commonPasswords();
+    expect(list.size).toBeGreaterThanOrEqual(100_000);
+    for (const p of ['password123', 'qwerty123456']) expect(list.has(p), p).toBe(true);
+    const mfa = { ...ctx, mfa: true };
+    for (const p of [
+      'password123',
+      'qwerty123456',
+      'Password123',
+      'QWERTY123456!',
+      'Qwerty123456',
+    ]) {
+      expect(checkPassword(p, mfa), p).toContain('common');
+    }
+    // Long passphrases built from ordinary words are still accepted.
+    expect(checkPassword('Tulip river 9 lamp', ctx)).toEqual([]);
   });
 
   it('rejects context words, repetition and sequences', () => {

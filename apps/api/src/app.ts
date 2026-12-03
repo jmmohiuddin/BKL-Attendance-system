@@ -3,6 +3,7 @@ import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import type { AppConfig } from './config.ts';
 import { registerAuth } from './core/auth/plugin.ts';
+import { registerAcquireBudget } from './core/db/acquire-budget.ts';
 import { Db } from './core/db/pool.ts';
 import { frameworkErrorHandler, registerErrorHandling } from './core/errors/handler.ts';
 import { healthRoutes } from './core/health/routes.ts';
@@ -70,6 +71,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
       connectionString: config.database.url,
       appRole: config.database.appRole,
       max: config.database.poolMax,
+      acquireTimeoutMs: config.database.acquireTimeoutMs,
     });
   const log: FastifyBaseLogger = app.log;
   const settings = new SettingsService(db);
@@ -95,6 +97,11 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   await app.register(cookie);
   await registerSecurityHeaders(app, config);
   registerErrorHandling(app, config.baseUrl);
+  // R-2: GET/HEAD wait less for a pooled connection than scans and writes (503 + Retry-After).
+  registerAcquireBudget(app, {
+    readTimeoutMs: config.database.readAcquireTimeoutMs,
+    writeTimeoutMs: config.database.acquireTimeoutMs,
+  });
   registerAuth(app, { db, config, settings });
   // NFR-094: outdated stations cannot submit (after auth, before body validation).
   registerStationVersionGate(app, { db, settings });

@@ -1,6 +1,8 @@
 import {
+  BREAK_GLASS_PERMISSIONS,
   meSchema,
   mfaVerifyResponseSchema,
+  roleHasPermission,
   signInResponseSchema,
   type Me,
   type Permission,
@@ -91,14 +93,16 @@ export class StaffAuthClient {
 
   /**
    * Ends a staff session left in this browser (station restarted or reloaded while staff mode was
-   * open). Returns true when one was found and ended.
+   * open). 'ended' when one was found and ended, 'none' when the server says there is none (or it
+   * could not be ended), 'network' when the server could not be reached (try again later).
    */
-  async endLingeringSession(): Promise<boolean> {
+  async endLingeringSession(): Promise<'ended' | 'none' | 'network'> {
     const res = await this.send('GET', '/auth/me', undefined, null);
-    if (res === null || !res.ok) return false;
+    if (res === null) return 'network';
+    if (!res.ok) return 'none';
     const parsed = meSchema.safeParse(await res.json().catch(() => null));
-    if (!parsed.success) return false;
-    return this.signOut(parsed.data.csrf_token);
+    if (!parsed.success) return 'none';
+    return (await this.signOut(parsed.data.csrf_token)) ? 'ended' : 'network';
   }
 
   private async failure(
@@ -142,8 +146,38 @@ export class StaffAuthClient {
   }
 }
 
+/**
+ * True when the signed-in staff member holds `permission` for the station's center. `Me.permissions`
+ * is the union over all of the account's role assignments, so a person who is Center Staff here and
+ * Center Lead at another center must not get the Center Lead tools at this station: the grant is
+ * taken from the role assignments for this center (or HQ-wide ones), plus an active break-glass
+ * grant that covers it, exactly as the API decides per center (core/rbac/authorize.ts). The server's
+ * own permission list must agree as well.
+ */
+export function hasStationPermission(me: Me, centerId: string, permission: Permission): boolean {
+  if (!me.permissions.includes(permission)) return false;
+  const byRole = me.roles.some(
+    (r) =>
+      (r.center_id === null || r.center_id === centerId) && roleHasPermission(r.role, permission),
+  );
+  if (byRole) return true;
+  const bg = me.break_glass;
+  return (
+    bg !== null &&
+    (bg.center_id === null || bg.center_id === centerId) &&
+    BREAK_GLASS_PERMISSIONS.includes(permission)
+  );
+}
+
 /** True when this staff member may open the settings of a station of `centerId`. */
 export function mayOpenStation(me: Me, centerId: string): boolean {
   const inScope = me.all_centers || me.centers.some((c) => c.center_id === centerId);
-  return inScope && me.permissions.includes(STATION_STAFF_PERMISSION);
+  return inScope && hasStationPermission(me, centerId, STATION_STAFF_PERMISSION);
+}
+
+/** True when this staff member may remove (de-enrol) a station of `centerId` (DATA-023). */
+export function mayRemoveStation(me: Me, centerId: string): boolean {
+  return (
+    mayOpenStation(me, centerId) && hasStationPermission(me, centerId, STATION_REMOVE_PERMISSION)
+  );
 }

@@ -10,7 +10,7 @@ import {
 } from '../../../apps/api/src/modules/access/totp.ts';
 import type { RunSecrets } from '../../../tools/testdata/src/generate.ts';
 import { postScans, uuidV7 } from '../../../tools/testdata/src/api-load.ts';
-import { JRN_SECRETS_FILE, JRN_TOTP_DIR, jrnApiUrl } from './env.ts';
+import { JRN_RESERVED_FILE, JRN_SECRETS_FILE, JRN_TOTP_DIR, jrnApiUrl } from './env.ts';
 
 /**
  * Shared helpers of the journey suite (WP-G2). Everything goes through the real system:
@@ -234,7 +234,8 @@ export async function center(index: number): Promise<RunSecrets['centers'][numbe
 
 /**
  * Children reserved for each journey, so journeys running in parallel never scan the same child.
- * Indexes into the center's scannable codes (40 per center, minus a few inactive children).
+ * Indexes into the center's scannable codes (40 per center, minus a few inactive children and the
+ * owners of the seeded revoked codes, which the unknown-code journey scans).
  */
 const CODE_SLICES = {
   station_day: [0, 0, 6],
@@ -254,7 +255,8 @@ export async function codesFor(journey: Journey): Promise<{
 }> {
   const [ci, from, to] = CODE_SLICES[journey];
   const c = await center(ci);
-  const codes = c.codes.slice(from, to);
+  const reserved = new Set(JSON.parse(await readFile(JRN_RESERVED_FILE, 'utf8')) as string[]);
+  const codes = c.codes.filter((k) => !reserved.has(k.studentId)).slice(from, to);
   if (codes.length !== to - from) throw new Error(`not enough synthetic codes for ${journey}`);
   return { center: c, codes };
 }

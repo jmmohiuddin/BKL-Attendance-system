@@ -28,7 +28,10 @@ import { localMonth, zonedLocalToInstant } from '../../core/time/index.ts';
  *                         attendance event, a correction's targets or any foreign key).
  *  - audit_events       : audit rows older than max(retention_audit_years, retention_attendance_years)
  *                         - audit lives at least as long as the records it explains - removed only as
- *                         a prefix of the hash chain, so verification anchors on the first kept row.
+ *                         a prefix in global seq order. seq increases along every hash chain (one per
+ *                         center plus the global chain, migration 0160), so this removes a prefix of
+ *                         each chain; verification anchors each chain on its first kept row and a
+ *                         chain whose rows are all gone keeps only its head (modules/audit verifyAll).
  *  - station_status_log : station heartbeats and status history older than retention_station_log_days.
  *  - export_log         : export access-log rows older than retention_export_log_days whose download
  *                         has expired and whose stored file is gone (the reporting module purges files).
@@ -144,8 +147,8 @@ export function retentionPlans(
       owner: true,
       table: 'audit_event',
       key: 'audit_id',
-      // Prefix of the chain only: everything before the first row that is still inside the period, and
-      // never the newest row (it anchors the chain head).
+      // Prefix only (of every chain, as seq increases along each chain): everything before the first
+      // row that is still inside the period, and never the newest row (it anchors the global order).
       where: `t.seq < coalesce((SELECT min(seq) FROM audit_event WHERE occurred_at >= $1),
                                (SELECT max(seq) FROM audit_event))`,
       note: 'NFR-109: audit kept at least as long as the records it explains (OQ-016)',

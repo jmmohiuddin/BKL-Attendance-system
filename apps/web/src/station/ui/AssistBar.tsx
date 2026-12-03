@@ -16,7 +16,11 @@ export function AssistBar({
   controller: Pick<StationController, 'stopAssisting' | 'staffTouch'>;
 }) {
   return (
-    <aside className="stn-assist-bar" lang={locale} aria-label={translate(locale, 'stf.flag.assisted')}>
+    <aside
+      className="stn-assist-bar"
+      lang={locale}
+      aria-label={translate(locale, 'stf.flag.assisted')}
+    >
       <p>{translate(locale, 'stn.assist.active')}</p>
       <button
         type="button"

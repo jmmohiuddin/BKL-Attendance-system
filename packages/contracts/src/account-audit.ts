@@ -32,12 +32,12 @@ export const ACCOUNT_AUDIT_FINDINGS = [
   'dormant',
   /** The initial or reset password has not been changed yet. */
   'password_change_pending',
-  /** The login looks like a shared or generic account (FR-071: individual accounts only). */
+  /** The login names no person, only generic words (FR-071: individual accounts only). */
   'generic_login',
 ] as const;
 export type AccountAuditFinding = (typeof ACCOUNT_AUDIT_FINDINGS)[number];
 
-/** Logins that look shared or generic (FR-071): checked as whole words of the login. */
+/** Generic words: a login made only of these (plus digits) names no person (FR-071). */
 export const GENERIC_LOGIN_WORDS = [
   'admin',
   'administrator',

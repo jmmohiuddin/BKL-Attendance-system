@@ -153,3 +153,152 @@ the 10-hour PERF-09 run is still required.
   be different hardware in Singapore (DEC-009) with a WAN leg (T4, about 85-120 ms indicative).
 - PostgreSQL runs with default memory settings, so the 3-million-row tables are partly read from disk.
 - The thresholds are provisional objectives (RISK-026), not guarantees.
+
+## 8. After fixes: F-1, F-2 / R-1, R-2 (re-run 2026-12-03, 18:03-18:20 UTC)
+
+Fixes measured here (NFR-003, NFR-006, API-002, DOC-039 §8):
+
+- **F-1** `apps/api/src/modules/live/activity.ts`: both raw-scan lookups of the activity feed are now
+  `LEFT JOIN LATERAL (SELECT ... FROM raw_scan_event WHERE scan_id = <key> LIMIT 1)`, one primary-key
+  probe per event of the day. The `LIMIT 1` matters: without it PostgreSQL pulls the lateral
+  subquery up into the same hash join over a parallel sequential scan (measured: no change,
+  944-978 ms). No new index or migration was needed (`raw_scan_event_pkey` serves the probe).
+- **F-2 / R-1** `apps/api/src/core/errors/handler.ts`: connection-level database failures
+  (`ECONNREFUSED`, `ECONNRESET`, `ETIMEDOUT`, unreachable host, `AggregateError` of those,
+  "Connection terminated", pg-pool "timeout exceeded when trying to connect", SQLSTATE class 08,
+  53300, 53400, 57P01/57P02/57P03/57P05) answer **503 service-unavailable** problem+json with
+  `Retry-After: 5` and `code: database_unavailable`; a request that ran out of its pool wait gets
+  `Retry-After: 2` and `code: database_busy`. Also fixed: a connection terminated while checked out
+  emitted an unhandled `error` event that would have stopped the API process (found by the new
+  57P01 test); every pooled client now has an error listener (`core/db/pool.ts`).
+- **R-2** `apps/api/src/core/db/pool.ts`, `core/db/acquire-budget.ts`, `config.ts`: the pool acquire
+  wait is configurable. `DATABASE_POOL_ACQUIRE_TIMEOUT_MS` (default 10,000) for scans, sync, other
+  writes and jobs; `DATABASE_POOL_READ_ACQUIRE_TIMEOUT_MS` (default 3,000, capped at the write value)
+  for GET/HEAD requests. Documented in `docs/deployment/environment-variables.md` (generator
+  `--check` passes).
+
+Method. Same machine, same scenario (`tools/testdata` `large`, seed `perf-2026`, re-generated because
+the earlier scratch database had been dropped: 25 centers, 7,500 students, 50,000 credentials,
+2,979,350 raw scans, 2,284,286 attendance events, 1,153,677 sessions, 313 business days), `VACUUM
+ANALYZE` after generation, 25 stations enrolled through the API. Two private builds compiled from
+commit `93d31cb`: **before** = the commit as is, **after** = the commit plus only the files above
+(not the other agents' uncommitted work), each run with `PERF_API_ENTRY` and its own copy of the
+committed migrations. `node tools/perf/src/cli.ts run --only stress,reads`, before first, then after
+(the after run therefore had about 130 more events per center today, which only makes it harder).
+Another agent's load harness and Playwright suites were running on the same 4 vCPUs at the time
+(load average 4.7-9.8), so absolute numbers are noisier than in section 2.
+
+### `EXPLAIN (ANALYZE, BUFFERS)` of the activity feed query
+
+As `bkl_app` inside a center-scoped transaction (`app.center_ids` = SYNPRF01), center with 119,080
+raw scans and 100 events today; second execution of each:
+
+| Plan                                    | raw_scan_event access for the `source_ref` lookup                 | Execution time |
+| --------------------------------------- | ----------------------------------------------------------------- | -------------- |
+| Before (set LEFT JOIN on computed key)  | Hash Right Join over Parallel Seq Scan (3 x 39,693 rows, ~900 ms) | 1,032.8 ms     |
+| LATERAL without `LIMIT 1` (pulled up)   | same Parallel Seq Scan                                            | 944.0 ms       |
+| After (LATERAL with `LIMIT 1`, shipped) | Index Scan using `raw_scan_event_pkey`, 100 loops, 0.000 ms each  | **1.6 ms**     |
+
+### Staff reads, 75 sequential requests each (3 rounds x 25 centers)
+
+| Endpoint                    | Before p50 / p95 / p99 (ms) | After p50 / p95 / p99 (ms) | NFR-003 (200 / 500) after   |
+| --------------------------- | --------------------------- | -------------------------- | --------------------------- |
+| `GET /centers/{id}/today`   | 970.8 / 1,684.7 / 3,190.3   | **36.5 / 52.4 / 69.6**     | yes (was no)                |
+| `GET /centers/{id}/present` | 11.4 / 33.6 / 110.5         | 5.6 / 8.5 / 73.7           | yes                         |
+| daily register              | 15.4 / 43.0 / 71.2          | 11.8 / 17.7 / 28.9         | yes                         |
+| history 12 months           | 212.1 / 525.7 / 1,035       | 170.3 / 219.8 / 232.5      | p95 no (219.8), NFR-008 yes |
+| history search by code      | 215.6 / 423.8 / 474.2       | 162.0 / 210.1 / 232.1      | p95 no (210.1), NFR-008 yes |
+| `POST /credentials/lookup`  | 9.4 / 39.5 / 188.6          | 7.1 / 11.1 / 35.9          | NFR-005 yes                 |
+| monthly summary             | 16.4 / 38.8 / 52.8          | 13.3 / 19.6 / 21.4         | yes; NFR-009 yes            |
+
+The history and search differences other than Today are machine noise (those code paths did not
+change); history stays just above the 200 ms NFR-003 p95 and well inside NFR-008.
+
+### Concurrent staff reads (PERF-03: 75 Today + 75 present at once, pool 20)
+
+| Build  | Statuses            | p50 (ms) | p95 (ms) | max (ms) |
+| ------ | ------------------- | -------- | -------- | -------- |
+| Before | 48 x 200, 102 x 500 | 10,167.5 | 14,591.4 | 15,509.6 |
+| After  | **150 x 200**       | 482.1    | 841.8    | 877.4    |
+
+Today no longer exhausts the pool, so F-2 does not occur at this load. The burst still exceeds the
+NFR-003 p99 of 500 ms (150 requests arrive in the same instant on 4 shared vCPUs).
+
+### Pool exhaustion forced (F-2 / R-2): pool of 2 connections, the same 150 requests
+
+Ad-hoc probe with the harness's `startApi(run, { poolMax: 2 })`:
+
+| Build  | Statuses                              | p50 (ms) | p95 (ms) | max (ms) |
+| ------ | ------------------------------------- | -------- | -------- | -------- |
+| Before | 38 x 200, 112 x **500**               | 10,182   | 11,523   | 13,310   |
+| After  | 112 x 200, 38 x **503 database_busy** | 3,099    | 3,978    | 4,046    |
+
+Overloaded reads now fail fast (read budget 3 s) with 503 + `Retry-After: 2` instead of hanging 10 s
+and answering 500; more requests succeed because abandoned waits no longer hold the queue.
+(`Retry-After` values are asserted in `apps/api/src/core/errors/db-unavailable.test.ts`; the harness
+staff client does not expose headers.)
+
+### Stress (PERF-08 and ramp)
+
+| Measure                                                           | Before                                         | After                                          |
+| ----------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------- |
+| 500 scans at one instant                                          | p50 3,367 / p95 5,121 / p99 5,316 ms, 0 errors | p50 3,288 / p95 5,012 / p99 5,078 ms, 0 errors |
+| Ramp 30/s                                                         | p95 91.4, p99 206.6 ms                         | p95 31.7, p99 50.4 ms                          |
+| Ramp 60/s                                                         | p95 2,740.1, p99 2,908.9 ms (knee)             | p95 71.5, p99 362.6 ms                         |
+| Ramp 120/s                                                        | not reached                                    | p95 8,460, p99 8,735 ms (knee)                 |
+| Errors                                                            | 0                                              | 0                                              |
+| Mean backends waiting on `Lock:advisory` during the instant burst | 8.1                                            | 7.1                                            |
+
+The scan path was not changed by these fixes, and the instant burst is unchanged: F-3 (scan
+commits serialised on an advisory lock; the lock sampler shows about 7-8 backends waiting on
+`Lock:advisory` during the burst) is still open and owned elsewhere. The 60/s difference is not
+attributable to these fixes; the before run's 60/s step coincided with the highest load average from
+the other agent's processes (9.8), so treat the knee as "between 60 and 120 scans/s", as in section 3.
+The server-side duration histogram was captured this time (F-4 fixed): `POST /api/v1/scans`, 6,800
+requests, mean 2,066.5 ms over the whole stress run (dominated by the instant burst and the 120/s
+step). NFR-004 (commit time) is still not measured directly: `pg_stat_statements` is not loaded.
+
+### Findings status after this run
+
+| ID  | Status                                                                                                      |
+| --- | ----------------------------------------------------------------------------------------------------------- |
+| F-1 | **Fixed.** Today p95 1,685 -> 52 ms (sequential), feed query 1,033 -> 1.6 ms                                |
+| F-2 | **Fixed.** Connection-level errors and pool waits answer 503 + Retry-After; concurrent Today burst 0 errors |
+| F-3 | Open (scan path, not in this change)                                                                        |
+| F-4 | Fixed in the harness; histogram captured in this run                                                        |
+| F-5 | Fixed earlier                                                                                               |
+
+How to repeat this comparison:
+
+```sh
+export PERF_RUN_DIR=/some/private/dir
+node tools/perf/src/cli.ts setup && node tools/perf/src/cli.ts enrol
+# build two private bundles next to a copy of the committed migrations, e.g. apps/api/.pfx-perf/{before,after}
+PERF_API_ENTRY=apps/api/.pfx-perf/before/server.js node tools/perf/src/cli.ts run --only stress,reads
+PERF_API_ENTRY=apps/api/.pfx-perf/after/server.js  node tools/perf/src/cli.ts run --only stress,reads
+```
+
+### Reviewer corrections to section 8 (2026-12-03)
+
+An independent review of the F-1, F-2 / R-1 and R-2 changes confirmed the measurements above and
+changed two behaviours. Neither change touches the scan path or the Today query, so the numbers above
+still apply:
+
+- **Busy versus unreachable.** A read can run out of its pool wait in two ways. Either every pooled
+  connection is in use (overload), or the pool had room but a new connection never opened (the
+  database is unreachable or black-holed). Before the review, both answered `database_busy` with
+  `Retry-After: 2`, so monitoring reported an outage as overload. `PoolAcquireTimeoutError` now
+  records `waitingFor` (`free_connection` or `new_connection`), and the second case answers
+  `database_unavailable` with `Retry-After: 5`. The forced pool-of-2 probe above is true pool
+  saturation, so it is still `database_busy`.
+- **Log volume under overload.** A shed request (`database_busy`) is now logged once at warn level
+  without a stack trace. Outages and other 5xx answers are still logged at error level with the
+  redacted stack.
+- **Still open, outside this change:**
+  - NFR-004 is not measured directly. Its p95 needs per-statement timings, which `pg_stat_statements`
+    does not provide (it reports only mean and max) and which needs a server restart. The lock
+    sampler's open-transaction ages give only a lower bound. F-3 (the advisory-lock serialisation)
+    dominates the commit time under bursts anyway.
+  - The SSE path (NFR-006) was not changed and was not re-measured.
+
+Tests: `apps/api/src/core/errors/db-unavailable.test.ts`.

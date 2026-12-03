@@ -1,4 +1,10 @@
-import type { HeartbeatBody, ScanBatch, ScanEnvelope } from '@bkl/contracts';
+import {
+  OUTCOME_FAMILY,
+  SCAN_OUTCOMES,
+  type HeartbeatBody,
+  type ScanBatch,
+  type ScanEnvelope,
+} from '@bkl/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StationController } from '../core/controller.ts';
 import { stationConfigFromSettings, scanValidatorOf } from '../core/config.ts';
@@ -95,6 +101,7 @@ function makeServer(): Server & { fetch: typeof fetch } {
             student_id: STUDENT_ID,
             short_display_name: 'Rafi',
             status: 'active',
+            symbol: 'mango',
           },
         ],
       });
@@ -127,10 +134,14 @@ async function flush(ms = 50, step = 10) {
 
 const sound = { play: vi.fn(), unlock: vi.fn() };
 
-function makeController(store: MemoryStationStore, server: ReturnType<typeof makeServer>) {
+function makeController(
+  store: MemoryStationStore,
+  server: ReturnType<typeof makeServer>,
+  fetchImpl: typeof fetch = server.fetch,
+) {
   return new StationController({
     openStore: async () => store,
-    fetchImpl: server.fetch,
+    fetchImpl,
     sound,
     win: window,
     serial: null,
@@ -657,5 +668,611 @@ describe('Station controller (WP-D1/D2/D3)', () => {
     controller.handleFrame('BKL-0042');
     await flush(100);
     expect(controller.getSnapshot().screen.id).toBe('S3');
+  });
+});
+
+describe('FR-012 staff sign-in at the station (TC-CHD-010)', () => {
+  it('TC-CHD-010 FR-012 a staff member with stations.status for this center opens staff mode; exit signs out', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(200);
+    expect(await signInStaff(controller, server)).toEqual({ kind: 'ok' });
+    const s = controller.getSnapshot();
+    expect(s.staffMode).toBe(true);
+    expect(s.screen.id).toBe('S11');
+    expect(s.staffUser).toEqual({ displayName: 'Nasrin Akter', canRemove: false });
+    const signIn = server.calls.find((c) => c.url.endsWith('/auth/sign-in'))!;
+    expect(signIn.init?.credentials).toBe('same-origin');
+    expect((signIn.init?.headers as Record<string, string>).Authorization).toBeUndefined();
+    controller.exitStaffMode();
+    await flush(20);
+    expect(controller.getSnapshot().staffMode).toBe(false);
+    expect(controller.getSnapshot().staffUser).toBeNull();
+    expect(server.auth.signOuts).toEqual(['csrf-token-of-staff-0001']);
+    const signOut = server.calls.find((c) => c.url.endsWith('/auth/sign-out'))!;
+    expect((signOut.init?.headers as Record<string, string>)['X-CSRF-Token']).toBe(
+      'csrf-token-of-staff-0001',
+    );
+    // Nothing of the staff sign-in is stored on the station.
+    expect(JSON.stringify(store.meta)).not.toContain('csrf-token-of-staff');
+    expect(JSON.stringify(store.meta)).not.toContain('correct horse');
+  });
+
+  it('TC-CHD-010 FR-012 the 6-digit code is required when the account uses MFA; a wrong code keeps staff mode closed', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(200);
+    server.auth.accounts.set('lead.one', {
+      password: 'pw',
+      mfaCode: '123456',
+      me: staffMe({
+        mfa_state: 'verified',
+        mfa_enrolled: true,
+        mfa_required: true,
+        roles: [{ role: 'center_lead', center_id: CENTER_ID }],
+        permissions: ['stations.status', 'devices.revoke'],
+        csrf_token: 'csrf-lead',
+      }),
+    });
+    expect(await controller.staffSignIn('lead.one', 'pw')).toEqual({ kind: 'mfa' });
+    expect(controller.getSnapshot().staffMode).toBe(false);
+    expect(await controller.staffVerifyMfa('000000')).toEqual({ kind: 'invalid' });
+    expect(controller.getSnapshot().staffMode).toBe(false);
+    expect(await controller.staffVerifyMfa('123456')).toEqual({ kind: 'ok' });
+    expect(controller.getSnapshot().staffUser).toEqual({
+      displayName: 'Nasrin Akter',
+      canRemove: true,
+    });
+    const verify = server.calls.find((c) => c.url.endsWith('/auth/mfa/verify'))!;
+    expect((verify.init?.headers as Record<string, string>)['X-CSRF-Token']).toBe(
+      'pending-lead.one',
+    );
+  });
+
+  it('TC-CHD-010 FR-012 closing the dialog after the password step ends the half-open sign-in', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(200);
+    server.auth.accounts.set('lead.one', { password: 'pw', mfaCode: '123456', me: staffMe() });
+    expect(await controller.staffSignIn('lead.one', 'pw')).toEqual({ kind: 'mfa' });
+    controller.cancelStaffSignIn();
+    await flush(20);
+    expect(server.auth.signOuts).toEqual(['pending-lead.one']);
+    expect(await controller.staffVerifyMfa('123456')).toEqual({ kind: 'invalid' });
+  });
+
+  it.each([
+    ['no stations.status permission', staffMe({ permissions: ['today.view'] })],
+    [
+      'another center only',
+      staffMe({
+        centers: [
+          {
+            center_id: '0190a7c2-0000-7000-8000-00000000c099',
+            center_code: 'CTG-01',
+            name: 'Other',
+            time_zone: 'Asia/Dhaka',
+          },
+        ],
+      }),
+    ],
+  ])('TC-CHD-010 FR-012 %s: refused as not allowed and signed out at once', async (_label, me) => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(200);
+    expect(await signInStaff(controller, server, me)).toEqual({ kind: 'not_allowed' });
+    await flush(20);
+    expect(controller.getSnapshot().staffMode).toBe(false);
+    expect(server.auth.signOuts).toEqual(['csrf-token-of-staff-0001']);
+  });
+
+  it('TC-CHD-010 FR-012 an HQ-wide account (all centers) with stations.status may open staff mode', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(200);
+    const me = staffMe({
+      centers: [],
+      all_centers: true,
+      roles: [{ role: 'hq_admin', center_id: null }],
+    });
+    expect(await signInStaff(controller, server, me)).toEqual({ kind: 'ok' });
+  });
+
+  it('TC-CHD-010 FR-012 an account that must set up MFA or change its password is sent to the staff app', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(200);
+    expect(await signInStaff(controller, server, staffMe({ must_change_password: true }))).toEqual({
+      kind: 'password_change_needed',
+    });
+    expect(
+      await signInStaff(controller, server, staffMe({ mfa_state: 'pending_enrolment' })),
+    ).toEqual({ kind: 'mfa_setup_needed' });
+    await flush(20);
+    expect(controller.getSnapshot().staffMode).toBe(false);
+    expect(server.auth.signOuts).toHaveLength(2);
+  });
+
+  it('TC-CHD-010 FR-012 locked account, offline server: staff mode stays closed with the reason', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(200);
+    server.auth.locked = true;
+    expect(await signInStaff(controller, server)).toEqual({ kind: 'locked', retryAfterS: 300 });
+    server.auth.locked = false;
+    server.online = false;
+    expect(await signInStaff(controller, server)).toEqual({ kind: 'network' });
+    expect(controller.getSnapshot().staffMode).toBe(false);
+  });
+
+  it('TC-CHD-010 FR-012 a staff sign-in left in the browser by a restart is ended at start-up', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    server.auth.lingering = staffMe({ csrf_token: 'csrf-left-over' });
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(200);
+    expect(server.auth.signOuts).toEqual(['csrf-left-over']);
+    expect(controller.getSnapshot().staffMode).toBe(false);
+  });
+
+  it('TC-CHD-010 FR-012 de-enrolment ends the staff sign-in too', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(200);
+    await signInStaff(
+      controller,
+      server,
+      staffMe({ permissions: ['stations.status', 'devices.revoke'] }),
+    );
+    expect((await controller.deEnrol(0)).ok).toBe(true);
+    await flush(20);
+    expect(server.auth.signOuts).toEqual(['csrf-token-of-staff-0001']);
+    expect(controller.getSnapshot().staffMode).toBe(false);
+  });
+});
+
+/** Holds the staff sign-in answers until `release()` (an answer still on its way). */
+function gatedAuthFetch(server: ReturnType<typeof makeServer>) {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((r) => {
+    release = r;
+  });
+  const fetchImpl: typeof fetch = async (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (url.endsWith('/auth/sign-in') || url.endsWith('/auth/mfa/verify')) await gate;
+    return server.fetch(input, init);
+  };
+  return { fetchImpl, release: () => release() };
+}
+
+describe('FR-012 staff sign-in: reviewer fixes (races, per-center rights, shutdown)', () => {
+  it('TC-CHD-010 FR-012 an answer arriving after the dialog closed never opens staff mode and is signed out', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    const gated = gatedAuthFetch(server);
+    controller = makeController(store, server, gated.fetchImpl);
+    await controller.boot();
+    await flush(200);
+    server.auth.accounts.set('teacher.one', { password: 'pw', me: staffMe() });
+    const pending = controller.staffSignIn('teacher.one', 'pw');
+    // The dialog closes (Cancel, Escape or its own 1-minute close) while the request is on its way.
+    controller.cancelStaffSignIn();
+    gated.release();
+    expect(await pending).toEqual({ kind: 'server' });
+    await flush(20);
+    expect(controller.getSnapshot().staffMode).toBe(false);
+    expect(controller.getSnapshot().screen.id).not.toBe('S11');
+    expect(server.auth.signOuts).toEqual(['csrf-token-of-staff-0001']);
+  });
+
+  it('TC-CHD-010 FR-012 a late "enter your code" answer after the dialog closed leaves no half-open session', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    const gated = gatedAuthFetch(server);
+    controller = makeController(store, server, gated.fetchImpl);
+    await controller.boot();
+    await flush(200);
+    server.auth.accounts.set('lead.one', { password: 'pw', mfaCode: '123456', me: staffMe() });
+    const pending = controller.staffSignIn('lead.one', 'pw');
+    controller.cancelStaffSignIn();
+    gated.release();
+    expect(await pending).toEqual({ kind: 'server' });
+    await flush(20);
+    expect(server.auth.signOuts).toEqual(['pending-lead.one']);
+    // The code step cannot be finished on the abandoned session.
+    expect(await controller.staffVerifyMfa('123456')).toEqual({ kind: 'invalid' });
+    expect(controller.getSnapshot().staffMode).toBe(false);
+  });
+
+  it('TC-CHD-010 FR-012 the code step closed while the code is being checked: staff mode stays closed', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    const gated = gatedAuthFetch(server);
+    controller = makeController(store, server, gated.fetchImpl);
+    await controller.boot();
+    await flush(200);
+    server.auth.accounts.set('lead.one', {
+      password: 'pw',
+      mfaCode: '123456',
+      me: staffMe({ csrf_token: 'csrf-lead' }),
+    });
+    const first = controller.staffSignIn('lead.one', 'pw');
+    gated.release();
+    expect(await first).toEqual({ kind: 'mfa' });
+    // The dialog closes while the code check is on its way (answers arrive asynchronously).
+    const verify = controller.staffVerifyMfa('123456');
+    controller.cancelStaffSignIn();
+    expect(await verify).toEqual({ kind: 'server' });
+    await flush(20);
+    expect(controller.getSnapshot().staffMode).toBe(false);
+    // The pending session was ended on cancel and the verified one when its late answer arrived.
+    expect(server.auth.signOuts).toEqual(['pending-lead.one', 'csrf-lead']);
+  });
+
+  it("TC-CHD-010 FR-012 SEC-020 rights are taken for this station's center, not from another center's role", async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(200);
+    const OTHER = '0190a7c2-0000-7000-8000-00000000c099';
+    const centers = [
+      { center_id: CENTER_ID, center_code: 'DHK-01', name: 'Mirpur', time_zone: 'Asia/Dhaka' },
+      { center_id: OTHER, center_code: 'CTG-01', name: 'Other', time_zone: 'Asia/Dhaka' },
+    ];
+    // Center Lead elsewhere (devices.revoke there), Center Staff here: no "Remove this station".
+    const mixed = staffMe({
+      roles: [
+        { role: 'center_staff', center_id: CENTER_ID },
+        { role: 'center_lead', center_id: OTHER },
+      ],
+      centers,
+      permissions: ['centers.read', 'stations.status', 'devices.read', 'devices.revoke'],
+    });
+    expect(await signInStaff(controller, server, mixed)).toEqual({ kind: 'ok' });
+    expect(controller.getSnapshot().staffUser).toEqual({
+      displayName: 'Nasrin Akter',
+      canRemove: false,
+    });
+    controller.exitStaffMode();
+    await flush(20);
+    // stations.status held only through a role at another center: not allowed here.
+    const elsewhere = staffMe({
+      roles: [
+        { role: 'hq_viewer', center_id: CENTER_ID },
+        { role: 'center_staff', center_id: OTHER },
+      ],
+      centers,
+      permissions: ['centers.read', 'reports.aggregate', 'stations.status', 'today.view'],
+    });
+    expect(await signInStaff(controller, server, elsewhere)).toEqual({ kind: 'not_allowed' });
+    await flush(20);
+    expect(controller.getSnapshot().staffMode).toBe(false);
+    // Center Lead here: may remove the station.
+    const lead = staffMe({
+      roles: [{ role: 'center_lead', center_id: CENTER_ID }],
+      permissions: ['stations.status', 'devices.revoke'],
+    });
+    expect(await signInStaff(controller, server, lead)).toEqual({ kind: 'ok' });
+    expect(controller.getSnapshot().staffUser?.canRemove).toBe(true);
+  });
+
+  it('TC-CHD-010 FR-012 a permission the server did not list is never assumed from the role table', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(200);
+    const me = staffMe({ permissions: ['centers.read', 'today.view'] });
+    expect(await signInStaff(controller, server, me)).toEqual({ kind: 'not_allowed' });
+  });
+
+  it('TC-CHD-010 FR-012 closing the station screen signs the staff member out', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    const c = makeController(store, server);
+    await c.boot();
+    await flush(200);
+    expect(await signInStaff(c, server)).toEqual({ kind: 'ok' });
+    c.dispose();
+    await flush(20);
+    expect(server.auth.signOuts).toEqual(['csrf-token-of-staff-0001']);
+    const signOut = server.calls.find((x) => x.url.endsWith('/auth/sign-out'))!;
+    expect(signOut.init?.keepalive).toBe(true);
+  });
+
+  it('TC-CHD-010 FR-012 a left-over staff session is ended when a station that started offline comes back online', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    server.online = false;
+    server.auth.lingering = staffMe({ csrf_token: 'csrf-left-over' });
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(200);
+    expect(server.auth.signOuts).toEqual([]);
+    server.online = true;
+    window.dispatchEvent(new Event('online'));
+    await flush(200);
+    expect(server.auth.signOuts).toEqual(['csrf-left-over']);
+    // Once is enough: a later reconnection does not check again.
+    window.dispatchEvent(new Event('online'));
+    await flush(200);
+    expect(server.calls.filter((x) => x.url.endsWith('/auth/me'))).toHaveLength(1);
+  });
+
+  it('TC-CHD-010 FR-012 the left-over check never ends the session of a sign-in made at this station', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    server.online = false;
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(200);
+    server.online = true;
+    expect(await signInStaff(controller, server)).toEqual({ kind: 'ok' });
+    server.auth.lingering = staffMe();
+    window.dispatchEvent(new Event('online'));
+    await flush(200);
+    expect(server.calls.filter((x) => x.url.endsWith('/auth/me'))).toHaveLength(0);
+    expect(server.auth.signOuts).toEqual([]);
+    expect(controller.getSnapshot().staffMode).toBe(true);
+  });
+
+  it('TC-CHD-010 FR-012 a second sign-in ends the first half-finished one', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(200);
+    server.auth.accounts.set('lead.one', { password: 'pw', mfaCode: '123456', me: staffMe() });
+    expect(await controller.staffSignIn('lead.one', 'pw')).toEqual({ kind: 'mfa' });
+    expect(await signInStaff(controller, server)).toEqual({ kind: 'ok' });
+    await flush(20);
+    expect(server.auth.signOuts).toEqual(['pending-lead.one']);
+  });
+});
+
+describe('UX-024 assisted scanning at the station', () => {
+  it('TC-UX-007 UX-024 a scan helped by staff is a normal scan sent with assisted: true; self-scans are not', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(200);
+    controller.handleFrame('BKL-0042');
+    await flush(100);
+    expect(server.scans.at(-1)).not.toHaveProperty('assisted');
+    await flush(7000, 100);
+    await signInStaff(controller, server);
+    controller.startAssisting();
+    expect(controller.getSnapshot()).toMatchObject({ staffMode: true, assisting: true });
+    expect(controller.getSnapshot().screen.id).toBe('S1');
+    controller.handleFrame('BKL-0042');
+    await flush(100);
+    // The same child feedback as a self-scan (never treated as a failure).
+    expect(controller.getSnapshot().screen.id).toBe('S3');
+    expect(server.scans).toHaveLength(2);
+    expect(server.scans[1]).toMatchObject({ value: 'BKL-0042', assisted: true });
+    // After the result the station is Ready for the next helped scan, still in staff mode.
+    await flush(7000, 100);
+    expect(controller.getSnapshot().screen.id).toBe('S1');
+    expect(controller.getSnapshot().assisting).toBe(true);
+    controller.stopAssisting();
+    expect(controller.getSnapshot().screen.id).toBe('S11');
+    // Back in the settings, a scan is a scanner test again: not sent.
+    controller.handleFrame('BKL-0042', 40);
+    await flush(50);
+    expect(server.scans).toHaveLength(2);
+    expect(controller.getSnapshot().lastStaffTest?.valid).toBe(true);
+  });
+
+  it('TC-UX-007 UX-024 an assisted scan saved offline keeps the flag when it is sent later', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(200);
+    await signInStaff(controller, server);
+    controller.startAssisting();
+    server.online = false;
+    controller.handleFrame('BKL-0042');
+    await flush(3500, 100);
+    const saved = [...store.events.values()].at(-1)!;
+    expect(saved).toMatchObject({ assisted: true, state: 'pending' });
+    server.online = true;
+    window.dispatchEvent(new Event('online'));
+    await flush(3000, 100);
+    const sent = server.scans.find((e) => e.event_id === saved.event_id);
+    expect(sent).toMatchObject({ assisted: true, offline: true });
+  });
+
+  it('TC-UX-007 UX-024 FR-012 assisted scanning closes with staff mode after 2 minutes without use', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(200);
+    await signInStaff(controller, server);
+    controller.startAssisting();
+    await flush(121_000, 1000);
+    expect(controller.getSnapshot()).toMatchObject({ staffMode: false, assisting: false });
+    expect(server.auth.signOuts).toHaveLength(1);
+    controller.handleFrame('BKL-0042');
+    await flush(100);
+    expect(server.scans.at(-1)).not.toHaveProperty('assisted');
+  });
+});
+
+describe('NFR-071 every Ask-teacher state reaches staff', () => {
+  const askTeacher = SCAN_OUTCOMES.filter((o) => OUTCOME_FAMILY[o] === 'ask_teacher');
+
+  it('TC-CHD-007 NFR-071 the Ask-teacher outcome list is the one the alerts cover', () => {
+    expect(askTeacher).toEqual([
+      'unknown',
+      'revoked',
+      'inactive',
+      'other_center',
+      'checked_out_today',
+      'error',
+    ]);
+  });
+
+  it.each(askTeacher)(
+    'TC-CHD-007 NFR-071 %s: the child sees Ask your teacher and the scan reaches the server, which raises the staff alert',
+    async (outcome) => {
+      const store = await enrolledStore();
+      const server = makeServer();
+      server.scanAnswer = (e) => json(scanResult(e.event_id, outcome));
+      controller = makeController(store, server);
+      await controller.boot();
+      await flush(200);
+      controller.handleFrame('BKL-0042');
+      await flush(100);
+      expect(['S6', 'S7']).toContain(controller.getSnapshot().screen.id);
+      expect(server.scans).toHaveLength(1);
+      expect([...store.events.values()][0]).toMatchObject({
+        state: 'sent',
+        server_outcome: outcome,
+      });
+    },
+  );
+
+  it('TC-CHD-007 NFR-071 offline Ask-teacher (code not on the station list) is queued and sent with its outcome', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    server.scanAnswer = (e) => json(scanResult(e.event_id, 'unknown'));
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(200);
+    server.online = false;
+    controller.handleFrame('ZZZ-9999');
+    await flush(3500, 100);
+    expect(['S6', 'S7']).toContain(controller.getSnapshot().screen.id);
+    server.online = true;
+    window.dispatchEvent(new Event('online'));
+    await flush(3000, 100);
+    expect(server.scans.at(-1)).toMatchObject({
+      value: 'ZZZ-9999',
+      offline: true,
+      provisional_outcome: 'unknown',
+    });
+  });
+
+  it('TC-CHD-007 NFR-071 NFR-084 Not saved alerts staff at once through an immediate heartbeat', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    server.scanAnswer = () => problem(422, 'validation-failed');
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(200);
+    const before = server.heartbeats.length;
+    controller.handleFrame('BKL-0042');
+    await flush(1500, 100);
+    expect(controller.getSnapshot().screen.id).toBe('S9');
+    const urgent = server.heartbeats
+      .slice(before)
+      .find((h) => h.station_events?.some((e) => e.type === 'not_saved'));
+    expect(urgent).toBeDefined();
+  });
+});
+
+describe('NFR-084 sound is always paired with visual feedback', () => {
+  async function run(volume: number) {
+    const store = await enrolledStore();
+    const server = makeServer();
+    server.settings = { volume };
+    server.scanAnswer = (e) =>
+      json(scanResult(e.event_id, e.value === 'BKL-0042' ? 'arrival' : 'unknown'));
+    controller = makeController(store, server);
+    sound.play.mockClear();
+    await controller.boot();
+    await flush(300);
+    expect(controller.getSnapshot().config.volume).toBe(volume);
+    const screens: string[] = [];
+    controller.handleFrame('BKL-0042');
+    await flush(100);
+    screens.push(controller.getSnapshot().screen.id);
+    await flush(7000, 100);
+    controller.handleFrame('ZZZ-0001');
+    await flush(100);
+    screens.push(controller.getSnapshot().screen.id);
+    await flush(8000, 100);
+    screens.push(controller.getSnapshot().screen.id);
+    const plays = sound.play.mock.calls.map((c) => c as unknown[]);
+    controller.dispose();
+    controller = null;
+    return { screens, plays };
+  }
+
+  it('TC-CHD-007 NFR-084 FR-034 volume 0 shows exactly the same screens; only the sound is silent', async () => {
+    const loud = await run(70);
+    const silent = await run(0);
+    expect(silent.screens).toEqual(loud.screens);
+    expect(silent.screens).toEqual(['S3', 'S6', 'S1']);
+    // Same families requested in the same order; at volume 0 the player is asked for silence.
+    expect(silent.plays.map((c) => c[0])).toEqual(loud.plays.map((c) => c[0]));
+    expect(loud.plays.every((c) => c[1] === 70)).toBe(true);
+    expect(silent.plays.every((c) => c[1] === 0)).toBe(true);
+  });
+});
+
+describe('FR-034 personal symbol confirmation (TC-CHD-012)', () => {
+  it.each([
+    ['symbol', 'boat'],
+    ['generic', null],
+    ['short_name', null],
+  ] as const)(
+    'TC-CHD-012 FR-034 mode %s: the server symbol is shown only in symbol mode',
+    async (mode, expected) => {
+      const store = await enrolledStore();
+      const server = makeServer();
+      server.settings = { confirmation_mode: mode };
+      server.scanAnswer = (e) =>
+        json({ ...scanResult(e.event_id), display: { family: 'youre_in', symbol: 'boat' } });
+      controller = makeController(store, server);
+      await controller.boot();
+      await flush(300);
+      controller.handleFrame('BKL-0042');
+      await flush(100);
+      expect(controller.getSnapshot().screen).toMatchObject({ id: 'S3', symbol: expected });
+    },
+  );
+
+  it('TC-CHD-012 FR-034 offline, the symbol comes from the cached station list; never on Ask your teacher', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    server.settings = { confirmation_mode: 'symbol' };
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(300);
+    server.online = false;
+    controller.handleFrame('BKL-0042');
+    await flush(200, 20);
+    expect(controller.getSnapshot().screen).toMatchObject({
+      id: 'S3',
+      provisional: true,
+      symbol: 'mango',
+    });
+    await flush(7000, 100);
+    controller.handleFrame('ZZZ-0404');
+    await flush(200, 20);
+    expect(['S6', 'S7']).toContain(controller.getSnapshot().screen.id);
+    expect(controller.getSnapshot().screen.symbol).toBeNull();
   });
 });

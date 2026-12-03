@@ -271,11 +271,18 @@ describe('audit log viewer, export and tamper evidence', () => {
     });
     expect(written).toBe(3);
     expect(v).toMatchObject({ ok: true, broken_at_seq: null, problem: null });
-    const head = await ctx.ownerDb.query<{ last_seq: string }>(
-      'SELECT last_seq FROM audit_chain_head WHERE id = 1',
+    const head = await ctx.ownerDb.query<{ max: string }>(
+      'SELECT max(seq) AS max FROM audit_event',
     );
     // The verified head is the snapshot's; the 3 later rows are verified on the next run.
-    expect(Number(head.rows[0]!.last_seq)).toBe(v.last_seq! + 3);
+    expect(Number(head.rows[0]!.max)).toBe(v.last_seq! + 3);
+    // They went to center A's own chain (migration 0160), whose head moved by 3 since the snapshot.
+    const chainA = v.chains!.find((c) => c.center_id === centerA)!;
+    const headA = await ctx.ownerDb.query<{ last_seq: string }>(
+      'SELECT last_seq FROM audit_center_chain_head WHERE center_id = $1',
+      [centerA],
+    );
+    expect(Number(headA.rows[0]!.last_seq)).toBe(chainA.last_position! + 3);
     const next = await hq.request({
       method: 'POST',
       url: '/api/v1/audit-log/verification',
@@ -311,8 +318,68 @@ describe('audit log viewer, export and tamper evidence', () => {
       verified: true,
       export_ref: 'app-log:audit_digest',
     });
+    // Every chain head is in the digest (global + one per center with entries) and in the log line.
+    expect(first.chains.length).toBeGreaterThanOrEqual(2);
+    expect(first.chains.some((c) => c.center_id === centerA)).toBe(true);
+    expect(digest!.chains_hash).toBe(first.chains_hash);
+    expect(digest!.chains).toHaveLength(first.chains.length);
+    expect(log.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        audit_digest: expect.objectContaining({
+          chains_hash: first.chains_hash,
+          chains: expect.arrayContaining([expect.objectContaining({ center_id: centerA })]),
+        }),
+      }),
+      'audit daily digest',
+    );
+    // The stored chain heads are real rows: their hashes match the chain.
+    for (const c of first.chains) {
+      const row = await ctx.ownerDb.query<{ hash: Buffer; center_id: string | null }>(
+        'SELECT hash, center_id FROM audit_event WHERE seq = $1',
+        [c.seq],
+      );
+      expect(row.rows[0]!.hash.toString('hex')).toBe(c.hash);
+      expect(row.rows[0]!.center_id).toBe(c.center_id);
+    }
     const leadList = await leadA.request({ method: 'GET', url: '/api/v1/audit-log/digests' });
     expect(leadList.statusCode).toBe(403);
+  });
+
+  it('FR-103 SEC-029 a stored per-center chain head that no longer matches is reported with its center', async () => {
+    const before = await auditor.request({
+      method: 'POST',
+      url: '/api/v1/audit-log/verification',
+      payload: {},
+    });
+    expect(before.json<AuditVerification>().ok).toBe(true);
+    await ctx.ownerDb.query(
+      `UPDATE audit_digest_chain SET last_hash = decode(repeat('cd', 32), 'hex') WHERE center_id = $1`,
+      [centerA],
+    );
+    const r = await auditor.request({
+      method: 'POST',
+      url: '/api/v1/audit-log/verification',
+      payload: {},
+    });
+    const v = r.json<AuditVerification>();
+    expect(v.ok).toBe(false);
+    expect(v.digest_mismatches).toEqual([
+      expect.objectContaining({
+        source: 'stored_digest',
+        center_id: centerA,
+        expected_hash: 'cd'.repeat(32),
+      }),
+    ]);
+    // Restore for the following tests.
+    const { rows } = await ctx.ownerDb.query<{ last_seq: string }>(
+      'SELECT last_seq FROM audit_digest_chain WHERE center_id = $1',
+      [centerA],
+    );
+    await ctx.ownerDb.query(
+      `UPDATE audit_digest_chain d SET last_hash = e.hash FROM audit_event e
+        WHERE d.center_id = $1 AND e.seq = $2`,
+      [centerA, Number(rows[0]!.last_seq)],
+    );
   });
 
   it('TC-AUD-003 SEC-029 a tampered row breaks the chain; the digest job raises the mismatch alert', async () => {

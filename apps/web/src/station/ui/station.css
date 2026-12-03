@@ -37,6 +37,20 @@
   color: var(--stn-fg);
 }
 
+/* FR-034: the personal symbol sits beside the family icon, same size, in the family colour. */
+.stn-symbol-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-5);
+}
+.stn-symbol {
+  width: clamp(5rem, 18vmin, 10rem);
+  height: auto;
+  color: var(--stn-fg);
+}
+
 .stn-line {
   margin: 0;
   color: var(--color-ink);

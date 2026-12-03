@@ -389,12 +389,26 @@ export async function updateUser(
     before.display_name_changed = true;
     after.display_name_changed = true;
   }
-  if (body.locale !== undefined && body.locale !== current.locale) {
-    set('locale', body.locale);
-    // FR-106: an explicit language on the account replaces the center default.
-    sets.push('locale_saved = true');
-    before.locale = current.locale;
-    after.locale = body.locale;
+  if (body.locale !== undefined) {
+    // FR-106: an explicit language on the account replaces the center default, also when it equals
+    // the stored value of an account that still follows the default (locale_saved = false).
+    const saved =
+      (
+        await tx.query<{ locale_saved: boolean }>(
+          'SELECT locale_saved FROM staff_user WHERE user_id = $1',
+          [userId],
+        )
+      ).rows[0]?.locale_saved ?? true;
+    if (body.locale !== current.locale || !saved) {
+      set('locale', body.locale);
+      sets.push('locale_saved = true');
+      before.locale = current.locale;
+      after.locale = body.locale;
+      if (!saved) {
+        before.locale_saved = false;
+        after.locale_saved = true;
+      }
+    }
   }
   if (body.status !== undefined && body.status !== current.status) {
     if (body.status === 'deactivated' && userId === actor.userId) {

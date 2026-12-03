@@ -453,6 +453,7 @@ export const bnStaffHistory: Record<keyof typeof enStaffHistory, string> = {
   'aud.col.request': 'অনুরোধের আইডি',
   'aud.col.seq': 'নম্বর',
   'aud.col.hash': 'চেইন হ্যাশ',
+  'aud.col.chain_position': 'চেইনে অবস্থান',
   'aud.caption': 'অডিট লগের এন্ট্রি, নতুনটি আগে',
   'aud.empty': 'এই ফিল্টারে কোনো এন্ট্রি নেই।',
   'aud.hq_wide': 'পুরো HQ',

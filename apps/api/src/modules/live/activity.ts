@@ -24,7 +24,16 @@ import { centerDay } from './day.ts';
 
 const UUID_RE = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
 
-/** $1 center, $2 business date, $3 day start, $4 day end, $5 include rejected. */
+/**
+ * The raw scans behind each event are looked up per event by primary key (LEFT JOIN LATERAL), never
+ * joined as a set: a set join on the computed `source_ref::uuid` key was planned as a hash join over
+ * a sequential scan of the whole raw_scan_event table (performance finding F-1: 1-3 s for Today with
+ * 12 months of data). The day's events are few, so one index probe each is cheap. `LIMIT 1` keeps
+ * the planner from pulling the subquery up into that same set join (scan_id is the primary key, so
+ * it never drops a row).
+ *
+ * $1 center, $2 business date, $3 day start, $4 day end, $5 include rejected.
+ */
 const FEED_SQL = `
   SELECT e.attendance_event_id AS activity_id, e.type AS kind, e.effective_time AS at, e.recorded_at,
          e.student_id, e.type AS outcome, NULL::text AS reason,
@@ -41,10 +50,17 @@ const FEED_SQL = `
          coalesce(r.device_id, rs.device_id) AS device_id,
          'assisted' = ANY (e.flags) AS assisted
     FROM attendance_event e
-    LEFT JOIN raw_scan_event r ON r.scan_id = e.scan_id
-    LEFT JOIN raw_scan_event rs
-           ON e.scan_id IS NULL AND e.source = 'system'
-          AND rs.scan_id = CASE WHEN e.source_ref ~ '${UUID_RE}' THEN e.source_ref::uuid END
+    LEFT JOIN LATERAL (
+      SELECT x.value_masked, x.offline, x.device_id FROM raw_scan_event x
+       WHERE x.scan_id = e.scan_id
+       LIMIT 1
+    ) r ON true
+    LEFT JOIN LATERAL (
+      SELECT x.scan_id, x.value_masked, x.device_id FROM raw_scan_event x
+       WHERE x.scan_id = CASE WHEN e.scan_id IS NULL AND e.source = 'system'
+                               AND e.source_ref ~ '${UUID_RE}' THEN e.source_ref::uuid END
+       LIMIT 1
+    ) rs ON true
     LEFT JOIN LATERAL (
       SELECT s.session_id, s.state, s.duration_seconds FROM attendance_session s
        WHERE s.arrival_event_id = e.attendance_event_id OR s.departure_event_id = e.attendance_event_id

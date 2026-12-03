@@ -5,7 +5,7 @@ import { writeAudit } from '../../core/audit/writer.ts';
 import { SYSTEM_SCOPE, withTransaction } from '../../core/db/tx.ts';
 import { localDate } from '../../core/time/index.ts';
 import { useTestApp } from '../../core/testing/app.ts';
-import { createUser } from '../../core/testing/factories.ts';
+import { createCenter, createUser } from '../../core/testing/factories.ts';
 import { signIn, type TestSession } from '../../core/testing/session.ts';
 import { retentionDeps } from '../privacy/index.ts';
 import { runRetention } from '../privacy/retention.ts';
@@ -29,6 +29,8 @@ describe('audit verification across a retention purge', () => {
   let hq: TestSession;
   let digestSeq: number;
   let digestHash: string;
+  /** A center whose whole chain (migration 0160) is older than the retention period. */
+  let oldCenter: string;
 
   const audit = (n: number) =>
     withTransaction(ctx.appDb, SYSTEM_SCOPE, async (tx) => {
@@ -58,6 +60,18 @@ describe('audit verification across a retention purge', () => {
       await createUser(ctx.ownerDb, ctx.config, { roles: [{ role: 'hq_admin' }], mfa: true }),
     );
     await audit(5);
+    oldCenter = (await createCenter(ctx.ownerDb)).centerId;
+    await withTransaction(ctx.appDb, SYSTEM_SCOPE, async (tx) => {
+      for (let i = 0; i < 2; i++) {
+        await writeAudit(tx, {
+          actorType: 'system',
+          actorId: null,
+          action: 'test.retention_fixture',
+          objectType: 'test',
+          centerId: oldCenter,
+        });
+      }
+    });
     // A stored daily digest of today: its last_seq is the head before the purge.
     const digest = await runDailyDigest(ctx.appDb, fakeLog(), localDate(new Date()));
     expect(digest.verification.ok).toBe(true);
@@ -100,6 +114,12 @@ describe('audit verification across a retention purge', () => {
     expect(v).toMatchObject({ ok: true, first_seq: firstSeq, digest_mismatches: [] });
     // Retained-out digests and anchors are not counted as checked.
     expect(v.digests_checked).toBe(0);
+    // The center chain lost every row to the purge: only its head remains, explained by the evidence.
+    expect(v.chains).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ center_id: oldCenter, rows: 0, prefix_removed: true }),
+      ]),
+    );
 
     // The HTTP route and the daily digest job agree (no chain alert).
     const r = await hq.request({
@@ -146,7 +166,12 @@ describe('audit verification across a retention purge', () => {
     });
     const v = await verifySnapshot(ctx.appDb, SYSTEM_SCOPE);
     expect(v.ok).toBe(false);
-    expect(v.broken_at_seq).toBe(1);
+    // Reported at the first remaining row of the global chain.
+    const first = await ctx.ownerDb.query<{ min: string }>(
+      'SELECT min(seq)::text AS min FROM audit_event WHERE center_id IS NULL',
+    );
+    expect(v.broken_at_seq).toBe(Number(first.rows[0]!.min));
+    expect(v.broken_chain_center_id).toBeNull();
     expect(v.problem).toMatch(/without a recorded audit retention purge/);
   });
 });

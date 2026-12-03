@@ -250,6 +250,7 @@ function StationView({
         screen={s.screen.id}
         seq={s.screen.seq}
         shortName={s.screen.shortName}
+        symbol={s.screen.symbol ?? null}
         languageOrder={s.config.languageOrder}
         savedOnStation={s.queue.pending > 0}
         staffNote={staffNote}
