@@ -1,22 +1,23 @@
-# Project completion report (near-final draft)
+# Project completion report
 
-BKL Student Attendance System, phase one (standalone). Draft prepared 2026-12-03 for the final
-verification pass.
+BKL Student Attendance System, phase one (standalone). Draft prepared 2026-12-03; numbers refreshed
+by the final verification pass of <!-- REFRESH -->2026-12-03 (22:00-22:20 UTC, test namespace
+`fin`) on HEAD `78c29b21eba84e21027234ac40ef86318254f858`<!-- /REFRESH -->.
 
-> **For the final verification pass.** Every number that must be re-measured before this report is
-> issued is wrapped in `<!-- REFRESH -->` ... `<!-- /REFRESH -->` markers. Search for `REFRESH`,
-> re-run the named command or re-read the named file, and replace the value. Numbers outside the
-> markers are fixed facts of the registers (for example 437 in-scope requirements) or historical
-> measurements that are quoted with their date.
+> **How to refresh.** Every measured number is wrapped in `<!-- REFRESH -->` ... `<!-- /REFRESH -->`
+> markers. A later run searches for `REFRESH`, re-runs the named command or re-reads the named file,
+> and replaces the value. Numbers outside the markers are fixed facts of the registers (for example
+> 437 in-scope requirements) or historical measurements that are quoted with their date.
 
-| Item            | Value                                                                                                                                                                    |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Client          | BRAC Kumon Limited (BKL)                                                                                                                                                 |
-| Vendor          | Nimikh                                                                                                                                                                   |
-| Release         | v1.0.0-rc1 (release candidate, **not tagged**, not approved for pilot or production)                                                                                     |
-| Built from      | `main` up to commit <!-- REFRESH -->`7cddda6` (31 commits, starting at `f80382e`)<!-- /REFRESH --> plus uncommitted wave-16 work recorded in `CHANGELOG.md` [Unreleased] |
-| Source baseline | v2 documentation package (DOC-000..DOC-054, QA-001, QA-002, REG-001, REG-002), Version 1.0 of 1 Dec 2026, issued for BKL review, not approved                            |
-| Data            | Synthetic data only in every environment (SEC-042, IA-06)                                                                                                                |
+| Item            | Value                                                                                                                                                                                                                                                      |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client          | BRAC Kumon Limited (BKL)                                                                                                                                                                                                                                   |
+| Vendor          | Nimikh                                                                                                                                                                                                                                                     |
+| Release         | v1.0.0-rc1 (release candidate, **not tagged**, not approved for pilot or production)                                                                                                                                                                       |
+| Built from      | `main` up to commit <!-- REFRESH -->`78c29b2` (2026-12-03 21:58 UTC; 36 commits, starting at `f80382e`)<!-- /REFRESH --> plus the uncommitted edits of the final verification pass (a11y test names, journeys `JRN_DIR`, regenerated evidence and reports) |
+| Verified        | <!-- REFRESH -->2026-12-03, 22:00-22:20 UTC, on HEAD `78c29b21eba84e21027234ac40ef86318254f858` (section 5)<!-- /REFRESH -->                                                                                                                               |
+| Source baseline | v2 documentation package (DOC-000..DOC-054, QA-001, QA-002, REG-001, REG-002), Version 1.0 of 1 Dec 2026, issued for BKL review, not approved                                                                                                              |
+| Data            | Synthetic data only in every environment (SEC-042, IA-06)                                                                                                                                                                                                  |
 
 ## 1. Executive summary
 
@@ -30,15 +31,20 @@ verification pass.
 - **Scope.** The 437 P1 and P1P requirements of REG-002 are in scope; the five P2/P3 requirements
   (FR-091, API-014, HW-018, SEC-033, SEC-034) are deferred and not built. The 12 business
   objectives (BIZ-001..BIZ-012) are accepted only through UAT and the pilot.
-- **Where it stands.** The completeness audit found no in-scope requirement without an implementing
-  code path (0 Missing) <!-- REFRESH -->(audit of 2026-12-03, section 4 below)<!-- /REFRESH -->. The
-  remaining gaps are evidence and measurement gaps, a small number of partial items, and work that
-  only BKL, counsel, hardware, usability rounds or the pilot can close.
-- **What is not done.** No green CI run of the release tree is recorded; the 500-scan instant burst
-  misses the NFR-003 target in the lab; NFR-004 is not measured; no independent penetration test,
-  no SAST/DAST in CI; manual accessibility (NVDA) pass not run; 99% of Bangla strings are drafts
-  awaiting a native reviewer (LOC-04); hardware bench, child usability, UAT and the pilot cannot
-  start until BKL supplies worksheets, centers, testers and decisions (BLK-01..BLK-11).
+- **Where it stands.** No in-scope requirement is without an implementing code path (0 Missing).
+  <!-- REFRESH -->308 of 437 (70.5%) are Implemented and tested with evidence from the final
+  verification run; 26 implemented but untested, 10 partial, 38 blocked by an external party, 55
+  manual only (final recount, section 4, after the independent evidence review)<!-- /REFRESH -->. Every local suite passed on the release
+  tree. The remaining gaps are evidence and measurement gaps, a small number of partial items, and
+  work that only BKL, counsel, hardware, usability rounds or the pilot can close.
+- **What is not done.** No green CI run of the release tree is recorded (all suites were run
+  locally); the 500-scan instant burst misses the NFR-003 target in the lab (p95 about 2.5 s against
+  200 ms); NFR-004 is met for the COMMIT statement but not for the whole scan transaction under the
+  stress load; no independent penetration test, no SAST/DAST in CI; manual accessibility (NVDA) pass
+  not run; 99% of Bangla strings are drafts awaiting a native reviewer (LOC-04); hardware bench,
+  child usability, UAT and the pilot cannot start until BKL supplies worksheets, centers, testers
+  and decisions (BLK-01..BLK-10). The release candidate is not tagged and package versions are still
+  `0.1.0`.
 - **Decisions.** No BKL decision has been recorded (`docs/product/decision-log.md`,
   PROGRESS_TRACKER.md). Every provisional value is configuration with the documented default
   (IMP-019), so BKL answers change settings, not code, in most cases.
@@ -85,8 +91,8 @@ API surface: <!-- REFRESH -->132 operations on 113 paths in `apps/api/openapi.js
 
 ### 2.3 Database migrations (`apps/api/migrations/`)
 
-<!-- REFRESH -->26<!-- /REFRESH --> forward-only, expand-then-contract SQL migrations, last
-<!-- REFRESH -->`0170_anonymise_symbol.sql`<!-- /REFRESH -->:
+<!-- REFRESH -->27<!-- /REFRESH --> forward-only, expand-then-contract SQL migrations, last
+<!-- REFRESH -->`0180_session_center_arrival_idx.sql`<!-- /REFRESH -->:
 
 `0001_foundation`, `0002_reference`, `0003_evidence_derived`, `0004_access_ops`,
 `0005_privileges_rls`, `0006_seed`, `0010_attendance_core`, `0020_students_credentials`,
@@ -95,7 +101,7 @@ API surface: <!-- REFRESH -->132 operations on 113 paths in `apps/api/openapi.js
 `0080_session_last_closed_idx`, `0100_station_version_gate`, `0120_attention_pending_approval`,
 `0130_key_rotation`, `0140_staff_default_locale`, `0141_student_symbol`,
 `0142_master_record_metadata`, `0160_audit_center_chains`, `0161_audit_chain_rls`,
-`0170_anonymise_symbol`.
+`0170_anonymise_symbol`, `0180_session_center_arrival_idx`.
 
 ### 2.4 Command-line tools
 
@@ -137,102 +143,197 @@ Source: `project-memory/ARCHITECTURE_DECISIONS.md` (IMP-001..IMP-020) and
 
 ## 4. Requirement coverage
 
-**To be refreshed by the final verification pass.** Source: `project-memory/COMPLETENESS_AUDIT.md`
-section 1 (audit of commit `c1f3dfe`, 2026-12-03, corrected by the section 8 reviewer pass).
+Source: final recount on the release tree, `project-memory/COMPLETENESS_AUDIT.md` section 10,
+generated by `python3 project-memory/tools/final_status.py` (`--check`: up to date). **Per-requirement
+status with evidence for all 454 REG-002 requirements: `docs/reports/requirements-status-appendix.md`**
+(deliverable 15). Starting point: the section 7 register (437 rows, audit of commit `c1f3dfe` with
+the section 8 reviewer corrections) plus the section 9 gap closures and later commits, each change
+recorded with its reason and evidence.
 
-| Status                | Count                                | Share of 437                           |
-| --------------------- | ------------------------------------ | -------------------------------------- |
-| Implemented+tested    | <!-- REFRESH -->287<!-- /REFRESH --> | <!-- REFRESH -->65.7%<!-- /REFRESH --> |
-| Implemented, untested | <!-- REFRESH -->41<!-- /REFRESH -->  | <!-- REFRESH -->9.4%<!-- /REFRESH -->  |
-| Partial               | <!-- REFRESH -->19<!-- /REFRESH -->  | <!-- REFRESH -->4.3%<!-- /REFRESH -->  |
-| Missing               | <!-- REFRESH -->0<!-- /REFRESH -->   | <!-- REFRESH -->0.0%<!-- /REFRESH -->  |
-| Blocked-external      | <!-- REFRESH -->35<!-- /REFRESH -->  | <!-- REFRESH -->8.0%<!-- /REFRESH -->  |
-| Manual-only           | <!-- REFRESH -->55<!-- /REFRESH -->  | <!-- REFRESH -->12.6%<!-- /REFRESH --> |
-| **Total**             | **437**                              | 100%                                   |
+Rule: a requirement moves to Implemented and tested only when a test carrying its ID, or a REG-002
+test case linked to it, passed in a report of the final verification run (a report counts when its
+run started after the HEAD commit at 21:58 UTC). The journeys report (19:46 UTC) and the shared
+Playwright report (16:06 UTC) are older and upgrade nothing on their own. Exception carried over
+from section 1: 12 rows keep Implemented and tested on evidence the RTM does not trace (shell tests
+NFR-041 and NFR-044; docs-gate tests NFR-088 and FR-109; `openapi:check` NFR-098; unit tests that
+do not carry the ID: NFR-076, NFR-095, OPS-017, SEC-014, SEC-035, SEC-043; and TEST-002, whose own
+test passes but which the RTM lists as Blocked by design of the marker). In `RTM_EVIDENCE.md` these
+12 are Not automated or Blocked, not Pass. Their cited tests passed in the final run or were re-run
+by the independent review (`test-retention.sh` 20/20, `test-job-status.sh` 16/16, docs tests 30/30,
+`openapi:check` up to date).
 
-These counts predate the two section 9 gap-closure packages of the same day, which reclassified
-(additively, without editing section 1): UX-024, FR-012, NFR-002, NFR-082, NFR-084, UX-007, UX-016
-(web), NFR-065, NFR-025, DATA-002, DATA-020, NFR-046, FR-076 (API/schema) to Implemented+tested;
-DATA-013/SEC-020 strengthened to table-driven tests; FR-034, FR-062, NFR-071 and FR-106 completed in
-API and station/web parts. The final pass must recompute section 1 after these and the later waves
-13-16.
+| Status                | Count                                | Share of 437                           | Section 1 (audit)                   |
+| --------------------- | ------------------------------------ | -------------------------------------- | ----------------------------------- |
+| Implemented+tested    | <!-- REFRESH -->308<!-- /REFRESH --> | <!-- REFRESH -->70.5%<!-- /REFRESH --> | 287                                 |
+| Implemented, untested | <!-- REFRESH -->26<!-- /REFRESH -->  | <!-- REFRESH -->5.9%<!-- /REFRESH -->  | 41                                  |
+| Partial               | <!-- REFRESH -->10<!-- /REFRESH -->  | <!-- REFRESH -->2.3%<!-- /REFRESH -->  | 19                                  |
+| Missing               | <!-- REFRESH -->0<!-- /REFRESH -->   | <!-- REFRESH -->0.0%<!-- /REFRESH -->  | 0                                   |
+| Blocked-external      | <!-- REFRESH -->38<!-- /REFRESH -->  | <!-- REFRESH -->8.7%<!-- /REFRESH -->  | 35                                  |
+| Manual-only           | <!-- REFRESH -->55<!-- /REFRESH -->  | <!-- REFRESH -->12.6%<!-- /REFRESH --> | 55                                  |
+| **Total in scope**    | **437**                              | 100%                                   | 437                                 |
+| Deferred (P2/P3)      | 5                                    | not counted                            | FR-091, API-014, HW-018, SEC-033/34 |
+| Business-level (BIZ)  | 12                                   | not counted                            | accepted through UAT and the pilot  |
 
-Automated-evidence view (RTM tool, release notes s.3, run 2026-12-03 20:10 UTC):
-<!-- REFRESH -->331 of 437 (75.7%) in-scope requirements have at least one passing automated test; 1 has a failing test (TEST-011, time-of-day test defect); 1 is Blocked - BKL decision pending; 15 are manual/bench only; 89 not yet automated; 437/437 have a REG-002 test case (TEST-001)<!-- /REFRESH -->.
+- By type, Implemented and tested / in scope: <!-- REFRESH -->BR-ATT 35/36, FR 110/114, API 18/19,
+  DATA 22/24, SEC 27/42, UX 24/30, NFR 56/109, OPS 8/28, TEST 6/16, HW 2/19<!-- /REFRESH -->. By
+  phase: <!-- REFRESH -->P1 289/394, P1P 19/43<!-- /REFRESH -->.
+- Status changes against section 1: <!-- REFRESH -->33 (16 untested -> tested, 9 partial -> tested,
+  3 partial -> blocked: NFR-005, NFR-006, UX-012; 1 untested -> partial: NFR-046; and 4 downgrades
+  from the independent evidence review: FR-028 and BR-ATT-031 tested -> partial, FR-009 and NFR-097
+  tested -> untested)<!-- /REFRESH -->.
+- Software-actionable items left (Partial + Implemented, untested): <!-- REFRESH -->36 (60 in
+  section 1)<!-- /REFRESH -->. Many of the 26 untested rows are checks that only run in CI or on a
+  host (staging smoke, promtool/amtool, TLS scan) or process rows; the list with reasons is section 2
+  of the appendix.
 
-All 36 attendance business rules (BR-ATT) are implemented and tested
-<!-- REFRESH -->(36/36)<!-- /REFRESH -->. Acceptance evidence recorded by QA for sign-off:
+**Not met, and why** (the 10 Partial rows):
+
+| ID                 | Why it is not met                                                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| NFR-001, NFR-003   | 500 scans at one instant: p95 about 2.5 s against 200 ms (KI-01); one API process; needs horizontal scaling, then staging  |
+| NFR-004            | COMMIT statement meets p95 50 / p99 150 ms; the whole scan transaction under the stress run does not (p95 147, p99 200 ms) |
+| NFR-046            | HQ Viewer accounts are not forced to use MFA (KI-16; requirement "Proposed", BKL decision)                                 |
+| NFR-080, TEST-010  | Automated accessibility gate passes; NVDA pass and the DOC-042 manual keyboard checklist are not done (KI-12)              |
+| UX-023             | Remaining step targets need usability task timing (TEST-009, BLK-08)                                                       |
+| TEST-013           | No SAST or DAST job in CI (KI-09)                                                                                          |
+| FR-028, BR-ATT-031 | A station clock set back while offline to a date after registration, with no heartbeat in between, is not flagged (KI-27)  |
+
+Independent evidence review (2026-12-03, after the recount): 59 rows were checked against the
+REG-002 text and the cited tests (all 27 SEC rows marked Implemented and tested, 13 FR, 10 NFR, 10
+DATA/API, plus 12 Blocked/Deferred/Manual rows). Four statuses were downgraded: FR-028 and BR-ATT-031
+to Partial (KI-27 case above); FR-009 to Implemented, untested (focus loss is reported, but no test
+asserts that focus returns to the scan input within 1 s; REG-002 validates it on the HIL bench,
+TC-HW-010, BLK-03); NFR-097 to Implemented, untested (its validation is CI records and no CI run of
+the release tree is recorded, KI-05). For SEC-007, SEC-013, SEC-043, NFR-047, FR-112 and API-016 the
+status stands, but the appendix had cited REG-002-linked tests that do not prove the requirement; the
+evidence cell now names the tests that do. The appendix evidence cell lists the first two traced tests
+automatically; a test traced only through a linked REG-002 test case is not by itself proof of the
+acceptance text.
+
+Automated-evidence view (RTM tool, final verification run, `project-memory/RTM_EVIDENCE.md`
+generated 2026-12-03 22:19 UTC):
+<!-- REFRESH -->342 of 437 (78.3%) in-scope requirements have at least one passing automated test (289, 66.1%, in the committed file of 15:56 UTC; 331 in the 20:10 UTC run of the release notes); 0 have a failing test; 1 is Blocked - BKL decision pending; 15 are manual/bench only; 79 not yet automated; 437/437 have a REG-002 test case (TEST-001). 1,863 automated tests, all passed, 0 skipped; 1,631 carry a traceable ID. NFR-097 gate: rc=0, baseline 338 requirements, none lost<!-- /REFRESH -->.
+
+The RTM count is higher than the audit count because the RTM credits any passing test that carries
+a requirement ID, while the audit also asks whether the test proves the acceptance text. For example,
+the lab performance tests of NFR-001/003/004 pass, but the targets are not met at the instant burst,
+so the audit keeps them Partial. The two sets do not nest: 12 audit rows counted as Implemented and
+tested are not Pass in the RTM (the exception listed under the rule above).
+
+Of the 36 attendance business rules (BR-ATT), <!-- REFRESH -->35 are implemented and tested
+(35/36); BR-ATT-031 is Partial (KI-27)<!-- /REFRESH -->. Acceptance evidence recorded by QA for sign-off:
 <!-- REFRESH -->0<!-- /REFRESH --> (PROGRESS_TRACKER.md; G1 not passed).
 
 ## 5. Test evidence
 
-**To be refreshed by the final verification pass.** Latest known counts:
+Final verification run, 2026-12-03 22:00-22:20 UTC, HEAD `78c29b2`, `BKL_TEST_NS=fin`, PostgreSQL 16
+local. All commands below exited 0. Logs were kept in the run's private scratch directory; the
+Playwright and vitest JSON reports are in `e2e/test-results/` and `test-results/rtm/` (git-ignored).
 
-| Suite                                                    | Tests                                                                                                                                              | Result                                                                                                                                                  | Command / source                               |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| API unit and integration (vitest, PostgreSQL 16)         | <!-- REFRESH -->911<!-- /REFRESH -->                                                                                                               | <!-- REFRESH -->all passing<!-- /REFRESH -->                                                                                                            | `BKL_TEST_NS=<ns> pnpm --filter @bkl/api test` |
-| of which security tests (`apps/api/src/security-tests/`) | <!-- REFRESH -->222<!-- /REFRESH -->                                                                                                               | <!-- REFRESH -->all passing<!-- /REFRESH -->                                                                                                            | `docs/security/security-test-report.md`        |
-| Web (vitest, station and staff)                          | <!-- REFRESH -->492<!-- /REFRESH -->                                                                                                               | <!-- REFRESH -->all passing<!-- /REFRESH -->                                                                                                            | `pnpm --filter @bkl/web test`                  |
-| Domain rules engine                                      | <!-- REFRESH -->227<!-- /REFRESH -->                                                                                                               | <!-- REFRESH -->all passing<!-- /REFRESH -->                                                                                                            | `packages/domain`                              |
-| Contracts                                                | <!-- REFRESH -->9<!-- /REFRESH -->                                                                                                                 | <!-- REFRESH -->all passing<!-- /REFRESH -->                                                                                                            | `packages/contracts`                           |
-| Tools (rtm, testdata, pilot, perf)                       | <!-- REFRESH -->102<!-- /REFRESH -->                                                                                                               | <!-- REFRESH -->101 passing, 1 time-of-day failure (TC-TEST-006, scripted day between 00:00 and 04:00 Asia/Dhaka) in the 20:10 UTC run<!-- /REFRESH --> | `tools/`                                       |
-| E2E journeys (Playwright, real stack)                    | <!-- REFRESH -->19/19<!-- /REFRESH -->                                                                                                             | <!-- REFRESH -->passed<!-- /REFRESH -->                                                                                                                 | `docs/qa/e2e-report.md`                        |
-| Accessibility (Playwright + axe)                         | <!-- REFRESH -->16/16 specs; 0 axe WCAG A/AA violations on 75 screen states (later local run: 139 states, 0 violations)<!-- /REFRESH -->           | passed                                                                                                                                                  | `docs/qa/accessibility-report.md`              |
-| Resilience (Playwright, API/DB/station faults)           | <!-- REFRESH -->10/10<!-- /REFRESH -->                                                                                                             | passed (release notes s.3)                                                                                                                              | `docs/qa/resilience-report.md`                 |
-| Backup, ops and monitoring checks                        | <!-- REFRESH -->retention 20, job-status 16, ops scripts 15, API-docs gate 4; 53 alert rules and 10 recording rules cross-checked<!-- /REFRESH --> | passed                                                                                                                                                  | COMPLETENESS_AUDIT.md "Evidence used"          |
+| Suite                                                    | Tests                                                                                                                                                    | Result                                                                                                                                                                                                                                                                                                                                                                                                 | Command / source                                             |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| API unit and integration (vitest, PostgreSQL 16)         | <!-- REFRESH -->945 in 73 files<!-- /REFRESH -->                                                                                                         | <!-- REFRESH -->945/945 passed<!-- /REFRESH -->                                                                                                                                                                                                                                                                                                                                                        | `BKL_TEST_NS=fin vitest run` in `apps/api`                   |
+| of which security tests (`apps/api/src/security-tests/`) | <!-- REFRESH -->230 in 9 files<!-- /REFRESH -->                                                                                                          | <!-- REFRESH -->230/230 passed<!-- /REFRESH -->                                                                                                                                                                                                                                                                                                                                                        | `test-results/rtm/vitest-apps_api.json`                      |
+| Web (vitest, station and staff)                          | <!-- REFRESH -->520 in 46 files<!-- /REFRESH -->                                                                                                         | <!-- REFRESH -->520/520 passed, twice (direct run and the run inside `tools/rtm`)<!-- /REFRESH -->                                                                                                                                                                                                                                                                                                     | `vitest run` in `apps/web`                                   |
+| Domain rules engine                                      | <!-- REFRESH -->227 in 9 files<!-- /REFRESH -->                                                                                                          | <!-- REFRESH -->227/227 passed<!-- /REFRESH -->                                                                                                                                                                                                                                                                                                                                                        | `packages/domain`                                            |
+| Contracts                                                | <!-- REFRESH -->9 in 1 file<!-- /REFRESH -->                                                                                                             | <!-- REFRESH -->9/9 passed<!-- /REFRESH -->                                                                                                                                                                                                                                                                                                                                                            | `packages/contracts`                                         |
+| Tools (rtm, testdata, pilot, perf)                       | <!-- REFRESH -->107 in 12 files<!-- /REFRESH -->                                                                                                         | <!-- REFRESH -->107/107 passed; TC-TEST-006 no longer depends on the time of day (`78c29b2`)<!-- /REFRESH -->                                                                                                                                                                                                                                                                                          | `BKL_TEST_NS=fin vitest run --config tools/vitest.config.ts` |
+| E2E journeys (Playwright, real stack)                    | <!-- REFRESH -->21<!-- /REFRESH -->                                                                                                                      | <!-- REFRESH -->21/21 passed (9.5 min) in the last full run, 21:35-21:45 UTC on the tree just before HEAD; **not re-run on HEAD**. The JSON report the RTM reads is the 19:46 UTC run (19/19). The 21/21 report survives only in the run's private scratch directory; `e2e/test-results/journeys/results.json` now holds a 22:29 UTC run in which all 21 tests were skipped (no pass)<!-- /REFRESH --> | `docs/qa/e2e-report.md`                                      |
+| Accessibility (Playwright + axe)                         | <!-- REFRESH -->24; 138 screen states (118 staff, 20 station)<!-- /REFRESH -->                                                                           | <!-- REFRESH -->24/24 passed (7.2 min, 22:10 UTC); 0 axe WCAG A/AA violations (CI gate script over the 138 findings files: pass); 3,014 keyboard stops, no trap<!-- /REFRESH -->                                                                                                                                                                                                                       | `docs/qa/accessibility-report.md`                            |
+| Resilience (Playwright, API/DB/station faults)           | <!-- REFRESH -->10<!-- /REFRESH -->                                                                                                                      | <!-- REFRESH -->10/10 passed (6.1 min, 22:03 UTC), API-002 test enabled<!-- /REFRESH -->                                                                                                                                                                                                                                                                                                               | `docs/qa/resilience-report.md`                               |
+| Backup, ops and monitoring checks                        | <!-- REFRESH -->retention 20, job-status 16, ops scripts 15, CI scripts 6, env files 8, docs gates 30; monitoring validation 0 problems<!-- /REFRESH --> | <!-- REFRESH -->all passed<!-- /REFRESH -->                                                                                                                                                                                                                                                                                                                                                            | `infra/*/tests/`, `scripts/ops/tests/`, `docs/*/*.test.mjs`  |
+
+Static and documentation checks in the same run: `pnpm -r typecheck`, `tsc` for `e2e/` and `tools/`,
+`pnpm -r build`, `npx eslint .`, `npx prettier --check .`, `openapi:check` ("openapi.json is up to
+date"), `docs/api/check-openapi-coverage.mjs` (<!-- REFRESH -->132/132 operations documented<!-- /REFRESH -->),
+`docs/release/check-release-notes.mjs`, and the `--check` mode of the three generated references
+(environment, settings, API): all passed. RTM gate
+(`node tools/rtm/src/cli.ts --baseline tools/rtm/evidence-baseline.json --gate`): rc=0, no gate
+problems, no baseline requirement lost.
 
 Notes:
 
-- The release-notes run of 2026-12-03 20:10 UTC reported api 912/912, web 497/497 and tools
-  101/102; the counts above are the latest supplied to this draft. The final pass must use one run.
 - **No green CI run of the release tree is recorded.** The CI workflow (`.github/workflows/ci.yml`:
   static, docs, unit, api-integration, build, e2e, a11y, journeys, resilience, rtm-evidence,
-  security, image, ops) has not been executed on a GitHub runner from this environment.
+  security, image, ops) has not been executed on a GitHub runner from this environment. Every result
+  above is a local run.
+- The final pass changed test names only: 8 a11y test titles (16 of the 24 tests in the run, one
+  per language) now spell out `TC-ACC-001` ... `TC-ACC-008` instead of the range
+  `TC-ACC-001..008`, which the RTM ID matcher read as TC-ACC-001 only. The a11y run above is after
+  that rename. It also changed the journeys `JRN_DIR` path handling (`e2e/journeys/support/env.ts`).
+- Load-sensitive station tests: `controller.test.ts` TC-CHD-012 failed once on a loaded machine
+  (21:47 UTC run, 519/520) and `confirmTimingRun.test.ts` measures wall-clock timing (NFR-002). Both
+  passed twice in the final run. They need robust rewrites (KI-25).
 - Smoke checks SMK-01..SMK-10 are automated; SMK-11/12 are manual (`docs/qa/smoke-checklist.md`).
 - Restore drills ran on synthetic data on a single local server
   (`docs/ops/restore/drill-records/`), not on a clean machine or production host.
 - Test cases in the DOC-021 catalogue: 355; core regression suites (TEST-003): all eight passing,
-  <!-- REFRESH -->restart 14/19 and permission 3/4<!-- /REFRESH --> catalogue cases automated.
+  <!-- REFRESH -->restart 16/19 and permission 4/4<!-- /REFRESH --> catalogue cases automated.
 
 ## 6. Performance results
 
-Source: `docs/qa/performance-report.md`. **Lab only** (4 shared vCPUs, PostgreSQL defaults, load
-generator on the same host; 25 centers x 12 months of synthetic data). DOC-039 entry criteria are
-not met, so no result is claimed as production evidence. Values after the wave-14 fixes (F-1, F-2,
-F-3) where re-measured.
+Source: `docs/qa/performance-report.md`, latest section 10 (2026-12-03, 20:56-21:36 UTC, history
+fix `e9e4f6e` with index 0180, NFR-005 lookup benchmark, NFR-004 commit profiler) and sections 8-9
+(wave-14 fixes F-1, F-2, F-3). The station figures come from the final resilience run (22:03 UTC,
+`TC-PERF-001` annotation). **Lab only** (4 shared vCPUs, PostgreSQL defaults, load generator on the
+same host; 25 centers x 12 months of synthetic data). DOC-039 entry criteria are not met, so no
+result is claimed as production evidence. The performance runs were not repeated in the final
+verification pass.
 
-| Target                                           | Requirement          | Lab result                                                                                                                                                  | Met in lab?                                                                           |
-| ------------------------------------------------ | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Station confirm online p95 1.0 s / p99 2.0 s     | NFR-001              | <!-- REFRESH -->p95 95 / 64 ms (two runs)<!-- /REFRESH -->                                                                                                  | Yes (hardware video method still required)                                            |
-| Station confirm from queue p95 0.3 s / p99 0.5 s | NFR-002              | <!-- REFRESH -->p95 31 / 26 ms; 120-scan offline run p95 12.2 ms, p99 20.9 ms<!-- /REFRESH -->                                                              | Yes (30 fps check on hardware manual)                                                 |
-| Scan API p95 200 ms / p99 500 ms, sustained      | NFR-003              | <!-- REFRESH -->25 centers x 20 arrivals over 120 s: p95 52 ms; 30 scans/s for 15 min with 630 dashboards: p95 97.5 ms, 0 errors in 27,000<!-- /REFRESH --> | Yes                                                                                   |
-| Scan API, 500 scans at one instant               | NFR-003              | <!-- REFRESH -->p95 about 2.5 s (2,457-2,590 ms) after per-center audit chains; was about 4.2 s<!-- /REFRESH -->                                            | **No** (limit now the single API process and pool; horizontal scaling to be measured) |
-| Today screen read                                | NFR-003              | <!-- REFRESH -->p95 52 ms (was 1,685 ms before F-1)<!-- /REFRESH -->                                                                                        | Yes                                                                                   |
-| History 12 months / search by code               | NFR-003 / NFR-008    | <!-- REFRESH -->p95 about 210-220 ms<!-- /REFRESH -->                                                                                                       | NFR-003 **No** (200 ms); NFR-008 Yes (2 s)                                            |
-| DB commit p95 50 ms / p99 150 ms                 | NFR-004              | Not measured (needs per-statement timing on a dedicated server)                                                                                             | **Not measured**                                                                      |
-| Student/credential lookup p95 50 ms              | NFR-005              | <!-- REFRESH -->p95 11.1 ms<!-- /REFRESH -->                                                                                                                | Yes                                                                                   |
-| Scan to dashboard p95 5 s / p99 10 s             | NFR-006              | <!-- REFRESH -->p95 109 ms, 680,400/680,400 events delivered to 630 SSE clients<!-- /REFRESH -->                                                            | Yes (lab)                                                                             |
-| Staff interaction INP                            | NFR-007              | Not measured                                                                                                                                                | **Not measured**                                                                      |
-| Monthly summary 10 s                             | NFR-009              | <!-- REFRESH -->p95 19.6 ms<!-- /REFRESH -->                                                                                                                | Yes                                                                                   |
-| 30 scans/s sustained, no degradation             | NFR-010              | <!-- REFRESH -->15 min soak, no memory or connection growth<!-- /REFRESH -->                                                                                | Yes for 15 min; 10-hour soak not run                                                  |
-| 50 centers x 3 years data                        | NFR-063              | Run with 25 centers x 12 months only                                                                                                                        | **Not run** at target size                                                            |
-| 150 concurrent staff reads, pool 20              | NFR-003, API-002     | <!-- REFRESH -->150 x 200, p95 842 ms (was 102 x 500)<!-- /REFRESH -->                                                                                      | Errors fixed; p99 500 ms not met at this burst                                        |
-| Overload behaviour                               | API-002, DOC-039 s.8 | 503 with Retry-After (`database_busy` / `database_unavailable`) instead of 500                                                                              | Yes                                                                                   |
-| Day close for 25 centers                         | BR-ATT-018/019       | <!-- REFRESH -->2,142 open sessions closed in 12.5 s<!-- /REFRESH -->                                                                                       | Yes                                                                                   |
+| Target                                           | Requirement          | Lab result                                                                                                                                                        | Met in lab?                                                                           |
+| ------------------------------------------------ | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Station confirm online p95 1.0 s / p99 2.0 s     | NFR-001              | <!-- REFRESH -->final resilience run, 30 scans: p95 32 ms, p99 43 ms<!-- /REFRESH -->                                                                             | Yes for one station (hardware video method still required); burst row below is not    |
+| Station confirm from queue p95 0.3 s / p99 0.5 s | NFR-002              | <!-- REFRESH -->final resilience run, 30 scans: p95 7 ms, p99 7 ms (recorded, not asserted)<!-- /REFRESH -->                                                      | Yes (30 fps check on hardware manual)                                                 |
+| Scan API p95 200 ms / p99 500 ms, sustained      | NFR-003              | <!-- REFRESH -->25 centers x 20 arrivals over 120 s: p95 52 ms; 30 scans/s for 15 min with 630 dashboards: p95 97.5 ms, 0 errors in 27,000<!-- /REFRESH -->       | Yes                                                                                   |
+| Scan API, 500 scans at one instant               | NFR-003              | <!-- REFRESH -->p95 about 2.5 s (2,457-2,590 ms in s.9; 2,558 ms in s.10) after per-center audit chains; was about 4.2 s<!-- /REFRESH -->                         | **No** (limit now the single API process and pool; horizontal scaling to be measured) |
+| Today screen read                                | NFR-003              | <!-- REFRESH -->p95 52 ms (was 1,685 ms before F-1)<!-- /REFRESH -->                                                                                              | Yes                                                                                   |
+| History 12 months / search by code               | NFR-003 / NFR-008    | <!-- REFRESH -->first page p95 15.0-15.5 ms, next page 14.0-14.8 ms, code search 18.9-20.2 ms, name search 46.6-53.6 ms (was 208-277 ms)<!-- /REFRESH -->         | **Yes** (NFR-003 now met for history; NFR-008 met; 3-year check EXPLAIN only)         |
+| DB commit p95 50 ms / p99 150 ms                 | NFR-004              | <!-- REFRESH -->COMMIT statement p95 3.1-15.4 ms, p99 6.6-54.1 ms; whole scan transaction: burst p95 33 / p99 55 ms, stress p95 147 / p99 200 ms<!-- /REFRESH --> | COMMIT **yes**; whole transaction at the burst yes, **under stress no**               |
+| Student/credential lookup p95 50 ms              | NFR-005              | <!-- REFRESH -->50,000 credentials: sequential p95 7.5-8.0 ms; 25 leads at once client p95 52.3-59.7 ms, server 97.8-98% <= 50 ms<!-- /REFRESH -->                | Sequential yes; **borderline at 25 concurrent** (client side)                         |
+| Scan to dashboard p95 5 s / p99 10 s             | NFR-006              | <!-- REFRESH -->p95 109 ms, 680,400/680,400 events delivered to 630 SSE clients<!-- /REFRESH -->                                                                  | Yes (lab)                                                                             |
+| Staff interaction INP                            | NFR-007              | Not measured                                                                                                                                                      | **Not measured**                                                                      |
+| Monthly summary 10 s                             | NFR-009              | <!-- REFRESH -->p95 19.6 ms<!-- /REFRESH -->                                                                                                                      | Yes                                                                                   |
+| 30 scans/s sustained, no degradation             | NFR-010              | <!-- REFRESH -->15 min soak, no memory or connection growth<!-- /REFRESH -->                                                                                      | Yes for 15 min; 10-hour soak not run                                                  |
+| 50 centers x 3 years data                        | NFR-063              | Run with 25 centers x 12 months only                                                                                                                              | **Not run** at target size                                                            |
+| 150 concurrent staff reads, pool 20              | NFR-003, API-002     | <!-- REFRESH -->150 x 200, p95 842 ms (was 102 x 500)<!-- /REFRESH -->                                                                                            | Errors fixed; p99 500 ms not met at this burst                                        |
+| Overload behaviour                               | API-002, DOC-039 s.8 | 503 with Retry-After (`database_busy` / `database_unavailable`) instead of 500                                                                                    | Yes                                                                                   |
+| Day close for 25 centers                         | BR-ATT-018/019       | <!-- REFRESH -->2,142 open sessions closed in 12.5 s<!-- /REFRESH -->                                                                                             | Yes                                                                                   |
 
-Open performance work: NFR-003 instant burst on production-sized hardware with several API
-instances; NFR-004 with statement timings; NFR-007 INP; PERF-10 slow network; 10-hour soak; 50
-centers x 3 years. A load tool (k6/Locust) is not installed (BLK-11); the Node harness in
-`tools/perf` was used instead.
+**Not met, and why.** (1) NFR-003 at the 500-scan instant burst: p95 about 2.5 s (2,558 ms in the
+section 10 run) against 200 ms; the limit is the single API process and its pool of 20
+(`Client:ClientRead` 12-15 of 20 backends, database work about 10 ms per scan); it needs several API
+instances, measured on production-sized hardware (KI-01). (2) NFR-004 read as the whole scan
+transaction under the stress run (500 at once, then up to 200 scans/s): p95 147 / p99 200 ms, for
+the same reason plus the commit-time NOTIFY lock (KI-03). (3) NFR-005 under 25 simultaneous
+lookups: client p95 52-60 ms, again waiting for the single Node process; met sequentially and at the
+server (KI-26).
+
+Open performance work: the three items above on production-sized hardware; NFR-007 INP; PERF-10
+slow network; 10-hour soak; 50 centers x 3 years (NFR-063; 3-year history check was EXPLAIN only).
+k6/Locust are not installed; the Node harness in `tools/perf` replaces them for lab runs, so BLK-11
+no longer blocks lab measurements (staging runs need BLK-01).
+
+### Resilience (final run)
+
+Source: `docs/qa/resilience-report.md`; report `e2e/test-results/resilience/results.json`
+(2026-12-03 22:03 UTC, HEAD `78c29b2`, API built from HEAD). <!-- REFRESH -->10/10 passed in 6.1 min,
+with the API-002 test enabled (database unreachable answers 503 with `Retry-After`). API crash
+mid-batch and lost sync answers: every scan recorded exactly once after replay; database link refused
+and black-holed: 503 problem, recovery without loss; station clock 10 minutes fast measured by the
+heartbeat; offline scans confirmed from the queue, kept across a restart and synced once; power-cut
+fault injection 50 trials (30 during the write, 20 after confirmation): 50 recorded on the server,
+0 confirmed-but-missing, 0 duplicated<!-- /REFRESH -->. The power cut is simulated in the browser;
+the hardware power-loss bench (TEST-006 HIL, TC-HW-016) is still required.
 
 ## 7. Security
 
 Sources: `docs/security/security-test-report.md`, `asvs-checklist.md`, `threat-model.md`.
 
-- <!-- REFRESH -->222<!-- /REFRESH --> automated security tests in 8 files; the authorization matrix
-  covers every registered route (<!-- REFRESH -->131<!-- /REFRESH --> API routes at the time of the
-  report) for 8 actors in own and other center: zero unexpected allows; a route without a matrix
-  rule fails the build.
+- <!-- REFRESH -->230<!-- /REFRESH --> automated security tests in <!-- REFRESH -->9<!-- /REFRESH -->
+  files, all passing in the final run (the security test report still quotes 222 in 8 files); the
+  authorization matrix covers every registered route (<!-- REFRESH -->131<!-- /REFRESH --> API routes
+  at the time of the report) for 8 actors in own and other center: zero unexpected allows; a route
+  without a matrix rule fails the build.
 - Six findings fixed in core code with regression tests (F-01..F-06). Dependency advisories D-01
   (zod, high) and D-02 (uuid via exceljs, moderate) were fixed in commit `8400ebd`.
 - Controls in place: center isolation in the API and PostgreSQL RLS (35 RLS tables at migration 0142,
@@ -252,23 +353,30 @@ Sources: `docs/security/security-test-report.md`, `asvs-checklist.md`, `threat-m
 
 Source: `docs/qa/accessibility-report.md`. Target WCAG 2.2 AA (DOC-042).
 
-- Automated suite `e2e/a11y`: <!-- REFRESH -->16 passed, 0 failed; 75 screen states (54 staff in
-  Bangla and English, 21 station); 0 axe WCAG 2.0/2.1/2.2 A and AA violations; 1,443 keyboard stops
-  walked with no trap<!-- /REFRESH -->; reflow at 200% and 400% with no horizontal scroll; token
-  contrast pairs pass; Bangla conjunct shaping verified. Since wave 16 it runs in CI with a
-  zero-violation gate (TEST-010, NFR-080).
+- Automated suite `e2e/a11y`, final run 2026-12-03 22:10 UTC on HEAD `78c29b2`:
+  <!-- REFRESH -->24 passed, 0 failed (7.2 min); 138 screen states (118 staff in Bangla and English,
+  of which 62 inner-panel states, and 20 station); 0 axe WCAG 2.0/2.1/2.2 A and AA violations (CI
+  gate script `a11y-gate.mts` over the 138 findings files: pass); 3,014 keyboard stops walked with
+  no trap<!-- /REFRESH -->; reflow at 200% and 400% with no horizontal scroll; token contrast pairs
+  pass; Bangla conjunct shaping verified. It runs in CI with a zero-violation gate (TEST-010,
+  NFR-080). Six defects found by the suite were fixed (accessibility report s.5).
+- Inner History/Corrections/Paper/Reports panels (A11Y-06) are now covered by
+  `staff-panels.a11y.ts`.
 - **Open, needs people**: NVDA screen-reader pass (TC-ACC-007), manual DOC-042 checklist and
-  task-based keyboard pass, native font check on center PCs, inner History/Corrections/Paper/Reports
-  panels (A11Y-06), Bangla names not marked `lang="bn"` in the English UI (A11Y-02).
+  task-based keyboard pass, native font check on center PCs (A11Y-05). Header center name truncated
+  at 320 px and Bangla names not marked `lang="bn"` in the English UI (A11Y-01, A11Y-02, KI-13).
+  NFR-080 and TEST-010 therefore stay Partial.
 
 ## 9. Localisation
 
 Source: `docs/content/catalogue-audit.md`, `glossary.md`, `style-guide.md`.
 
-- Catalogue: <!-- REFRESH -->2,175 keys in English and Bangla; 0 missing, 0 placeholder mismatches,
-  0 blocking findings<!-- /REFRESH -->.
+- Catalogue (`node tools/i18n-audit.mjs --json`, final pass, catalogue version `2026-12-03.3`):
+  <!-- REFRESH -->2,251 keys in English and Bangla; 0 missing, 0 placeholder mismatches, 0 blocking
+  findings<!-- /REFRESH -->. The written audit `docs/content/catalogue-audit.md` still shows the
+  earlier 2,175 keys and needs `--write` again.
 - **Bangla drafts need native review (LOC-04).** Only <!-- REFRESH -->7<!-- /REFRESH --> Bangla
-  strings are quoted from the research (DOC-052); <!-- REFRESH -->2,161 (99.4%)<!-- /REFRESH --> are
+  strings are quoted from the research (DOC-052); <!-- REFRESH -->2,237 (99.4%)<!-- /REFRESH --> are
   drafts. The catalogue status is Draft until a native Bangla reviewer (BLK-07, OQ-022) reviews them
   and, for child-facing text, until the child usability round. The Bangla staff manual and quick
   guide are drafts for the same reason.
@@ -299,23 +407,25 @@ Source: `docs/content/catalogue-audit.md`, `glossary.md`, `style-guide.md`.
 
 ### 11.1 External blockers (ASSUMPTIONS_AND_BLOCKERS.md s.1)
 
-| ID     | Blocker                                                                         | Owner                    |
-| ------ | ------------------------------------------------------------------------------- | ------------------------ |
-| BLK-01 | Hosting region and data residency undecided                                     | BKL with counsel         |
-| BLK-02 | Real worksheets (>= 50 from >= 2 centers) not supplied                          | BKL                      |
-| BLK-03 | Scanner bench equipment not available                                           | Nimikh procurement / BKL |
-| BLK-04 | BKL approvals of provisional rules (B1-B10, OQ-005, OQ-021, OQ-033, OQ-055)     | BKL                      |
-| BLK-05 | Bangladesh legal counsel review (PDPA 2026, consent, hosting abroad, retention) | BKL counsel              |
-| BLK-06 | Production credentials and secrets                                              | BKL / Nimikh ops         |
-| BLK-07 | Native Bangla reviewer not commissioned                                         | Nimikh                   |
-| BLK-08 | Child usability rounds (centers, guardian permission, assent)                   | BKL + Nimikh UX          |
-| BLK-09 | Pilot centers, dates and gate signatories                                       | BKL                      |
-| BLK-10 | Center PC/OS/browser/network survey                                             | BKL                      |
-| BLK-11 | Load-test tool (k6 or Locust) not installed                                     | Orchestrator             |
+| ID     | Blocker                                                                                                                             | Owner                    |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| BLK-01 | Hosting region and data residency undecided                                                                                         | BKL with counsel         |
+| BLK-02 | Real worksheets (>= 50 from >= 2 centers) not supplied                                                                              | BKL                      |
+| BLK-03 | Scanner bench equipment not available                                                                                               | Nimikh procurement / BKL |
+| BLK-04 | BKL approvals of provisional rules (B1-B10, OQ-005, OQ-021, OQ-033, OQ-055)                                                         | BKL                      |
+| BLK-05 | Bangladesh legal counsel review (PDPA 2026, consent, hosting abroad, retention)                                                     | BKL counsel              |
+| BLK-06 | Production credentials and secrets                                                                                                  | BKL / Nimikh ops         |
+| BLK-07 | Native Bangla reviewer not commissioned                                                                                             | Nimikh                   |
+| BLK-08 | Child usability rounds (centers, guardian permission, assent)                                                                       | BKL + Nimikh UX          |
+| BLK-09 | Pilot centers, dates and gate signatories                                                                                           | BKL                      |
+| BLK-10 | Center PC/OS/browser/network survey                                                                                                 | BKL                      |
+| BLK-11 | Load-test tool (k6 or Locust) not installed; lab runs use the Node harness in `tools/perf`, so it no longer blocks lab measurements | Orchestrator             |
 
-Requirements blocked by them (COMPLETENESS_AUDIT.md s.5): BLK-01 21, BLK-03 1, BLK-04 2, BLK-05 5,
-BLK-06 2, BLK-07 3, BLK-10 1, BLK-11 2 <!-- REFRESH -->(35 requirements in total; NFR-062 and SEC-041
-are listed under both BLK-01 and BLK-05)<!-- /REFRESH -->.
+Requirements Blocked (external) in the final recount (appendix; a row can name more than one
+blocker): <!-- REFRESH -->38 requirements in total. Blockers named: BLK-01 26, BLK-05 5, BLK-07 3,
+BLK-04 2, BLK-06 2, BLK-09 2, BLK-03 1, BLK-10 1. BLK-11 is named only as resolved for lab runs
+(NFR-005, NFR-006, NFR-010 now wait for a production-sized host, BLK-01)<!-- /REFRESH -->. The 55
+Manual-only requirements also need BLK-02, BLK-03, BLK-08, BLK-09 or BLK-10 (KI-21).
 
 ### 11.2 Open questions with the default built meanwhile
 
@@ -335,14 +445,15 @@ the build:
 
 ### 11.3 Decisions awaiting BKL raised by engineering
 
-| Item                                       | Current state                                                                                                                   | Decision needed                                                                                        |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| FR-012 station staff PIN fallback          | Staff mode needs the staff member's own sign-in (online); the PIN is no longer an entry path, kept only as a station-local hash | Whether an offline staff mode with a PIN fallback is wanted; it needs a center setting and a migration |
-| NFR-046 MFA for HQ Viewer                  | Not enforced (requirement "Proposed - awaiting BKL approval"); HQ account audit lists MFA state                                 | Whether HQ Viewer must use MFA                                                                         |
-| `hq_admin` and `corrections.create`        | HQ Administrator has no `corrections.create`; corrections are made by center roles (INTEGRATION_CONTRACTS.md)                   | Whether HQ should be able to create corrections                                                        |
-| Correction panel wording (E2E finding D-1) | Center Staff "Send for approval" button applies today's add-check-out at once (domain rule)                                     | Whether the change applies directly or waits for approval                                              |
-| Penetration test, SAST/DAST                | Not done / not in CI                                                                                                            | Commission an independent test (quote required); approve SAST/DAST tooling                             |
-| Off-system audit digest storage            | Log line only                                                                                                                   | Approve a destination (object store or e-mail) once the host is chosen                                 |
+| Item                                       | Current state                                                                                                                                                           | Decision needed                                                                                        |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| FR-012 station staff PIN fallback          | Staff mode needs the staff member's own sign-in (online); the PIN is no longer an entry path, kept only as a station-local hash                                         | Whether an offline staff mode with a PIN fallback is wanted; it needs a center setting and a migration |
+| NFR-046 MFA for HQ Viewer                  | Not enforced (requirement "Proposed - awaiting BKL approval"); HQ account audit lists MFA state                                                                         | Whether HQ Viewer must use MFA                                                                         |
+| FR-028 clock drifting back while offline   | Offline scans are flagged by the heartbeat offset or when dated before registration; a clock set back to a later date while offline, with no heartbeat, is not detected | Approve a contract change: the station sends its clock offset with every scan (KI-27)                  |
+| `hq_admin` and `corrections.create`        | HQ Administrator has no `corrections.create`; corrections are made by center roles (INTEGRATION_CONTRACTS.md)                                                           | Whether HQ should be able to create corrections                                                        |
+| Correction panel wording (E2E finding D-1) | Center Staff "Send for approval" button applies today's add-check-out at once (domain rule)                                                                             | Whether the change applies directly or waits for approval                                              |
+| Penetration test, SAST/DAST                | Not done / not in CI                                                                                                                                                    | Commission an independent test (quote required); approve SAST/DAST tooling                             |
+| Off-system audit digest storage            | Log line only                                                                                                                                                           | Approve a destination (object store or e-mail) once the host is chosen                                 |
 
 Client decisions B1-B10 (worksheet code, take-home sheets, center survey, offline duration,
 consent and hosting, rule values, scanner light, support and pilot, day rate, IMS documentation)
@@ -353,45 +464,45 @@ and the four Nimikh proposals (OQ-005, OQ-021, OQ-033, OQ-055) remain open.
 The 15 final deliverables below are quoted verbatim from the client master brief, §15 "Final
 deliverables" (list supplied by the coordinator on 2026-12-03; not yet recorded in `project-memory/PROJECT_CONTEXT.md`).
 
-| #   | Deliverable (verbatim)                                                                                                             | File(s) that satisfy it                                                                                                                                                                                                                                                                                                                                                  | Status                                                                                                                                                                                                                                                  |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Complete integrated source code.                                                                                                   | `apps/api/`, `apps/web/`, `packages/domain/`, `packages/contracts/`, `tools/`, `scripts/`, `infra/`; workspace `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`                                                                                                                                                                                                   | Present; release candidate not tagged (KI-05, KI-19)                                                                                                                                                                                                    |
-| 2   | Database schema and migrations.                                                                                                    | `apps/api/migrations/` (<!-- REFRESH -->26 migrations, `0001`..`0170`<!-- /REFRESH -->); `docs/qa/db-capacity-review.md`; schema guarantees in `apps/api/src/core/db/schema-guarantees.test.ts`                                                                                                                                                                          | Present                                                                                                                                                                                                                                                 |
-| 3   | Implemented APIs and API documentation.                                                                                            | `apps/api/src/modules/` (13 modules), `apps/api/openapi.json` (<!-- REFRESH -->132 operations<!-- /REFRESH -->); `docs/api/` (README, reference, conventions, authentication, SSE, station integration, governance, endpoints/); `docs/integration/events.md`                                                                                                            | Present; documentation coverage gate in CI (`docs/api/check-openapi-coverage.mjs`)                                                                                                                                                                      |
-| 4   | Complete frontend and backend functionality.                                                                                       | Backend: `apps/api/`; frontend: `apps/web/src/station/` (kiosk PWA) and `apps/web/src/staff/` (staff app); summary in sections 2 and 4 of this report                                                                                                                                                                                                                    | Functionally complete for P1/P1P with the partial and blocked items in section 4 and `known-issues-and-accepted-risks.md`                                                                                                                               |
-| 5   | Automated test suites.                                                                                                             | Unit and integration tests beside the code (`apps/*/src/**/*.test.ts(x)`, `packages/*/src/**/*.test.ts`, `tools/*/src/*.test.ts`), `apps/api/src/security-tests/`, `e2e/journeys/`, `e2e/a11y/`, `e2e/resilience/`, `infra/*/tests/`, `scripts/ops/tests/`; CI `.github/workflows/ci.yml`                                                                                | Present; no green CI run recorded (KI-05)                                                                                                                                                                                                               |
-| 6   | Test execution and QA summary.                                                                                                     | Section 5 of this report; `docs/qa/test-strategy.md`, `e2e-report.md`, `accessibility-report.md`, `performance-report.md`, `resilience-report.md`, `smoke-checklist.md`, `supported-configurations.md`, `docs/qa/uat/`; `docs/security/security-test-report.md`                                                                                                          | Present (lab evidence); bench, UAT and pilot execution pending                                                                                                                                                                                          |
-| 7   | Requirements traceability matrix.                                                                                                  | `project-memory/REQUIREMENTS_TRACEABILITY.md`, `REQUIREMENT_COVERAGE_MATRIX.md`, `RTM_EVIDENCE.md` (generated by `tools/rtm`); `docs/qa/requirements-coverage.md`                                                                                                                                                                                                        | Present; `RTM_EVIDENCE.md` dated <!-- REFRESH -->2026-12-03 15:56 UTC at `a8aacc0`<!-- /REFRESH --> must be regenerated on the release commit                                                                                                           |
-| 8   | Known issues and accepted-risk register.                                                                                           | **No such file existed.** Created for this report: `docs/reports/known-issues-and-accepted-risks.md` (24 known issues, 10 risks proposed for acceptance), compiled from release notes s.4, go-live readiness, COMPLETENESS_AUDIT, ASSUMPTIONS_AND_BLOCKERS and the QA, security and privacy reports. Package risk register DOC-030 (RISK-*) remains in `docs/source/v2/` | Present (new); no risk accepted by BKL yet                                                                                                                                                                                                              |
-| 9   | Deployment and environment setup guide.                                                                                            | `docs/deployment/README.md`, `docs/deployment/environment-variables.md`; `docs/ops/environments/README.md`; `.env.example`; `Dockerfile`, `docker-compose.yml`, `docker-compose.staging.yml`, `infra/compose/`; `docs/station/pc-setup-and-kiosk.md`, `enrolment.md`                                                                                                     | Present; hosted deployment blocked (BLK-01, BLK-06)                                                                                                                                                                                                     |
-| 10  | Backup and restoration guide.                                                                                                      | `docs/ops/backup/README.md`, `docs/ops/restore/README.md` (with `drill-records/`); `infra/backup/`; `scripts/ops/restore-drill.sh`, `pitr-drill.sh`                                                                                                                                                                                                                      | Present; drills on synthetic data, single local server                                                                                                                                                                                                  |
-| 11  | Monitoring and incident response guide.                                                                                            | `docs/ops/monitoring/README.md`, `docs/ops/incident/README.md`, `docs/runbooks/README.md`, `docs/ops/runbooks/README.md`; `infra/monitoring/` (alert rules and their tests), `docker-compose.monitoring.yml`                                                                                                                                                             | Present; named contacts open (OQ-049)                                                                                                                                                                                                                   |
-| 12  | User and administrator manuals.                                                                                                    | Users: `docs/user/` (staff manual en and bn, quick guide, station card, paper fallback, corrections and approvals, reports guide, opening/closing checks, competence sign-off); administrators: `docs/admin/README.md`, `settings-reference.md`; station: `docs/station/`; content: `docs/content/`                                                                      | Present; Bangla versions are drafts (LOC-04, BLK-07)                                                                                                                                                                                                    |
-| 13  | Release notes and go-live checklist.                                                                                               | `docs/release/release-notes-v1.0.0-rc1.md`, `docs/release/go-live-readiness.md`, `docs/release/check-release-notes.mjs`; `CHANGELOG.md`; `docs/ops/release/`                                                                                                                                                                                                             | Present; candidate not tagged, BKL approval not recorded                                                                                                                                                                                                |
-| 14  | Final architecture and implementation documentation.                                                                               | `project-memory/ARCHITECTURE_DECISIONS.md` (IMP-001..IMP-020), `INTEGRATION_CONTRACTS.md`, `ENGINEERING_HANDOFF.md`, `PRODUCT_KNOWLEDGE_BASE.md`; section 3 of this report; `docs/product/` (release scope, decision log, change control, acceptance)                                                                                                                    | Present; no single consolidated architecture document outside `project-memory/`                                                                                                                                                                         |
-| 15  | A final completion report showing each requirement as implemented, tested, deferred by approved scope, or blocked — with evidence. | This report (summary); per-requirement register with evidence: `project-memory/COMPLETENESS_AUDIT.md` s.7 (437 in-scope rows) with s.8/s.9 corrections; deferred P2/P3 and BIZ rows: `project-memory/MASTER_REQUIREMENTS.md`                                                                                                                                             | **Partly met.** This report shows counts, not each requirement. The final pass must add a per-requirement appendix (454 rows: 437 in scope with status and evidence, 5 deferred by approved scope, 12 business-level) regenerated on the release commit |
+| #   | Deliverable (verbatim)                                                                                                             | File(s) that satisfy it                                                                                                                                                                                                                                                                                                                                                                                                         | Status                                                                                                                                                                                                                     |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Complete integrated source code.                                                                                                   | `apps/api/`, `apps/web/`, `packages/domain/`, `packages/contracts/`, `tools/`, `scripts/`, `infra/`; workspace `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`                                                                                                                                                                                                                                                          | Present; release candidate not tagged (KI-05, KI-19)                                                                                                                                                                       |
+| 2   | Database schema and migrations.                                                                                                    | `apps/api/migrations/` (<!-- REFRESH -->27 migrations, `0001`..`0180`<!-- /REFRESH -->); `docs/qa/db-capacity-review.md`; schema guarantees in `apps/api/src/core/db/schema-guarantees.test.ts`                                                                                                                                                                                                                                 | Present                                                                                                                                                                                                                    |
+| 3   | Implemented APIs and API documentation.                                                                                            | `apps/api/src/modules/` (13 modules), `apps/api/openapi.json` (<!-- REFRESH -->132 operations<!-- /REFRESH -->); `docs/api/` (README, reference, conventions, authentication, SSE, station integration, governance, endpoints/); `docs/integration/events.md`                                                                                                                                                                   | Present; documentation coverage gate in CI (`docs/api/check-openapi-coverage.mjs`)                                                                                                                                         |
+| 4   | Complete frontend and backend functionality.                                                                                       | Backend: `apps/api/`; frontend: `apps/web/src/station/` (kiosk PWA) and `apps/web/src/staff/` (staff app); summary in sections 2 and 4 of this report                                                                                                                                                                                                                                                                           | Functionally complete for P1/P1P with the partial and blocked items in section 4 and `known-issues-and-accepted-risks.md`                                                                                                  |
+| 5   | Automated test suites.                                                                                                             | Unit and integration tests beside the code (`apps/*/src/**/*.test.ts(x)`, `packages/*/src/**/*.test.ts`, `tools/*/src/*.test.ts`), `apps/api/src/security-tests/`, `e2e/journeys/`, `e2e/a11y/`, `e2e/resilience/`, `infra/*/tests/`, `scripts/ops/tests/`; CI `.github/workflows/ci.yml`                                                                                                                                       | Present; no green CI run recorded (KI-05)                                                                                                                                                                                  |
+| 6   | Test execution and QA summary.                                                                                                     | Section 5 of this report; `docs/qa/test-strategy.md`, `e2e-report.md`, `accessibility-report.md`, `performance-report.md`, `resilience-report.md`, `smoke-checklist.md`, `supported-configurations.md`, `docs/qa/uat/`; `docs/security/security-test-report.md`                                                                                                                                                                 | Present (lab evidence); bench, UAT and pilot execution pending                                                                                                                                                             |
+| 7   | Requirements traceability matrix.                                                                                                  | `project-memory/REQUIREMENTS_TRACEABILITY.md`, `REQUIREMENT_COVERAGE_MATRIX.md`, `RTM_EVIDENCE.md` (generated by `tools/rtm`); `docs/qa/requirements-coverage.md`                                                                                                                                                                                                                                                               | Present; `RTM_EVIDENCE.md` regenerated <!-- REFRESH -->2026-12-03 22:19 UTC at `78c29b2` (342/437 with passing automated evidence, gate rc=0)<!-- /REFRESH -->; not yet committed                                          |
+| 8   | Known issues and accepted-risk register.                                                                                           | **No such file existed.** Created for this report: `docs/reports/known-issues-and-accepted-risks.md` (<!-- REFRESH -->28 known issues, of which 5 fixed, and 10 risks proposed for acceptance<!-- /REFRESH -->), compiled from release notes s.4, go-live readiness, COMPLETENESS_AUDIT, ASSUMPTIONS_AND_BLOCKERS and the QA, security and privacy reports. Package risk register DOC-030 (RISK-*) remains in `docs/source/v2/` | Present (new); no risk accepted by BKL yet                                                                                                                                                                                 |
+| 9   | Deployment and environment setup guide.                                                                                            | `docs/deployment/README.md`, `docs/deployment/environment-variables.md`; `docs/ops/environments/README.md`; `.env.example`; `Dockerfile`, `docker-compose.yml`, `docker-compose.staging.yml`, `infra/compose/`; `docs/station/pc-setup-and-kiosk.md`, `enrolment.md`                                                                                                                                                            | Present; hosted deployment blocked (BLK-01, BLK-06)                                                                                                                                                                        |
+| 10  | Backup and restoration guide.                                                                                                      | `docs/ops/backup/README.md`, `docs/ops/restore/README.md` (with `drill-records/`); `infra/backup/`; `scripts/ops/restore-drill.sh`, `pitr-drill.sh`                                                                                                                                                                                                                                                                             | Present; drills on synthetic data, single local server                                                                                                                                                                     |
+| 11  | Monitoring and incident response guide.                                                                                            | `docs/ops/monitoring/README.md`, `docs/ops/incident/README.md`, `docs/runbooks/README.md`, `docs/ops/runbooks/README.md`; `infra/monitoring/` (alert rules and their tests), `docker-compose.monitoring.yml`                                                                                                                                                                                                                    | Present; named contacts open (OQ-049)                                                                                                                                                                                      |
+| 12  | User and administrator manuals.                                                                                                    | Users: `docs/user/` (staff manual en and bn, quick guide, station card, paper fallback, corrections and approvals, reports guide, opening/closing checks, competence sign-off); administrators: `docs/admin/README.md`, `settings-reference.md`; station: `docs/station/`; content: `docs/content/`                                                                                                                             | Present; Bangla versions are drafts (LOC-04, BLK-07)                                                                                                                                                                       |
+| 13  | Release notes and go-live checklist.                                                                                               | `docs/release/release-notes-v1.0.0-rc1.md`, `docs/release/go-live-readiness.md`, `docs/release/check-release-notes.mjs`; `CHANGELOG.md`; `docs/ops/release/`                                                                                                                                                                                                                                                                    | Present; candidate not tagged, BKL approval not recorded                                                                                                                                                                   |
+| 14  | Final architecture and implementation documentation.                                                                               | `project-memory/ARCHITECTURE_DECISIONS.md` (IMP-001..IMP-020), `INTEGRATION_CONTRACTS.md`, `ENGINEERING_HANDOFF.md`, `PRODUCT_KNOWLEDGE_BASE.md`; section 3 of this report; `docs/product/` (release scope, decision log, change control, acceptance)                                                                                                                                                                           | Present; no single consolidated architecture document outside `project-memory/`                                                                                                                                            |
+| 15  | A final completion report showing each requirement as implemented, tested, deferred by approved scope, or blocked — with evidence. | This report (summary, section 4) and **`docs/reports/requirements-status-appendix.md`** (per-requirement status and evidence: 454 rows = 437 in scope, 5 deferred by approved scope, 12 business-level; generated by `project-memory/tools/final_status.py`, `--check` up to date); `project-memory/COMPLETENESS_AUDIT.md` s.10                                                                                                 | **Met.** The appendix lists every REG-002 requirement once (454 of 454 IDs checked against `MASTER_REQUIREMENTS.md`) with its final status and evidence (test file and test name, document, or blocker). Not yet committed |
 
 ### Definition of Done status (summary)
 
-| Criterion                                                                                    | State                                                                                              |
-| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Every in-scope requirement has an implementing code path                                     | <!-- REFRESH -->Yes (0 Missing)<!-- /REFRESH -->                                                   |
-| Every in-scope requirement has a REG-002 test case                                           | Yes (437/437, TEST-001)                                                                            |
-| Every in-scope requirement has passing automated evidence or is documented as manual/blocked | <!-- REFRESH -->Not yet: 331/437 with passing automated evidence<!-- /REFRESH -->                  |
-| Green CI on the release commit                                                               | **No run recorded**                                                                                |
-| Performance targets met on production-sized hardware                                         | **No** (lab only; NFR-003 burst and NFR-004 open)                                                  |
-| Security: independent pen test, SAST/DAST                                                    | **No**                                                                                             |
-| Accessibility: automated gate and manual NVDA pass                                           | Automated yes; manual **no**                                                                       |
-| Bangla reviewed by a native speaker                                                          | **No** (LOC-04, BLK-07)                                                                            |
-| Quality gates G1-G6 and rollout gates signed                                                 | **No** (signatories not named)                                                                     |
-| Per-requirement status with evidence in the completion report (deliverable 15)               | **Not yet** (register is in COMPLETENESS_AUDIT.md s.7; appendix to be generated by the final pass) |
-| Known issues and accepted-risk register (deliverable 8)                                      | Yes (`docs/reports/known-issues-and-accepted-risks.md`); no risk accepted by BKL yet               |
+| Criterion                                                                                    | State                                                                                                                                                                                                                       |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every in-scope requirement has an implementing code path                                     | <!-- REFRESH -->Yes (0 Missing in the final recount)<!-- /REFRESH -->                                                                                                                                                       |
+| Every in-scope requirement has a REG-002 test case                                           | Yes (437/437, TEST-001)                                                                                                                                                                                                     |
+| Every in-scope requirement has passing automated evidence or is documented as manual/blocked | <!-- REFRESH -->Not yet: 342/437 with passing automated evidence (RTM); audit: 308 implemented and tested, 38 blocked and 55 manual documented, 36 software-actionable rows left (10 partial, 26 untested)<!-- /REFRESH --> |
+| Green CI on the release commit                                                               | **No run recorded**                                                                                                                                                                                                         |
+| Performance targets met on production-sized hardware                                         | **No** (lab only; NFR-003 instant burst and NFR-004 whole-transaction under stress not met; NFR-005 borderline at 25 concurrent)                                                                                            |
+| Security: independent pen test, SAST/DAST                                                    | **No**                                                                                                                                                                                                                      |
+| Accessibility: automated gate and manual NVDA pass                                           | Automated yes; manual **no**                                                                                                                                                                                                |
+| Bangla reviewed by a native speaker                                                          | **No** (LOC-04, BLK-07)                                                                                                                                                                                                     |
+| Quality gates G1-G6 and rollout gates signed                                                 | **No** (signatories not named)                                                                                                                                                                                              |
+| Per-requirement status with evidence in the completion report (deliverable 15)               | **Yes** (`docs/reports/requirements-status-appendix.md`, 454 rows)                                                                                                                                                          |
+| Known issues and accepted-risk register (deliverable 8)                                      | Yes (`docs/reports/known-issues-and-accepted-risks.md`); no risk accepted by BKL yet                                                                                                                                        |
 
 ## 13. Evidence pointers for the final verification pass
 
 | To refresh                | How                                                                                                                                                      |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Requirement status counts | Re-run the completeness audit procedure in `project-memory/COMPLETENESS_AUDIT.md` (sections 1, 8, 9) against the final commit                            |
+| Requirement status counts | `python3 project-memory/tools/final_status.py` (writes COMPLETENESS_AUDIT.md s.10 and the appendix; `--check` to verify) after the RTM run               |
 | RTM coverage              | `BKL_TEST_NS=<ns> node tools/rtm/src/cli.ts --gate --baseline tools/rtm/evidence-baseline.json`                                                          |
 | Suite counts              | `pnpm -r test`; `npx playwright test -c e2e/journeys/playwright.config.ts`; `-c e2e/a11y/playwright.config.ts`; `-c e2e/resilience/playwright.config.ts` |
 | CI                        | Link to the green `ci` run of the tagged commit                                                                                                          |

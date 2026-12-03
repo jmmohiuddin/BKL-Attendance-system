@@ -48,17 +48,17 @@ Rules for every WP (from INTEGRATION_CONTRACTS.md and ARCHITECTURE_DECISIONS.md)
 | WP-D6 | D | Staff students, codes and import UI | Frontend Engineer (staff) | 2 | Done (wave 15): wave 15 added the FR-034 personal symbol picker in Add student / Edit details and the profile (provisional set, OQ-021; sym.* Bangla drafts LOC-04); UX-023 timings not measured, transfer/merge/program dialogs have no component tests, staff-admin Bangla drafts need native review (LOC-04) | 0 | 0 | WP-F3, WP-C5, WP-C6, WP-C7 |
 | WP-D7 | D | Staff reports and exports UI | Frontend Engineer (staff) | 3 | Partial (wave 11): all six reports, print view, exports, export log, DOC-019 s.12 program filter and FR-090 changed-after-reporting list with student name/number and bounded export done; TC-E2E-008 and TC-COR-006 E2E need staging; rpt.* Bangla drafts need native review (LOC-04) | 0 | 0 | WP-F3, WP-C13, WP-C14 |
 | WP-D8 | D | Staff administration UI: center settings, users and roles, devices, audit, privacy | Frontend Engineer (staff admin) | 2 | Partial (wave 5): settings, centers, users/roles and break-glass done (FR-069..073, FR-075..077); device screens FR-078..083 done (wave 6, hardware-bench TC-HW-013/TC-STF-006 not run); audit viewer FR-104 (filters, MFA export, chain verification, digests) done (wave 7); privacy screen FR-113 (requests, consent check, retention panel) and the Operations screen done (wave 9); FR-074 left to the app shell; NFR-046 account review tab and the named allowed_student_symbols editor done (wave 15; hq_viewer MFA enforcement awaits BKL, usr.audit.* Bangla drafts LOC-04) | 0 | 0 | WP-F3, WP-F1, WP-C8, WP-C12, WP-C15 |
-| WP-D9 | D | Accessibility and responsive conformance (WCAG 2.2 AA, Bangla at 200%) | Frontend Accessibility Engineer | 3 | Partial (wave 16): axe WCAG A/AA, keyboard, reflow and Bangla shaping automated on 75 screen states plus 62 inner-panel states (A11Y-06 closed, staff-panels.a11y.ts), 0 violations; NVDA pass (TC-ACC-007) and manual DOC-042 checks need a person | 2 | 5 | WP-F3 |
+| WP-D9 | D | Accessibility and responsive conformance (WCAG 2.2 AA, Bangla at 200%) | Frontend Accessibility Engineer | 3 | Partial (final verification): axe WCAG A/AA, keyboard, reflow and Bangla shaping automated on 138 screen states (118 staff incl. 62 inner-panel states, 20 station; A11Y-06 closed), 0 violations in the final run; NVDA pass (TC-ACC-007) and manual DOC-042 checks need a person | 2 | 5 | WP-F3 |
 | WP-E1 | E | Data integrity, migrations governance, indexing and capacity review | Database Engineer | 2 | Partial (wave 5): DATA-011 and OPS-003 done (schema-compat check per migration, rollback reads newer schema); NFR-066 thresholds Blocked - BKL decision pending | 3 | 4 | WP-F1 |
-| WP-E2 | E | Synthetic test data and large-scenario data sets | Test Data Engineer | 1 | Done (wave 5); H-1..H-6 volumes hypothetical until BKL confirms them; NFR-010 soak not run | 3 | 3 | WP-F1 |
+| WP-E2 | E | Synthetic test data and large-scenario data sets | Test Data Engineer | 1 | Done (wave 5; TC-TEST-006 scripted day made independent of the time of day in 78c29b2, tools 107/107 in the final run); H-1..H-6 volumes hypothetical until BKL confirms them; NFR-010 10-hour soak not run | 3 | 3 | WP-F1 |
 | WP-HI1 | F | Scanner bench test, configuration sheets and approved-configuration record | Hardware Integration Engineer | 2 | Blocked (DEP-001, DEP-006) | 8 | 18 | WP-D1, WP-D3 |
 | WP-HI2 | F | Station PC set-up, kiosk hardening, placement and replacement procedure | Field Integration Engineer | 2 | Partial (wave 8): procedures written (docs/station/); bench/HIL verification needs scanner model and PCs (DEP-001, DEP-006, OQ-023), drills need a pilot center (OQ-009), SEC-025 at-rest deviation needs BKL acceptance (XB-10) | 18 | 19 | WP-D1, WP-D2 |
 | WP-HI3 | F | Companion device agent (deferred, phase 3 trigger only) | Hardware Integration Engineer | Deferred | Deferred (P3) | 1 | 1 | WP-HI1 |
-| WP-G1 | G | Test strategy, RTM automation and core regression suite | QA Lead (automation) | 1 | Partial (wave 17): permission core suite 4/4 (TC-SEC-005 corrections-permission.evidence.test.ts) and TEST-003 restart cases TC-RES-003/005/009/014/015 added at API level (wave 17); TC-RES-013 backup alert blocked on BLK-01 and TC-RES-001 hardware/-004/-008 need bench or network shaping; NFR-097 gate wired in ci.yml (rtm-evidence job, merge_group trigger, validated baseline); no green CI run yet; TEST-004 HIL evidence manual | 5 | 5 | WP-K1, WP-F1 |
-| WP-G2 | G | End-to-end suites (Playwright): station and staff journeys | QA Engineer (E2E) | 3 | Partial (wave 16): TC-DEP-002 two-codes and D-1 staff-departure journeys added (wave 16); 19 journeys pass on CI Chromium with keyboard-wedge emulation (e2e/journeys); the HIL bench with a real scanner and a Windows power-cycle restart (TC-E2E-001/006/007), two leftover children plus the nightly close job (TC-E2E-004) and a month of history (TC-E2E-008) remain for staging | 0 | 0 | WP-D1, WP-D2, WP-D4, WP-D5 |
+| WP-G1 | G | Test strategy, RTM automation and core regression suite | QA Lead (automation) | 1 | Partial (final verification 2026-12-03, HEAD 78c29b2): RTM gate rc=0 locally, 1863/1863 tests passing, 342/437 requirements with passing evidence, 0 failing, baseline 338 IDs none lost, 8 core suites passing (restart 16/19, permission 4/4); a11y titles now spell out TC-ACC-001..008 for the RTM; TC-RES-013 backup alert blocked on BLK-01 and TC-RES-001 hardware/-004/-008 need bench or network shaping; no green CI run yet; TEST-004 HIL evidence manual; load-sensitive station tests TC-CHD-012/confirmTimingRun need robust rewrites (KI-25) | 5 | 5 | WP-K1, WP-F1 |
+| WP-G2 | G | End-to-end suites (Playwright): station and staff journeys | QA Engineer (E2E) | 3 | Partial (final verification): 21 journeys incl. TC-DEP-002 two-codes and D-1 staff-departure (wave 16); last full run 21/21 (21:35-21:45 UTC) before HEAD 78c29b2, not re-run on HEAD (KI-28); keyboard-wedge emulation on Chromium (e2e/journeys); the HIL bench with a real scanner and a Windows power-cycle restart (TC-E2E-001/006/007), two leftover children plus the nightly close job (TC-E2E-004) and a month of history (TC-E2E-008) remain for staging | 0 | 0 | WP-D1, WP-D2, WP-D4, WP-D5 |
 | WP-G3 | G | Performance and load testing | Performance Engineer | 3 | Partial (wave 17): history list/search rewritten on index 0180 (12-month first page p95 about 15-20 ms, name search about 50 ms; NFR-008 met in lab, 3 years EXPLAIN only); lookup scenario (NFR-005 sequential p95 about 8 ms, 25 concurrent 52-60 ms, staging run open); NFR-004 commit profiler (COMMIT statement met in lab; whole scan transaction under stress p95 147 ms, not met); wave 14: F-1 fixed (Today p95 52 ms), F-2/R-1/R-2 fixed, F-3 fixed; the 500-simultaneous case still fails NFR-003 (p95 about 2.5 s; needs horizontal scaling); NFR-063/TC-PERF-007/008 only 25 centers x 12 months; NFR-007 INP and PERF-10 slow network not measured; soak shortened to 15 min | 3 | 4 | WP-E2, WP-C1, WP-C9 |
-| WP-G4 | G | Resilience testing: offline, network, power loss, restart | QA Engineer (resilience) | 3 | Partial (wave 16): e2e/resilience suite done in lab (50 power-cut trials, 30 cut before confirmation, 0 confirmed-but-missing); hardware power-loss bench (TEST-006 HIL, TC-HW-016) pending; NFR-030 2-hour outage not run (OQ-004); API-002 503+Retry-After on DB loss verified end to end (wave 16) | 1 | 2 | WP-D2, WP-C4 |
-| WP-G5 | G | Accessibility testing (automated and manual) | QA Engineer (accessibility) | 3 | Partial (wave 16): automated suite (17 specs incl. inner panels) wired into CI job a11y with the zero-violation gate (a11y-gate.mts, TC-ACC-001); no GitHub run yet; NVDA (TC-ACC-007) and manual DOC-042 checklist need a person | 1 | 1 | WP-D9 |
+| WP-G4 | G | Resilience testing: offline, network, power loss, restart | QA Engineer (resilience) | 3 | Partial (final verification): e2e/resilience 10/10 on HEAD 78c29b2 (22:03 UTC; 50 power-cut trials, 30 cut before confirmation, 0 confirmed-but-missing; from-queue confirmation p95 7 ms); hardware power-loss bench (TEST-006 HIL, TC-HW-016) pending; NFR-030 2-hour outage not run (OQ-004); API-002 503+Retry-After on DB loss verified end to end (wave 16) | 1 | 2 | WP-D2, WP-C4 |
+| WP-G5 | G | Accessibility testing (automated and manual) | QA Engineer (accessibility) | 3 | Partial (final verification): automated suite 24/24 on HEAD 78c29b2 (138 screen states, 0 axe A/AA violations, gate script pass, 3,014 keyboard stops), wired into CI job a11y with the zero-violation gate (a11y-gate.mts, TC-ACC-001); no GitHub run yet; NVDA (TC-ACC-007) and manual DOC-042 checklist need a person | 1 | 1 | WP-D9 |
 | WP-G6 | G | Child and staff usability study protocols and instrumentation | UX Researcher | 4 | Blocked (needs BKL centers, guardian permission) | 5 | 17 | WP-D1, WP-D4 |
 | WP-G7 | G | UAT scripts, pilot reconciliation tooling and parallel paper record | QA Lead (UAT) | 4 | Partial (wave 10): UAT scripts, paper register, reconciliation and peak-interval tools ready (tools/pilot); running UAT/pilot (TC-UAT-001, TC-PIL-001, NFR-072/TC-HW-006) needs BKL testers (OQ-043), the pilot month and the HIL bench | 4 | 3 | WP-C13, WP-C14 |
 | WP-G8 | G | Smoke/sanity checklists and supported-configuration matrix | QA Engineer (release) | 4 | Partial (wave 10): smoke SMK-01..10 automated, matrix automated rows pass (D-2 phone overflow fixed); NFR-087 needs the 9 pairwise hardware-bench runs and the device survey (OQ-023); SMK-11/12 manual | 1 | 1 | WP-I1, WP-HI2 |
@@ -969,7 +969,7 @@ Reading list:
 |---|---|
 | Owner role | Frontend Accessibility Engineer |
 | Group lead | LEAD-D (Head of Frontend Engineering) |
-| Wave / status | 3 / Partial (wave 16): axe WCAG A/AA, keyboard, reflow and Bangla shaping automated on 75 screen states plus 62 inner-panel states (A11Y-06 closed, staff-panels.a11y.ts), 0 violations; NVDA pass (TC-ACC-007) and manual DOC-042 checks need a person |
+| Wave / status | 3 / Partial (final verification): axe WCAG A/AA, keyboard, reflow and Bangla shaping automated on 138 screen states (118 staff incl. 62 inner-panel states, 20 station; A11Y-06 closed), 0 violations in the final run; NVDA pass (TC-ACC-007) and manual DOC-042 checks need a person |
 | Primary requirements | NFR-080, NFR-086 |
 | Deferred among them | - |
 | Supporting requirements | UX-018, UX-019, UX-020, UX-026, UX-027, NFR-079, NFR-081, NFR-083, NFR-085 |
@@ -1025,7 +1025,7 @@ Reading list:
 |---|---|
 | Owner role | Test Data Engineer |
 | Group lead | LEAD-E (Database Architect) |
-| Wave / status | 1 / Done (wave 5); H-1..H-6 volumes hypothetical until BKL confirms them; NFR-010 soak not run |
+| Wave / status | 1 / Done (wave 5; TC-TEST-006 scripted day made independent of the time of day in 78c29b2, tools 107/107 in the final run); H-1..H-6 volumes hypothetical until BKL confirms them; NFR-010 10-hour soak not run |
 | Primary requirements | TEST-011, TEST-016, SEC-042 |
 | Deferred among them | - |
 | Supporting requirements | NFR-005, NFR-008, NFR-010 |
@@ -1137,7 +1137,7 @@ Lead: **LEAD-G** (QA Architect). Owns the RTM, automated suites (unit/integratio
 |---|---|
 | Owner role | QA Lead (automation) |
 | Group lead | LEAD-G (QA Architect) |
-| Wave / status | 1 / Partial (wave 17): permission core suite 4/4 (TC-SEC-005 corrections-permission.evidence.test.ts) and TEST-003 restart cases TC-RES-003/005/009/014/015 added at API level (wave 17); TC-RES-013 backup alert blocked on BLK-01 and TC-RES-001 hardware/-004/-008 need bench or network shaping; NFR-097 gate wired in ci.yml (rtm-evidence job, merge_group trigger, validated baseline); no green CI run yet; TEST-004 HIL evidence manual |
+| Wave / status | 1 / Partial (final verification 2026-12-03, HEAD 78c29b2): RTM gate rc=0 locally, 1863/1863 tests passing, 342/437 requirements with passing evidence, 0 failing, baseline 338 IDs none lost, 8 core suites passing (restart 16/19, permission 4/4); a11y titles now spell out TC-ACC-001..008 for the RTM; TC-RES-013 backup alert blocked on BLK-01 and TC-RES-001 hardware/-004/-008 need bench or network shaping; no green CI run yet; TEST-004 HIL evidence manual; load-sensitive station tests TC-CHD-012/confirmTimingRun need robust rewrites (KI-25) |
 | Primary requirements | TEST-001, TEST-002, TEST-003, TEST-004, NFR-097 |
 | Deferred among them | - |
 | Supporting requirements | TEST-002 |
@@ -1165,7 +1165,7 @@ Reading list:
 |---|---|
 | Owner role | QA Engineer (E2E) |
 | Group lead | LEAD-G (QA Architect) |
-| Wave / status | 3 / Partial (wave 16): TC-DEP-002 two-codes and D-1 staff-departure journeys added (wave 16); 19 journeys pass on CI Chromium with keyboard-wedge emulation (e2e/journeys); the HIL bench with a real scanner and a Windows power-cycle restart (TC-E2E-001/006/007), two leftover children plus the nightly close job (TC-E2E-004) and a month of history (TC-E2E-008) remain for staging |
+| Wave / status | 3 / Partial (final verification): 21 journeys incl. TC-DEP-002 two-codes and D-1 staff-departure (wave 16); last full run 21/21 (21:35-21:45 UTC) before HEAD 78c29b2, not re-run on HEAD (KI-28); keyboard-wedge emulation on Chromium (e2e/journeys); the HIL bench with a real scanner and a Windows power-cycle restart (TC-E2E-001/006/007), two leftover children plus the nightly close job (TC-E2E-004) and a month of history (TC-E2E-008) remain for staging |
 | Primary requirements | - (coordination package) |
 | Deferred among them | - |
 | Supporting requirements | BIZ-001, BIZ-002, BIZ-003, BIZ-008, FR-001, FR-018, FR-020, FR-036, FR-037 |
@@ -1217,7 +1217,7 @@ Reading list:
 |---|---|
 | Owner role | QA Engineer (resilience) |
 | Group lead | LEAD-G (QA Architect) |
-| Wave / status | 3 / Partial (wave 16): e2e/resilience suite done in lab (50 power-cut trials, 30 cut before confirmation, 0 confirmed-but-missing); hardware power-loss bench (TEST-006 HIL, TC-HW-016) pending; NFR-030 2-hour outage not run (OQ-004); API-002 503+Retry-After on DB loss verified end to end (wave 16) |
+| Wave / status | 3 / Partial (final verification): e2e/resilience 10/10 on HEAD 78c29b2 (22:03 UTC; 50 power-cut trials, 30 cut before confirmation, 0 confirmed-but-missing; from-queue confirmation p95 7 ms); hardware power-loss bench (TEST-006 HIL, TC-HW-016) pending; NFR-030 2-hour outage not run (OQ-004); API-002 503+Retry-After on DB loss verified end to end (wave 16) |
 | Primary requirements | TEST-006 |
 | Deferred among them | - |
 | Supporting requirements | NFR-013, NFR-024, NFR-030, BR-ATT-018, BR-ATT-019, FR-008, FR-096, FR-099 |
@@ -1243,7 +1243,7 @@ Reading list:
 |---|---|
 | Owner role | QA Engineer (accessibility) |
 | Group lead | LEAD-G (QA Architect) |
-| Wave / status | 3 / Partial (wave 16): automated suite (17 specs incl. inner panels) wired into CI job a11y with the zero-violation gate (a11y-gate.mts, TC-ACC-001); no GitHub run yet; NVDA (TC-ACC-007) and manual DOC-042 checklist need a person |
+| Wave / status | 3 / Partial (final verification): automated suite 24/24 on HEAD 78c29b2 (138 screen states, 0 axe A/AA violations, gate script pass, 3,014 keyboard stops), wired into CI job a11y with the zero-violation gate (a11y-gate.mts, TC-ACC-001); no GitHub run yet; NVDA (TC-ACC-007) and manual DOC-042 checklist need a person |
 | Primary requirements | TEST-010 |
 | Deferred among them | - |
 | Supporting requirements | NFR-080, NFR-083, NFR-085, NFR-086 |

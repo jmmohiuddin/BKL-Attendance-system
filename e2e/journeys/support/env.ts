@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { E2E_DIR } from '../../fixtures/env.ts';
 
 /**
@@ -17,8 +17,15 @@ import { E2E_DIR } from '../../fixtures/env.ts';
  * Playwright process and inherited by the web servers and the workers through the environment.
  */
 
-/** JRN_DIR moves the run's files (secrets, TOTP claims, results) so two runs never share them. */
-export const JRN_DIR = process.env.JRN_DIR ?? join(E2E_DIR, 'test-results', 'journeys');
+/**
+ * JRN_DIR moves the run's files (secrets, TOTP claims, results) so two runs never share them. A
+ * relative JRN_DIR is resolved against the current directory once, and written back to the
+ * environment, so the web servers and workers (which may start elsewhere) see the same absolute path.
+ */
+export const JRN_DIR = process.env.JRN_DIR
+  ? resolve(process.env.JRN_DIR)
+  : join(E2E_DIR, 'test-results', 'journeys');
+if (process.env.JRN_DIR) process.env.JRN_DIR = JRN_DIR;
 export const JRN_RUN_DIR = join(JRN_DIR, 'run');
 /** Private synthetic-data secrets of this run (mode 0600, never attached to reports). */
 export const JRN_SECRETS_FILE = join(JRN_RUN_DIR, 'secrets-JRN.json');

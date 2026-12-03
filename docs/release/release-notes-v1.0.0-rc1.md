@@ -1,14 +1,14 @@
 # BKL Student Attendance System v1.0.0-rc1: release notes
 
-| Item         | Value                                                                                                                 |
-| ------------ | --------------------------------------------------------------------------------------------------------------------- |
-| Version      | 1.0.0-rc1 (first release candidate; pre-release)                                                                      |
-| Release type | Release candidate for staging and the pilot go-live decision (DOC-048 s.2: pilot release needs G5 + BKL sponsor)      |
-| Built from   | `main` after commit `c75891e` (waves 10-15) plus the wave-16 CI and operations changes in `CHANGELOG.md` [Unreleased] |
-| Status       | **Not tagged.** Not approved for pilot or production; see "Blockers" and `go-live-readiness.md`                       |
-| Prepared by  | WP-J4 (Release Manager / Technical Writer), 2026-12-03; updated after waves 13-16 the same day                        |
-| Requirements | OPS-004 (release notes before deployment), TEST-014 (UAT before go-live)                                              |
-| Data         | Synthetic data only in every environment (SEC-042, IA-06). No real student data has been loaded anywhere.             |
+| Item         | Value                                                                                                                                              |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Version      | 1.0.0-rc1 (first release candidate; pre-release)                                                                                                   |
+| Release type | Release candidate for staging and the pilot go-live decision (DOC-048 s.2: pilot release needs G5 + BKL sponsor)                                   |
+| Built from   | `main` at commit `78c29b2` (`78c29b21eba84e21027234ac40ef86318254f858`, 2026-12-03 21:58 UTC), verified by the final verification pass (section 3) |
+| Status       | **Not tagged.** Not approved for pilot or production; see "Blockers" and `go-live-readiness.md`                                                    |
+| Prepared by  | WP-J4 (Release Manager / Technical Writer), 2026-12-03; updated after waves 13-17 and the final verification pass the same day                     |
+| Requirements | OPS-004 (release notes before deployment), TEST-014 (UAT before go-live)                                                                           |
+| Data         | Synthetic data only in every environment (SEC-042, IA-06). No real student data has been loaded anywhere.                                          |
 
 ## 1. Scope
 
@@ -68,61 +68,67 @@ Operations
 
 ## 3. Test and evidence summary (real run)
 
-RTM tool run on 2026-12-03 (20:10 UTC) on the working tree after commit `c75891e`, with the
-uncommitted work of the agents still active at that time, plus the Playwright reports of the
-suites run locally the same evening (review run of wave 16, namespace `foc`):
+Final verification pass on 2026-12-03, 22:00-22:20 UTC, on HEAD `78c29b2`, test namespace `fin`, PostgreSQL 16 local. The pass changed only test names (the a11y
+titles spell out `TC-ACC-001` ... `TC-ACC-008`) and the journeys `JRN_DIR` path handling, then
+regenerated `project-memory/RTM_EVIDENCE.md`:
 
 ```
-BKL_TEST_NS=foc node tools/rtm/src/cli.ts --gate --baseline tools/rtm/evidence-baseline.json ...
+BKL_TEST_NS=fin node tools/rtm/src/cli.ts --baseline tools/rtm/evidence-baseline.json --gate
 ```
 
-| Measure                                                   | Value                                                                                                   |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Automated tests (vitest + Playwright reports)             | 1779: 1778 passed, 1 failed, 0 skipped                                                                  |
-| Tests carrying a traceable requirement or test-case ID    | 1547                                                                                                    |
-| In-scope requirements (P1 + P1P)                          | 437                                                                                                     |
-| With at least one passing automated test                  | 331 (75.7%; was 312 in the first version of these notes)                                                |
-| With a failing automated test                             | 1 (TEST-011, see below)                                                                                 |
-| Blocked - BKL decision pending                            | 1                                                                                                       |
-| Manual / bench only (HIL, usability, UAT, pilot)          | 15                                                                                                      |
-| Not yet automated                                         | 89                                                                                                      |
-| With at least one REG-002 test case (TEST-001)            | 437 (100%)                                                                                              |
-| Core regression suites (TEST-003)                         | all eight have passing tests and none fails; restart 14/19 and permission 3/4 catalogue cases           |
-| NFR-097 baseline (307 requirements with passing evidence) | 1 lost in this run (TEST-011); 25 newly passing, not yet in the baseline (among them TEST-010, NFR-080) |
-| Per project (vitest)                                      | contracts 9/9, domain 227/227, api 912/912, web 497/497, tools 101/102                                  |
-| Playwright                                                | journeys 19/19 (8.6 min, 2 workers); resilience 10/10 (6.0 min); accessibility see below                |
+| Measure                                                                             | Value                                                                                                                                                                         |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Automated tests (vitest + Playwright reports)                                       | 1863: 1863 passed, 0 failed, 0 skipped                                                                                                                                        |
+| Tests carrying a traceable requirement or test-case ID                              | 1631                                                                                                                                                                          |
+| In-scope requirements (P1 + P1P)                                                    | 437                                                                                                                                                                           |
+| With at least one passing automated test                                            | 342 (78.3%; 331 in the 20:10 UTC run of the earlier version of these notes)                                                                                                   |
+| With a failing automated test                                                       | 0                                                                                                                                                                             |
+| Blocked - BKL decision pending                                                      | 1                                                                                                                                                                             |
+| Manual / bench only (HIL, usability, UAT, pilot)                                    | 15                                                                                                                                                                            |
+| Not yet automated                                                                   | 79                                                                                                                                                                            |
+| With at least one REG-002 test case (TEST-001)                                      | 437 (100%)                                                                                                                                                                    |
+| Core regression suites (TEST-003)                                                   | all eight have passing tests and none fails; restart 16/19 and permission 4/4 catalogue cases                                                                                 |
+| NFR-097 baseline (338 requirements, generated at `e9e4f6e`, committed in `78c29b2`) | gate rc=0, none lost; 4 newly passing, not yet in the baseline (NFR-030, NFR-083, NFR-085, UX-026)                                                                            |
+| Per project (vitest)                                                                | contracts 9/9, domain 227/227, api 945/945 (of which security 230/230), web 520/520, tools 107/107                                                                            |
+| Playwright                                                                          | resilience 10/10 (6.1 min, 22:03 UTC); accessibility 24/24 (7.2 min, 22:10 UTC); journeys see below                                                                           |
+| Final requirement recount (`COMPLETENESS_AUDIT.md` s.10)                            | 308 implemented and tested, 26 untested, 10 partial, 0 missing, 38 blocked, 55 manual (`docs/reports/requirements-status-appendix.md`, after the independent evidence review) |
 
-The one failure is `TC-TEST-006 D-2 scripted day` in `tools/testdata/src/generate.test.ts`: the
-scripted day places arrivals 130-240 minutes before "now", so between about 00:00 and 04:00
-Asia/Dhaka (18:00-22:00 UTC) its visits cross the local day close and departures are recorded as
-new arrivals. It is a time-of-day defect of the test, not of the product; it passed in the earlier
-runs of the day. The nightly CI schedule was moved out of that window; the test needs a fixed clock
-(owner WP-E2).
+Accessibility (`e2e/a11y`, TEST-010, NFR-080): 138 screen states (118 staff, 20 station),
+**0 axe WCAG A/AA violations**; the CI gate script over the 138 findings files passes; 3,014
+keyboard stops with no trap.
 
-Accessibility (`e2e/a11y`, TEST-010, NFR-080): the full local run audited 139 screen states with
-**0 axe WCAG A/AA violations** (zero-violation gate passed); 23 of 24 tests passed. The failing test
-(`station.a11y.ts`, an expected arrival recorded as a repeat) is a test-data collision with a new
-spec another agent was still writing (`staff-panels.a11y.ts`, uncommitted); the station spec passes
-alone (1/1). The RTM row above includes only that isolated station run.
+Journeys (`e2e/journeys`, 21 tests): the last full run passed 21/21 (9.5 min, 21:35-21:45 UTC) on
+the tree just before `78c29b2`; it was **not re-run on HEAD**. The report the RTM reads is the
+19:46 UTC run (19/19, before the two-codes and staff-departure journeys). The 21/21 report is not
+in the repository's report folder: `e2e/test-results/journeys/results.json` now holds a 22:29 UTC
+run in which all 21 tests were skipped.
 
-**This run does not pass the release gate** (one failed test, one lost requirement). The candidate
-may be tagged only after a CI run in which `a11y`, `journeys`, `resilience` and `rtm-evidence` are
-green. No CI run of this tree is recorded yet: the workflow has not been executed on a GitHub runner
-from this environment.
+The time-of-day failure of the earlier version of these notes (`TC-TEST-006 D-2 scripted day`,
+TEST-011) is fixed in `78c29b2`: the scripted day is placed by business day, and the tools suite
+passed 107/107 at 22:19 UTC, inside the old failure window.
 
-Other checks run for this candidate: API documentation coverage (132/132 operations documented),
-generated API, settings and environment-variable references current, release documentation check
-(`docs/release/check-release-notes.mjs`), `pnpm -r typecheck` clean, the CI accessibility gate's own
-tests (`.github/workflows/scripts/a11y-gate.test.mts`, 6/6; the gate over the local findings: 139
-screen states, 0 violations) and the environment-file checks (`infra/compose/tests/env-files.test.mts`,
-8/8).
+**The local run passes the release gate**, but no CI run of this tree is recorded: the workflow has
+not been executed on a GitHub runner from this environment. The candidate may be tagged only after a
+CI run in which `a11y`, `journeys`, `resilience` and `rtm-evidence` are green.
 
-Measured performance after the wave-14 fixes (lab, `docs/qa/performance-report.md` sections 8-9;
-not production evidence):
+Other checks run in the same pass, all passing: `pnpm -r typecheck`, `tsc` for `e2e/` and `tools/`,
+`pnpm -r build`, `npx eslint .`, `npx prettier --check .`, `openapi:check`, API documentation
+coverage (132/132 operations documented), the generated API, settings and environment-variable
+references current, `docs/release/check-release-notes.mjs`, the CI script tests
+(`.github/workflows/scripts/*.test.mts`, 6/6), the environment-file checks
+(`infra/compose/tests/env-files.test.mts`, 8/8), the ops script tests (15/15) and the docs gate tests
+(30/30).
+
+Measured performance (lab, `docs/qa/performance-report.md` sections 8-10; not production evidence;
+not re-run in the final pass):
 
 | Measure                                        | Before           | After                                                        |
 | ---------------------------------------------- | ---------------- | ------------------------------------------------------------ |
 | `GET /centers/{id}/today` p95 (12 months data) | 1,685 ms         | 52 ms                                                        |
+| History 12 months, first page p95              | 219.8-276.2 ms   | 15.0-15.5 ms (index 0180, `e9e4f6e`; NFR-003 met)            |
+| Search by worksheet code p95                   | 208.1-267.2 ms   | 18.9-20.2 ms                                                 |
+| Credential lookup, 50,000 credentials, p95     | -                | sequential 7.5-8.0 ms; 25 at once 52-60 ms (NFR-005 50 ms)   |
+| Scan transaction COMMIT p95 / p99 (stress)     | not measured     | 15.4 / 54.1 ms; whole transaction 147 / 200 ms (NFR-004)     |
 | 150 concurrent Today/present reads, pool 20    | 102 x 500        | 150 x 200, p95 842 ms                                        |
 | Forced pool exhaustion (pool 2)                | 112 x 500 (10 s) | 38 x 503 `database_busy` with `Retry-After`                  |
 | 500 scans at one instant, p95 / p99            | 4,177 / 4,314 ms | 2,524 / 2,606 ms (per-center chains; NFR-003 200 ms not met) |
@@ -131,11 +137,14 @@ not production evidence):
 
 ## 4. Known limitations
 
-From `project-memory/COMPLETENESS_AUDIT.md` (2026-12-03) and `project-memory/PROGRESS_TRACKER.md`
-after waves 13-16. Closed since the first version of these notes: FR-012 (station staff mode now
-needs the staff member's own sign-in), FR-034 (personal symbol built with a provisional set),
-UX-024 (assisted scans sent and shown), FR-100 (unsent count on every staff screen), FR-106
-(per-center default staff language), and the accessibility suite is now a CI gate (TEST-010).
+From `project-memory/COMPLETENESS_AUDIT.md` section 10 (final recount), `docs/reports/known-issues-and-accepted-risks.md`
+and `project-memory/PROGRESS_TRACKER.md`. Closed since the first version of these notes: FR-012
+(station staff mode now needs the staff member's own sign-in), FR-034 (personal symbol built with a
+provisional set), UX-024 (assisted scans sent and shown), FR-100 (unsent count on every staff
+screen), FR-106 (per-center default staff language), the accessibility suite is a CI gate
+(TEST-010), inner staff panels audited (A11Y-06), history and code search meet NFR-003 (KI-02),
+NFR-004 is measured, the API-002 resilience test is enabled, and the TC-TEST-006 time-of-day test
+defect is fixed (KI-06).
 
 - FR-012: there is no offline staff mode at the station (staff sign-in needs the server); a PIN
   fallback needs a BKL decision.
@@ -150,11 +159,22 @@ UX-024 (assisted scans sent and shown), FR-100 (unsent count on every staff scre
     4.2 s; F-3 fixed, 0 advisory-lock waits). The remaining limit is the single API process; the
     planned path is several API instances
     (`docs/ops/environments/README.md`, "Horizontal scaling"), to be measured on production-sized
-    hardware. History over 12 months p95 about 210-220 ms (NFR-003 200 ms; NFR-008 met).
-  - NFR-004 (commit time) is not measured directly (needs `pg_stat_statements` on a dedicated
-    server); NFR-063 and TC-PERF-007/008 were run with 25 centers x 12 months, not 50 centers x 3
-    years; NFR-007 (INP) and PERF-10 (slow network) not measured; the soak ran 15 minutes, not 10
-    hours.
+    hardware. History over 12 months now meets NFR-003 (p95 15-20 ms after index 0180).
+  - NFR-004 (commit time): the COMMIT statement meets the target; the whole scan transaction does
+    not under the stress run (p95 147, p99 200 ms), for the same single-process reason.
+  - NFR-005: credential lookup meets 50 ms sequentially (p95 7.5-8.0 ms) and is borderline with 25
+    leads at once (client p95 52-60 ms).
+  - NFR-063 and TC-PERF-007/008 were run with 25 centers x 12 months, not 50 centers x 3 years;
+    NFR-007 (INP) and PERF-10 (slow network) not measured; the soak ran 15 minutes, not 10 hours.
+- FR-028 / BR-ATT-031 (Partial): a station clock set back while offline, with no heartbeat in
+  between, is not detected; this needs a per-scan clock offset (contract change, KI-27).
+- FR-009 (Implemented, untested): focus loss is reported, but the return of focus to the scan
+  input within 1 s is not asserted by any test; it is validated on the hardware bench (TC-HW-010,
+  KI-29).
+- NFR-097 (Implemented, untested): CI runs the suites on every push and pull request, but no CI
+  run of the release tree is recorded (KI-05).
+- Two station unit tests are sensitive to machine load (TC-CHD-012 in `controller.test.ts`,
+  `confirmTimingRun.test.ts`) and need robust rewrites (KI-25); both passed in the final run.
 - Per-center audit chains are active only after `audit-chains enable` on an upgraded database
   (new installations start with them). After the switch, a rollback below migration 0160 is not
   possible (section 9).
@@ -169,13 +189,13 @@ UX-024 (assisted scans sent and shown), FR-100 (unsent count on every staff scre
 
 ## 5. Compatibility and versions (OPS-004)
 
-| Item                    | This release                                                                                                                                                                                                                        |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Server and station      | One semantic version shared by server and station: `1.0.0-rc1` (`docs/ops/release/README.md`)                                                                                                                                       |
-| API                     | `/api/v1`; the OpenAPI document (`apps/api/openapi.json`) is checked for drift in CI                                                                                                                                                |
-| Station event formats   | First release: there is no earlier station format to accept yet. From the next release on, the server accepts the previous station formats for at least two releases                                                                |
-| Station update manifest | `infra/release/station-versions.json` lists `0.1.0` (stable, pilot, `min_supported`); it must list `1.0.0-rc1` on the pilot channel before stations take this build                                                                 |
-| Database                | Expand-then-contract migrations (last: `0170`); the previous image runs on the new schema, so rollback is a redeploy of the previous image. One exception: after `audit-chains enable` no release older than migration 0160 can run |
+| Item                    | This release                                                                                                                                                                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server and station      | One semantic version shared by server and station: `1.0.0-rc1` (`docs/ops/release/README.md`)                                                                                                                                                                 |
+| API                     | `/api/v1`; the OpenAPI document (`apps/api/openapi.json`) is checked for drift in CI                                                                                                                                                                          |
+| Station event formats   | First release: there is no earlier station format to accept yet. From the next release on, the server accepts the previous station formats for at least two releases                                                                                          |
+| Station update manifest | `infra/release/station-versions.json` lists `0.1.0` (stable, pilot, `min_supported`); it must list `1.0.0-rc1` on the pilot channel before stations take this build                                                                                           |
+| Database                | Expand-then-contract migrations (last: `0180`, a concurrent index build); the previous image runs on the new schema, so rollback is a redeploy of the previous image. One exception: after `audit-chains enable` no release older than migration 0160 can run |
 
 ## 6. BKL approval (workflow change)
 
@@ -220,7 +240,7 @@ From `project-memory/ASSUMPTIONS_AND_BLOCKERS.md`; none can be closed by enginee
 | BLK-08 | Child usability rounds (centers, guardian permission, assent)   | G3, NFR-068/069, TEST-008/009                                                               |
 | BLK-09 | Pilot centers, dates and gate signatories (OQ-009/043/044)      | G5, UAT (TEST-014), reconciliation (OPS-028)                                                |
 | BLK-10 | Center PC/OS/browser/network survey                             | Supported configuration matrix (NFR-087)                                                    |
-| BLK-11 | Load-test tool not installed                                    | NFR-010 load test and related performance evidence                                          |
+| BLK-11 | Load-test tool not installed                                    | Nothing in the lab any more (Node harness in `tools/perf`); staging load tests need BLK-01  |
 
 ## 9. Deployment notes
 

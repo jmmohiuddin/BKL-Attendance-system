@@ -35,7 +35,7 @@ async function open(page: Page, path: string): Promise<void> {
 
 for (const lang of LANGS) {
   test.describe(`staff record screens [${lang}]`, () => {
-    test(`TC-ACC-001..008 NFR-080 center lead history, corrections, reports, audit [${lang}]`, async ({
+    test(`TC-ACC-001 TC-ACC-002 TC-ACC-003 TC-ACC-004 TC-ACC-005 TC-ACC-006 TC-ACC-007 TC-ACC-008 NFR-080 center lead history, corrections, reports, audit [${lang}]`, async ({
       page,
     }, info) => {
       await signIn(page, 'center_lead', lang);
@@ -50,7 +50,7 @@ for (const lang of LANGS) {
       }
     });
 
-    test(`TC-ACC-001..008 NFR-080 HQ administrator privacy and operations [${lang}]`, async ({
+    test(`TC-ACC-001 TC-ACC-002 TC-ACC-003 TC-ACC-004 TC-ACC-005 TC-ACC-006 TC-ACC-007 TC-ACC-008 NFR-080 HQ administrator privacy and operations [${lang}]`, async ({
       page,
     }, info) => {
       await signIn(page, 'hq_admin', lang);

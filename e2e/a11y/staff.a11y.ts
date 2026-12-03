@@ -47,7 +47,9 @@ for (const lang of LANGS) {
       await auditScreen(page, info, { screen: 'sign-in-error', lang, keyboard: false });
     });
 
-    test(`TC-ACC-001..008 center lead daily screens [${lang}]`, async ({ page }, info) => {
+    test(`TC-ACC-001 TC-ACC-002 TC-ACC-003 TC-ACC-004 TC-ACC-005 TC-ACC-006 TC-ACC-007 TC-ACC-008 center lead daily screens [${lang}]`, async ({
+      page,
+    }, info) => {
       await signIn(page, 'center_lead', lang);
 
       await open(page, '/staff/today');
@@ -97,7 +99,9 @@ for (const lang of LANGS) {
       await auditScreen(page, info, { screen: 'not-found', lang, reflow: false });
     });
 
-    test(`TC-ACC-001..008 HQ administrator screens [${lang}]`, async ({ page }, info) => {
+    test(`TC-ACC-001 TC-ACC-002 TC-ACC-003 TC-ACC-004 TC-ACC-005 TC-ACC-006 TC-ACC-007 TC-ACC-008 HQ administrator screens [${lang}]`, async ({
+      page,
+    }, info) => {
       await signIn(page, 'hq_admin', lang);
 
       await open(page, '/staff/users');

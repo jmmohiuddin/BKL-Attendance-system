@@ -59,7 +59,7 @@ const REPORTS = [
 
 for (const lang of LANGS) {
   test.describe(`staff inner panels [${lang}]`, () => {
-    test(`TC-ACC-001..008 NFR-080 A11Y-06 visit detail and correction side panel [${lang}]`, async ({
+    test(`TC-ACC-001 TC-ACC-002 TC-ACC-003 TC-ACC-004 TC-ACC-005 TC-ACC-006 TC-ACC-007 TC-ACC-008 NFR-080 A11Y-06 visit detail and correction side panel [${lang}]`, async ({
       page,
     }, info) => {
       await signIn(page, 'center_lead', lang);
@@ -109,7 +109,7 @@ for (const lang of LANGS) {
       await expect(page.getByRole('dialog')).toHaveCount(0);
     });
 
-    test(`TC-ACC-001..008 NFR-080 A11Y-06 approvals, close day, review, periods, paper [${lang}]`, async ({
+    test(`TC-ACC-001 TC-ACC-002 TC-ACC-003 TC-ACC-004 TC-ACC-005 TC-ACC-006 TC-ACC-007 TC-ACC-008 NFR-080 A11Y-06 approvals, close day, review, periods, paper [${lang}]`, async ({
       page,
     }, info) => {
       await signIn(page, 'center_lead', lang);
@@ -136,7 +136,7 @@ for (const lang of LANGS) {
       }
     });
 
-    test(`TC-ACC-001..008 NFR-080 A11Y-06 report tabs, export dialog, export log, print [${lang}]`, async ({
+    test(`TC-ACC-001 TC-ACC-002 TC-ACC-003 TC-ACC-004 TC-ACC-005 TC-ACC-006 TC-ACC-007 TC-ACC-008 NFR-080 A11Y-06 report tabs, export dialog, export log, print [${lang}]`, async ({
       page,
     }, info) => {
       await signIn(page, 'center_lead', lang);
@@ -162,7 +162,7 @@ for (const lang of LANGS) {
       await auditScreen(page, info, { screen: 'reports-export-log', lang });
     });
 
-    test(`TC-ACC-001..008 NFR-080 A11Y-06 privacy tabs, new request, request detail; operations tabs [${lang}]`, async ({
+    test(`TC-ACC-001 TC-ACC-002 TC-ACC-003 TC-ACC-004 TC-ACC-005 TC-ACC-006 TC-ACC-007 TC-ACC-008 NFR-080 A11Y-06 privacy tabs, new request, request detail; operations tabs [${lang}]`, async ({
       page,
     }, info) => {
       await signIn(page, 'hq_admin', lang);

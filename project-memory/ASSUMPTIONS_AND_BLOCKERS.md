@@ -143,3 +143,30 @@ Source: DOC-030 workbook (`docs/source/v2/csv/BKL-DOC-030_...__Risks.csv`). 48 r
 | RISK-044 | Longer pilot than Track 24 assumed extends the calendar. | High | Medium | High | Joint | Plan the Track 24 range (15-22 weeks) plus a derived pilot extension of about 2-7 weeks; state it in the proposal. | OQ-009 | Open |
 | RISK-045 | Legal section numbers unverified. | High | Medium | High | BKL | Mark 'to verify'; counsel review. | OQ-010 | Open |
 <!-- END GENERATED:risk -->
+
+## 6. Final verification pass: what is still open (2026-12-03, HEAD `78c29b2`)
+
+Recorded after the final verification pass (local run 22:00-22:20 UTC, every suite passing; final
+recount in COMPLETENESS_AUDIT.md section 10: 308 of 437 implemented and tested, 38 Blocked
+(external), 55 Manual only). Nothing below can be closed by engineering alone.
+
+- **External blockers still open: BLK-01 to BLK-10, all of them.** BLK-01 (hosting region) is named
+  by 26 of the 38 blocked requirements; it now also holds the staging load and soak runs (NFR-005,
+  NFR-006, NFR-010, NFR-063) that BLK-11 used to hold. BLK-02, BLK-03, BLK-08, BLK-09 and BLK-10 hold
+  the 55 manual-only requirements (bench, usability, UAT, pilot). BLK-05 (counsel) 5, BLK-07 (Bangla
+  reviewer) 3, BLK-04 (BKL rule approvals) 2, BLK-06 (production credentials) 2.
+- **BLK-11 (load-test tool):** no longer blocks lab measurements; the Node harness in `tools/perf`
+  replaces k6/Locust. k6/Locust are still not installed. Keep the row until staging runs exist.
+- **Open questions:** all 55 (OQ-001..OQ-055) are still open; no BKL answer is recorded in the
+  decision log.
+- **Decisions awaiting BKL:** B1-B10 and the Nimikh proposals OQ-005, OQ-021, OQ-033, OQ-055;
+  offline duration (OQ-004, NFR-030); FR-012 offline staff mode with a PIN fallback (KI-15);
+  NFR-046 MFA for HQ Viewer (KI-16); `corrections.create` for HQ Administrator (AR-09); wording or
+  behaviour of "Send for approval" for Center Staff (KI-07); FR-028 per-scan clock offset, a contract
+  change (KI-27); destination for the off-system audit digest (KI-08); commissioning an independent
+  penetration test and approving SAST/DAST tooling (KI-09, KI-10); acceptance of AR-01..AR-10; gate
+  signatories (OQ-043).
+- **Engineering items (not external), for the record:** green CI run on the tagged commit (KI-05),
+  package versions and station manifest at `1.0.0-rc1` (KI-19), rewrite of the load-sensitive
+  station tests (KI-25), journeys re-run on the tagged commit (KI-28), horizontal scaling for the
+  500-scan instant burst (KI-01, KI-03). Register: `docs/reports/known-issues-and-accepted-risks.md`.

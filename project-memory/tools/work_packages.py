@@ -334,7 +334,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["WP-F3", "WP-F1", "WP-C8", "WP-C12", "WP-C15"], ["DOC-008", "DOC-009", "DOC-017", "DOC-016"],
         ["Per-center settings edit within HQ limits, versioned; device enrolment shows pairing code once"]),
     WorkPackage(
-        "WP-D9", "D", "Accessibility and responsive conformance (WCAG 2.2 AA, Bangla at 200%)", "Frontend Accessibility Engineer", "3", "Partial (wave 16): axe WCAG A/AA, keyboard, reflow and Bangla shaping automated on 75 screen states plus 62 inner-panel states (A11Y-06 closed, staff-panels.a11y.ts), 0 violations; NVDA pass (TC-ACC-007) and manual DOC-042 checks need a person",
+        "WP-D9", "D", "Accessibility and responsive conformance (WCAG 2.2 AA, Bangla at 200%)", "Frontend Accessibility Engineer", "3", "Partial (final verification): axe WCAG A/AA, keyboard, reflow and Bangla shaping automated on 138 screen states (118 staff incl. 62 inner-panel states, 20 station; A11Y-06 closed), 0 violations in the final run; NVDA pass (TC-ACC-007) and manual DOC-042 checks need a person",
         ids("NFR-080", "NFR-086"), ids(R("UX", 18, 20), "UX-026", "UX-027", "NFR-079", "NFR-081", "NFR-083", "NFR-085"), [], ["(all staff features)", "station"],
         ["apps/web/src/shared/ui/ (a11y fixes, with WP-F3)"], ["WP-F3"], ["DOC-042", "DOC-010", "DOC-052"],
         ["axe-core zero A/AA violations; manual keyboard and NVDA review; Bangla correct at 200% zoom"]),
@@ -348,7 +348,7 @@ WORK_PACKAGES: List[WorkPackage] = [
          "Expand-then-contract policy enforced; previous artifact deployable against new schema",
          "Index plan meets NFR-005/NFR-008 at the large scenario"]),
     WorkPackage(
-        "WP-E2", "E", "Synthetic test data and large-scenario data sets", "Test Data Engineer", "1", "Done (wave 5); H-1..H-6 volumes hypothetical until BKL confirms them; NFR-010 soak not run",
+        "WP-E2", "E", "Synthetic test data and large-scenario data sets", "Test Data Engineer", "1", "Done (wave 5; TC-TEST-006 scripted day made independent of the time of day in 78c29b2, tools 107/107 in the final run); H-1..H-6 volumes hypothetical until BKL confirms them; NFR-010 10-hour soak not run",
         ids("TEST-011", "TEST-016", "SEC-042"), ids("NFR-005", "NFR-008", "NFR-010"), [], [], ["apps/api/src/core/testing/ (factories, with WP-F1)", "e2e/fixtures/", "apps/api/scripts/synthetic-data/"],
         ["WP-F1"], ["DOC-035", "DOC-039", "DOC-046"],
         ["Only synthetic data outside pilot/production; workloads H-1..H-6 reproducible from a seed",
@@ -374,14 +374,14 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["Built only if the pilot shows a trigger listed in HW-018"], "Not in phase-one scope (IMP-020)."),
     # ------------------------------------------------------------------ G QA
     WorkPackage(
-        "WP-G1", "G", "Test strategy, RTM automation and core regression suite", "QA Lead (automation)", "1", "Partial (wave 17): permission core suite 4/4 (TC-SEC-005 corrections-permission.evidence.test.ts) and TEST-003 restart cases TC-RES-003/005/009/014/015 added at API level (wave 17); TC-RES-013 backup alert blocked on BLK-01 and TC-RES-001 hardware/-004/-008 need bench or network shaping; NFR-097 gate wired in ci.yml (rtm-evidence job, merge_group trigger, validated baseline); no green CI run yet; TEST-004 HIL evidence manual",
+        "WP-G1", "G", "Test strategy, RTM automation and core regression suite", "QA Lead (automation)", "1", "Partial (final verification 2026-12-03, HEAD 78c29b2): RTM gate rc=0 locally, 1863/1863 tests passing, 342/437 requirements with passing evidence, 0 failing, baseline 338 IDs none lost, 8 core suites passing (restart 16/19, permission 4/4); a11y titles now spell out TC-ACC-001..008 for the RTM; TC-RES-013 backup alert blocked on BLK-01 and TC-RES-001 hardware/-004/-008 need bench or network shaping; no green CI run yet; TEST-004 HIL evidence manual; load-sensitive station tests TC-CHD-012/confirmTimingRun need robust rewrites (KI-25)",
         ids(R("TEST", 1, 4), "NFR-097"), ids("TEST-002"), [], [], ["e2e/ (structure, helpers)", "project-memory/tools/ (RTM grep, with WP-K1)"], ["WP-K1", "WP-F1"],
         ["DOC-020", "DOC-021", "DOC-034", "DOC-037", "DOC-036"],
         ["Every requirement has >= 1 test before G1; test names carry TC/requirement IDs",
          "Core suites (arrival, departure, duplicate, unknown, correction, audit, restart, permission) on every build",
          "Tests of unconfirmed rules marked 'Blocked - BKL decision pending' where expected results depend on BKL"]),
     WorkPackage(
-        "WP-G2", "G", "End-to-end suites (Playwright): station and staff journeys", "QA Engineer (E2E)", "3", "Partial (wave 16): TC-DEP-002 two-codes and D-1 staff-departure journeys added (wave 16); 19 journeys pass on CI Chromium with keyboard-wedge emulation (e2e/journeys); the HIL bench with a real scanner and a Windows power-cycle restart (TC-E2E-001/006/007), two leftover children plus the nightly close job (TC-E2E-004) and a month of history (TC-E2E-008) remain for staging",
+        "WP-G2", "G", "End-to-end suites (Playwright): station and staff journeys", "QA Engineer (E2E)", "3", "Partial (final verification): 21 journeys incl. TC-DEP-002 two-codes and D-1 staff-departure (wave 16); last full run 21/21 (21:35-21:45 UTC) before HEAD 78c29b2, not re-run on HEAD (KI-28); keyboard-wedge emulation on Chromium (e2e/journeys); the HIL bench with a real scanner and a Windows power-cycle restart (TC-E2E-001/006/007), two leftover children plus the nightly close job (TC-E2E-004) and a month of history (TC-E2E-008) remain for staging",
         [], ids("BIZ-001", "BIZ-002", "BIZ-003", "BIZ-008", "FR-001", "FR-018", "FR-020", "FR-036", "FR-037"), [], ["station", "today", "history", "corrections", "reports"],
         ["e2e/station/", "e2e/staff/"], ["WP-D1", "WP-D2", "WP-D4", "WP-D5"], ["DOC-021", "DOC-020", "DOC-038", "DOC-009"],
         ["TC-E2E-* and journey TCs (ARR, DEP, DUP, UNK, COR) automated against a real API + PostgreSQL"]),
@@ -391,12 +391,12 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["30 scans/s for 15 min with 630 open dashboards; p95/p99 targets of NFR-001..NFR-009 reported"],
         "Load tool (k6/Locust) is not in the installed dependencies; record need or implement with Node built-ins."),
     WorkPackage(
-        "WP-G4", "G", "Resilience testing: offline, network, power loss, restart", "QA Engineer (resilience)", "3", "Partial (wave 16): e2e/resilience suite done in lab (50 power-cut trials, 30 cut before confirmation, 0 confirmed-but-missing); hardware power-loss bench (TEST-006 HIL, TC-HW-016) pending; NFR-030 2-hour outage not run (OQ-004); API-002 503+Retry-After on DB loss verified end to end (wave 16)",
+        "WP-G4", "G", "Resilience testing: offline, network, power loss, restart", "QA Engineer (resilience)", "3", "Partial (final verification): e2e/resilience 10/10 on HEAD 78c29b2 (22:03 UTC; 50 power-cut trials, 30 cut before confirmation, 0 confirmed-but-missing; from-queue confirmation p95 7 ms); hardware power-loss bench (TEST-006 HIL, TC-HW-016) pending; NFR-030 2-hour outage not run (OQ-004); API-002 503+Retry-After on DB loss verified end to end (wave 16)",
         ids("TEST-006"), ids("NFR-013", "NFR-024", "NFR-030", "BR-ATT-018", "BR-ATT-019", "FR-008", "FR-096", "FR-099"), [], ["station"],
         ["e2e/resilience/"], ["WP-D2", "WP-C4"], ["DOC-044", "DOC-018", "DOC-021"],
         ["Power cut during write and within 1 s after confirmation, each >= 20 times; zero confirmed-but-missing events"]),
     WorkPackage(
-        "WP-G5", "G", "Accessibility testing (automated and manual)", "QA Engineer (accessibility)", "3", "Partial (wave 16): automated suite (17 specs incl. inner panels) wired into CI job a11y with the zero-violation gate (a11y-gate.mts, TC-ACC-001); no GitHub run yet; NVDA (TC-ACC-007) and manual DOC-042 checklist need a person",
+        "WP-G5", "G", "Accessibility testing (automated and manual)", "QA Engineer (accessibility)", "3", "Partial (final verification): automated suite 24/24 on HEAD 78c29b2 (138 screen states, 0 axe A/AA violations, gate script pass, 3,014 keyboard stops), wired into CI job a11y with the zero-violation gate (a11y-gate.mts, TC-ACC-001); no GitHub run yet; NVDA (TC-ACC-007) and manual DOC-042 checklist need a person",
         ids("TEST-010"), ids("NFR-080", "NFR-083", "NFR-085", "NFR-086"), [], ["(all staff features)"], ["e2e/a11y/"], ["WP-D9"], ["DOC-042", "DOC-021"],
         ["axe-core (@axe-core/playwright) in CI with zero A/AA violations; manual checklist recorded"]),
     WorkPackage(

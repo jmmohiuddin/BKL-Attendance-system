@@ -11,14 +11,58 @@ does not match the package versions, so the version bump is part of cutting the 
 
 Commit hashes are abbreviated. Commits titled "wip: checkpoint" hold work of agents that were still
 running when the checkpoint was taken and were not verified when committed; the work in them is
-verified when a later wave commit includes it. Every checkpoint up to `93d31cb` is followed by a
+verified when a later wave commit includes it. Every checkpoint up to `3e679ad` is followed by a
 reviewed wave commit. They are listed at the end for completeness. Because agents worked in one
 working tree at the same time, a wave's files sometimes landed in a neighbouring commit; the commit
 named is the one that contains the change.
 
 ## [Unreleased]
 
-### Operations, CI gates and deployment documentation (wave 16, not yet committed)
+### Final verification pass (2026-12-03, on `78c29b2`, not yet committed)
+
+- Every local suite passed on HEAD `78c29b2` (`BKL_TEST_NS=fin`): contracts 9/9, domain 227/227,
+  api 945/945 (security 230/230), web 520/520, tools 107/107, resilience 10/10, accessibility 24/24
+  (138 screen states, 0 axe WCAG A/AA violations); typecheck, build, lint, format, OpenAPI and
+  documentation checks clean. RTM: 1,863 tests passed, 342/437 requirements with passing automated
+  evidence (was 289 in the committed `RTM_EVIDENCE.md`), 0 failing, gate rc=0, no baseline loss.
+  No CI run on a GitHub runner is recorded.
+- Accessibility test titles spell out `TC-ACC-001` ... `TC-ACC-008` (`e2e/a11y/staff*.a11y.ts`), so
+  the RTM credits all eight test cases instead of the first of the range.
+- Journeys: a relative `JRN_DIR` is resolved to an absolute path (`e2e/journeys/support/env.ts`), so
+  the API started by the Playwright config uses the same run directory.
+- Final requirement recount: `project-memory/tools/final_status.py` writes `COMPLETENESS_AUDIT.md`
+  section 10 and `docs/reports/requirements-status-appendix.md` (454 rows with status and
+  evidence): 308 of 437 implemented and tested, 26 untested, 10 partial, 0 missing, 38 blocked, 55
+  manual, after an independent evidence review downgraded FR-028 and BR-ATT-031 (Partial, KI-27),
+  FR-009 (untested, KI-29) and NFR-097 (untested, no CI run recorded) and corrected the evidence
+  cited for SEC-007, SEC-013, SEC-043, NFR-047, FR-112 and API-016.
+- Reports refreshed with the final numbers: completion report, known issues (KI-02 and KI-06 fixed,
+  KI-03 measured, KI-25..KI-28 new), release notes, go-live readiness.
+
+### Tests, performance and evidence (wave 17, `e9e4f6e`, `78c29b2`)
+
+- History list and code search rewritten with per-center keyset lookups and migration
+  `0180_session_center_arrival_idx.sql` (`CREATE INDEX CONCURRENTLY`): lab 12-month first page p95
+  about 220 ms -> 15-20 ms, code search about 210 ms -> 19-20 ms; NFR-003 met for history (KI-02).
+  The code alternative of the search is limited to centers where the caller may read credentials.
+- `tools/perf`: credential `lookup` scenario at 50,000 credentials (NFR-005), `history` scenario,
+  `history-explain.ts`, and the scan commit-time profiler `--commit-profile` (NFR-004).
+- API evidence tests: `center_id NOT NULL`, table-driven RLS, UUIDv7 immutability, version
+  metadata, `synchronous_commit`, ask-teacher attention, station clock offset (FR-028, BR-ATT-031).
+- Station evidence tests: target size, sound off, reduced motion, confirmation timing (NFR-082,
+  NFR-084, UX-007, NFR-002).
+- TC-TEST-006 scripted day placed by business day, so it passes at any time of day (KI-06);
+  namespaced test cleanup matches its own prefix only; a11y specs use separate centers (24/24 with
+  one and two workers); RTM evidence baseline 307 -> 338 requirement IDs.
+
+### Final web/QA and ops wave (wave 16, `e38490c`)
+
+- Inner-panel accessibility audit (62 screen states, 3 defects fixed); the correction button
+  follows the server's authority; export instants in ISO 8601; two-codes (TC-DEP-002) and
+  staff-departure journeys (21 journeys in all); the API-002 resilience test enabled (503 with
+  `Retry-After` on database loss).
+
+### Operations, CI gates and deployment documentation (wave 16, `e38490c`)
 
 - CI `a11y` job (TEST-010, NFR-080, NFR-083, NFR-085, NFR-086): runs the accessibility suite
   `e2e/a11y` (axe-core WCAG 2.0/2.1/2.2 A and AA, keyboard, structure, reflow, Bangla shaping, in
@@ -230,4 +274,4 @@ status|enable` with the owner connection, when to enable, one-way switch and no 
 ### Checkpoint commits (unverified at the time they were taken)
 
 `36c6ee2`, `83a00e9`, `a8aacc0`, `1be21ea`, `d74f62c`, `a9f6894`, `f48e2c8`, `586f8a5`,
-`93d31cb`.
+`93d31cb`, `7cddda6`, `400d8be`, `3e679ad`.
