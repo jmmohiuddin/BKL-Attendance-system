@@ -15,7 +15,7 @@ export { bn, en };
 export type { MessageKey };
 
 /** Catalogue version (DOC-052 §12 "version"). Bump when keys are added, removed or reworded. */
-export const CATALOGUE_VERSION = '2026-12-03.1';
+export const CATALOGUE_VERSION = '2026-12-03.2';
 
 export type Messages = Record<MessageKey, string>;
 

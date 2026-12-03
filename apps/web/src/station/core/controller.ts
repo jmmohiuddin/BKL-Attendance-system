@@ -1,0 +1,1500 @@
+import {
+  OUTCOME_FAMILY,
+  STATION_EVENTS_MAX,
+  type DeviceMode,
+  type HeartbeatBody,
+  type ScanEnvelope,
+  type ScanOutcome,
+  type ScanResult,
+  type StationEvent,
+  type StationEventType,
+} from '@bkl/contracts';
+import {
+  assistanceDecide,
+  debounceDecide,
+  INITIAL_ASSISTANCE_STATE,
+  INITIAL_DEBOUNCE_STATE,
+  type AssistanceState,
+  type DebounceState,
+  type ScanValueResult,
+  type ScanValueValidator,
+} from '@bkl/domain';
+import { StationApi } from '../api/stationApi.ts';
+import { KeyboardWedgeCapture, type FrameSink } from '../capture/keyboardWedge.ts';
+import { WebSerialCapture, type SerialLike } from '../capture/webSerial.ts';
+import { createRosterHasher, type RosterHasher } from '../roster/rosterHash.ts';
+import {
+  readStorageHealth,
+  requestPersistence,
+  usagePercent,
+  type StorageHealth,
+} from '../storage/persistence.ts';
+import {
+  emptyMeta,
+  type DiagnosticOutcome,
+  type OutboxRecord,
+  type QueueStats,
+  type RosterMeta,
+  type ScannerSettings,
+  type StationIdentity,
+  type StationMeta,
+  type StationStore,
+} from '../storage/types.ts';
+import {
+  ASSISTANCE,
+  DIAGNOSTIC_OUTCOMES_KEPT,
+  frameConfigOf,
+  QUEUE,
+  scanValidatorOf,
+  stationConfigFromSettings,
+  TIMINGS,
+  type StationConfig,
+} from './config.ts';
+import { buildDiagnostics, STATION_APP_VERSION } from './diagnostics.ts';
+import { saveScan, type SaveDecision } from './pipeline.ts';
+import { interpretProvisionally, LocalPresence } from './presence.ts';
+import { readinessOf, DEGRADED_WINDOW, type ReadinessView } from './readiness.ts';
+import {
+  displayMsFor,
+  mayShowName,
+  RESULT_SCREENS,
+  screenForOutcome,
+  type ScreenId,
+} from './screens.ts';
+import type { SoundFamily, SoundPlayer } from './sound.ts';
+import { hashPin, isLocked, isValidPinFormat, verifyPin } from './staffPin.ts';
+import { SyncEngine } from './sync.ts';
+import { uuidv7 as defaultUuid, type UuidV7Generator } from './uuid.ts';
+
+/**
+ * Station controller: the kiosk's single source of truth (WP-D1, WP-D2, WP-D3).
+ *
+ * capture (keyboard wedge / Web Serial) -> debounce -> serialised processing (FR-007) -> envelope
+ * (UUIDv7 + persisted sequence, FR-004) -> durable save race (pipeline.ts, FR-005/006) -> child
+ * result S3-S10 -> back to Ready; plus heartbeat, roster cache, outbox sync, readiness, focus guard,
+ * staff mode and diagnostics. React subscribes through `subscribe` / `getSnapshot`.
+ */
+
+export type StationPhase = 'booting' | 'storage_failed' | 'enrol' | 'running';
+
+export interface ScreenState {
+  readonly id: ScreenId;
+  readonly shortName: string | null;
+  /** Result decided by the station while offline (FR-098); staff-visible marker only. */
+  readonly provisional: boolean;
+  /** Increments on every new screen so assistive technology announces each result once. */
+  readonly seq: number;
+}
+
+export interface StaffScanTest {
+  readonly at: number;
+  readonly length: number;
+  readonly durationMs: number;
+  readonly valid: boolean;
+  readonly reason: string | null;
+  readonly masked: string;
+}
+
+export interface StationSnapshot {
+  readonly phase: StationPhase;
+  readonly screen: ScreenState;
+  readonly processingVisible: boolean;
+  readonly staffMode: boolean;
+  readonly identity: { readonly deviceId: string; readonly centerId: string; readonly label: string } | null;
+  readonly config: StationConfig;
+  readonly configReceivedAt: string | null;
+  readonly scanner: ScannerSettings;
+  readonly serialSupported: boolean;
+  readonly readiness: ReadinessView;
+  readonly queue: QueueStats;
+  readonly storage: StorageHealth;
+  readonly storageOk: boolean;
+  readonly storageWarning: 'none' | 'not_persisted' | 'private_mode' | 'nearly_full' | 'failed';
+  readonly online: boolean;
+  readonly lastHeartbeatOkAt: string | null;
+  /** UX-011: no heartbeat accepted for 60 s (or ever, after start). */
+  readonly notConnected: boolean;
+  readonly clockOffsetS: number | null;
+  readonly needsEnrolment: boolean;
+  readonly unsentAlert: boolean;
+  readonly roster: { readonly version: number; readonly size: number; readonly fetchedAt: string } | null;
+  readonly partialFrames: number;
+  readonly outcomes: readonly DiagnosticOutcome[];
+  readonly lastStaffTest: StaffScanTest | null;
+  readonly pinLockedUntil: string | null;
+  readonly presentCount: number;
+}
+
+export interface ControllerDeps {
+  readonly openStore: () => Promise<StationStore>;
+  readonly fetchImpl?: typeof fetch;
+  readonly sound: SoundPlayer;
+  readonly win: Window;
+  readonly serial: SerialLike | null;
+  /** Wall clock (epoch ms) for occurred_at and device_time. */
+  readonly now?: () => number;
+  /** Monotonic clock (ms) for intervals. */
+  readonly mono?: () => number;
+  readonly uuid?: UuidV7Generator;
+  readonly storageManager?: Parameters<typeof requestPersistence>[0];
+  readonly isOnline?: () => boolean;
+  readonly userAgent?: string;
+  readonly random?: () => number;
+}
+
+interface CapturedFrame {
+  readonly raw: string;
+  readonly capturedAt: number;
+  readonly capturedMono: number;
+  readonly validation: ScanValueResult;
+  readonly valueKey: string;
+}
+
+export type EnrolResult =
+  | { readonly ok: true }
+  | {
+      readonly ok: false;
+      readonly reason: 'invalid_code' | 'pin_format' | 'network' | 'rate_limited' | 'server' | 'storage';
+    };
+
+export type PinResult = 'ok' | 'wrong' | 'locked' | 'no_pin';
+
+const EMPTY_QUEUE: QueueStats = { pending: 0, oldestPendingAt: null, sentKept: 0, rejected: 0 };
+const EMPTY_STORAGE: StorageHealth = {
+  persisted: null,
+  usage: null,
+  quota: null,
+  suspectedPrivateMode: false,
+};
+
+/** Events that must reach staff quickly: send a heartbeat at once (FR-011, NFR-071). */
+const URGENT_EVENTS: ReadonlySet<StationEventType> = new Set([
+  'assistance_required',
+  'not_saved',
+  'storage_failed',
+  'scanner_disconnected',
+  'sync_conflict',
+]);
+
+function maskValue(raw: string): string {
+  return raw.length <= 3 ? '•'.repeat(raw.length) : `${'•'.repeat(Math.min(6, raw.length - 3))}${raw.slice(-3)}`;
+}
+
+export class StationController {
+  private readonly listeners = new Set<() => void>();
+  private snapshot: StationSnapshot;
+  private readonly now: () => number;
+  private readonly mono: () => number;
+  private readonly uuid: UuidV7Generator;
+  private readonly isOnline: () => boolean;
+  private readonly random: () => number;
+  private readonly api: StationApi;
+
+  private store: StationStore | null = null;
+  private meta: StationMeta = emptyMeta();
+  private config: StationConfig = stationConfigFromSettings({});
+  private validator: ScanValueValidator = scanValidatorOf(this.config);
+  private hasher: RosterHasher | null = null;
+  private presence: LocalPresence;
+  private sync: SyncEngine | null = null;
+  private keyboard: KeyboardWedgeCapture | null = null;
+  private serialCapture: WebSerialCapture | null = null;
+
+  private phase: StationPhase = 'booting';
+  private screen: ScreenState = { id: 'S0', shortName: null, provisional: false, seq: 0 };
+  private processingVisible = false;
+  private staffMode = false;
+  private storageOk = true;
+  private storageHealth: StorageHealth = EMPTY_STORAGE;
+  private queue: QueueStats = EMPTY_QUEUE;
+  private rosterSize = 0;
+  private needsEnrolment = false;
+  private offlineUntil = 0;
+  private serialConnected: boolean | null = null;
+  private focused = true;
+  private runStartedAt: number;
+  private lastConnectAt: number | null = null;
+  private lastScanAt: number | null = null;
+  private verifiedAt: number | null = null;
+  private partialFrames = 0;
+  private partialsUnreported = 0;
+  private focusLossUnreported = false;
+  private lastStaffTest: StaffScanTest | null = null;
+  private recentFailures: boolean[] = [];
+
+  private debounceState: DebounceState = INITIAL_DEBOUNCE_STATE;
+  private assistanceState: AssistanceState = INITIAL_ASSISTANCE_STATE;
+  private readonly frames: CapturedFrame[] = [];
+  private busy = false;
+  private resultShownMono: number | null = null;
+  private readonly inFlight = new Set<string>();
+  private sequence = 0;
+
+  private screenTimer: ReturnType<typeof setTimeout> | null = null;
+  private processingTimer: ReturnType<typeof setTimeout> | null = null;
+  private pumpTimer: ReturnType<typeof setTimeout> | null = null;
+  private assistanceRepeatTimer: ReturnType<typeof setTimeout> | null = null;
+  private heartbeatTimer: ReturnType<typeof setTimeout> | null = null;
+  private urgentHeartbeatTimer: ReturnType<typeof setTimeout> | null = null;
+  private syncTimer: ReturnType<typeof setTimeout> | null = null;
+  private rosterTimer: ReturnType<typeof setTimeout> | null = null;
+  private housekeepingTimer: ReturnType<typeof setInterval> | null = null;
+  private focusTimer: ReturnType<typeof setInterval> | null = null;
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  private staffIdleTimer: ReturnType<typeof setTimeout> | null = null;
+  private heartbeatRunning = false;
+  private rosterRunning = false;
+  private disposed = false;
+  private lastAliveWrite = 0;
+  private screenSeq = 0;
+
+  private readonly deps: ControllerDeps;
+
+  constructor(deps: ControllerDeps) {
+    this.deps = deps;
+    this.now = deps.now ?? (() => Date.now());
+    this.mono = deps.mono ?? (() => performance.now());
+    this.uuid = deps.uuid ?? defaultUuid;
+    this.isOnline = deps.isOnline ?? (() => globalThis.navigator?.onLine !== false);
+    this.random = deps.random ?? Math.random;
+    this.runStartedAt = this.now();
+    this.presence = new LocalPresence(this.config.timeZone, this.now());
+    this.api = new StationApi({
+      credential: () => this.meta.identity?.credential ?? null,
+      ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
+    });
+    this.snapshot = this.buildSnapshot();
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // React binding
+  // ---------------------------------------------------------------------------------------------
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  getSnapshot = (): StationSnapshot => this.snapshot;
+
+  private emit(): void {
+    this.snapshot = this.buildSnapshot();
+    for (const l of this.listeners) l();
+  }
+
+  private buildSnapshot(): StationSnapshot {
+    const lastOk = this.meta.lastHeartbeatOkAt;
+    const lastOkMs = lastOk ? Date.parse(lastOk) : null;
+    const now = this.now();
+    const notConnected =
+      lastOkMs === null
+        ? now - this.runStartedAt > 60_000
+        : now - lastOkMs > Math.max(60_000, this.config.heartbeatIntervalS * 1000 + 15_000);
+    const oldest = this.queue.oldestPendingAt ? Date.parse(this.queue.oldestPendingAt) : null;
+    const unsentAlert = oldest !== null && now - oldest > QUEUE.unsentAlertMs && !notConnected;
+    const pct = usagePercent(this.storageHealth);
+    const storageWarning: StationSnapshot['storageWarning'] = !this.storageOk
+      ? 'failed'
+      : this.storageHealth.suspectedPrivateMode
+        ? 'private_mode'
+        : pct !== null && pct >= this.config.offlineQueueWarnPct
+          ? 'nearly_full'
+          : this.storageHealth.persisted === false
+            ? 'not_persisted'
+            : 'none';
+    const rm = this.meta.rosterMeta;
+    return {
+      phase: this.phase,
+      screen: this.screen,
+      processingVisible: this.processingVisible,
+      staffMode: this.staffMode,
+      identity: this.meta.identity
+        ? {
+            deviceId: this.meta.identity.deviceId,
+            centerId: this.meta.identity.centerId,
+            label: this.meta.identity.label,
+          }
+        : null,
+      config: this.config,
+      configReceivedAt: this.meta.settingsReceivedAt,
+      scanner: this.meta.scanner,
+      serialSupported: this.deps.serial !== null,
+      readiness: this.readiness(),
+      queue: this.queue,
+      storage: this.storageHealth,
+      storageOk: this.storageOk,
+      storageWarning,
+      online: this.online(),
+      lastHeartbeatOkAt: lastOk,
+      notConnected,
+      clockOffsetS: this.meta.clockOffsetS,
+      needsEnrolment: this.needsEnrolment,
+      unsentAlert,
+      roster: rm ? { version: rm.version, size: this.rosterSize, fetchedAt: rm.fetchedAt } : null,
+      partialFrames: this.partialFrames,
+      outcomes: this.meta.diagnostics,
+      lastStaffTest: this.lastStaffTest,
+      pinLockedUntil: this.meta.staffPin?.lockedUntil ?? null,
+      presentCount: this.presence.presentCount(),
+    };
+  }
+
+  private readiness(): ReadinessView {
+    return readinessOf({
+      mode: this.meta.scanner.mode,
+      now: this.now(),
+      timeZone: this.config.timeZone,
+      focused: this.focused,
+      serialConnected: this.meta.scanner.mode === 'web_serial' ? this.serialConnected === true : null,
+      lastScanAt: this.lastScanAt,
+      verifiedAt: this.verifiedAt,
+      runStartedAt: this.runStartedAt,
+      lastConnectAt: this.lastConnectAt,
+      verifiedWindowMs: this.config.testCardValidMin * 60_000,
+      recentFailures: this.recentFailures.filter(Boolean).length,
+      recentResults: this.recentFailures.length,
+    });
+  }
+
+  private online(): boolean {
+    return this.isOnline() && this.now() >= this.offlineUntil;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Start-up and recovery (FR-008, BR-ATT-019, NFR-091)
+  // ---------------------------------------------------------------------------------------------
+
+  async boot(): Promise<void> {
+    this.setScreen('S0');
+    try {
+      this.store = await this.deps.openStore();
+      this.meta = await this.store.loadMeta();
+    } catch {
+      this.storageOk = false;
+      this.phase = 'storage_failed';
+      this.setScreen('S8');
+      return;
+    }
+    this.applySettings(this.meta.settings);
+    this.storageHealth = await requestPersistence(this.deps.storageManager ?? undefined);
+    if (this.storageHealth.persisted === false || this.storageHealth.suspectedPrivateMode) {
+      this.addStationEvent('persistence_refused', {
+        persisted: this.storageHealth.persisted === true,
+        private_mode: this.storageHealth.suspectedPrivateMode,
+      });
+    }
+    if (this.meta.lastAliveAt) {
+      this.addStationEvent('restarted', { down_from: this.meta.lastAliveAt });
+    }
+    this.verifiedAt = null; // FR-081: verification does not survive a restart.
+    if (this.meta.rosterMeta) await this.loadHasher(this.meta.rosterMeta);
+    try {
+      this.sequence = await this.store.maxSequence();
+      await this.rebuildPresence();
+      await this.store.purgeSentBefore(new Date(this.now() - QUEUE.sentRetentionMs).toISOString());
+      await this.refreshQueueStats();
+      this.rosterSize = await this.store.rosterSize();
+      // Start-up integrity check: storage must be writable before Ready (DOC-009 W01).
+      await this.writeAlive(true);
+    } catch {
+      this.storageOk = false;
+    }
+    this.phase = this.meta.identity ? 'running' : 'enrol';
+    this.installWindowListeners();
+    if (this.phase === 'running') await this.startRunning();
+    this.emit();
+  }
+
+  private async rebuildPresence(): Promise<void> {
+    if (!this.store) return;
+    this.presence = new LocalPresence(this.config.timeZone, this.now());
+    const since = new Date(this.now() - 36 * 60 * 60_000).toISOString();
+    this.presence.rebuild(await this.store.listSince(since), this.now());
+  }
+
+  private async startRunning(): Promise<void> {
+    await this.startCapture();
+    this.scheduleHeartbeat(0);
+    this.scheduleRoster(0);
+    this.scheduleSync(0);
+    this.housekeepingTimer ??= setInterval(() => void this.housekeeping(), QUEUE.aliveWriteMs);
+    this.updateReadyState();
+  }
+
+  private installWindowListeners(): void {
+    const w = this.deps.win;
+    w.addEventListener('online', this.onOnline);
+    w.addEventListener('offline', this.onOffline);
+    w.addEventListener('blur', this.onBlur);
+    w.addEventListener('focus', this.onFocus);
+    this.focusTimer ??= setInterval(() => this.checkFocus(), TIMINGS.focusGuardMs);
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    const w = this.deps.win;
+    w.removeEventListener('online', this.onOnline);
+    w.removeEventListener('offline', this.onOffline);
+    w.removeEventListener('blur', this.onBlur);
+    w.removeEventListener('focus', this.onFocus);
+    this.keyboard?.stop();
+    void this.serialCapture?.stop();
+    for (const t of [
+      this.screenTimer,
+      this.processingTimer,
+      this.pumpTimer,
+      this.assistanceRepeatTimer,
+      this.heartbeatTimer,
+      this.urgentHeartbeatTimer,
+      this.syncTimer,
+      this.rosterTimer,
+      this.idleTimer,
+      this.staffIdleTimer,
+    ]) {
+      if (t !== null) clearTimeout(t);
+    }
+    if (this.housekeepingTimer !== null) clearInterval(this.housekeepingTimer);
+    if (this.focusTimer !== null) clearInterval(this.focusTimer);
+    this.store?.close();
+    this.listeners.clear();
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Scanner input (FR-002, FR-009, HW-017)
+  // ---------------------------------------------------------------------------------------------
+
+  private readonly sink: FrameSink = {
+    onFrame: (raw, timing) => this.handleFrame(raw, timing.endedAt - timing.startedAt),
+    onPartial: (_reason, length) => {
+      if (length <= 0) return;
+      this.partialFrames += 1;
+      this.partialsUnreported += 1;
+      this.emit();
+    },
+  };
+
+  private async startCapture(): Promise<void> {
+    this.keyboard?.stop();
+    this.keyboard = null;
+    await this.serialCapture?.stop();
+    this.serialCapture = null;
+    if (this.meta.scanner.mode === 'web_serial' && this.deps.serial) {
+      this.serialConnected = false;
+      this.serialCapture = new WebSerialCapture(
+        this.deps.serial,
+        () => this.meta.scanner.baudRate,
+        this.sink,
+        {
+          onConnected: () => {
+            this.serialConnected = true;
+            this.lastConnectAt = this.now();
+            this.addStationEvent('scanner_connected');
+            this.updateReadyState();
+          },
+          onDisconnected: (reason) => {
+            const was = this.serialConnected;
+            this.serialConnected = false;
+            if (was) this.addStationEvent('scanner_disconnected', { reason });
+            this.updateReadyState();
+          },
+        },
+        this.mono,
+      );
+      try {
+        await this.serialCapture.start();
+      } catch {
+        this.serialConnected = false;
+      }
+    } else {
+      this.serialConnected = null;
+      this.keyboard = new KeyboardWedgeCapture(this.deps.win, () => frameConfigOf(this.config), this.sink, {
+        now: this.mono,
+        accept: () => {
+          this.deps.sound.unlock();
+          return true;
+        },
+      });
+      this.keyboard.start();
+    }
+  }
+
+  /** Test seam and staff-input guard: feed one decoded frame as if a scanner sent it. */
+  handleFrame(raw: string, durationMs = 0): void {
+    if (this.disposed) return;
+    this.lastScanAt = this.now();
+    const capturedAt = this.now();
+    const capturedMono = this.mono();
+    const validation = this.validate(raw);
+    if (this.staffMode) {
+      this.staffTouch();
+      this.lastStaffTest = {
+        at: capturedAt,
+        length: raw.length,
+        durationMs: Math.round(durationMs),
+        valid: validation.ok,
+        reason: validation.ok ? null : validation.reason,
+        masked: maskValue(validation.ok ? validation.value : raw),
+      };
+      this.emit();
+      return;
+    }
+    if (this.phase !== 'running' || this.screen.id === 'S0' || this.screen.id === 'S8') {
+      // Not ready (CH-07): the scan cannot be saved, so nothing is shown as a result.
+      this.emit();
+      return;
+    }
+    const valueKey = validation.ok ? validation.value : raw;
+    const identity = this.meta.identity;
+    if (!identity) return;
+    // BR-ATT-016 / FR-023: same value at this station within the debounce window is suppressed.
+    const d = debounceDecide(
+      this.debounceState,
+      { stationId: identity.deviceId, value: valueKey, at: capturedMono },
+      this.config.debounceMs,
+    );
+    this.debounceState = d.state;
+    if (d.suppressed) {
+      void this.recordSuppressed(raw, capturedAt);
+      this.emit();
+      return;
+    }
+    this.frames.push({ raw, capturedAt, capturedMono, validation, valueKey });
+    this.pump();
+  }
+
+  private validate(raw: string): ScanValueResult {
+    try {
+      return this.validator(raw);
+    } catch {
+      return { ok: false, reason: 'pattern_mismatch' };
+    }
+  }
+
+  /** FR-007: one scan at a time in decode order; a new code waits 1 s after a result appeared. */
+  private pump(): void {
+    if (this.busy || this.frames.length === 0 || this.disposed) return;
+    if (this.resultShownMono !== null && RESULT_SCREENS.has(this.screen.id)) {
+      const wait = TIMINGS.nextCodeAfterMs - (this.mono() - this.resultShownMono);
+      if (wait > 0) {
+        if (this.pumpTimer === null) {
+          this.pumpTimer = setTimeout(() => {
+            this.pumpTimer = null;
+            this.pump();
+          }, wait);
+        }
+        return;
+      }
+    }
+    const frame = this.frames.shift();
+    if (!frame) return;
+    this.busy = true;
+    void this.process(frame).finally(() => {
+      this.busy = false;
+      this.pump();
+    });
+  }
+
+  private wireSafe(raw: string): boolean {
+    return raw.length >= 1 && raw.length <= 64 && !/[\u0000-\u001f\u007f]/.test(raw);
+  }
+
+  private async process(frame: CapturedFrame): Promise<void> {
+    const identity = this.meta.identity;
+    const store = this.store;
+    if (!identity || !store) return;
+    if (!this.wireSafe(frame.raw)) {
+      // Cannot be sent as a scan envelope at all: treated as an invalid identifier (FR-003).
+      this.showResult('S7', null, false, { outcome: 'invalid_input', saved: 'none' }, frame.valueKey);
+      return;
+    }
+    this.clearIdle();
+    this.processingTimer = setTimeout(
+      () => {
+        this.processingTimer = null;
+        this.processingVisible = true;
+        this.setScreen('S2');
+      },
+      Math.max(0, TIMINGS.processingIndicatorMs - (this.mono() - frame.capturedMono)),
+    );
+
+    const sequence = this.sequence + 1;
+    this.sequence = sequence;
+    const envelope: ScanEnvelope = {
+      event_id: this.uuid(frame.capturedAt),
+      station_id: identity.deviceId,
+      occurred_at: new Date(frame.capturedAt).toISOString(),
+      sequence,
+      value: frame.raw,
+    };
+
+    // Local resolution for the provisional result and for presence after a restart (FR-097/098).
+    let rosterItem: Awaited<ReturnType<StationStore['getRosterItem']>> | null = null;
+    try {
+      if (this.hasher && frame.validation.ok) {
+        rosterItem = await store.getRosterItem(await this.hasher.hash(frame.validation.value));
+      } else if (this.hasher) {
+        rosterItem = undefined;
+      }
+    } catch {
+      rosterItem = this.hasher ? undefined : null;
+    }
+    const provisional = interpretProvisionally({
+      config: this.config,
+      occurredAt: frame.capturedAt,
+      now: this.now(),
+      validation: frame.validation,
+      rosterItem,
+      presence: this.presence,
+    });
+    const record: OutboxRecord = {
+      ...envelope,
+      center_id: identity.centerId,
+      state: 'pending',
+      provisional_outcome: provisional.outcome,
+      server_outcome: null,
+      student_id: rosterItem?.student_id ?? null,
+      offline: false,
+      created_at: envelope.occurred_at,
+      sent_at: null,
+      attempts: 0,
+      last_error: null,
+      readiness_check: false,
+    };
+
+    const submitOnline = this.online() && !this.needsEnrolment;
+    this.inFlight.add(envelope.event_id);
+    const handle = saveScan(
+      { record, envelope, submitOnline, elapsedMs: this.mono() - frame.capturedMono },
+      {
+        store,
+        api: this.api,
+        timings: { serverWaitMs: TIMINGS.serverWaitMs, notSavedDeadlineMs: TIMINGS.notSavedDeadlineMs },
+        now: this.now,
+        hooks: {
+          onAuthFailure: () => this.onAuthFailure(),
+          onNetworkFailure: () => this.markOffline(),
+          onServerReached: () => this.markOnline(),
+          onStorageFailure: (full) => this.onStorageFailure(full),
+        },
+      },
+    );
+    const decision = await handle.decision;
+    if (this.processingTimer !== null) clearTimeout(this.processingTimer);
+    this.processingTimer = null;
+    this.processingVisible = false;
+    this.present(decision, record, provisional, frame);
+    void handle.settled.finally(() => {
+      this.inFlight.delete(envelope.event_id);
+      void this.afterSave(envelope.event_id, decision);
+    });
+  }
+
+  private present(
+    decision: SaveDecision,
+    record: OutboxRecord,
+    provisional: ReturnType<typeof interpretProvisionally>,
+    frame: CapturedFrame,
+  ): void {
+    switch (decision.kind) {
+      case 'server': {
+        const r = decision.result;
+        if (r.readiness_check) this.markVerified(this.now());
+        const screen = screenForOutcome(r.outcome, frame.validation.ok);
+        const name =
+          this.config.confirmationMode === 'short_name' && mayShowName(screen)
+            ? (r.display.short_name ?? null)
+            : null;
+        this.presence.record({ ...record, state: 'sent', server_outcome: r.outcome });
+        this.showResult(screen, name, false, { outcome: r.outcome, saved: 'server', readinessCheck: r.readiness_check === true }, frame.valueKey);
+        return;
+      }
+      case 'local': {
+        const screen = screenForOutcome(provisional.outcome, frame.validation.ok);
+        this.presence.record(record);
+        this.showResult(screen, mayShowName(screen) ? provisional.shortName : null, true, { outcome: provisional.outcome, saved: 'station' }, frame.valueKey);
+        this.scheduleSync(1000);
+        return;
+      }
+      case 'rejected':
+      case 'not_saved':
+        // FR-035: presence unchanged, staff alerted.
+        this.addStationEvent('not_saved', {
+          reason: decision.kind === 'rejected' ? decision.slug : decision.reason,
+        });
+        this.showResult('S9', null, false, { outcome: 'not_saved', saved: 'none' }, frame.valueKey);
+        return;
+    }
+  }
+
+  private showResult(
+    screen: ScreenId,
+    shortName: string | null,
+    provisional: boolean,
+    diag: { outcome: DiagnosticOutcome['outcome']; saved: DiagnosticOutcome['saved']; readinessCheck?: boolean },
+    valueKey: string,
+  ): void {
+    const family: SoundFamily = screen === 'S9' ? 'not_saved' : this.familyOf(screen);
+    const failure = family === 'ask_teacher' || family === 'not_saved';
+    this.recentFailures = [...this.recentFailures, failure].slice(-DEGRADED_WINDOW);
+    // FR-011: two Ask-teacher results for the same code within 60 s, or several failures in a row.
+    const a = assistanceDecide(
+      this.assistanceState,
+      { valueKey, family, at: this.mono() },
+      ASSISTANCE,
+    );
+    this.assistanceState = a.state;
+    let shown = screen;
+    if (a.assistanceRequired) {
+      shown = 'S10';
+      this.addStationEvent('assistance_required', { reason: a.reason ?? 'consecutive_failures' });
+    }
+    this.pushDiagnostic({
+      at: new Date(this.now()).toISOString(),
+      outcome: diag.outcome,
+      family: shown === 'S9' ? 'not_saved' : (this.familyOf(shown) as DiagnosticOutcome['family']),
+      saved: diag.saved,
+      provisional,
+      readinessCheck: diag.readinessCheck === true,
+    });
+    this.deps.sound.play(family, this.config.volume);
+    this.resultShownMono = this.mono();
+    this.setScreen(shown, shortName, provisional);
+    if (shown === 'S10') {
+      // Track 13 INT-11: the attention sound is repeated once after 5 s.
+      this.assistanceRepeatTimer = setTimeout(() => {
+        this.assistanceRepeatTimer = null;
+        if (this.screen.id === 'S10') this.deps.sound.play('ask_teacher', this.config.volume);
+      }, 5000);
+    }
+  }
+
+  private familyOf(screen: ScreenId): 'youre_in' | 'goodbye' | 'already_done' | 'ask_teacher' {
+    switch (screen) {
+      case 'S3':
+        return 'youre_in';
+      case 'S4':
+        return 'goodbye';
+      case 'S5':
+        return 'already_done';
+      default:
+        return 'ask_teacher';
+    }
+  }
+
+  private async afterSave(eventId: string, decision: SaveDecision): Promise<void> {
+    if (decision.kind === 'local' || decision.kind === 'server') {
+      const saved = await this.store?.getEvent(eventId).catch(() => undefined);
+      if (saved) this.presence.record(saved);
+    }
+    await this.refreshQueueStats();
+    this.emit();
+  }
+
+  private async recordSuppressed(raw: string, capturedAt: number): Promise<void> {
+    const identity = this.meta.identity;
+    if (!identity || !this.store || !this.wireSafe(raw)) return;
+    const sequence = this.sequence + 1;
+    this.sequence = sequence;
+    const occurred = new Date(capturedAt).toISOString();
+    const record: OutboxRecord = {
+      event_id: this.uuid(capturedAt),
+      station_id: identity.deviceId,
+      center_id: identity.centerId,
+      occurred_at: occurred,
+      sequence,
+      value: raw,
+      state: 'pending',
+      provisional_outcome: 'suppressed',
+      server_outcome: null,
+      student_id: null,
+      offline: false,
+      created_at: occurred,
+      sent_at: null,
+      attempts: 0,
+      last_error: null,
+      readiness_check: false,
+    };
+    try {
+      await this.store.addEvent(record);
+      this.scheduleSync(2000);
+      await this.refreshQueueStats();
+    } catch (err) {
+      this.onStorageFailure(err instanceof DOMException && err.name === 'QuotaExceededError');
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Screens and timers
+  // ---------------------------------------------------------------------------------------------
+
+  private setScreen(id: ScreenId, shortName: string | null = null, provisional = false): void {
+    if (this.screenTimer !== null) clearTimeout(this.screenTimer);
+    this.screenTimer = null;
+    if (id !== 'S10' && this.assistanceRepeatTimer !== null) {
+      clearTimeout(this.assistanceRepeatTimer);
+      this.assistanceRepeatTimer = null;
+    }
+    this.screenSeq += 1;
+    this.screen = { id, shortName: mayShowName(id) ? shortName : null, provisional, seq: this.screenSeq };
+    const ms = displayMsFor(id, this.config);
+    if (ms !== null) {
+      this.screenTimer = setTimeout(() => {
+        this.screenTimer = null;
+        this.resultShownMono = null;
+        this.updateReadyState(true);
+      }, ms);
+    }
+    if (id === 'S1') this.armIdle();
+    this.emit();
+  }
+
+  /** S0 / S1 / S8 decision: Ready only when the scanner path and durable storage are healthy. */
+  private updateReadyState(force = false): void {
+    if (this.phase !== 'running') {
+      this.emit();
+      return;
+    }
+    const current = this.screen.id;
+    const busyScreen = RESULT_SCREENS.has(current) || current === 'S2' || current === 'S11';
+    if (busyScreen && !force) {
+      this.emit();
+      return;
+    }
+    if (this.staffMode) {
+      if (current !== 'S11') this.setScreen('S11');
+      else this.emit();
+      return;
+    }
+    const scannerUnavailable = this.meta.scanner.mode === 'web_serial' && this.serialConnected !== true;
+    const target: ScreenId =
+      !this.storageOk || this.needsEnrolment || scannerUnavailable ? 'S8' : 'S1';
+    if (target !== current || force) this.setScreen(target);
+    else this.emit();
+  }
+
+  private armIdle(): void {
+    this.clearIdle();
+    this.idleTimer = setTimeout(() => {
+      this.idleTimer = null;
+      if (this.screen.id === 'S1') this.setScreen('S12');
+    }, TIMINGS.idleDimMs);
+  }
+
+  private clearIdle(): void {
+    if (this.idleTimer !== null) clearTimeout(this.idleTimer);
+    this.idleTimer = null;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Focus guard (FR-009, TC-HW-010)
+  // ---------------------------------------------------------------------------------------------
+
+  private readonly onBlur = () => {
+    this.keyboard?.reset();
+    this.checkFocus();
+  };
+
+  private readonly onFocus = () => this.checkFocus();
+
+  private checkFocus(): void {
+    if (this.disposed) return;
+    const doc = this.deps.win.document;
+    const has = doc.hasFocus() && doc.visibilityState !== 'hidden';
+    if (!has && !this.staffMode && this.meta.scanner.mode === 'keyboard_wedge') {
+      // Try to take focus back (works when the kiosk browser is the foreground app).
+      try {
+        this.deps.win.focus();
+      } catch {
+        // ignore
+      }
+    }
+    if (has !== this.focused) {
+      this.focused = has;
+      if (!has && this.meta.scanner.mode === 'keyboard_wedge') {
+        this.focusLossUnreported = true;
+      }
+      this.emit();
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Network state
+  // ---------------------------------------------------------------------------------------------
+
+  private readonly onOnline = () => {
+    this.offlineUntil = 0;
+    // FR-099: sync starts within 60 s of reconnection - here at once.
+    this.scheduleSync(0);
+    this.scheduleHeartbeat(0);
+    this.emit();
+  };
+
+  private readonly onOffline = () => this.emit();
+
+  private markOffline(): void {
+    this.offlineUntil = this.now() + QUEUE.offlineHoldMs;
+    this.emit();
+  }
+
+  private markOnline(): void {
+    if (this.offlineUntil !== 0) {
+      this.offlineUntil = 0;
+      this.scheduleSync(0);
+    }
+  }
+
+  private onAuthFailure(): void {
+    if (!this.needsEnrolment) {
+      this.needsEnrolment = true;
+      this.updateReadyState();
+    }
+  }
+
+  private onStorageFailure(full: boolean): void {
+    this.addStationEvent('storage_failed', { full });
+    void this.probeStorage();
+  }
+
+  private async probeStorage(): Promise<void> {
+    try {
+      await this.writeAlive(true);
+      if (!this.storageOk) {
+        this.storageOk = true;
+        this.updateReadyState();
+      }
+    } catch {
+      if (this.storageOk) {
+        this.storageOk = false;
+        this.updateReadyState();
+      }
+    }
+  }
+
+  private async writeAlive(force = false): Promise<void> {
+    if (!this.store) throw new Error('no store');
+    const now = this.now();
+    if (!force && now - this.lastAliveWrite < QUEUE.aliveWriteMs) return;
+    this.lastAliveWrite = now;
+    const lastAliveAt = new Date(now).toISOString();
+    await this.store.putMeta({ lastAliveAt });
+    this.meta.lastAliveAt = lastAliveAt;
+  }
+
+  private async housekeeping(): Promise<void> {
+    await this.probeStorage();
+    try {
+      await this.store?.purgeSentBefore(new Date(this.now() - QUEUE.sentRetentionMs).toISOString());
+    } catch {
+      // reported by the probe
+    }
+    this.presence.ensureDate(this.now());
+    this.storageHealth = await readStorageHealth(
+      this.storageHealth.persisted,
+      this.deps.storageManager ?? undefined,
+    );
+    await this.refreshQueueStats();
+    this.emit();
+  }
+
+  private async refreshQueueStats(): Promise<void> {
+    if (!this.store) return;
+    try {
+      this.queue = await this.store.queueStats();
+    } catch {
+      // keep the last known numbers
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Station events (heartbeat-carried alerts)
+  // ---------------------------------------------------------------------------------------------
+
+  private addStationEvent(type: StationEventType, detail?: StationEvent['detail']): void {
+    const event: StationEvent = { type, at: new Date(this.now()).toISOString(), ...(detail ? { detail } : {}) };
+    this.meta.pendingEvents = [...this.meta.pendingEvents, event].slice(-STATION_EVENTS_MAX);
+    void this.store?.putMeta({ pendingEvents: this.meta.pendingEvents }).catch(() => undefined);
+    if (URGENT_EVENTS.has(type)) this.urgentHeartbeat();
+  }
+
+  private urgentHeartbeat(): void {
+    if (this.urgentHeartbeatTimer !== null || this.phase !== 'running') return;
+    this.urgentHeartbeatTimer = setTimeout(() => {
+      this.urgentHeartbeatTimer = null;
+      void this.heartbeat();
+    }, 250);
+  }
+
+  private pushDiagnostic(entry: DiagnosticOutcome): void {
+    this.meta.diagnostics = [entry, ...this.meta.diagnostics].slice(0, DIAGNOSTIC_OUTCOMES_KEPT);
+    void this.store?.putMeta({ diagnostics: this.meta.diagnostics }).catch(() => undefined);
+  }
+
+  private markVerified(at: number): void {
+    if (this.verifiedAt === null || at > this.verifiedAt) {
+      this.verifiedAt = at;
+      const verifiedAt = new Date(at).toISOString();
+      this.meta.verifiedAt = verifiedAt;
+      void this.store?.putMeta({ verifiedAt }).catch(() => undefined);
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Heartbeat (FR-079, UX-011, BR-ATT-020) and configuration
+  // ---------------------------------------------------------------------------------------------
+
+  private scheduleHeartbeat(delayMs: number): void {
+    if (this.heartbeatTimer !== null) clearTimeout(this.heartbeatTimer);
+    this.heartbeatTimer = setTimeout(() => {
+      this.heartbeatTimer = null;
+      void this.heartbeat().finally(() =>
+        this.scheduleHeartbeat(this.config.heartbeatIntervalS * 1000),
+      );
+    }, delayMs);
+  }
+
+  heartbeatBody(): HeartbeatBody {
+    const readiness = this.readiness();
+    const events = this.meta.pendingEvents.slice();
+    if (this.partialsUnreported > 0) {
+      events.push({
+        type: 'partial_frame',
+        at: new Date(this.now()).toISOString(),
+        detail: { count: this.partialsUnreported },
+      });
+    }
+    if (this.focusLossUnreported) {
+      events.push({ type: 'focus_lost', at: new Date(this.now()).toISOString() });
+    }
+    const body: HeartbeatBody = {
+      app_version: STATION_APP_VERSION,
+      queue_depth: this.queue.pending,
+      oldest_queued_at: this.queue.oldestPendingAt,
+      persistence_granted: this.storageHealth.persisted === true,
+      storage_estimate:
+        this.storageHealth.usage !== null && this.storageHealth.quota !== null
+          ? { usage: this.storageHealth.usage, quota: this.storageHealth.quota }
+          : null,
+      scanner_mode: this.meta.scanner.mode,
+      readiness: readiness.wire,
+      last_scan_at: readiness.lastScanAt === null ? null : new Date(readiness.lastScanAt).toISOString(),
+      device_time: new Date(this.now()).toISOString(),
+      verified_at: readiness.verifiedAt === null ? null : new Date(readiness.verifiedAt).toISOString(),
+    };
+    if (events.length > 0) body.station_events = events.slice(-STATION_EVENTS_MAX);
+    return body;
+  }
+
+  async heartbeat(): Promise<void> {
+    const identity = this.meta.identity;
+    if (!identity || this.heartbeatRunning || this.disposed) return;
+    this.heartbeatRunning = true;
+    try {
+      await this.refreshQueueStats();
+      const body = this.heartbeatBody();
+      const sentEvents = this.meta.pendingEvents.length;
+      const partials = this.partialsUnreported;
+      const focusLoss = this.focusLossUnreported;
+      const outcome = await this.api.heartbeat(identity.deviceId, body);
+      if (outcome.kind === 'ok') {
+        this.markOnline();
+        if (this.needsEnrolment) {
+          this.needsEnrolment = false;
+          this.updateReadyState();
+        }
+        const res = outcome.value;
+        this.meta.pendingEvents = this.meta.pendingEvents.slice(sentEvents);
+        this.partialsUnreported -= partials;
+        if (focusLoss) this.focusLossUnreported = false;
+        const okAt = new Date(this.now()).toISOString();
+        this.meta.lastHeartbeatOkAt = okAt;
+        this.meta.clockOffsetS = res.clock_offset_s;
+        const settingsChanged = JSON.stringify(res.settings) !== JSON.stringify(this.meta.settings);
+        if (settingsChanged) {
+          this.meta.settings = res.settings;
+          this.meta.settingsReceivedAt = okAt;
+          this.applySettings(res.settings);
+        }
+        await this.store
+          ?.putMeta({
+            pendingEvents: this.meta.pendingEvents,
+            lastHeartbeatOkAt: okAt,
+            clockOffsetS: res.clock_offset_s,
+            ...(settingsChanged
+              ? { settings: res.settings, settingsReceivedAt: okAt }
+              : {}),
+          })
+          .catch(() => undefined);
+        const rosterVersion = this.meta.rosterMeta?.version ?? -1;
+        if (res.roster_version !== rosterVersion) this.scheduleRoster(0);
+        if (this.queue.pending > 0) this.scheduleSync(0);
+      } else if (outcome.kind === 'problem') {
+        this.markOnline();
+        if (outcome.error.status === 401) this.onAuthFailure();
+      } else if (outcome.kind === 'network') {
+        this.markOffline();
+      }
+    } finally {
+      this.heartbeatRunning = false;
+      this.emit();
+    }
+  }
+
+  private applySettings(settings: Record<string, unknown> | null): void {
+    const previousTz = this.config.timeZone;
+    this.config = stationConfigFromSettings(settings ?? {});
+    this.validator = scanValidatorOf(this.config);
+    if (this.config.timeZone !== previousTz) void this.rebuildPresence();
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Roster cache (FR-097, DATA-023, TC-OFF-002)
+  // ---------------------------------------------------------------------------------------------
+
+  private scheduleRoster(delayMs: number): void {
+    if (this.rosterTimer !== null) clearTimeout(this.rosterTimer);
+    this.rosterTimer = setTimeout(() => {
+      this.rosterTimer = null;
+      void this.refreshRoster().finally(() =>
+        this.scheduleRoster(this.config.rosterRefreshS * 1000),
+      );
+    }, delayMs);
+  }
+
+  private async loadHasher(meta: RosterMeta): Promise<void> {
+    try {
+      this.hasher = await createRosterHasher(meta.hashSaltB64, meta.hashSaltId);
+    } catch {
+      this.hasher = null;
+    }
+  }
+
+  async refreshRoster(forceFull = false): Promise<void> {
+    const identity = this.meta.identity;
+    if (!identity || !this.store || this.rosterRunning || this.needsEnrolment) return;
+    this.rosterRunning = true;
+    try {
+      const cached = this.meta.rosterMeta;
+      const needFull =
+        forceFull ||
+        !cached ||
+        cached.centerId !== identity.centerId ||
+        this.now() - Date.parse(cached.fullFetchedAt) > QUEUE.fullRosterEveryMs;
+      let outcome = await this.api.roster(identity.deviceId, needFull ? null : cached.version);
+      if (
+        outcome.kind === 'ok' &&
+        !outcome.value.full &&
+        (!cached || outcome.value.hash_salt_id !== cached.hashSaltId)
+      ) {
+        outcome = await this.api.roster(identity.deviceId, null);
+      }
+      if (outcome.kind === 'problem') {
+        this.markOnline();
+        if (outcome.error.status === 401) this.onAuthFailure();
+        return;
+      }
+      if (outcome.kind === 'network') {
+        this.markOffline();
+        return;
+      }
+      if (outcome.kind !== 'ok') return;
+      const r = outcome.value;
+      // DATA-023: only this station's own center is ever cached.
+      if (r.center_id !== identity.centerId || (!r.full && !cached)) return;
+      this.markOnline();
+      const fetchedAt = new Date(this.now()).toISOString();
+      const meta: RosterMeta = {
+        version: r.version,
+        centerId: r.center_id,
+        hashSaltId: r.hash_salt_id,
+        hashSaltB64: r.hash_salt,
+        fetchedAt,
+        fullFetchedAt: r.full ? fetchedAt : (cached?.fullFetchedAt ?? fetchedAt),
+      };
+      await this.store.applyRoster(meta, r.items, r.full ? 'full' : 'delta', r.removed ?? []);
+      if (!this.hasher || this.hasher.saltId !== meta.hashSaltId || cached?.hashSaltB64 !== meta.hashSaltB64) {
+        await this.loadHasher(meta);
+      }
+      this.meta.rosterMeta = meta;
+      this.rosterSize = await this.store.rosterSize();
+    } catch {
+      // Storage failure while caching: the previous roster stays in use.
+    } finally {
+      this.rosterRunning = false;
+      this.emit();
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Outbox sync (FR-099)
+  // ---------------------------------------------------------------------------------------------
+
+  private ensureSync(): SyncEngine | null {
+    if (!this.store) return null;
+    this.sync ??= new SyncEngine(
+      this.store,
+      this.api,
+      {
+        inFlight: () => this.inFlight,
+        onAuthFailure: () => this.onAuthFailure(),
+        onNetworkFailure: () => this.markOffline(),
+        onServerReached: () => this.markOnline(),
+        onReconciled: (records, results) => {
+          for (const r of records) this.presence.record(r);
+          for (const [id, result] of results) {
+            const rec = records.find((x) => x.event_id === id);
+            if (result.readiness_check && rec) this.markVerified(Date.parse(rec.occurred_at));
+          }
+        },
+        onConflict: (eventId) => this.addStationEvent('sync_conflict', { event_id: eventId }),
+        onStorageFailure: (err) =>
+          this.onStorageFailure(err instanceof DOMException && err.name === 'QuotaExceededError'),
+      },
+      () => this.uuid(this.now()),
+      this.now,
+      this.random,
+    );
+    return this.sync;
+  }
+
+  scheduleSync(delayMs: number): void {
+    if (this.phase !== 'running' || this.disposed) return;
+    if (this.syncTimer !== null) clearTimeout(this.syncTimer);
+    this.syncTimer = setTimeout(() => {
+      this.syncTimer = null;
+      void this.runSync();
+    }, delayMs);
+  }
+
+  async runSync(): Promise<void> {
+    const engine = this.ensureSync();
+    if (!engine || this.needsEnrolment || !this.isOnline()) {
+      this.scheduleSync(QUEUE.syncPollMs);
+      return;
+    }
+    const result = await engine.run();
+    await this.refreshQueueStats();
+    this.emit();
+    if (result.kind === 'backoff') this.scheduleSync(result.delayMs);
+    else if (result.kind !== 'auth') this.scheduleSync(QUEUE.syncPollMs);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Enrolment (FR-078, IMP-007, DATA-023)
+  // ---------------------------------------------------------------------------------------------
+
+  async enrol(pairingCode: string, pin: string): Promise<EnrolResult> {
+    if (!isValidPinFormat(pin)) return { ok: false, reason: 'pin_format' };
+    const code = pairingCode.trim();
+    if (!/^[A-Za-z0-9-]{4,32}$/.test(code)) return { ok: false, reason: 'invalid_code' };
+    if (!this.store) return { ok: false, reason: 'storage' };
+    const outcome = await this.api.redeemEnrolment({
+      pairing_code: code,
+      app_version: STATION_APP_VERSION,
+      user_agent: (this.deps.userAgent ?? globalThis.navigator?.userAgent ?? '').slice(0, 400),
+    });
+    if (outcome.kind === 'network') return { ok: false, reason: 'network' };
+    if (outcome.kind === 'problem') {
+      const s = outcome.error.status;
+      if (s === 429) return { ok: false, reason: 'rate_limited' };
+      if (s === 400 || s === 401 || s === 404 || s === 409 || s === 410 || s === 422) {
+        return { ok: false, reason: 'invalid_code' };
+      }
+      return { ok: false, reason: 'server' };
+    }
+    if (outcome.kind !== 'ok') return { ok: false, reason: 'server' };
+    const res = outcome.value;
+    const identity: StationIdentity = {
+      deviceId: res.device_id,
+      centerId: res.center_id,
+      label: res.label,
+      credential: res.credential,
+      enrolledAt: new Date(this.now()).toISOString(),
+    };
+    try {
+      const staffPin = await hashPin(pin);
+      const scanner: ScannerSettings = {
+        ...this.meta.scanner,
+        mode: res.mode === 'web_serial' && this.deps.serial ? 'web_serial' : 'keyboard_wedge',
+      };
+      await this.store.putMeta({ identity, staffPin, scanner });
+      this.meta = { ...this.meta, identity, staffPin, scanner };
+    } catch {
+      return { ok: false, reason: 'storage' };
+    }
+    this.needsEnrolment = false;
+    this.phase = 'running';
+    await this.startRunning();
+    await this.refreshRoster(true);
+    this.emit();
+    return { ok: true };
+  }
+
+  /** DATA-023: de-enrolment clears all station data. Refused while scans wait unless confirmed. */
+  async deEnrol(confirmUnsentLoss: boolean): Promise<{ ok: boolean; pending: number }> {
+    await this.refreshQueueStats();
+    if (this.queue.pending > 0 && !confirmUnsentLoss) return { ok: false, pending: this.queue.pending };
+    this.keyboard?.stop();
+    this.keyboard = null;
+    await this.serialCapture?.stop();
+    this.serialCapture = null;
+    for (const t of [this.heartbeatTimer, this.syncTimer, this.rosterTimer]) if (t !== null) clearTimeout(t);
+    this.heartbeatTimer = this.syncTimer = this.rosterTimer = null;
+    await this.store?.clearAll();
+    this.meta = emptyMeta();
+    this.hasher = null;
+    this.sync = null;
+    this.sequence = 0;
+    this.queue = EMPTY_QUEUE;
+    this.rosterSize = 0;
+    this.presence = new LocalPresence(this.config.timeZone, this.now());
+    this.applySettings(null);
+    this.needsEnrolment = false;
+    this.staffMode = false;
+    this.phase = 'enrol';
+    this.setScreen('S0');
+    return { ok: true, pending: 0 };
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Staff mode S11 (FR-012, Track 13 INT-12) and staff tools (WP-D3)
+  // ---------------------------------------------------------------------------------------------
+
+  async enterStaffMode(pin: string): Promise<PinResult> {
+    const record = this.meta.staffPin;
+    if (!record || !this.store) return 'no_pin';
+    if (isLocked(record, this.now())) return 'locked';
+    const check = await verifyPin(record, pin, this.now());
+    this.meta.staffPin = check.record;
+    await this.store.putMeta({ staffPin: check.record }).catch(() => undefined);
+    if (!check.ok) {
+      this.emit();
+      return check.locked ? 'locked' : 'wrong';
+    }
+    this.staffMode = true;
+    this.frames.length = 0;
+    this.keyboard?.reset();
+    this.setScreen('S11');
+    this.staffTouch();
+    return 'ok';
+  }
+
+  /** Any staff interaction keeps staff mode open; it closes by itself after 2 minutes. */
+  staffTouch(): void {
+    if (!this.staffMode) return;
+    if (this.staffIdleTimer !== null) clearTimeout(this.staffIdleTimer);
+    this.staffIdleTimer = setTimeout(() => this.exitStaffMode(), TIMINGS.staffModeIdleMs);
+  }
+
+  exitStaffMode(): void {
+    if (this.staffIdleTimer !== null) clearTimeout(this.staffIdleTimer);
+    this.staffIdleTimer = null;
+    if (!this.staffMode) return;
+    this.staffMode = false;
+    this.lastStaffTest = null;
+    // Track 13 S11: staff returns to kiosk -> S0, then Ready when healthy.
+    this.setScreen('S0');
+    this.updateReadyState(true);
+  }
+
+  /** S10 is held until staff dismiss it (or 30 s pass). */
+  dismissAssistance(): void {
+    this.assistanceState = INITIAL_ASSISTANCE_STATE;
+    if (this.screen.id === 'S10') this.updateReadyState(true);
+  }
+
+  async setScanner(mode: DeviceMode, baudRate: number): Promise<void> {
+    this.staffTouch();
+    const scanner: ScannerSettings = {
+      mode: mode === 'web_serial' && this.deps.serial ? 'web_serial' : 'keyboard_wedge',
+      baudRate: Number.isInteger(baudRate) && baudRate >= 1200 && baudRate <= 921_600 ? baudRate : 9600,
+    };
+    this.meta.scanner = scanner;
+    await this.store?.putMeta({ scanner }).catch(() => undefined);
+    this.verifiedAt = null; // A scanner change needs a new test-card check (FR-081).
+    if (this.phase === 'running') await this.startCapture();
+    this.emit();
+  }
+
+  /** Web Serial port grant; must be called from a click handler (user gesture). */
+  async chooseSerialPort(): Promise<boolean> {
+    this.staffTouch();
+    if (!this.serialCapture) return false;
+    try {
+      return await this.serialCapture.choosePort();
+    } catch {
+      return false;
+    } finally {
+      this.emit();
+    }
+  }
+
+  async changePin(pin: string): Promise<boolean> {
+    this.staffTouch();
+    if (!this.staffMode || !isValidPinFormat(pin) || !this.store) return false;
+    const staffPin = await hashPin(pin);
+    await this.store.putMeta({ staffPin });
+    this.meta.staffPin = staffPin;
+    return true;
+  }
+
+  /** NFR-036: send again every event of the last 7 days (after a server restore). */
+  async resendKept(): Promise<number> {
+    this.staffTouch();
+    if (!this.store) return 0;
+    const since = new Date(this.now() - QUEUE.sentRetentionMs).toISOString();
+    const sent = (await this.store.listSince(since)).filter((r) => r.state === 'sent');
+    await this.store.updateEvents(sent.map((r) => ({ ...r, state: 'pending' as const })));
+    await this.refreshQueueStats();
+    this.scheduleSync(0);
+    this.emit();
+    return sent.length;
+  }
+
+  syncNow(): void {
+    this.staffTouch();
+    this.offlineUntil = 0;
+    this.scheduleSync(0);
+    this.scheduleHeartbeat(0);
+  }
+
+  diagnosticsText(): string {
+    const s = this.buildSnapshot();
+    return buildDiagnostics({
+      generatedAt: new Date(this.now()).toISOString(),
+      deviceId: s.identity?.deviceId ?? null,
+      centerId: s.identity?.centerId ?? null,
+      userAgent: this.deps.userAgent ?? globalThis.navigator?.userAgent ?? '-',
+      online: s.online,
+      scanner: s.scanner,
+      webSerialSupported: s.serialSupported,
+      readiness: s.readiness,
+      storage: s.storage,
+      queue: s.queue,
+      rosterVersion: s.roster?.version ?? null,
+      rosterSize: s.roster?.size ?? null,
+      rosterFetchedAt: s.roster?.fetchedAt ?? null,
+      clockOffsetS: s.clockOffsetS,
+      lastHeartbeatOkAt: s.lastHeartbeatOkAt,
+      configReceivedAt: s.configReceivedAt,
+      partialFrames: s.partialFrames,
+      outcomes: s.outcomes,
+    });
+  }
+
+  /** For tests: wait until queued frames are processed. */
+  get idle(): boolean {
+    return !this.busy && this.frames.length === 0;
+  }
+
+  /** For tests and diagnostics: the outcome family a server outcome maps to. */
+  static familyOfOutcome(outcome: ScanOutcome): string {
+    return OUTCOME_FAMILY[outcome];
+  }
+
+  /** Server result as last shown (tests). */
+  static isResultScreen(id: ScreenId): boolean {
+    return RESULT_SCREENS.has(id);
+  }
+}
+
+export type { ScanResult };

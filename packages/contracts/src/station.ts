@@ -90,6 +90,15 @@ export const heartbeatBodySchema = z.strictObject({
   readiness: z.enum(SCANNER_READINESS),
   last_scan_at: instantSchema.nullable().optional(),
   device_time: instantSchema,
+  /**
+   * Additive (WP-D1/D2/D3): station-side events since the last acknowledged heartbeat, oldest first
+   * (at most STATION_EVENTS_MAX). The station sends a heartbeat at once when one of the alerting
+   * types occurs, so staff can be alerted within seconds (FR-011, FR-035, NFR-071, BR-ATT-019,
+   * NFR-091). Contains no names, codes or values.
+   */
+  station_events: z.array(z.lazy(() => stationEventSchema)).max(50).optional(),
+  /** Additive: when readiness was last verified by the reserved test card (FR-081). */
+  verified_at: instantSchema.nullable().optional(),
 });
 export type HeartbeatBody = z.infer<typeof heartbeatBodySchema>;
 
@@ -125,5 +134,81 @@ export const rosterResponseSchema = z.object({
   hash_salt_id: z.string(),
   /** Base64 roster salt; delivered only to the enrolled station of this center. */
   hash_salt: z.string(),
+  /**
+   * Additive (WP-D2): on a delta (`full: false`), value hashes that are no longer scannable at this
+   * center (code revoked or moved, student no longer assigned). The station deletes them. A server
+   * that cannot express removals should answer with `full: true`.
+   */
+  removed: z.array(z.string()).optional(),
 });
 export type RosterResponse = z.infer<typeof rosterResponseSchema>;
+
+// ---- Station-side events carried by the heartbeat (additive, WP-D1/D2/D3) ----------------------
+
+/**
+ * - `assistance_required`: FR-011 - same code asked for a teacher twice in 60 s, or several failures.
+ * - `not_saved`: FR-035 - a scan could not be saved (child told "Not saved - ask your teacher").
+ * - `restarted`: BR-ATT-019 - the station started again; `detail.down_from` is the last moment it
+ *   was known to be running (the downtime period is down_from .. at).
+ * - `persistence_refused`: NFR-091 - persistent storage refused or a private window detected.
+ * - `storage_failed`: NFR-013 / TC-RES-012 - the durable queue could not be written (e.g. full).
+ * - `partial_frame`: FR-002 - partial scanner input discarded (length only, never characters).
+ * - `focus_lost`: FR-009 - scan input not ready because the page lost keyboard focus.
+ * - `scanner_disconnected` / `scanner_connected`: HW-017 - Web Serial mode only.
+ * - `sync_conflict`: FR-024 - the server refused a resend because the event ID had other content.
+ */
+export const STATION_EVENT_TYPES = [
+  'assistance_required',
+  'not_saved',
+  'restarted',
+  'persistence_refused',
+  'storage_failed',
+  'partial_frame',
+  'focus_lost',
+  'scanner_disconnected',
+  'scanner_connected',
+  'sync_conflict',
+] as const;
+export type StationEventType = (typeof STATION_EVENT_TYPES)[number];
+export const STATION_EVENTS_MAX = 50;
+
+export const stationEventSchema = z.strictObject({
+  type: z.enum(STATION_EVENT_TYPES),
+  at: instantSchema,
+  /** Counts, reasons and instants only (never names, codes or scanned values). */
+  detail: z.record(z.string(), z.union([z.string().max(64), z.number(), z.boolean()])).optional(),
+});
+export type StationEvent = z.infer<typeof stationEventSchema>;
+
+// ---- Station enrolment by one-time pairing code (FR-078, IMP-007; additive, WP-D3) ---------------
+
+/**
+ * The station redeems the one-time pairing code that a Center Lead / HQ Administrator created with
+ * `POST /api/v1/devices/enrolment` (DOC-015 §8, DOC-027 "Enrol a scanning station"). Public route
+ * (the pairing code is the credential); the response carries the device bearer credential exactly
+ * once. Path relative to /api/v1. Proposed by the station work package; the devices work package
+ * owns the route.
+ */
+export const STATION_ENROLMENT_REDEEM_PATH = '/devices/enrolment/redeem';
+
+export const stationEnrolmentRedeemBodySchema = z.strictObject({
+  pairing_code: z
+    .string()
+    .trim()
+    .min(4)
+    .max(32)
+    .regex(/^[A-Za-z0-9-]+$/, 'Letters, digits and hyphens only'),
+  app_version: z.string().min(1).max(40),
+  user_agent: z.string().max(400).optional(),
+});
+export type StationEnrolmentRedeemBody = z.infer<typeof stationEnrolmentRedeemBodySchema>;
+
+export const stationEnrolmentRedeemResponseSchema = z.object({
+  device_id: uuidSchema,
+  center_id: uuidSchema,
+  label: z.string(),
+  /** Device bearer credential (IMP-007), shown once; the station keeps it only in IndexedDB. */
+  credential: z.string().min(16),
+  mode: z.enum(DEVICE_MODES).optional(),
+});
+export type StationEnrolmentRedeemResponse = z.infer<typeof stationEnrolmentRedeemResponseSchema>;

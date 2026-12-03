@@ -460,6 +460,52 @@ export const SETTINGS = {
       'FR-114 / PRV-002: a student without a consent reference cannot be activated or scanned when ON',
     provisional: true,
   }),
+
+  // --- Station monitoring (seeded by migration 0030, WP-C8) --------------------------------------
+  class_hours: def({
+    // Weekly class windows (ISO weekday 1 = Monday .. 7 = Sunday, local time). null = not configured:
+    // a class session is then the time while at least one child is present (OQ-017 open).
+    schema: z
+      .array(
+        z
+          .strictObject({
+            days: z.array(z.number().int().min(1).max(7)).min(1).max(7),
+            from: hhmm,
+            to: hhmm,
+          })
+          .refine((w) => w.from < w.to, 'A class window ends after it starts (same day)'),
+      )
+      .max(14)
+      .nullable(),
+    default: null,
+    scope: 'center',
+    editableBy: 'center_lead',
+    station: false,
+    source:
+      'FR-082 / NFR-105: silence and readiness alerts only during class sessions; class hours are a BKL input (OQ-017)',
+    provisional: true,
+  }),
+  unsent_alert_min: def({
+    schema: z.number().int().min(5).max(240),
+    default: 30,
+    scope: 'global',
+    editableBy: 'system',
+    station: false,
+    unit: 'min',
+    source: 'FR-100 / NFR-031 / NFR-106: alert when the oldest unsent scan is older than 30 min',
+    provisional: false,
+  }),
+  test_card_valid_min: def({
+    schema: z.number().int().min(15).max(1440),
+    default: 240,
+    scope: 'center',
+    editableBy: 'hq_admin',
+    station: true,
+    unit: 'min',
+    source:
+      "FR-081 / DOC-016 §9: readiness 'Verified' for the configured window after a test-card scan (window not fixed by the documents)",
+    provisional: true,
+  }),
 } as const;
 
 export type SettingKey = keyof typeof SETTINGS;

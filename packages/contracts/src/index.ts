@@ -9,4 +9,6 @@ export * from './station.ts';
 export * from './attendance.ts';
 export * from './students.ts';
 export * from './credentials.ts';
+export * from './devices.ts';
+export * from './live.ts';
 export * from './i18n/index.ts';
