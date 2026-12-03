@@ -105,7 +105,8 @@ const COL_TIME = 0;
 const COL_SESSION = 5;
 const COL_MESSAGE = 13;
 
-const DURATION_RE = /^duration: ([\d.]+) ms {2}(statement|execute [^:]*|parse [^:]*|bind [^:]*): ([\s\S]*)$/;
+const DURATION_RE =
+  /^duration: ([\d.]+) ms {2}(statement|execute [^:]*|parse [^:]*|bind [^:]*): ([\s\S]*)$/;
 
 interface OpenTx {
   startMs: number;
@@ -133,7 +134,12 @@ export class TxAssembler {
     const endMs = Date.parse(r[COL_TIME]!.replace(' UTC', 'Z').replace(' ', 'T'));
     const session = r[COL_SESSION]!;
     if (kind === 'statement' && /^BEGIN\b/i.test(text)) {
-      this.open.set(session, { startMs: endMs - duration, busyMs: duration, statements: 0, scan: false });
+      this.open.set(session, {
+        startMs: endMs - duration,
+        busyMs: duration,
+        statements: 0,
+        scan: false,
+      });
       return;
     }
     const tx = this.open.get(session);
@@ -191,7 +197,10 @@ export class CommitProfiler {
           WHERE name IN ('log_destination', 'logging_collector', 'log_directory', 'shared_preload_libraries')`,
       );
       const s = new Map(rows.map((r) => [r.name, r.setting]));
-      if (!(s.get('log_destination') ?? '').includes('csvlog') || s.get('logging_collector') !== 'on') {
+      if (
+        !(s.get('log_destination') ?? '').includes('csvlog') ||
+        s.get('logging_collector') !== 'on'
+      ) {
         throw new Error(
           '--commit-profile needs a disposable server with log_destination = csvlog and logging_collector = on',
         );

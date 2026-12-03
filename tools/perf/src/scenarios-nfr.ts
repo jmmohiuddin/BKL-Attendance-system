@@ -108,7 +108,9 @@ export async function historyReads(
 
 /** Well-formed (pattern-valid) value that is not issued: 24 random base32-like characters. */
 function unknownCode(): string {
-  return `ZQ${randomBytes(15).toString('base64url').replace(/[^A-Za-z0-9]/g, 'X')}`;
+  return `ZQ${randomBytes(15)
+    .toString('base64url')
+    .replace(/[^A-Za-z0-9]/g, 'X')}`;
 }
 
 export async function credentialLookups(

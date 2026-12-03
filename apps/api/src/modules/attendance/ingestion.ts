@@ -408,7 +408,9 @@ async function processScan(
           valueMasked: value.valueMasked,
           valueHash: value.valueHash,
           credentialId: credentialRow?.credential_id ?? null,
-          deviceClockOffsetS: offline ? await deviceClockOffset(tx, device.deviceId) : null,
+          deviceClockOffsetS: offline
+            ? await deviceClockOffset(tx, device.deviceId, occurredAt)
+            : null,
           receivedAt: caller.receivedAt ?? null,
           assisted,
         },
@@ -489,7 +491,7 @@ async function processScan(
         : null,
     nonVoidedSessionsToday: todayCount,
     offline,
-    deviceClockOffsetS: offline ? await deviceClockOffset(tx, device.deviceId) : null,
+    deviceClockOffsetS: offline ? await deviceClockOffset(tx, device.deviceId, occurredAt) : null,
   });
 
   if (interp.staleOpenSessionId !== null && open && open.session_id === interp.staleOpenSessionId) {
@@ -740,12 +742,34 @@ async function applyLive(tx: Tx, x: LiveInput): Promise<LiveApplied> {
   return { recordedAt, studentId: x.studentId, eventId: null, session: null, rawSessionId };
 }
 
-async function deviceClockOffset(tx: Tx, deviceId: string): Promise<number | null> {
-  const { rows } = await tx.query<{ last_clock_offset_s: number | null }>(
-    'SELECT last_clock_offset_s FROM device WHERE device_id = $1',
-    [deviceId],
+/** Largest magnitude of a stored clock offset (raw_scan_event.clock_offset_s is an integer). */
+const CLOCK_OFFSET_LIMIT_S = 2_147_483_647;
+
+/**
+ * Clock offset (device - server, seconds) of an offline scan (BR-ATT-031, TC-RES-015). The server
+ * cannot measure it at capture, so it uses the offset the station's last heartbeat reported. That
+ * offset can be stale: a station whose clock was reset by a power cut (dead CMOS) can sync its
+ * queue before its first heartbeat after the reboot. A capture time before the station was even
+ * registered is impossible, so it proves an offset of at least that gap; the larger of the two is
+ * used so such a scan is flagged and never accepted as a plausible time.
+ */
+async function deviceClockOffset(
+  tx: Tx,
+  deviceId: string,
+  occurredAt: Date,
+): Promise<number | null> {
+  const { rows } = await tx.query<{
+    last_clock_offset_s: number | null;
+    registered_at: Date | null;
+  }>('SELECT last_clock_offset_s, registered_at FROM device WHERE device_id = $1', [deviceId]);
+  const reported = rows[0]?.last_clock_offset_s ?? null;
+  const registeredAt = rows[0]?.registered_at ?? null;
+  if (registeredAt === null || occurredAt.getTime() >= registeredAt.getTime()) return reported;
+  const proven = -Math.min(
+    CLOCK_OFFSET_LIMIT_S,
+    Math.ceil((registeredAt.getTime() - occurredAt.getTime()) / 1000),
   );
-  return rows[0]?.last_clock_offset_s ?? null;
+  return reported === null || reported > proven ? proven : reported;
 }
 
 /** A scan of the same student and attendance day captured later is already recorded. */

@@ -466,9 +466,10 @@ describe('TEST-003 restart and recovery (software-only DOC-044 cases at the API 
           received_at: Date;
           recorded_at: Date;
           clock_offset_s: number | null;
+          flags: string[];
           attendance_event_id: string | null;
         }>(
-          `SELECT occurred_at, received_at, recorded_at, clock_offset_s, attendance_event_id
+          `SELECT occurred_at, received_at, recorded_at, clock_offset_s, flags, attendance_event_id
              FROM raw_scan_event WHERE scan_id = $1`,
           [e.event_id],
         );
@@ -487,6 +488,10 @@ describe('TEST-003 restart and recovery (software-only DOC-044 cases at the API 
         expect(row.clock_offset_s!).toBeGreaterThanOrEqual(Math.floor(offsetLow) - 1);
         expect(row.clock_offset_s!).toBeLessThanOrEqual(Math.ceil(offsetHigh) + 1);
         expect(Math.abs(row.clock_offset_s!)).toBeGreaterThan(60);
+        // The raw scan itself carries the flag, whether or not it created attendance (these students
+        // are enrolled only since 30 days ago; clock-offset.evidence.test.ts covers the cases where
+        // every wrong-clock scan creates attendance).
+        expect(row.flags).toContain('clock_offset');
 
         // If the scan created attendance, the event keeps the station time and carries the flag;
         // the session is marked for review. Nothing is moved onto the server clock.

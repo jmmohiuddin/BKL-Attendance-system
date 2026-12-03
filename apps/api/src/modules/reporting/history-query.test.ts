@@ -49,8 +49,14 @@ describe('history list query (TC-PERF-005)', () => {
     a = await setupCenter(ctx);
     b = await setupCenter(ctx);
     const student = async (centerId: string, displayName: string, shortName: string) =>
-      (await createStudent(ctx.ownerDb, { centerId, createdBy: admin.userId, displayName, shortName }))
-        .studentId;
+      (
+        await createStudent(ctx.ownerDb, {
+          centerId,
+          createdBy: admin.userId,
+          displayName,
+          shortName,
+        })
+      ).studentId;
     ana = await student(a.centerId, 'Ana 100% Begum', 'Ana');
     bob = await student(a.centerId, 'Bob Khan', 'Bob');
     other = await student(b.centerId, 'Ana Rahman', 'Ana');
@@ -58,7 +64,14 @@ describe('history list query (TC-PERF-005)', () => {
       bob,
     ]);
     const code = async (studentId: string, centerId: string, value: string) =>
-      (await createCredential(ctx.ownerDb, ctx.config, { studentId, centerId, createdBy: admin.userId, value })).value;
+      (
+        await createCredential(ctx.ownerDb, ctx.config, {
+          studentId,
+          centerId,
+          createdBy: admin.userId,
+          value,
+        })
+      ).value;
     anaOldCode = await code(ana, a.centerId, 'OLDCODE01');
     // The old code was replaced: a search by it still finds the visits (any assignment counts).
     await ctx.ownerDb.query(
@@ -73,7 +86,13 @@ describe('history list query (TC-PERF-005)', () => {
     anaCode = await code(ana, a.centerId, 'NEWCODE02');
     otherCode = await code(other, b.centerId, 'BCODE003');
 
-    const visit = (c: ReportCenter, studentId: string, date: string, time: string, end: string | null) =>
+    const visit = (
+      c: ReportCenter,
+      studentId: string,
+      date: string,
+      time: string,
+      end: string | null,
+    ) =>
       seedSession(ctx.ownerDb, {
         centerId: c.centerId,
         studentId,
@@ -133,7 +152,9 @@ describe('history list query (TC-PERF-005)', () => {
     const want = await expectedOrder([a.centerId, b.centerId]);
     expect(want).toHaveLength(8);
     const first = await list(hq, `from=${day}&to=${day2}&limit=50`);
-    const mine = first.items.filter((i) => i.center_id === a.centerId || i.center_id === b.centerId);
+    const mine = first.items.filter(
+      (i) => i.center_id === a.centerId || i.center_id === b.centerId,
+    );
     expect(mine.map((i) => i.session_id)).toEqual(want);
   });
 
@@ -163,9 +184,15 @@ describe('history list query (TC-PERF-005)', () => {
     );
     // Seeded scan visits without corrections or manual edges are all 'scanned'.
     expect(scanned).toEqual(await expectedOrder([a.centerId]));
-    const manual = await list(a.lead, `center_id=${a.centerId}&from=${day}&to=${day2}&source=manual`);
+    const manual = await list(
+      a.lead,
+      `center_id=${a.centerId}&from=${day}&to=${day2}&source=manual`,
+    );
     expect(manual.items).toHaveLength(0);
-    const flagged = await list(a.lead, `center_id=${a.centerId}&from=${day}&to=${day2}&flag=needs_review`);
+    const flagged = await list(
+      a.lead,
+      `center_id=${a.centerId}&from=${day}&to=${day2}&flag=needs_review`,
+    );
     expect(flagged.items.map((i) => i.student_id)).toEqual([bob]);
   });
 
@@ -223,50 +250,55 @@ describe('history list query (TC-PERF-005)', () => {
   });
 
   it('TC-PERF-005 NFR-003 the center page can be read in arrival order from the 0180 index, unsorted', async () => {
-    const captured: Captured[] = [];
-    const original = pg.Client.prototype.query;
-    vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (
-      this: pg.Client,
-      ...args: unknown[]
-    ) {
-      const [text, values] = args as [unknown, unknown];
-      if (typeof text === 'string' && text.includes('CROSS JOIN LATERAL') && Array.isArray(values)) {
-        captured.push({ text, values });
-      }
-      return (original as (...a: unknown[]) => unknown).apply(this, args);
-    } as typeof original);
-    await list(a.lead, `center_id=${a.centerId}&from=${daysAgo(364)}&to=${day2}&limit=50`);
-    vi.restoreAllMocks();
-    expect(captured).toHaveLength(1);
+    const [q] = await captureSql(
+      (text) => text.includes('CROSS JOIN LATERAL'),
+      () => list(a.lead, `center_id=${a.centerId}&from=${daysAgo(364)}&to=${day2}&limit=50`),
+    );
     // Sorting is disabled, so a Sort node remains only where no index can supply the order: the
     // merge of the per-center pages (at most limit + 1 rows per center). A center page that needed
     // a sort (for example center_id = ANY (...) on the index) would add a second one.
-    const plan = await explain(captured[0]!, { noSort: true });
+    const plan = await explain(q!, { noSort: true });
     expect(plan).toContain('attendance_session_center_arrival_idx');
     const sorts = plan.split('\n').filter((l) => /\bSort\b/.test(l) && !/Sort Key/.test(l));
     expect(sorts).toHaveLength(1);
   });
 
-  it('TC-PERF-005 NFR-003 a code search reads the student sessions through an index', async () => {
-    const captured: Captured[] = [];
-    const original = pg.Client.prototype.query;
-    vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (
-      this: pg.Client,
-      ...args: unknown[]
-    ) {
-      const [text, values] = args as [unknown, unknown];
-      if (typeof text === 'string' && text.includes(' UNION ') && Array.isArray(values)) {
-        captured.push({ text, values });
-      }
-      return (original as (...a: unknown[]) => unknown).apply(this, args);
-    } as typeof original);
-    await list(a.lead, `center_id=${a.centerId}&from=${daysAgo(364)}&to=${day2}&q=${anaCode}`);
-    vi.restoreAllMocks();
-    expect(captured).toHaveLength(1);
-    const plan = await explain(captured[0]!);
-    expect(plan).toMatch(/scan_credential_value_hash_key/);
-    expect(plan).toMatch(/attendance_session_student\w*_idx/);
+  // The session side of this plan (student index, measured in docs/qa/performance-report.md
+  // section 10) is only meaningful on a large table; here the matching set itself is checked.
+  it('TC-PERF-005 NFR-003 a code search resolves students by index probes, not per session', async () => {
+    const [q] = await captureSql(
+      (text) => text.includes(' UNION '),
+      () => list(a.lead, `center_id=${a.centerId}&from=${daysAgo(364)}&to=${day2}&q=${anaCode}`),
+    );
+    const plan = await explain(q!);
+    expect(plan).toMatch(/Index Scan using scan_credential_value_hash_key/);
+    expect(plan).toMatch(/Index Scan using student_number_lookup_idx/);
+    // The student alternatives are no longer tested row by row against the joined sessions.
+    expect(plan).not.toMatch(/Join Filter: .*~~\*/);
+    expect(plan).not.toMatch(/SubPlan[\s\S]*value_hash/);
   });
+
+  /** Parameterised statements the API sent while `run` ran (pg client spy, calls pass through). */
+  async function captureSql(
+    match: (text: string) => boolean,
+    run: () => Promise<unknown>,
+  ): Promise<Captured[]> {
+    const spy = vi.spyOn(pg.Client.prototype, 'query');
+    try {
+      await run();
+      const out: Captured[] = [];
+      for (const call of spy.mock.calls as unknown[][]) {
+        const [text, values] = call;
+        if (typeof text === 'string' && Array.isArray(values) && match(text)) {
+          out.push({ text, values: values as unknown[] });
+        }
+      }
+      expect(out).toHaveLength(1);
+      return out;
+    } finally {
+      spy.mockRestore();
+    }
+  }
 
   /** EXPLAIN of a captured statement with sequential scans disabled (tiny tables otherwise win). */
   async function explain(q: Captured, opts: { noSort?: boolean } = {}): Promise<string> {

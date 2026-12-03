@@ -119,8 +119,9 @@ describe('TC-INT-003 DATA-011 integrity constraints on generated history', () =>
 });
 
 describe('TC-OPS-003 OPS-003 capacity-review migrations are expand-only', () => {
-  it('TC-OPS-003 OPS-003 0080-0089 only add indexes or constraints, never drop or rewrite', async () => {
-    const files = (await readdir(MIGRATIONS_DIR)).filter((f) => /^008\d_.*\.sql$/.test(f));
+  it('TC-OPS-003 OPS-003 0080-0089 and 0180-0189 only add indexes or constraints, never drop or rewrite', async () => {
+    const files = (await readdir(MIGRATIONS_DIR)).filter((f) => /^0(08|18)\d_.*\.sql$/.test(f));
+    expect(files.some((f) => f.startsWith('018'))).toBe(true);
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
       const sql = (await readFile(join(MIGRATIONS_DIR, file), 'utf8'))

@@ -250,7 +250,7 @@ WORK_PACKAGES: List[WorkPackage] = [
          "FR-091 HQ aggregate view is P2 - not built (deferred)"],
         "FR-091 is phase P2 (deferred)."),
     WorkPackage(
-        "WP-C14", "C", "Monthly student summary, attendance-summaries API and safe exports", "Backend Engineer (reporting)", "3", "Done (wave 3): API complete; print view is a web screen (WP-D); TC-BK-007/TC-E2E-008 need staging",
+        "WP-C14", "C", "Monthly student summary, attendance-summaries API and safe exports", "Backend Engineer (reporting)", "3", "Done (wave 16): FR-108 export instants (incl. monthly generated_at and About sheet) are ISO 8601 with the center offset; TC-BK-007/TC-E2E-008 need staging",
         ids("FR-088", "FR-089", "FR-115", "API-019", "API-020", "DATA-021", "DATA-024", "NFR-009", "SEC-009"), ids("BR-ATT-036", "API-015"), ["reporting"], ["reports"],
         ["apps/api/src/modules/reporting/ (monthly.*, exports.*)"], ["WP-C13"], ["DOC-019", "DOC-015", "DOC-014", "DOC-052"],
         ["Monthly summary: attended days, sessions, total time from Closed sessions, unresolved, 'Provisional' flag, revision",
@@ -308,7 +308,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["Four zones in fixed order; no modal pop-ups for live events; offline banner with unsent count",
          "'Is this student here?' answered in <= 10 s median"]),
     WorkPackage(
-        "WP-D5", "D", "Staff history and corrections UI (side panel, undo, approvals, close the day)", "Frontend Engineer (staff)", "2", "Partial (wave 13): history (with program filter), corrections panel, undo, approvals, close the day, review queue, periods and paper back-entry done; UX-024/TC-UX-007 done end to end (station PWA sends assisted since wave 13); NFR-074 30 s and UX-023 timings need usability task T3; TC-E2E-002/TC-BK-007 need staging; hist/cor/apr/cday/per/ppr/aud Bangla drafts need native review (LOC-04)",
+        "WP-D5", "D", "Staff history and corrections UI (side panel, undo, approvals, close the day)", "Frontend Engineer (staff)", "2", "Partial (wave 16): D-1 correction button label follows the server correction authority (BR-ATT-026/027, wave 16); history (with program filter), corrections panel, undo, approvals, close the day, review queue, periods and paper back-entry done; UX-024/TC-UX-007 done end to end (station PWA sends assisted since wave 13); NFR-074 30 s and UX-023 timings need usability task T3; TC-E2E-002/TC-BK-007 need staging; hist/cor/apr/cday/per/ppr/aud Bangla drafts need native review (LOC-04)",
         ids("FR-052", "UX-014", "UX-022", "UX-023", "UX-024", "NFR-074"), ids(R("FR", 42, 51), "FR-053", R("FR", 54, 56), "FR-105"), [], ["history", "corrections"],
         ["apps/web/src/staff/features/history/", "apps/web/src/staff/features/corrections/"], ["WP-F3", "WP-C10", "WP-C13"],
         ["DOC-009", "DOC-006", "DOC-005", "DOC-010", "DOC-027"],
@@ -334,7 +334,7 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["WP-F3", "WP-F1", "WP-C8", "WP-C12", "WP-C15"], ["DOC-008", "DOC-009", "DOC-017", "DOC-016"],
         ["Per-center settings edit within HQ limits, versioned; device enrolment shows pairing code once"]),
     WorkPackage(
-        "WP-D9", "D", "Accessibility and responsive conformance (WCAG 2.2 AA, Bangla at 200%)", "Frontend Accessibility Engineer", "3", "Partial (wave 10): axe WCAG A/AA, keyboard, reflow and Bangla shaping automated on 75 screen states (e2e/a11y), 0 violations; NVDA pass (TC-ACC-007), manual checks and inner History/Corrections/Paper/Reports panels (A11Y-06) outstanding",
+        "WP-D9", "D", "Accessibility and responsive conformance (WCAG 2.2 AA, Bangla at 200%)", "Frontend Accessibility Engineer", "3", "Partial (wave 16): axe WCAG A/AA, keyboard, reflow and Bangla shaping automated on 75 screen states plus 62 inner-panel states (A11Y-06 closed, staff-panels.a11y.ts), 0 violations; NVDA pass (TC-ACC-007) and manual DOC-042 checks need a person",
         ids("NFR-080", "NFR-086"), ids(R("UX", 18, 20), "UX-026", "UX-027", "NFR-079", "NFR-081", "NFR-083", "NFR-085"), [], ["(all staff features)", "station"],
         ["apps/web/src/shared/ui/ (a11y fixes, with WP-F3)"], ["WP-F3"], ["DOC-042", "DOC-010", "DOC-052"],
         ["axe-core zero A/AA violations; manual keyboard and NVDA review; Bangla correct at 200% zoom"]),
@@ -381,7 +381,7 @@ WORK_PACKAGES: List[WorkPackage] = [
          "Core suites (arrival, departure, duplicate, unknown, correction, audit, restart, permission) on every build",
          "Tests of unconfirmed rules marked 'Blocked - BKL decision pending' where expected results depend on BKL"]),
     WorkPackage(
-        "WP-G2", "G", "End-to-end suites (Playwright): station and staff journeys", "QA Engineer (E2E)", "3", "Partial (wave 10): 19 journeys pass on CI Chromium with keyboard-wedge emulation (e2e/journeys); the HIL bench with a real scanner and a Windows power-cycle restart (TC-E2E-001/006/007), two leftover children plus the nightly close job (TC-E2E-004) and a month of history (TC-E2E-008) remain for staging",
+        "WP-G2", "G", "End-to-end suites (Playwright): station and staff journeys", "QA Engineer (E2E)", "3", "Partial (wave 16): TC-DEP-002 two-codes and D-1 staff-departure journeys added (wave 16); 19 journeys pass on CI Chromium with keyboard-wedge emulation (e2e/journeys); the HIL bench with a real scanner and a Windows power-cycle restart (TC-E2E-001/006/007), two leftover children plus the nightly close job (TC-E2E-004) and a month of history (TC-E2E-008) remain for staging",
         [], ids("BIZ-001", "BIZ-002", "BIZ-003", "BIZ-008", "FR-001", "FR-018", "FR-020", "FR-036", "FR-037"), [], ["station", "today", "history", "corrections", "reports"],
         ["e2e/station/", "e2e/staff/"], ["WP-D1", "WP-D2", "WP-D4", "WP-D5"], ["DOC-021", "DOC-020", "DOC-038", "DOC-009"],
         ["TC-E2E-* and journey TCs (ARR, DEP, DUP, UNK, COR) automated against a real API + PostgreSQL"]),
@@ -391,12 +391,12 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["30 scans/s for 15 min with 630 open dashboards; p95/p99 targets of NFR-001..NFR-009 reported"],
         "Load tool (k6/Locust) is not in the installed dependencies; record need or implement with Node built-ins."),
     WorkPackage(
-        "WP-G4", "G", "Resilience testing: offline, network, power loss, restart", "QA Engineer (resilience)", "3", "Partial (wave 9): e2e/resilience suite done in lab (50 power-cut trials, 30 cut before confirmation, 0 confirmed-but-missing); hardware power-loss bench (TEST-006 HIL, TC-HW-016) pending; NFR-030 2-hour outage not run (OQ-004); API-002 503+Retry-After on DB loss not fixed (foundation core/errors)",
+        "WP-G4", "G", "Resilience testing: offline, network, power loss, restart", "QA Engineer (resilience)", "3", "Partial (wave 16): e2e/resilience suite done in lab (50 power-cut trials, 30 cut before confirmation, 0 confirmed-but-missing); hardware power-loss bench (TEST-006 HIL, TC-HW-016) pending; NFR-030 2-hour outage not run (OQ-004); API-002 503+Retry-After on DB loss verified end to end (wave 16)",
         ids("TEST-006"), ids("NFR-013", "NFR-024", "NFR-030", "BR-ATT-018", "BR-ATT-019", "FR-008", "FR-096", "FR-099"), [], ["station"],
         ["e2e/resilience/"], ["WP-D2", "WP-C4"], ["DOC-044", "DOC-018", "DOC-021"],
         ["Power cut during write and within 1 s after confirmation, each >= 20 times; zero confirmed-but-missing events"]),
     WorkPackage(
-        "WP-G5", "G", "Accessibility testing (automated and manual)", "QA Engineer (accessibility)", "3", "Partial (wave 10): automated suite done (16 specs); not yet wired into CI (TEST-010); NVDA and manual DOC-042 checklist (report section 8) need a person",
+        "WP-G5", "G", "Accessibility testing (automated and manual)", "QA Engineer (accessibility)", "3", "Partial (wave 16): automated suite (17 specs incl. inner panels) wired into CI job a11y with the zero-violation gate (a11y-gate.mts, TC-ACC-001); no GitHub run yet; NVDA (TC-ACC-007) and manual DOC-042 checklist need a person",
         ids("TEST-010"), ids("NFR-080", "NFR-083", "NFR-085", "NFR-086"), [], ["(all staff features)"], ["e2e/a11y/"], ["WP-D9"], ["DOC-042", "DOC-021"],
         ["axe-core (@axe-core/playwright) in CI with zero A/AA violations; manual checklist recorded"]),
     WorkPackage(
@@ -446,12 +446,12 @@ WORK_PACKAGES: List[WorkPackage] = [
         ["Playbook steps rehearsed in a tabletop; P1 center restore within 4 business hours in drill"]),
     # ------------------------------------------------------------------ I DevOps
     WorkPackage(
-        "WP-I1", "I", "CI/CD pipeline and release mechanics", "DevOps Engineer", "1", "Partial (wave 12): docs/OpenAPI/reference and release-notes checks in CI and release.yml, merge_group trigger; OPS-002 hosted deploy step blocked on OQ-031 (no host chosen); rolling deploy/rollback rehearsed in CI",
+        "WP-I1", "I", "CI/CD pipeline and release mechanics", "DevOps Engineer", "1", "Partial (wave 16): a11y/journeys/resilience jobs, typed a11y gate and R-2 env-file test (ops job) added (wave 16), actionlint not run locally; docs/OpenAPI/reference and release-notes checks in CI and release.yml, merge_group trigger; OPS-002 hosted deploy step blocked on OQ-031 (no host chosen); rolling deploy/rollback rehearsed in CI",
         ids("OPS-001", "OPS-002", "OPS-004", "NFR-023", "NFR-093"), ids("NFR-097", "FR-109"), [], [], [".github/workflows/", "infra/ci/"], ["WP-F1", "WP-F3"],
         ["DOC-022", "DOC-024", "DOC-012", "DOC-037"],
         ["Pipeline: lint, typecheck, unit, integration against PostgreSQL, OpenAPI drift, build, E2E; manual production approval; rollback <= 15 min"]),
     WorkPackage(
-        "WP-I2", "I", "Containerisation, environments, hosting portability and infrastructure hardening", "Infrastructure Engineer", "2", "Done (wave 12): OPS-012 key/pepper rotation tooling (rotate-keys, migration 0130) added; the edge serves the web build from the release image instead of the API (deviation); region-agnostic IaC waits on OQ-031; secrets manager and two named key holders BKL-pending (OQ-034, SEC-022 partial)",
+        "WP-I2", "I", "Containerisation, environments, hosting portability and infrastructure hardening", "Infrastructure Engineer", "2", "Done (wave 16): R-2 .env.example lists every envSchema variable, checked in CI (env-files.test.mts); OPS-012 key/pepper rotation tooling (rotate-keys, migration 0130) added; the edge serves the web build from the release image instead of the API (deviation); region-agnostic IaC waits on OQ-031; secrets manager and two named key holders BKL-pending (OQ-034, SEC-022 partial)",
         ids("SEC-019", "SEC-021", "SEC-022", R("OPS", 12, 14), "NFR-019", "NFR-022", "OPS-005"), ids("NFR-045", "NFR-051"), [], [],
         ["infra/Dockerfile", "infra/compose/", "infra/iac/"], ["WP-I1"], ["DOC-022", "DOC-012", "DOC-023", "DOC-017"],
         ["One Docker image (API serves web assets); compose for local/staging; region-agnostic IaC (hosting region is a BKL decision, OQ-031)"]),
@@ -475,12 +475,12 @@ WORK_PACKAGES: List[WorkPackage] = [
         ids("UX-029", "OPS-017", "OPS-023"), ids("OPS-016", "FR-105"), [], [], ["docs/user/"], ["WP-D4", "WP-D5"], ["DOC-027", "DOC-026", "DOC-052", "DOC-006"],
         ["One-page quick guide per center; competence sign-off sheet; Bangla text only from approved catalogue"]),
     WorkPackage(
-        "WP-J3", "J", "Admin and operations manuals, deployment guide and runbooks", "Technical Writer (operations)", "4", "Partial (wave 12): docs/admin, docs/deployment, docs/runbooks done; OPS-018 tier/targets and helpdesk owner BKL-pending (OQ-035), named owners pending (OQ-049, OQ-034), drills not run; key and pepper rotation runbook + rotate-keys tooling added (wave 12)",
+        "WP-J3", "J", "Admin and operations manuals, deployment guide and runbooks", "Technical Writer (operations)", "4", "Partial (wave 16): OPS-003 audit-chains enable only after release acceptance, rotate-keys env corrected (wave 16); docs/admin, docs/deployment, docs/runbooks done; OPS-018 tier/targets and helpdesk owner BKL-pending (OQ-035), named owners pending (OQ-049, OQ-034), drills not run; key and pepper rotation runbook + rotate-keys tooling added (wave 12)",
         ids("NFR-099", "OPS-018", "OPS-019", "OPS-026"), ids("OPS-008", "OPS-009", "NFR-037"), [], [], ["docs/admin/", "docs/ops/"], ["WP-I2", "WP-H4"],
         ["DOC-024", "DOC-022", "DOC-025", "DOC-045", "DOC-054"],
         ["Runbooks for station swap, scanner swap, restore, outage communication; every task doable by two people"]),
     WorkPackage(
-        "WP-J4", "J", "Release notes, change log and go-live readiness evidence", "Release Manager / Technical Writer", "4", "Partial (wave 12): release notes v1.0.0-rc1, CHANGELOG and DOC-048 go-live checklist with real evidence, enforced by docs/release/check-release-notes.mjs; BKL approval and go-live gates blocked (BLK-01..BLK-11, UAT BLK-09); package and station manifest version bump pending",
+        "WP-J4", "J", "Release notes, change log and go-live readiness evidence", "Release Manager / Technical Writer", "4", "Partial (wave 16): release notes v1.0.0-rc1 (OPS-003 enable timing updated in wave 16), CHANGELOG and DOC-048 go-live checklist with real evidence, enforced by docs/release/check-release-notes.mjs; BKL approval and go-live gates blocked (BLK-01..BLK-11, UAT BLK-09); package and station manifest version bump pending",
         [], ids("OPS-004", "TEST-014"), [], [], ["docs/release/"], ["WP-G8", "WP-G7"], ["DOC-048", "DOC-049", "DOC-047", "DOC-031"],
         ["Release notes per version; DOC-048 checklist completed with real evidence only"]),
 ]

@@ -456,6 +456,8 @@ describe('TC-SEC-005 SEC-011 corrections without permission are refused', () => 
         payload: {},
       });
       expect(r.statusCode, r.body).toBe(500);
+      // The database error text never reaches the client (SEC-016, NFR-047).
+      expect(r.body).not.toMatch(/injected|audit_event|trigger|plpgsql/i);
     } finally {
       await ctx.ownerDb.query(
         'DROP TRIGGER test_fail_approval_audit ON audit_event; DROP FUNCTION test_fail_approval_audit()',

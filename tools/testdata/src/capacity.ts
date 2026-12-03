@@ -291,6 +291,42 @@ export const HOT_QUERIES: readonly HotQuery[] = [
     sql: `SELECT count(*)::int AS undelivered, min(created_at) AS oldest FROM outbox WHERE delivered_at IS NULL`,
     params: () => [],
   },
+  {
+    // reporting/history.ts listHistory without a student filter (WP-G3 follow-up, migration 0180).
+    id: 'Q20',
+    title: 'History: newest page of one center over 12 months (key-first top-N)',
+    requirement: 'NFR-003, NFR-008, TC-PERF-005',
+    targetP95Ms: 200,
+    sql: `SELECT h.* FROM (SELECT unnest($1::uuid[]) AS center_id) sc
+      CROSS JOIN LATERAL (
+        SELECT s.session_id FROM attendance_session s
+         WHERE s.business_date BETWEEN $2::date AND $3::date AND s.center_id = sc.center_id
+         ORDER BY s.arrival_time DESC, s.session_id DESC LIMIT 51) k
+      CROSS JOIN LATERAL (${VIEW_SELECT} WHERE s.session_id = k.session_id) h
+      ORDER BY h.arrival_time DESC, h.session_id DESC LIMIT 51`,
+    params: (s) => [[s.centerId], s.yearAgo, s.today],
+  },
+  {
+    // reporting/history.ts listHistory with q = a worksheet code (students resolved first).
+    id: 'Q21',
+    title: 'History: search by worksheet code over 12 months of one center',
+    requirement: 'NFR-003, NFR-008, TC-PERF-005, TC-STF-003',
+    targetP95Ms: 200,
+    sql: `SELECT * FROM (${VIEW_SELECT}
+       WHERE s.business_date BETWEEN $1::date AND $2::date
+         AND s.student_id IN (
+           SELECT m.student_id FROM student m WHERE m.display_name ILIKE $3
+           UNION SELECT m.student_id FROM student m WHERE m.display_name_alt ILIKE $3
+           UNION SELECT m.student_id FROM student m WHERE m.short_display_name ILIKE $3
+           UNION SELECT m.student_id FROM student m WHERE m.student_number = $4
+           UNION SELECT ca.student_id FROM scan_credential c
+                   JOIN credential_assignment ca ON ca.credential_id = c.credential_id
+                  WHERE c.value_hash = ANY ($5::bytea[]))
+         AND s.center_id = ANY ($6::uuid[])) h
+      ORDER BY h.arrival_time DESC, h.session_id DESC LIMIT 51`,
+    // The code itself is not stored; a term that matches no name stands in for it.
+    params: (s) => [s.yearAgo, s.today, '%#code#%', '#code#', [s.valueHash], [s.centerId]],
+  },
 ];
 
 async function pickSample(db: Db): Promise<Sample> {

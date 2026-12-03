@@ -179,37 +179,44 @@ export async function listHistory(
     }
     where.push(`s.student_id IN (${matches.join(' UNION ')})`);
   }
-  const outer: string[] = [];
-  if (q.source) outer.push(`h.source_mark = ${p(q.source)}`);
   const cursor = instantCursor(q.cursor);
-  if (cursor) {
-    outer.push(
-      `(h.arrival_time, h.session_id) < (${p(String(cursor.k))}::timestamptz, ${p(cursor.id)}::uuid)`,
-    );
-  }
-  const limit = p(q.limit + 1);
+  // Keyset position (API-008); every column is the session's own, so `s.` and `h.` read the same.
+  const after = (alias: 's' | 'h') =>
+    cursor
+      ? `(${alias}.arrival_time, ${alias}.session_id) < (${p(String(cursor.k))}::timestamptz, ${p(cursor.id)}::uuid)`
+      : null;
   const order = 'ORDER BY h.arrival_time DESC, h.session_id DESC';
-  const outerSql = outer.length ? `WHERE ${outer.join(' AND ')}` : '';
   let sql: string;
-  if (q.student_id || q.q) {
-    // Restricted to a few students: their sessions come through the student index and are sorted.
+  if (q.student_id || q.q || q.source) {
+    // Restricted to a few students, or filtered on the computed source mark: the matching sessions
+    // are joined and sorted (a student's sessions come through the student index).
     if (!scope.all) where.push(`s.center_id = ANY (${p(scope.centerIds)}::uuid[])`);
+    const outer: string[] = [];
+    if (q.source) outer.push(`h.source_mark = ${p(q.source)}`);
+    const position = after('h');
+    if (position) outer.push(position);
     sql = `SELECT * FROM (${HISTORY_SELECT} WHERE ${where.join(' AND ')}) h
-            ${outerSql} ${order} LIMIT ${limit}`;
+            ${outer.length ? `WHERE ${outer.join(' AND ')}` : ''} ${order} LIMIT ${p(q.limit + 1)}`;
   } else {
-    // Whole centers over a long range (12 months: tens of thousands of sessions per center): each
-    // center's newest page is read in index order (attendance_session_center_arrival_idx, migration
-    // 0180) and stops after `limit` rows; the per-center pages are then merged. Sorting the whole
-    // range first cost one join per session of the range (NFR-003, TC-PERF-005).
+    // Whole centers over a long range (12 months: tens of thousands of sessions per center). Every
+    // remaining filter is a column of the session, so each center's page of session ids is read
+    // first in index order (attendance_session_center_arrival_idx, migration 0180), stopping after
+    // `limit` rows, and only those rows are joined to the student and events and merged across
+    // centers. Joining first made the planner build and sort every session of the range (its
+    // estimate of the joined rows was far too low to prefer the ordered index; NFR-003, TC-PERF-005).
+    const position = after('s');
+    if (position) where.push(position);
+    const limit = p(q.limit + 1);
     const centers = scope.all
       ? 'SELECT center_id FROM center'
       : `SELECT unnest(${p(scope.centerIds)}::uuid[]) AS center_id`;
-    sql = `SELECT x.* FROM (${centers}) sc
+    sql = `SELECT h.* FROM (${centers}) sc
              CROSS JOIN LATERAL (
-               SELECT * FROM (${HISTORY_SELECT}
-                               WHERE ${where.join(' AND ')} AND s.center_id = sc.center_id) h
-                ${outerSql} ${order} LIMIT ${limit}) x
-            ORDER BY x.arrival_time DESC, x.session_id DESC LIMIT ${limit}`;
+               SELECT s.session_id FROM attendance_session s
+                WHERE ${where.join(' AND ')} AND s.center_id = sc.center_id
+                ORDER BY s.arrival_time DESC, s.session_id DESC LIMIT ${limit}) k
+             CROSS JOIN LATERAL (${HISTORY_SELECT} WHERE s.session_id = k.session_id) h
+            ${order} LIMIT ${limit}`;
   }
   const { rows } = await tx.query<HistoryRow>(sql, params);
   const result = page(rows, q.limit, (r) => ({
