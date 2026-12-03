@@ -68,6 +68,8 @@ for (const lang of LANGS) {
 
       // The side panel is non-modal (aria-modal=false): the keyboard audit ends by checking that
       // Escape closes it (WCAG 2.4.11), so the error state is audited first, then the full audit.
+      // Open panels and dialogs are also measured for reflow at 640 and 320 CSS px (WCAG 1.4.10):
+      // on a phone or at 400% zoom the side panel must not scroll the page sideways.
       const openPanel = async () => {
         await page.getByRole('button', { name: label(lang, 'cor.action.add_departure') }).click();
         const panel = page.getByRole('dialog', { name: label(lang, 'cor.panel.add_departure') });
@@ -89,7 +91,6 @@ for (const lang of LANGS) {
       await auditScreen(page, info, {
         screen: 'correction-panel-add-departure',
         lang,
-        reflow: false,
       });
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -103,7 +104,6 @@ for (const lang of LANGS) {
       await auditScreen(page, info, {
         screen: 'correction-panel-replace-time',
         lang,
-        reflow: false,
       });
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -120,7 +120,7 @@ for (const lang of LANGS) {
         .first()
         .click();
       await expect(page.getByRole('alertdialog')).toBeVisible();
-      await auditScreen(page, info, { screen: 'approvals-confirm', lang, reflow: false });
+      await auditScreen(page, info, { screen: 'approvals-confirm', lang });
       await page.keyboard.press('Escape');
       await expect(page.getByRole('alertdialog')).toHaveCount(0);
 
@@ -149,7 +149,7 @@ for (const lang of LANGS) {
       await page.getByRole('button', { name: label(lang, 'rpt.action.export') }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await settleStaff(page);
-      await auditScreen(page, info, { screen: 'reports-export-dialog', lang, reflow: false });
+      await auditScreen(page, info, { screen: 'reports-export-dialog', lang });
       await closeDialog(page);
 
       await page.getByRole('link', { name: label(lang, 'rpt.action.print') }).click();
@@ -173,7 +173,8 @@ for (const lang of LANGS) {
         ['prv.tab.requests', 'privacy-requests'],
       ] as const) {
         const tab = page.getByRole('tab', { name: label(lang, key), exact: true });
-        if ((await tab.count()) === 0) continue; // tab not offered to this role
+        // Every tab must be offered to the HQ administrator: a missing tab is a coverage gap.
+        await expect(tab, `${screen} tab`).toHaveCount(1);
         await tab.click();
         await settleStaff(page);
         await auditScreen(page, info, { screen, lang });
@@ -181,7 +182,7 @@ for (const lang of LANGS) {
       await page.getByRole('button', { name: label(lang, 'prv.new') }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await settleStaff(page);
-      await auditScreen(page, info, { screen: 'privacy-new-request', lang, reflow: false });
+      await auditScreen(page, info, { screen: 'privacy-new-request', lang });
       await closeDialog(page);
 
       await open(page, `/staff/privacy/requests/${arranged.privacyRequestId}`);
@@ -196,7 +197,7 @@ for (const lang of LANGS) {
         ['ops.tab.status', 'ops-status'],
       ] as const) {
         const tab = page.getByRole('tab', { name: label(lang, key), exact: true });
-        if ((await tab.count()) === 0) continue;
+        await expect(tab, `${screen} tab`).toHaveCount(1);
         await tab.click();
         await settleStaff(page);
         await auditScreen(page, info, { screen, lang });

@@ -17,6 +17,7 @@ import type { PlannedScan, ScanSample } from './scan-worker.ts';
 import { account, readSecrets } from './setup.ts';
 import type { SseResult, Subscriber } from './sse-worker.ts';
 import { signIn, sleep, type StaffClient } from './staff.ts';
+import { credentialLookups, historyReads } from './scenarios-nfr.ts';
 
 /**
  * Performance scenarios (DOC-039 §6; WP-G3). Every scenario drives the BUILT API through its public
@@ -32,9 +33,22 @@ import { signIn, sleep, type StaffClient } from './staff.ts';
  *  soak      NFR-010 / PERF-09 shortened: 30 scans/s for N minutes with 630 open dashboards
  *            (SSE), scan-to-screen delay, memory, descriptors and DB connections           NFR-006/010/063
  *  dayclose  day close + integrity checks for every center, as the per-center job runs it  FR-054
+ *  history   TC-PERF-005: 12-month history (first and next page), search by code and by name,
+ *            `--rounds` x every center, sequential (scenarios-nfr.ts)                     NFR-003/008
+ *  lookup    POST /credentials/lookup against 50,000 credentials: found / unknown / invalid,
+ *            sequential and every center lead at once (scenarios-nfr.ts)                  NFR-005
  */
 
-export const SCENARIO_NAMES = ['burst', 'sync', 'stress', 'reads', 'soak', 'dayclose'] as const;
+export const SCENARIO_NAMES = [
+  'burst',
+  'sync',
+  'stress',
+  'reads',
+  'soak',
+  'dayclose',
+  'history',
+  'lookup',
+] as const;
 export type ScenarioName = (typeof SCENARIO_NAMES)[number];
 
 export interface ScenarioContext {
@@ -44,6 +58,8 @@ export interface ScenarioContext {
   soakMinutes: number;
   rate: number;
   dashboards: number;
+  /** Rounds over every center for the `history` scenario and lookups per center for `lookup`. */
+  rounds?: number;
 }
 
 export interface ScenarioResult {
@@ -759,6 +775,20 @@ export async function runScenario(
     case 'dayclose':
       r = await dayclose(ctx);
       break;
+    case 'history': {
+      const { leads } = await sessions(ctx, secrets);
+      const to = dhakaDate(new Date());
+      const from = dhakaDate(new Date(Date.now() - 364 * 86_400_000));
+      r = await historyReads(leads, secrets, { from, to }, ctx.rounds ?? 10);
+      break;
+    }
+    case 'lookup': {
+      const { leads, tech } = await sessions(ctx, secrets);
+      const rounds = ctx.rounds ?? 20;
+      r = await credentialLookups(leads, secrets, ctx.run.databaseUrl, rounds, rounds);
+      r.summary.serverHistogram = await serverHistogram(tech, '/api/v1/credentials/lookup');
+      break;
+    }
   }
   return { scenario: name, startedAt, machine: machine(), ...r };
 }

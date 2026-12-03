@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { defaultDatabaseUrl, loadRun, runDir, startApi, type ApiProcess } from './run-env.ts';
 import { dropDatabase, enrolStations, setupRun } from './setup.ts';
 import { SCENARIO_NAMES, runScenario, type ScenarioName } from './scenarios.ts';
+import { CommitProfiler } from './commit-profile.ts';
 
 /* eslint-disable no-console -- command-line tool: progress and results go to the terminal */
 
@@ -18,6 +19,11 @@ Commands
   run        start the built API (apps/api/dist/server.js) and run scenarios
              --only <${SCENARIO_NAMES.join(',')}>  (default: all, in that order)
              --soak-min <n> (default 15)  --rate <scans/s> (default 30)  --dashboards <n> (default 630)
+             --rounds <n> (history: rounds over every center, default 10; lookup: lookups per
+             center, sequential and concurrent, default 20)
+             --commit-profile  NFR-004: log every statement of the API's sessions on the scratch
+             database for the run and write commit-<scenario>.json (scan transaction COMMIT and
+             BEGIN..COMMIT times, plus pg_stat_statements when the server preloads it)
   teardown   drop the scratch database and forget the run
 
 Environment: PERF_RUN_DIR (default <tmp>/bkl-perf), PERF_DATABASE_URL (scratch DB), PERF_API_PORT (3410).
@@ -34,6 +40,8 @@ async function main(argv: string[]): Promise<number> {
       'soak-min': { type: 'string', default: '15' },
       rate: { type: 'string', default: '30' },
       dashboards: { type: 'string', default: '630' },
+      rounds: { type: 'string' },
+      'commit-profile': { type: 'boolean', default: false },
       help: { type: 'boolean', default: false },
     },
   });
@@ -74,24 +82,42 @@ async function main(argv: string[]): Promise<number> {
       }
       const outDir = join(runDir(), 'results');
       await mkdir(outDir, { recursive: true, mode: 0o700 });
-      const api: ApiProcess = await startApi(run, { jobs: true });
+      // Statement logging must be on before the API opens its pooled connections.
+      const profiler = values['commit-profile']
+        ? await CommitProfiler.start(run.databaseUrl)
+        : null;
       try {
-        for (const name of names) {
-          log(`scenario ${name} ...`);
-          const result = await runScenario(name, {
-            run,
-            api,
-            log,
-            soakMinutes: Number(values['soak-min']),
-            rate: Number(values.rate),
-            dashboards: Number(values.dashboards),
-          });
-          await writeFile(join(outDir, `${name}.json`), JSON.stringify(result, null, 2));
-          log(`scenario ${name}: ${JSON.stringify(result.summary)}`);
-          run = await loadRun();
+        const api: ApiProcess = await startApi(run, { jobs: true });
+        try {
+          for (const name of names) {
+            log(`scenario ${name} ...`);
+            const mark = profiler ? await profiler.mark() : null;
+            const result = await runScenario(name, {
+              run,
+              api,
+              log,
+              soakMinutes: Number(values['soak-min']),
+              rate: Number(values.rate),
+              dashboards: Number(values.dashboards),
+              ...(values.rounds ? { rounds: Number(values.rounds) } : {}),
+            });
+            await writeFile(join(outDir, `${name}.json`), JSON.stringify(result, null, 2));
+            log(`scenario ${name}: ${JSON.stringify(result.summary)}`);
+            if (profiler && mark) {
+              const commit = await profiler.collect(mark);
+              await writeFile(
+                join(outDir, `commit-${name}.json`),
+                JSON.stringify({ scenario: name, ...commit }, null, 2),
+              );
+              log(`commit profile ${name}: ${JSON.stringify(commit.scanTransactions)}`);
+            }
+            run = await loadRun();
+          }
+        } finally {
+          await api.stop();
         }
       } finally {
-        await api.stop();
+        await profiler?.stop();
       }
       return 0;
     }

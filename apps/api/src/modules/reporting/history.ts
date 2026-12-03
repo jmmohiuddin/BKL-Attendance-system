@@ -143,7 +143,6 @@ export async function listHistory(
   const where: string[] = [
     `s.business_date BETWEEN ${p(range.from)}::date AND ${p(range.to)}::date`,
   ];
-  if (!scope.all) where.push(`s.center_id = ANY (${p(scope.centerIds)}::uuid[])`);
   if (floors.size > 0) {
     // Implicit (default) ranges are clamped to the window of limited centers instead of refused.
     where.push(
@@ -159,21 +158,26 @@ export async function listHistory(
   if (q.flag) where.push(`${p(q.flag)} = ANY (s.flags)`);
   if (q.program_id) where.push(sessionProgramSql(p(q.program_id)));
   if (q.q) {
+    // Every search alternative is a property of the session's student, so the matching students are
+    // resolved first, each alternative on its own index (name trigram indexes, student number,
+    // credential value hash), and their sessions are then read through the student index. As one OR
+    // over the joined student row, every session of the range had to be built and tested first
+    // (NFR-003, TC-PERF-005).
     const term = normaliseName(q.q);
-    const like = `%${likeEscape(term)}%`;
-    const alternatives = [
-      `st.display_name ILIKE ${p(like)}`,
-      `st.display_name_alt ILIKE $${params.length}`,
-      `st.short_display_name ILIKE $${params.length}`,
-      `st.student_number = ${p(term)}`,
+    const like = p(`%${likeEscape(term)}%`);
+    const matches = [
+      `SELECT m.student_id FROM student m WHERE m.display_name ILIKE ${like}`,
+      `SELECT m.student_id FROM student m WHERE m.display_name_alt ILIKE ${like}`,
+      `SELECT m.student_id FROM student m WHERE m.short_display_name ILIKE ${like}`,
+      `SELECT m.student_id FROM student m WHERE m.student_number = ${p(term)}`,
     ];
     const hashes = await codeHashes(tx, deps, user, q.center_id ?? null, term);
     if (hashes.length > 0) {
-      alternatives.push(`EXISTS (SELECT 1 FROM credential_assignment ca
-                                  JOIN scan_credential c ON c.credential_id = ca.credential_id
-                                 WHERE ca.student_id = s.student_id AND c.value_hash = ANY (${p(hashes)}::bytea[]))`);
+      matches.push(`SELECT ca.student_id FROM scan_credential c
+                      JOIN credential_assignment ca ON ca.credential_id = c.credential_id
+                     WHERE c.value_hash = ANY (${p(hashes)}::bytea[])`);
     }
-    where.push(`(${alternatives.join(' OR ')})`);
+    where.push(`s.student_id IN (${matches.join(' UNION ')})`);
   }
   const outer: string[] = [];
   if (q.source) outer.push(`h.source_mark = ${p(q.source)}`);
@@ -184,12 +188,30 @@ export async function listHistory(
     );
   }
   const limit = p(q.limit + 1);
-  const { rows } = await tx.query<HistoryRow>(
-    `SELECT * FROM (${HISTORY_SELECT} WHERE ${where.join(' AND ')}) h
-      ${outer.length ? `WHERE ${outer.join(' AND ')}` : ''}
-      ORDER BY h.arrival_time DESC, h.session_id DESC LIMIT ${limit}`,
-    params,
-  );
+  const order = 'ORDER BY h.arrival_time DESC, h.session_id DESC';
+  const outerSql = outer.length ? `WHERE ${outer.join(' AND ')}` : '';
+  let sql: string;
+  if (q.student_id || q.q) {
+    // Restricted to a few students: their sessions come through the student index and are sorted.
+    if (!scope.all) where.push(`s.center_id = ANY (${p(scope.centerIds)}::uuid[])`);
+    sql = `SELECT * FROM (${HISTORY_SELECT} WHERE ${where.join(' AND ')}) h
+            ${outerSql} ${order} LIMIT ${limit}`;
+  } else {
+    // Whole centers over a long range (12 months: tens of thousands of sessions per center): each
+    // center's newest page is read in index order (attendance_session_center_arrival_idx, migration
+    // 0180) and stops after `limit` rows; the per-center pages are then merged. Sorting the whole
+    // range first cost one join per session of the range (NFR-003, TC-PERF-005).
+    const centers = scope.all
+      ? 'SELECT center_id FROM center'
+      : `SELECT unnest(${p(scope.centerIds)}::uuid[]) AS center_id`;
+    sql = `SELECT x.* FROM (${centers}) sc
+             CROSS JOIN LATERAL (
+               SELECT * FROM (${HISTORY_SELECT}
+                               WHERE ${where.join(' AND ')} AND s.center_id = sc.center_id) h
+                ${outerSql} ${order} LIMIT ${limit}) x
+            ORDER BY x.arrival_time DESC, x.session_id DESC LIMIT ${limit}`;
+  }
+  const { rows } = await tx.query<HistoryRow>(sql, params);
   const result = page(rows, q.limit, (r) => ({
     k: r.arrival_time.toISOString(),
     id: r.session_id,
