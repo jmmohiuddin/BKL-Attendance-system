@@ -45,9 +45,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -76,9 +76,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -103,9 +103,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -130,9 +130,9 @@ jobs:
       DATABASE_URL_TEST: postgres://postgres:postgres@localhost:5432/bkl_test
       BKL_TEST_NS: ci
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -144,15 +144,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: web-dist
           path: apps/web/dist
@@ -177,9 +177,9 @@ jobs:
       CI: 'true'
       E2E_DATABASE_URL: postgres://postgres:postgres@localhost:5432/bkl_e2e_scratch
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -190,7 +190,7 @@ jobs:
         run: npx playwright test -c e2e/playwright.config.ts
       - name: Upload report (no traces, videos or screenshots by configuration)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: e2e/test-results/playwright.json
@@ -221,9 +221,9 @@ jobs:
       CI: 'true'
       A11Y_DATABASE_URL: postgres://postgres:postgres@localhost:5432/bkl_a11y_scratch
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -245,7 +245,7 @@ jobs:
           fi
       - name: Upload report and findings (synthetic data only)
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-a11y
           path: |
@@ -275,9 +275,9 @@ jobs:
       CI: 'true'
       JRN_DATABASE_URL: postgres://postgres:postgres@localhost:5432/bkl_jrn_e2e_scratch
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -294,7 +294,7 @@ jobs:
           fi
       - name: Upload report (no traces, videos or screenshots by configuration)
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-journeys
           path: e2e/test-results/playwright-journeys.json
@@ -322,9 +322,9 @@ jobs:
       CI: 'true'
       JRN_DATABASE_URL: postgres://postgres:postgres@localhost:5432/bkl_review_scratch
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -337,7 +337,7 @@ jobs:
         run: npx playwright test -c e2e/review/playwright.config.ts station-display --trace off
       - name: Upload screenshots and the review record
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: station-display-review
           path: |
@@ -367,9 +367,9 @@ jobs:
       CI: 'true'
       RES_DATABASE_URL: postgres://postgres:postgres@localhost:5432/bkl_res_scratch
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -388,7 +388,7 @@ jobs:
           fi
       - name: Upload report
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-resilience
           path: e2e/test-results/playwright-resilience.json
@@ -421,15 +421,15 @@ jobs:
       DATABASE_URL_TEST: postgres://postgres:postgres@localhost:5432/bkl_test
       BKL_TEST_NS: rtm
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Fetch the Playwright report of the e2e job
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: playwright-report
@@ -438,19 +438,19 @@ jobs:
       # report (every playwright*.json in the reports folder). A suite that failed still contributes
       # its passing tests; its failing ones fail the gate.
       - name: Fetch the accessibility report
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: playwright-a11y
           path: ${{ runner.temp }}/a11y
       - name: Fetch the journeys report
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: playwright-journeys
           path: test-results/rtm
       - name: Fetch the resilience report
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: playwright-resilience
@@ -484,7 +484,7 @@ jobs:
           fi
       - name: Upload RTM_EVIDENCE
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rtm-evidence
           path: |
@@ -499,11 +499,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -518,7 +518,7 @@ jobs:
         run: >-
           docker run --rm -v "$PWD:/src:ro" -w /src anchore/syft:v1.18.1
           dir:/src --exclude './e2e/test-results/**' -o cyclonedx-json > sbom-source.cdx.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sbom-source
           path: sbom-source.cdx.json
@@ -538,9 +538,9 @@ jobs:
       security-events: write
       actions: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: CodeQL init (javascript-typescript, security-extended)
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           languages: javascript-typescript
           build-mode: none
@@ -553,7 +553,7 @@ jobs:
               - 'docs/source/**'
       - name: CodeQL analyze
         id: codeql
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
         with:
           category: '/language:javascript-typescript'
           output: codeql-sarif
@@ -578,11 +578,11 @@ jobs:
           --sarif --output semgrep.sarif --severity ERROR --error
       - name: Upload Semgrep results to code scanning
         if: always() && hashFiles('semgrep.sarif') != ''
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: semgrep.sarif
           category: semgrep
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: sast-sarif
@@ -603,10 +603,10 @@ jobs:
     timeout-minutes: 40
     needs: [static]
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
       - name: Build image (not pushed)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           load: true
@@ -652,7 +652,7 @@ jobs:
         env:
           BKL_IMAGE: bkl-attendance:dast
         run: docker compose -f docker-compose.staging.yml down --volumes --remove-orphans || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: dast-zap-baseline
@@ -666,10 +666,10 @@ jobs:
     timeout-minutes: 30
     needs: [static]
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
       - name: Build image (not pushed)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           load: true
@@ -697,7 +697,7 @@ jobs:
         run: >-
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock anchore/syft:v1.18.1
           docker:bkl-attendance:ci -o cyclonedx-json > sbom-image.cdx.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sbom-image
           path: sbom-image.cdx.json
@@ -717,9 +717,9 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
           --health-retries 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -782,7 +782,7 @@ jobs:
           bash scripts/ops/restore-drill.sh --centers 2 --students 15
           --record "$RUNNER_TEMP/drill-records"
           --operator "CI operator A" --second-operator "CI operator B"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: restore-drill-record
