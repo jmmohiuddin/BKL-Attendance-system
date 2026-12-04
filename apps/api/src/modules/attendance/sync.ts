@@ -67,6 +67,8 @@ export interface LateScan {
   valueHash: Buffer | null;
   credentialId: string | null;
   deviceClockOffsetS: number | null;
+  /** FR-028 / KI-27: the offset the station sent with the scan (evidence; null = not sent). */
+  stationClockOffsetS?: number | null;
   /** Central receipt time of the request (DATA-005); null = transaction time. */
   receivedAt: Date | null;
   /** UX-024: staff helped at the station; the stored scan and its event are flagged 'assisted'. */
@@ -445,6 +447,7 @@ export async function replayStudentDay(tx: Tx, req: ReplayRequest): Promise<Repl
     offline: scan.offline,
     provisionalOutcome: scan.provisionalOutcome,
     clockOffsetS: newResult.interpretation.clockOffsetS,
+    stationClockOffsetS: scan.stationClockOffsetS ?? null,
     flags: withAssisted(newResult.flags, scan.assisted),
     reason: newResult.reason,
     rule: newResult.interpretation.rule,
@@ -689,6 +692,13 @@ async function recordOutOfOrder(
   const { cfg, scan, studentId } = req;
   const flags: SessionFlag[] = ['out_of_order', 'needs_review'];
   if (scan.offline) flags.push('late_sync');
+  // BR-ATT-031: the scan is not interpreted, but a wrong station clock is still flagged on it.
+  if (
+    scan.deviceClockOffsetS !== null &&
+    Math.abs(scan.deviceClockOffsetS) > cfg.rule.clockToleranceS
+  ) {
+    flags.push('clock_offset');
+  }
   const { recordedAt } = await insertRawScan(tx, {
     scanId: scan.scanId,
     deviceId: req.device.deviceId,
@@ -705,6 +715,7 @@ async function recordOutOfOrder(
     offline: scan.offline,
     provisionalOutcome: scan.provisionalOutcome,
     clockOffsetS: scan.deviceClockOffsetS,
+    stationClockOffsetS: scan.stationClockOffsetS ?? null,
     flags: withAssisted(flags, scan.assisted),
     reason: 'out_of_order_scan',
     rule: 'BR-ATT-032',

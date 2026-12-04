@@ -41,7 +41,11 @@ Source: `docs/source/v2/BKL-DOC-015_API-Specification.md`.
   During that time its responses carry `Deprecation` (RFC 9745) and `Sunset` (RFC 8594) headers with a
   `Link: <...>; rel="deprecation"` to the migration note.
   - No operation is deprecated in phase one.
-  - The API has no code for these headers yet; it is added with the first deprecation.
+  - The headers come from `apps/api/src/core/http/deprecation.ts`. Its list of deprecated routes
+    (`DEPRECATED_ROUTES`) is empty in phase one; an entry with an invalid date, a sunset before the
+    deprecation or a non-absolute link stops the API at startup (`deprecation.test.ts`).
+  - Every registered route except `/health`, `/ready` and `/api/docs` sits under `/api/v1`
+    (`apps/api/src/core/http/http.test.ts`, API-009).
   - The overlap period is **BKL-pending**. The proposal is at least one release cycle and never during
     a reporting-period close.
 - **Station clients** are the one client fleet that BKL does not update directly. The server keeps

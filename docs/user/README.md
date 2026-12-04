@@ -5,17 +5,18 @@ repository (`apps/web/src/station`, `apps/web/src/staff`). Screen words are quot
 English message catalogue (`packages/contracts/src/i18n/en*.ts`). If a screen word changes in the
 catalogue, the catalogue wins and these manuals must be updated.
 
-| File                                                         | Audience                                    | Requirement                | Print                       |
-| ------------------------------------------------------------ | ------------------------------------------- | -------------------------- | --------------------------- |
-| [station-card.md](station-card.md)                           | Center staff (kept next to the station)     | OPS-016, UX-029 (support)  | One A4 page, laminated      |
-| [quick-guide.md](quick-guide.md)                             | Every center staff member                   | UX-029                     | One A4 page, laminated      |
-| [staff-manual-en.md](staff-manual-en.md)                     | Center Staff, Center Lead, HQ Administrator | UX-029, OPS-016, OPS-017   | Reference                   |
-| [staff-manual-bn.md](staff-manual-bn.md)                     | Same, in Bangla                             | LOC-04 (draft)             | **Draft, not for printing** |
-| [opening-closing-checks.md](opening-closing-checks.md)       | Center Staff, Center Lead                   | OPS-017                    | One A4 page per day         |
-| [paper-fallback.md](paper-fallback.md)                       | Center Staff, Center Lead                   | OPS-016, FR-105            | Reference + sheet template  |
-| [corrections-and-approvals.md](corrections-and-approvals.md) | Center Staff, Center Lead, HQ               | FR-048..FR-055 (user view) | Reference                   |
-| [reports-user-guide.md](reports-user-guide.md)               | Center Lead, HQ                             | FR-084..FR-090 (user view) | Reference                   |
-| [competence-sign-off.md](competence-sign-off.md)             | Trainer and each staff member               | OPS-023                    | One sheet per person        |
+| File                                                         | Audience                                    | Requirement                 | Print                       |
+| ------------------------------------------------------------ | ------------------------------------------- | --------------------------- | --------------------------- |
+| [station-card.md](station-card.md)                           | Center staff (kept next to the station)     | OPS-016, UX-029 (support)   | One A4 page, laminated      |
+| [quick-guide.md](quick-guide.md)                             | Every center staff member                   | UX-029                      | One A4 page, laminated      |
+| [staff-manual-en.md](staff-manual-en.md)                     | Center Staff, Center Lead, HQ Administrator | UX-029, OPS-016, OPS-017    | Reference                   |
+| [staff-manual-bn.md](staff-manual-bn.md)                     | Same, in Bangla                             | LOC-04 (draft)              | **Draft, not for printing** |
+| [opening-closing-checks.md](opening-closing-checks.md)       | Center Staff, Center Lead                   | OPS-017                     | One A4 page per day         |
+| [paper-fallback.md](paper-fallback.md)                       | Center Staff, Center Lead                   | OPS-016, FR-105             | Reference + sheet template  |
+| [corrections-and-approvals.md](corrections-and-approvals.md) | Center Staff, Center Lead, HQ               | FR-048..FR-055 (user view)  | Reference                   |
+| [reports-user-guide.md](reports-user-guide.md)               | Center Lead, HQ                             | FR-084..FR-090 (user view)  | Reference                   |
+| [competence-sign-off.md](competence-sign-off.md)             | Trainer and each staff member               | OPS-023                     | One sheet per person        |
+| [child-onboarding.md](child-onboarding.md)                   | Center Staff, Center Lead                   | RISK-010, RISK-011, ASM-025 | Reference + paper checklist |
 
 ## Test cases (verification)
 

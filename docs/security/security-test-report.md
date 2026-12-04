@@ -183,8 +183,19 @@ no Argon2 hash and no unredacted `authorization`, `cookie` or `x-csrf-token` hea
 
 - Independent penetration test (NFR-054, SEC-032, TC-SEC-020): external, before national rollout.
 - TLS configuration, host hardening, backups, kiosk escape (DOC-040 areas 14, 15, 16): infrastructure.
-- DAST against a deployed environment and a dedicated SAST tool in CI: not configured. CI already runs
-  `pnpm audit --prod --audit-level high`, gitleaks, an SBOM and a trivy image scan
+- SAST and DAST are now CI jobs (TEST-013, 2026-12-04), but no CI run of them is recorded yet (no CI
+  runner was available to this build; KI-05), so they have no result in this report:
+  - `sast`: CodeQL `security-extended` for JavaScript/TypeScript and Semgrep (`p/owasp-top-ten`,
+    `p/nodejsscan`, `p/typescript`, `p/secrets`). SARIF goes to code scanning; the job fails on any
+    CodeQL error-level result and any Semgrep ERROR finding. The first run sets the baseline: each
+    finding is fixed or dismissed in code scanning with a written reason.
+  - `dast`: OWASP ZAP 2.15.0 baseline (passive, unauthenticated) scan of `/station/`, `/staff/` and
+    `/api/v1/` on the staging stack (`docker-compose.staging.yml`: edge, API, web assets, PostgreSQL,
+    synthetic secrets, empty database). Header, cookie and information-leak rules FAIL the job
+    (`.github/zap/baseline-rules.tsv`); the HTML, JSON and Markdown reports are kept 90 days.
+  - Not covered by these jobs: an authenticated or active (attacking) DAST scan, and the independent
+    penetration test (above).
+- CI also runs `pnpm audit --prod --audit-level high`, gitleaks, an SBOM and a trivy image scan
   (`.github/workflows/ci.yml`), plus type-aware ESLint. Note: the dependency audit job fails until D-01
   is fixed.
 - SIEM / ISO 27001 alignment and passkeys (SEC-033, SEC-034): P3, deferred.

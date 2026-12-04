@@ -78,6 +78,8 @@ export interface SessionTarget {
   arrival: { time: string };
   departure: { time: string } | null;
   version: number;
+  /** Session flags when known (e.g. `needs_review`: already in the review queue, FR-055). */
+  flags?: readonly string[];
 }
 
 export interface RepeatScan {

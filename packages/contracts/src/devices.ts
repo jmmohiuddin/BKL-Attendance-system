@@ -188,6 +188,8 @@ export const STATION_LOG_EVENTS = [
   'revoked',
   'self_test',
   'station_event',
+  // FR-013: a re-sent scan already in the ledger was dropped (BR-ATT-017); detail has the scan ID.
+  'duplicate_dropped',
 ] as const;
 
 export const stationStatusLogItemSchema = z.object({

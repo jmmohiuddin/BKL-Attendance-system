@@ -4684,6 +4684,7 @@
                               "multi_visit_policy",
                               "reentry_gap_s",
                               "day_close_local",
+                              "closing_time_local",
                               "long_stay_min",
                               "max_stay_min",
                               "silence_min",
@@ -4731,6 +4732,7 @@
                               "station_min_version",
                               "station_update_from",
                               "station_update_to",
+                              "visiting_allowed",
                               "staff_default_locale"
                             ]
                           },
@@ -4837,6 +4839,7 @@
                         "multi_visit_policy",
                         "reentry_gap_s",
                         "day_close_local",
+                        "closing_time_local",
                         "long_stay_min",
                         "max_stay_min",
                         "silence_min",
@@ -4884,6 +4887,7 @@
                         "station_min_version",
                         "station_update_from",
                         "station_update_to",
+                        "visiting_allowed",
                         "staff_default_locale"
                       ]
                     },
@@ -4902,6 +4906,7 @@
                         "multi_visit_policy",
                         "reentry_gap_s",
                         "day_close_local",
+                        "closing_time_local",
                         "long_stay_min",
                         "max_stay_min",
                         "silence_min",
@@ -4949,6 +4954,7 @@
                         "station_min_version",
                         "station_update_from",
                         "station_update_to",
+                        "visiting_allowed",
                         "staff_default_locale"
                       ]
                     }
@@ -5021,6 +5027,7 @@
                               "multi_visit_policy",
                               "reentry_gap_s",
                               "day_close_local",
+                              "closing_time_local",
                               "long_stay_min",
                               "max_stay_min",
                               "silence_min",
@@ -5068,6 +5075,7 @@
                               "station_min_version",
                               "station_update_from",
                               "station_update_to",
+                              "visiting_allowed",
                               "staff_default_locale"
                             ]
                           },
@@ -5184,6 +5192,7 @@
                               "multi_visit_policy",
                               "reentry_gap_s",
                               "day_close_local",
+                              "closing_time_local",
                               "long_stay_min",
                               "max_stay_min",
                               "silence_min",
@@ -5231,6 +5240,7 @@
                               "station_min_version",
                               "station_update_from",
                               "station_update_to",
+                              "visiting_allowed",
                               "staff_default_locale"
                             ]
                           },
@@ -5335,6 +5345,7 @@
                         "multi_visit_policy",
                         "reentry_gap_s",
                         "day_close_local",
+                        "closing_time_local",
                         "long_stay_min",
                         "max_stay_min",
                         "silence_min",
@@ -5382,6 +5393,7 @@
                         "station_min_version",
                         "station_update_from",
                         "station_update_to",
+                        "visiting_allowed",
                         "staff_default_locale"
                       ]
                     },
@@ -5434,6 +5446,7 @@
                               "multi_visit_policy",
                               "reentry_gap_s",
                               "day_close_local",
+                              "closing_time_local",
                               "long_stay_min",
                               "max_stay_min",
                               "silence_min",
@@ -5481,6 +5494,7 @@
                               "station_min_version",
                               "station_update_from",
                               "station_update_to",
+                              "visiting_allowed",
                               "staff_default_locale"
                             ]
                           },
@@ -14807,7 +14821,8 @@
                 "enrolled",
                 "revoked",
                 "self_test",
-                "station_event"
+                "station_event",
+                "duplicate_dropped"
               ]
             },
             "in": "query",
@@ -14879,7 +14894,8 @@
                               "enrolled",
                               "revoked",
                               "self_test",
-                              "station_event"
+                              "station_event",
+                              "duplicate_dropped"
                             ]
                           },
                           "readiness": {
@@ -15799,6 +15815,18 @@
                       },
                       "assisted": {
                         "type": "boolean"
+                      },
+                      "clock_offset_s": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -2147483647,
+                            "maximum": 2147483647
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     },
                     "required": [
@@ -15865,6 +15893,18 @@
                             },
                             "assisted": {
                               "type": "boolean"
+                            },
+                            "clock_offset_s": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -2147483647,
+                                  "maximum": 2147483647
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -16235,7 +16275,8 @@
                                 "departure_not_recorded",
                                 "re_entry_merged",
                                 "sync_conflict",
-                                "out_of_order"
+                                "out_of_order",
+                                "guest"
                               ]
                             }
                           },
@@ -16493,7 +16534,8 @@
                                 "departure_not_recorded",
                                 "re_entry_merged",
                                 "sync_conflict",
-                                "out_of_order"
+                                "out_of_order",
+                                "guest"
                               ]
                             }
                           },
@@ -16749,7 +16791,8 @@
                           "departure_not_recorded",
                           "re_entry_merged",
                           "sync_conflict",
-                          "out_of_order"
+                          "out_of_order",
+                          "guest"
                         ]
                       }
                     },
@@ -17016,7 +17059,8 @@
                                 "departure_not_recorded",
                                 "re_entry_merged",
                                 "sync_conflict",
-                                "out_of_order"
+                                "out_of_order",
+                                "guest"
                               ]
                             }
                           },
@@ -17144,7 +17188,8 @@
                       "departure_known",
                       "departure_unknown",
                       "void",
-                      "confirm"
+                      "confirm",
+                      "leave_for_review"
                     ]
                   },
                   "departure_time": {
@@ -17338,7 +17383,8 @@
                           "departure_not_recorded",
                           "re_entry_merged",
                           "sync_conflict",
-                          "out_of_order"
+                          "out_of_order",
+                          "guest"
                         ]
                       }
                     },
@@ -18670,7 +18716,8 @@
                                     "departure_not_recorded",
                                     "re_entry_merged",
                                     "sync_conflict",
-                                    "out_of_order"
+                                    "out_of_order",
+                                    "guest"
                                   ]
                                 }
                               },
@@ -25550,7 +25597,8 @@
                 "departure_not_recorded",
                 "re_entry_merged",
                 "sync_conflict",
-                "out_of_order"
+                "out_of_order",
+                "guest"
               ]
             },
             "in": "query",
@@ -25732,7 +25780,8 @@
                                 "departure_not_recorded",
                                 "re_entry_merged",
                                 "sync_conflict",
-                                "out_of_order"
+                                "out_of_order",
+                                "guest"
                               ]
                             }
                           },
@@ -26032,7 +26081,8 @@
                               "departure_not_recorded",
                               "re_entry_merged",
                               "sync_conflict",
-                              "out_of_order"
+                              "out_of_order",
+                              "guest"
                             ]
                           }
                         },
@@ -27704,7 +27754,8 @@
                                 "departure_not_recorded",
                                 "re_entry_merged",
                                 "sync_conflict",
-                                "out_of_order"
+                                "out_of_order",
+                                "guest"
                               ]
                             }
                           },
@@ -28056,7 +28107,8 @@
                                 "departure_not_recorded",
                                 "re_entry_merged",
                                 "sync_conflict",
-                                "out_of_order"
+                                "out_of_order",
+                                "guest"
                               ]
                             }
                           },
@@ -29541,6 +29593,21 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "latest_revision": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "changed_after_export": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -29691,6 +29758,21 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "latest_revision": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "changed_after_export": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -29829,6 +29911,21 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "latest_revision": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "changed_after_export": {
+                      "type": "boolean"
                     }
                   },
                   "required": [

@@ -228,7 +228,7 @@ active HQ Administrator exists (`--force` overrides that; use it only for recove
 Source checkout:
 
 ```sh
-BOOTSTRAP_ADMIN_LOGIN=hq.admin BOOTSTRAP_ADMIN_DISPLAY_NAME="HQ Administrator" \
+BOOTSTRAP_ADMIN_LOGIN=farida.rahman BOOTSTRAP_ADMIN_DISPLAY_NAME="Farida Rahman" \
   pnpm --filter @bkl/api bootstrap:admin
 # the initial password is read from standard input when BOOTSTRAP_ADMIN_PASSWORD is unset
 ```
@@ -237,9 +237,12 @@ Release image (compose):
 
 ```sh
 docker compose -f docker-compose.staging.yml run --rm api \
-  node apps/api/dist/cli/bootstrap-admin.js --login hq.admin --display-name "HQ Administrator"
+  node apps/api/dist/cli/bootstrap-admin.js --login farida.rahman --display-name "Farida Rahman"
 ```
 
+- Use the named login of the person who will hold the account (FR-071). The command refuses a
+  generic login such as `admin`, `hq.admin` or `center1` and exits with code 1, the same rule the
+  API applies when a user is created (`422 generic_login`).
 - The command uses `DATABASE_URL` and `DATABASE_APP_ROLE` from the API environment.
 - The password is never accepted as a command-line argument, because arguments are visible in process
   lists.

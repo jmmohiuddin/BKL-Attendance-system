@@ -46,14 +46,25 @@ export async function setupRun(opts: {
   apiPort: number;
   scenario: string;
   seed: string;
+  /** Override the scenario's months of history (NFR-063: h5 with 36 months = 50 centers x 3 years). */
+  historyMonths?: number;
   log: (m: string) => void;
 }): Promise<PerfRun> {
+  if (
+    opts.historyMonths !== undefined &&
+    (!Number.isInteger(opts.historyMonths) || opts.historyMonths < 0 || opts.historyMonths > 60)
+  ) {
+    throw new Error('--history-months must be an integer from 0 to 60');
+  }
   const secrets = newSecrets();
   opts.log(`preparing scratch database ${scratchName(opts.databaseUrl)}`);
   await prepareDatabase(opts.databaseUrl);
   const generated = await generateRun({
     databaseUrl: opts.databaseUrl,
-    scenario: scenario(opts.scenario),
+    scenario: scenario(
+      opts.scenario,
+      opts.historyMonths !== undefined ? { historyMonths: opts.historyMonths } : {},
+    ),
     seed: opts.seed,
     tag: 'PRF',
     env: { ...process.env, NODE_ENV: 'test' },
@@ -71,7 +82,8 @@ export async function setupRun(opts: {
     apiPort: opts.apiPort,
     ...secrets,
     secretsPath: generated.secretsPath,
-    scenario: opts.scenario,
+    scenario:
+      opts.historyMonths !== undefined ? `${opts.scenario}+${opts.historyMonths}m` : opts.scenario,
     stations: [],
   };
   await saveRun(run);

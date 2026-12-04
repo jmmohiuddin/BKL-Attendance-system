@@ -1,13 +1,36 @@
 import type { ScreenFamily } from '../core/screens.ts';
 
 /**
- * Literal station icons (DOC-010 §5, UX-004): one shape per family so meaning never depends on
- * colour alone (WCAG 1.4.1). Decorative for assistive technology - the text carries the meaning.
+ * The pictogram drawn for each family (DOC-010 §5 status semantics, §15 "station icons are literal
+ * pictures"). Exposed as `data-icon` so tests and the child-usability rounds (DOC-041, UX-030) can
+ * check which picture a screen shows without parsing SVG paths.
+ *
+ * The arrival, departure, already-done and ask-teacher pictures are Nimikh's provisional drawings
+ * of the DOC-010 §5 descriptions; they still need review by Bangladeshi educators and the first
+ * child-usability round (DOC-010 §15, UX-030; docs/product/decision-log.md section C, station pictograms).
+ */
+export const FAMILY_ICON: Readonly<Record<ScreenFamily, string>> = {
+  youre_in: 'door-with-tick',
+  goodbye: 'door-with-waving-hand',
+  already_done: 'tick-with-clock-badge',
+  ask_teacher: 'teacher-figure',
+  not_saved: 'information-mark',
+  ready: 'scan-frame',
+  processing: 'spinner',
+  resting: 'hourglass',
+  staff: 'padlock',
+};
+
+/**
+ * Literal station icons (DOC-010 §5, UX-002, UX-003, UX-004): one picture per family so meaning
+ * never depends on colour alone (WCAG 1.4.1) or on reading (UX-030). Single colour (currentColor,
+ * the family colour). Decorative for assistive technology - the text carries the meaning.
  */
 export function FamilyIcon({ family }: { family: ScreenFamily }) {
   return (
     <svg
       className="stn-icon"
+      data-icon={FAMILY_ICON[family]}
       viewBox="0 0 96 96"
       width="96"
       height="96"
@@ -27,39 +50,52 @@ function iconPaths(family: ScreenFamily) {
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
   };
+  // Pictures with more detail use a slightly thinner line so they stay readable at 5 rem.
+  const fine = { ...stroke, strokeWidth: 6 };
   switch (family) {
     case 'youre_in':
-      // Tick in a circle.
+      // Door with tick (DOC-010 §5 "Arrival recorded"): an open doorway, floor line, and a big tick.
       return (
         <>
-          <circle cx="48" cy="48" r="40" {...stroke} />
-          <path d="M30 49 L43 62 L67 36" {...stroke} />
+          <path d="M6 86 H90" {...fine} />
+          <path d="M12 86 V12 H44 V86" {...fine} />
+          <circle cx="36" cy="50" r="3.5" fill="currentColor" />
+          <path d="M54 58 L66 70 L88 42" {...stroke} />
         </>
       );
     case 'goodbye':
-      // Arrow leaving through a door.
+      // Door with waving hand (DOC-010 §5 "Departure recorded"): the doorway, and an open hand
+      // raised to wave, with two motion lines.
       return (
         <>
-          <path d="M40 16 H20 V80 H40" {...stroke} />
-          <path d="M36 48 H80 M64 32 L80 48 L64 64" {...stroke} />
+          <path d="M6 86 H44" {...fine} />
+          <path d="M10 86 V12 H40 V86" {...fine} />
+          <circle cx="33" cy="50" r="3.5" fill="currentColor" />
+          <path
+            d="M58 50 V28 M66 46 V20 M74 46 V22 M82 52 V34 M58 50 V62 C58 78 82 80 84 64 L84 56 M58 62 L50 54"
+            {...fine}
+          />
+          <path d="M50 18 C46 24 46 30 50 36 M88 12 C92 16 93 22 91 26" {...fine} />
         </>
       );
     case 'already_done':
-      // Double tick: it was already recorded.
+      // Tick in circle with clock badge (DOC-010 §5 "Already done"): it was recorded earlier.
       return (
         <>
-          <path d="M10 50 L26 66 L54 34" {...stroke} />
-          <path d="M44 62 L48 66 L86 28" {...stroke} />
+          <circle cx="38" cy="38" r="30" {...fine} />
+          <path d="M24 39 L34 49 L52 29" {...stroke} />
+          <circle cx="72" cy="72" r="18" {...fine} />
+          <path d="M72 62 V72 H80" {...fine} />
         </>
       );
     case 'ask_teacher':
-      // A raised hand: go to an adult.
+      // Teacher figure (DOC-010 §5 "Ask your teacher"): an adult standing at a board, pointing.
       return (
         <>
-          <path
-            d="M34 84 C24 74 22 64 22 52 V44 M34 48 V18 M46 46 V12 M58 46 V16 M70 52 V28 M70 52 C70 72 64 80 56 84"
-            {...stroke}
-          />
+          <rect x="50" y="10" width="38" height="30" rx="3" {...fine} />
+          <circle cx="26" cy="22" r="9" {...fine} />
+          <path d="M26 34 V62 M26 62 L16 86 M26 62 L36 86" {...fine} />
+          <path d="M26 42 L50 32 M26 42 L14 58" {...fine} />
         </>
       );
     case 'not_saved':

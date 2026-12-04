@@ -101,6 +101,37 @@
 | `help.task_close`                | At closing: make sure every child is checked out or explained.                                                                                  | বন্ধের সময়: প্রত্যেক শিশুর চেক-আউট হয়েছে বা কারণ লেখা আছে কি না নিশ্চিত করুন।                                                       |
 | `help.task_report`               | At month end: open Reports and download the monthly attendance.                                                                                 | মাসের শেষে: রিপোর্ট খুলে মাসিক হাজিরা ডাউনলোড করুন।                                                                              |
 | `help.fallback`                  | If the station or internet stops working, keep using the paper register and tell your center lead. Scans already made are saved on the station. | স্টেশন বা ইন্টারনেট কাজ না করলে কাগজের হাজিরা খাতা ব্যবহার চালিয়ে যান এবং সেন্টার লিডকে জানান। আগে করা স্ক্যান স্টেশনে সংরক্ষিত থাকে। |
+| `shell.center_label`             | Center                                                                                                                                          | সেন্টার                                                                                                                        |
+| `shell.center_scope`             | Showing: {center}                                                                                                                               | দেখানো হচ্ছে: {center}                                                                                                         |
+| `stu.add.action`                 | Add student                                                                                                                                     | শিক্ষার্থী যোগ করুন                                                                                                              |
+| `stu.dup.title`                  | Is this a student who is already registered?                                                                                                    | এই শিক্ষার্থী কি আগেই নিবন্ধিত?                                                                                                  |
+| `stu.dup.confirm`                | I checked: this is a different child                                                                                                            | আমি দেখেছি: এটি আলাদা একটি শিশু                                                                                                |
+| `stu.add.save_draft`             | Save as draft                                                                                                                                   | খসড়া হিসেবে রাখুন                                                                                                              |
+| `stu.status.draft`               | Draft                                                                                                                                           | খসড়া                                                                                                                          |
+| `tdy.strip.incomplete`           | {n} incomplete student records                                                                                                                  | {n}টি অসম্পূর্ণ শিক্ষার্থী রেকর্ড                                                                                                   |
+| `tdy.strip.incomplete_open`      | Complete them                                                                                                                                   | সম্পূর্ণ করুন                                                                                                                     |
+| `stu.field.inactive_reason`      | Why inactive                                                                                                                                    | নিষ্ক্রিয় হওয়ার কারণ                                                                                                            |
+| `stu.enr.add`                    | Add program                                                                                                                                     | প্রোগ্রাম যোগ করুন                                                                                                               |
+| `stu.enr.end_action`             | End                                                                                                                                             | শেষ করুন                                                                                                                       |
+| `cred.link`                      | Link a code                                                                                                                                     | কোড যুক্ত করুন                                                                                                                   |
+| `cred.activate`                  | Make active                                                                                                                                     | সক্রিয় করুন                                                                                                                     |
+| `cred.suspend`                   | Pause                                                                                                                                           | স্থগিত করুন                                                                                                                     |
+| `cred.state.suspended`           | Paused                                                                                                                                          | স্থগিত                                                                                                                         |
+| `cred.retire`                    | Stop using                                                                                                                                      | ব্যবহার বন্ধ করুন                                                                                                                |
+| `cred.state.retired`             | No longer used                                                                                                                                  | আর ব্যবহার হয় না                                                                                                               |
+| `cred.revoke`                    | Block                                                                                                                                           | বন্ধ করুন                                                                                                                       |
+| `cred.state.revoked`             | Blocked                                                                                                                                         | বন্ধ                                                                                                                           |
+| `cred.replace`                   | Replace                                                                                                                                         | বদলান                                                                                                                         |
+| `adm.conflict_title`             | Someone else changed this                                                                                                                       | অন্য কেউ এটি বদলেছেন                                                                                                           |
+| `adm.conflict_reload`            | Reload latest                                                                                                                                   | সর্বশেষটি লোড করুন                                                                                                              |
+| `adm.conflict_keep`              | Keep editing                                                                                                                                    | সম্পাদনা চালিয়ে যান                                                                                                            |
+| `stu.transfer.action`            | Move to another center                                                                                                                          | অন্য কেন্দ্রে সরান                                                                                                               |
+| `stu.merge.action`               | Merge duplicate                                                                                                                                 | ডুপ্লিকেট একত্র করুন                                                                                                              |
+| `stn.assist.start`               | Help a student scan                                                                                                                             | শিক্ষার্থীকে স্ক্যান করতে সাহায্য করুন                                                                                              |
+
+Added for `staff-manual-en.md` s.2.1 and s.5.1-5.5 and `child-onboarding.md` (2026-12-04): the
+rows from `shell.center_label` to `stn.assist.start`. They are catalogue drafts like every other
+Part B row and need the same native review (LOC-04).
 
 Note: `stn.s3.arrival` is listed in Part B because only its first word "স্বাগতম!" is
 research-quoted; the second part is a draft.
@@ -119,6 +150,10 @@ research-quoted; the second part is a draft.
    arrival is added from **History** ("Add missed visit"). The English text needs the same fix
    (reported to the owner of `help.*`).
 7. Digits: confirm Bangla or Latin digits for times on staff screens (OQ-022, DOC-052 s.8).
+8. `cred.revoke` "বন্ধ করুন" (block a code) and `cred.state.revoked` "বন্ধ" read like "close" or
+   "off"; `cred.retire` "ব্যবহার বন্ধ করুন" also uses "বন্ধ". Staff must be able to tell a blocked code
+   (never again) from a code that is no longer used. Propose distinct words.
+9. `stu.transfer.action` uses "কেন্দ্রে" while `shell.center_label` uses "সেন্টার" (see point 1).
 
 ## Part C - Manual outline (prose to be written by the native reviewer)
 
@@ -131,7 +166,8 @@ wording and Part B labels once approved. Until then the sections stay empty on p
 | 2. Signing in                          | s.2                                    | To be written by the native reviewer                                        |
 | 3. The station                         | s.3 and `station-card.md`              | To be written by the native reviewer; child screen texts from Part A        |
 | 4. Today                               | s.4                                    | To be written by the native reviewer                                        |
-| 5. Students                            | s.5                                    | To be written by the native reviewer                                        |
+| 2.1 More than one center               | s.2.1                                  | To be written by the native reviewer                                        |
+| 5. Students                            | s.5, s.5.1-5.5                         | To be written by the native reviewer                                        |
 | 6. History                             | s.6                                    | To be written by the native reviewer                                        |
 | 7. Corrections                         | s.7 and `corrections-and-approvals.md` | To be written by the native reviewer                                        |
 | 8. Reports                             | s.8 and `reports-user-guide.md`        | To be written by the native reviewer                                        |
@@ -142,6 +178,7 @@ wording and Part B labels once approved. Until then the sections stay empty on p
 | Paper fallback                         | `paper-fallback.md`                    | To be written by the native reviewer                                        |
 | Quick guide                            | `quick-guide.md`                       | To be written by the native reviewer; may reuse `help.*` once approved      |
 | Station card                           | `station-card.md`                      | Child texts: Part A only. Staff texts: to be written by the native reviewer |
+| Introducing a child                    | `child-onboarding.md`                  | To be written by the native reviewer                                        |
 
 Section headings are given in English on purpose; the Bangla headings are chosen by the reviewer
 (where a heading matches a Part B label, the approved label is used).

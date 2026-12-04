@@ -14,6 +14,8 @@ import { instantSchema, uuidSchema } from './common.ts';
 /** Maximum raw scan value length accepted on the wire (DOC-013 21.6 value text(64)). */
 export const SCAN_VALUE_MAX_LENGTH = 64;
 export const SCAN_BATCH_MAX = 100;
+/** Largest per-scan clock offset magnitude accepted (stored in a PostgreSQL integer column). */
+export const SCAN_CLOCK_OFFSET_LIMIT_S = 2_147_483_647;
 
 export const scanEnvelopeSchema = z.strictObject({
   /** UUIDv7 created at capture; equals the Idempotency-Key. */
@@ -41,6 +43,24 @@ export const scanEnvelopeSchema = z.strictObject({
    * the scan's identity (a re-send with the same event_id is the same scan).
    */
   assisted: z.boolean().optional(),
+  /**
+   * FR-028 / BR-ATT-031 (KI-27), additive and optional: the station's estimate, at capture, of its
+   * own clock minus server time in whole seconds. The station takes `clock_offset_s` from its last
+   * heartbeat response and corrects it when the wall clock moved BACK compared with the monotonic
+   * clock since that heartbeat, so a clock set back while offline is visible here. Forward moves
+   * are not applied (the monotonic clock can pause while the device sleeps); a clock that runs
+   * ahead is caught by the future-capture rule and the next heartbeat. `null` = the
+   * station cannot estimate it (restarted since the last heartbeat). The server flags the scan when
+   * the offset is above `clock_tolerance_s` and never rewrites the capture time. Not part of the
+   * scan's identity (a re-send with the same event_id is the same scan).
+   */
+  clock_offset_s: z
+    .number()
+    .int()
+    .min(-SCAN_CLOCK_OFFSET_LIMIT_S)
+    .max(SCAN_CLOCK_OFFSET_LIMIT_S)
+    .nullable()
+    .optional(),
 });
 export type ScanEnvelope = z.infer<typeof scanEnvelopeSchema>;
 

@@ -3,6 +3,7 @@ import {
   addDays,
   businessDate,
   clockDiscrepancy,
+  largestClockOffset,
   dayCloseInstant,
   displayMinutes,
   durationSeconds,
@@ -220,5 +221,18 @@ describe('durations (BR-ATT-012, BR-ATT-013)', () => {
       seconds: 0,
       minutes: 0,
     });
+  });
+});
+
+describe('largestClockOffset (FR-028, BR-ATT-031, KI-27)', () => {
+  it('FR-028 BR-ATT-031 picks the estimate with the largest magnitude, keeping its sign', () => {
+    expect(largestClockOffset([2, -31_536_000, null])).toBe(-31_536_000);
+    expect(largestClockOffset([undefined, 90, -30])).toBe(90);
+  });
+
+  it('FR-028 BR-ATT-031 no usable estimate gives null; a zero estimate is kept', () => {
+    expect(largestClockOffset([])).toBeNull();
+    expect(largestClockOffset([null, undefined, Number.NaN])).toBeNull();
+    expect(largestClockOffset([0, null])).toBe(0);
   });
 });

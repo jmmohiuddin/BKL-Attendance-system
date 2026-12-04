@@ -22,14 +22,17 @@ asks for the age range) and recorded on the commissioning record.
 
 ## 2. Height and read zone (HW-007, UX-008)
 
-| Item                                | Target                                                                                                      |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Scan point (where the code is held) | Inside 510 to 915 mm above the floor                                                                        |
-| Counter or table height             | About 65 to 75 cm                                                                                           |
-| Scanner                             | On a fixed stand, window angled so a child holds the sheet flat under it without lifting it above eye level |
-| Screen                              | Centre at the eye level of a standing child of the youngest age group; at least 1024x768                    |
-| Target                              | A pictogram target at the scanner ("hold here") and a floor or desk marker where the child stands           |
-| Poster                              | At child eye level, pictures first                                                                          |
+| Item                                | Target                                                                                                                                            |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scan point (where the code is held) | Inside 510 to 915 mm above the floor                                                                                                              |
+| Counter or table height             | About 65 to 75 cm                                                                                                                                 |
+| Scanner                             | On a fixed stand, window angled so a child holds the sheet flat under it without lifting it above eye level                                       |
+| Screen                              | Centre at the eye level of a standing child of the youngest age group; at least 1024x768                                                          |
+| Target                              | A pictogram target at the scanner ("hold here") and a floor or desk marker where the child stands; printable artwork in [print/](print/README.md) |
+| Poster                              | At child eye level, pictures first                                                                                                                |
+
+Print the scan target, floor marker and desk marker from [print/](print/README.md) at 100 % on
+A4. Fix the target so its frame centre is the scan point, and measure that height.
 
 Test with the youngest children who will use it: each should scan unaided at the first attempt.
 Record the measured heights on the commissioning record. If a step or platform is used, it must

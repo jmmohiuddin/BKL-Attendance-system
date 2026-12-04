@@ -11,6 +11,8 @@ export interface CenterDay {
   start: Date;
   end: Date;
   longStayMin: number;
+  /** BR-ATT-006: center closing time on this day (presence uncertain after it); null = not set. */
+  closingAt: Date | null;
 }
 
 export async function centerDay(
@@ -35,5 +37,9 @@ export async function centerDay(
     start: zonedLocalToInstant(day, '00:00', timeZone),
     end: zonedLocalToInstant(addDays(day, 1), '00:00', timeZone),
     longStayMin: resolved.values.long_stay_min,
+    closingAt:
+      resolved.values.closing_time_local === null
+        ? null
+        : zonedLocalToInstant(day, resolved.values.closing_time_local, timeZone),
   };
 }

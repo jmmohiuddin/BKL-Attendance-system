@@ -12,7 +12,7 @@ describe('http platform', () => {
     },
   });
 
-  it('serves liveness, readiness and version', async () => {
+  it('API-009 TC-API-002 serves liveness, readiness and version (api_version v1)', async () => {
     const health = await ctx.app.inject({ method: 'GET', url: '/health' });
     expect(health.statusCode).toBe(200);
     expect(health.json()).toEqual({ status: 'ok' });
@@ -114,7 +114,7 @@ describe('http platform', () => {
     expect(last!.headers['content-type']).toMatch(/application\/problem\+json/);
   });
 
-  it('publishes the OpenAPI document and Swagger UI outside production', async () => {
+  it('API-009 TC-API-002 publishes the OpenAPI document and Swagger UI outside production', async () => {
     const doc = await ctx.app.inject({ method: 'GET', url: '/api/docs/json' });
     expect(doc.statusCode).toBe(200);
     const spec = doc.json<{ openapi: string; paths: Record<string, unknown> }>();
@@ -126,5 +126,25 @@ describe('http platform', () => {
         '/api/v1/centers/{id}/settings',
       ]),
     );
+  });
+
+  it('API-009 TC-API-002 every documented operation is under the major version /api/v1 (only health probes are unversioned)', async () => {
+    const doc = await ctx.app.inject({ method: 'GET', url: '/api/docs/json' });
+    const paths = Object.keys(doc.json<{ paths: Record<string, unknown> }>().paths);
+    expect(paths.length).toBeGreaterThan(50);
+    const unversioned = paths.filter((p) => !p.startsWith('/api/v1/'));
+    expect(unversioned.sort()).toEqual(['/health', '/ready']);
+  });
+
+  it('API-009 every registered route, documented or not, is under /api/v1 (except health probes and the API docs)', () => {
+    // printRoutes draws a tree: each top-level entry is a full path, children extend it.
+    const tops = ctx.app
+      .printRoutes({ commonPrefix: false })
+      .split('\n')
+      .map((line) => /^[├└]── (\S+)/.exec(line)?.[1])
+      .filter((p): p is string => p !== undefined);
+    expect(tops.length).toBeGreaterThan(30);
+    const unversioned = tops.filter((p) => !p.startsWith('/api/v1/'));
+    expect(unversioned.sort()).toEqual(['/api/docs', '/health', '/ready']);
   });
 });

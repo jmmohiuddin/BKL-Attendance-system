@@ -18,6 +18,13 @@ Requirements (user view): FR-084..FR-090, BIZ-009, DEC-022 pilot reporting set. 
 HQ Viewers see aggregate figures only. Head-office totals per center are not part of this phase
 (FR-091 deferred).
 
+## 1.1 Which center a report is for (FR-070)
+
+Every report, print view and export is for the center selected in the header (**Center**). If you
+work at more than one center, choose the center first (see `staff-manual-en.md` s.2.1). The print
+view shows "Center: {name} ({code})" and the exported file name starts with the center code. A
+report never mixes two centers. To compare centers, run the report once per center.
+
 ## 2. Reading a report
 
 - **Provisional** means figures can still change (visits still need review, corrections wait for

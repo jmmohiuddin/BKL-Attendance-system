@@ -1,7 +1,7 @@
 # Administrator manual
 
 For HQ Administrators, Technical Administrators and Center Leads who set up and run the BKL Student
-Attendance System. Requirements: FR-034, FR-051, FR-058 to FR-063, FR-069 to FR-081, FR-102 to FR-104,
+Attendance System. Requirements: FR-034, FR-051, FR-053, FR-058 to FR-063, FR-069 to FR-081, FR-092 to FR-095, FR-102 to FR-104,
 FR-113, FR-114, OPS-026, DOC-020.
 
 - Everyday center work (scanning, Today, corrections, paper fallback) is covered by the staff manuals in
@@ -25,11 +25,13 @@ Staff screens are under `/staff/` (for example `/staff/users`, `/staff/settings`
 7. [Stations: enrolment and administration](#stations-enrolment-and-administration)
 8. [Consent gate](#consent-gate)
 9. [Student imports](#student-imports)
-10. [Reporting periods](#reporting-periods)
-11. [Audit log and chain verification](#audit-log-and-chain-verification)
-12. [Privacy requests and retention](#privacy-requests-and-retention)
-13. [Quarterly access review](#quarterly-access-review)
-14. [Decisions still open](#decisions-still-open)
+10. [Moving a student to another center](#moving-a-student-to-another-center)
+11. [Merging duplicate records](#merging-duplicate-records)
+12. [Reporting periods](#reporting-periods)
+13. [Audit log and chain verification](#audit-log-and-chain-verification)
+14. [Privacy requests and retention](#privacy-requests-and-retention)
+15. [Quarterly access review](#quarterly-access-review)
+16. [Decisions still open](#decisions-still-open)
 
 ## Roles and what they may do
 
@@ -209,9 +211,115 @@ rows. Columns: see the [import guide](../api/endpoints/students.md#imports-fr-09
 3. **Commit:** send the **same file** again with the confirmed rows. The valid rows are imported as one
    recorded batch. Codes in the file become active codes.
 4. **Reversal:** if a batch was wrong, reverse it with a reason. Students that have no attendance yet are
-   removed. The others are deactivated.
+   removed. The others are deactivated, never deleted, so their attendance stays. The reversal is
+   recorded in the audit log (`import.reversed`). This follows the import plan (DOC-046); see the
+   [decision log](../product/decision-log.md) entry for FR-094 / FR-095.
 
 Imports bump the station roster, so stations pick up new codes at their next refresh.
+
+**Technical Administrator: assist (§15 "Import students: Assist").** The Technical Administrator does
+not hold `students.import` or `students.read` and so cannot run, view or reverse an import, and never
+sees the rows. They help HQ with:
+
+- the template: column names, CSV UTF-8 or `.xlsx`, file size and row limits;
+- encoding problems: a file refused as `encoding_damaged` (replacement characters in Bangla names),
+  saved again as UTF-8;
+- diagnosis from what HQ shares without personal data: the file-level error code, the row report
+  of the dry run (row numbers, outcomes, issue codes and messages; it holds no names or code values),
+  the request reference shown on an error, and the server logs. HQ does not share the dry-run
+  **preview** of the first rows: it shows names.
+
+If a case really needs personal data, HQ either shares a copy of the file with the names removed, or
+the Technical Administrator uses [break-glass](#break-glass-access) (time-limited, read-only, audited,
+reviewed by HQ). Break-glass shows the student records the batch created (`students.read`); it does
+not allow running, viewing or reversing the import, and the uploaded file itself is not stored. See
+the [decision log](../product/decision-log.md) section D, row 'PRD s.15 "Import students: Technical
+Administrator: Assist"'.
+
+## Moving a student to another center
+
+HQ Administrator (`students.transfer`, on both centers), screen **Students**, the student, **Move to
+another center** (`POST /students/{id}/transfer`; field rules in the
+[students endpoint guide](../api/endpoints/students.md#students)). Requirement FR-060.
+
+Before you start:
+
+- Agree the date with both Center Leads. The move cannot be dated in the future or before the
+  student's current home-center start.
+- Resolve the student's open visits at the old center (Close the day, Review queue) so that each
+  visit belongs to the center where it happened.
+- A student who has left (status **Left**) cannot be moved. Make them active first if they really
+  return at the new center.
+
+Steps:
+
+1. Open the student and press **Move to another center**.
+2. Choose **New home center** and **Moves on** (the date of the first day at the new center).
+3. **Keep the same programs at the new center** is ticked by default: the programs end at the old
+   center on that date and start again at the new center. Clear it if the child joins other programs
+   there, then add them under **Programs** after the move.
+4. Write the reason (it is saved in the audit log) and press **Move student**.
+
+What happens, in one transaction:
+
+- The old home-center assignment ends on the date and the new one starts. **Center history** on the
+  student page shows both.
+- Attendance before the date stays with the old center and in its reports; it is not moved.
+- The student's codes move to the new center (reason `transferred`). Both centers' stations get a new
+  student list at their next refresh: the codes stop working at the old center and start working at
+  the new one.
+- The move is audited at both centers (`student.transferred_out`, `student.transferred_in`).
+
+After the move, the old center's staff can no longer open the student (unless they also have a role at
+the new center); old visits stay visible in the old center's history and reports.
+
+## Merging duplicate records
+
+HQ Administrator with MFA (`students.merge`, at the centers of both records), screen **Students**, the
+record to keep, **Merge duplicate** (`POST /students/{id}/merge`). Requirement FR-063. Records are never
+merged automatically, and the duplicate check (FR-058) is there to stop most duplicates being created.
+
+Before you start:
+
+- Confirm with the Center Lead that the two records are the same child (name, student number, consent
+  reference, programs, codes). If in doubt, do not merge.
+- Decide which record to keep (the **surviving** record). Normally keep the older record, the one with
+  the BKL student number, or the one with most attendance.
+
+Steps:
+
+1. Open the record to keep and press **Merge duplicate**.
+2. **Find the duplicate** by name or student number and choose it (**Duplicate record**).
+3. Under **Details to take from the duplicate**, tick each detail whose value on the duplicate is the
+   correct one (the screen shows "instead of {value}"). Unticked details stay as they are on the
+   surviving record.
+4. Read the confirmation "Merge these records?" and press **Merge records**. Enter the 6-digit code if
+   asked.
+
+What happens, in one transaction:
+
+- The duplicate gets the status **Merged** and points to the surviving record ("This record was merged",
+  **Open the record it was merged into**). It is kept, read-only; nothing is deleted.
+- Its codes move to the surviving record ("Codes of the duplicate move to this record."), and its
+  current programs continue there unless the survivor already has them.
+- Attendance keeps its original record ID. History, reports and exports read both records together ("All
+  attendance of both records is kept together.").
+- The surviving record lists **Merged records**. The merge is audited.
+
+A merge cannot be undone in the staff app ("This cannot be undone here."). If two different children
+were merged by mistake, stop and contact the Technical Administrator and the data owner: it is handled
+as a data correction with the audit log as the record, not by editing the records by hand.
+
+## Duplicates, drafts and edit conflicts (all student screens)
+
+- **Possible duplicate** when adding a student: the screen lists similar students (at this center and,
+  for HQ, at other centers). Save only after **I checked: this is a different child**. Import rows that
+  look like existing students are handled in the dry run (step 2 above).
+- **Drafts** (FR-062): records saved with **Save as draft** cannot be scanned and are counted on
+  **Today** as incomplete student records. HQ can list them with the status filter (`status=draft`).
+- **"Someone else changed this"** (FR-053): every edit is checked against the version you loaded. If
+  another person saved first, nothing is saved; **Reload latest** and repeat. The same applies to
+  centers, settings, users, stations and visits.
 
 ## Reporting periods
 

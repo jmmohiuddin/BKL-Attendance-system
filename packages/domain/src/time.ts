@@ -275,6 +275,24 @@ export function clockDiscrepancy(
   return { offsetSeconds, flagged: Math.abs(offsetSeconds) > toleranceS };
 }
 
+/**
+ * BR-ATT-031 / FR-028 (KI-27): the clock offset (device minus server, seconds) to judge an offline
+ * scan by, from several independent estimates (the station's own per-scan estimate, the offset its
+ * last heartbeat reported, an offset proven by the station's registration time or by its earlier
+ * scans). Each estimate can miss a wrong clock but none invents one, so the estimate with the
+ * largest magnitude is used. Null when no estimate exists. Pure; never changes the capture time.
+ */
+export function largestClockOffset(
+  estimates: readonly (number | null | undefined)[],
+): number | null {
+  let best: number | null = null;
+  for (const e of estimates) {
+    if (e === null || e === undefined || !Number.isFinite(e)) continue;
+    if (best === null || Math.abs(e) > Math.abs(best)) best = e;
+  }
+  return best;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Durations (BR-ATT-012, BR-ATT-013)
 // ---------------------------------------------------------------------------------------------

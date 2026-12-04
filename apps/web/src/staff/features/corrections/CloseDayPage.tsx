@@ -30,9 +30,12 @@ import { useCorrectionResult } from './useCorrectionResult.ts';
 /**
  * Close the day (DOC-009 W23; FR-055, FR-056, BR-ATT-015, UX-023, TC-STF-005): before staff leave,
  * every child still marked present is checked out (known time with its source), marked "departure
- * unknown", or deliberately left for the review queue; the count of what remains is always
- * visible. Visits already waiting for review and today's unknown codes are listed below. At the
- * day-close time any visit still open becomes Incomplete with no time invented (FR-054).
+ * unknown", or deliberately left for the review queue - each with a reason that the server records
+ * (`leave_for_review` flags the open visit Needs review, so the decision survives a reload). Every
+ * child still checked in stays listed (a visit in the review queue is marked so, never hidden);
+ * the count of children still undecided is always visible. Visits already waiting for review and
+ * today's unknown codes are listed below. At the day-close time any visit still open becomes
+ * Incomplete with no time invented (FR-054).
  */
 export function CloseDayPage({ centerId, timeZone }: { centerId: string; timeZone: string }) {
   const t = useT();
@@ -52,7 +55,6 @@ export function CloseDayPage({ centerId, timeZone }: { centerId: string; timeZon
     (signal) =>
       attendanceApi.scans(centerId, { date: today, outcome: 'unknown', limit: 200 }, signal),
   );
-  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const [resolving, setResolving] = useState<{
     session: SessionTarget;
     initial?: SessionResolution;
@@ -68,12 +70,21 @@ export function CloseDayPage({ centerId, timeZone }: { centerId: string; timeZon
   const onSaved = useCorrectionResult(reloadAll);
 
   const presentItems = present.data?.items ?? [];
-  const stillHere = presentItems.filter((p) => !left.has(p.session_id));
+  // Every child still checked in stays listed. One already in the review queue (left for review by
+  // staff, or flagged Needs review by the system) is decided for FR-055 and not counted as
+  // remaining, but it is still shown so staff can record a departure when they learn it.
+  const inQueue = (p: PresentItem) => p.flags.includes('needs_review');
+  const leftCount = presentItems.filter(inQueue).length;
   const reviewItems = review.data?.items ?? [];
-  const remaining = stillHere.length;
+  const remaining = presentItems.length - leftCount;
 
   const resolved = (s: Session) => {
-    show({ message: t('cday.resolved', { name: s.display_name }) });
+    show({
+      message:
+        s.state === 'open'
+          ? t('cday.left_done', { name: s.display_name })
+          : t('cday.resolved', { name: s.display_name }),
+    });
     reloadAll();
   };
 
@@ -110,9 +121,19 @@ export function CloseDayPage({ centerId, timeZone }: { centerId: string; timeZon
             >
               {t('cday.mark_unknown')}
             </Button>
-            <Button variant="row" onClick={() => setLeft((s) => new Set([...s, r.session_id]))}>
-              {t('cday.leave')}
-            </Button>
+            {inQueue(r) ? null : (
+              <Button
+                variant="row"
+                onClick={() =>
+                  setResolving({
+                    session: presentTarget(r, centerId, timeZone),
+                    initial: 'leave_for_review',
+                  })
+                }
+              >
+                {t('cday.leave')}
+              </Button>
+            )}
           </div>
         ) : null,
     },
@@ -179,8 +200,12 @@ export function CloseDayPage({ centerId, timeZone }: { centerId: string; timeZon
       ) : null}
       <div role="status" aria-live="polite">
         {remaining === 0 ? (
-          <Banner tone="success" live="off" title={t('cday.all_done')}>
-            {left.size > 0 ? t('cday.left_count', { n: left.size }) : null}
+          <Banner
+            tone="success"
+            live="off"
+            title={leftCount > 0 ? t('cday.all_decided') : t('cday.all_done')}
+          >
+            {leftCount > 0 ? t('cday.left_count', { n: leftCount }) : null}
           </Banner>
         ) : (
           <p className="cor-count">{t('cday.remaining', { n: remaining })}</p>
@@ -191,19 +216,14 @@ export function CloseDayPage({ centerId, timeZone }: { centerId: string; timeZon
         <Table
           caption={t('cday.still_here')}
           columns={presentColumns}
-          rows={stillHere}
+          rows={presentItems}
           rowKey={(r) => r.session_id}
           status={present.status === 'error' ? 'error' : 'ready'}
           onRetry={present.reload}
           emptyText={t('cday.nobody_here')}
         />
-        {left.size > 0 ? (
-          <p className="cor-muted">
-            {t('cday.left_hint', { n: left.size })}{' '}
-            <Button variant="row" onClick={() => setLeft(new Set())}>
-              {t('cday.show_left')}
-            </Button>
-          </p>
+        {leftCount > 0 ? (
+          <p className="cor-muted">{t('cday.left_hint', { n: leftCount })}</p>
         ) : null}
       </Card>
 

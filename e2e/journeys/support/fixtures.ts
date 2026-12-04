@@ -251,6 +251,8 @@ const CODE_SLICES = {
   restart: [1, 8, 20],
   turnover: [1, 20, 21],
   scripted_day: [1, 21, 61],
+  // e2e/review/station-display.review.ts (own database; listed here so slices never overlap).
+  display_review: [1, 61, 66],
 } as const satisfies Record<string, readonly [number, number, number]>;
 export type Journey = keyof typeof CODE_SLICES;
 

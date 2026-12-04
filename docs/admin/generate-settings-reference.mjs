@@ -61,6 +61,14 @@ const DESCRIPTIONS = {
     'attendance',
     'A visit open longer than this appears in Needs attention as a long stay.',
   ],
+  closing_time_local: [
+    'attendance',
+    "The center's closing time (local time, HH:MM). Past it, a visit still open on that day shows 'Presence not certain' on Today, as it does after `long_stay_min`. Empty: no closing time, only `long_stay_min` applies (center hours are a BKL input, OQ-017).",
+  ],
+  visiting_allowed: [
+    'attendance',
+    "On: staff may record a guest visit (arrival and departure entered by hand, with a reason) for an active student of another center; the visit is flagged as a guest visit for review. Scans of another center's students are refused either way. Off by default until BKL decides (OQ-019).",
+  ],
   max_stay_min: [
     'attendance',
     'A departure that makes the visit longer than this is still recorded, but the visit is flagged `long_stay` and needs review.',

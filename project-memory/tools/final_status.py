@@ -46,7 +46,7 @@ AUDIT_MD = os.path.join(c.PM_DIR, "COMPLETENESS_AUDIT.md")
 RTM_MD = os.path.join(c.PM_DIR, "RTM_EVIDENCE.md")
 REPORTS_DIR = os.path.join(c.REPO_ROOT, "test-results", "rtm")
 APPENDIX_MD = os.path.join(c.REPO_ROOT, "docs", "reports", "requirements-status-appendix.md")
-RECOUNT_DATE = "2026-12-03"
+RECOUNT_DATE = "2026-12-04"
 BEGIN, END = "<!-- final-status:begin -->", "<!-- final-status:end -->"
 
 IT, IU, PA, MI, DE, BL, MA, BZ = (
@@ -103,8 +103,6 @@ OVERRIDES = {
                  f"{A11Y} s.6; KI-12"),
     "UX-023": (PA, "Unchanged: step counts tested for close-the-day, correct missing check-out, void, link code; other step targets and 'add student < 2 min' need usability task timing (TEST-009, BLK-08).",
                "corrections.test.tsx, history.test.tsx, students.test.tsx"),
-    "TEST-013": (PA, "Unchanged: dependency audit, gitleaks, SBOM, trivy and the ASVS checklist exist; still no SAST or DAST job in .github/workflows/ci.yml (KI-09); pen test external (KI-10).",
-                 "KI-09, KI-10"),
     # ---- Implemented, untested -> Implemented and tested
     "NFR-025": (IT, "s9 gpa item 23.", "durability.test.ts (TC-NFR-008): synchronous_commit on inside the scan transaction; configuration audit."),
     "NFR-065": (IT, "s9 gpa item 13.", "schema-guarantees.test.ts 'TC-NFR-028 NFR-065 every business table has center_id NOT NULL'."),
@@ -129,12 +127,6 @@ OVERRIDES = {
     "DATA-002": (IT, "s9 gpa item 30.", "schema-guarantees.test.ts 'TC-DATA-002 DATA-002 student_id is a system-generated, time-ordered UUIDv7' and '... cannot be changed'."),
     "DATA-020": (IT, "s9 gpa item 31.", "schema-guarantees.test.ts 'TC-DATA-011 DATA-020 every master table has version and updated_at, maintained by a trigger'."),
     # ---- Final skeptical review (2026-12-03): downgrades where the evidence does not prove the acceptance text
-    "FR-028": (PA, "Device and server time are recorded and a difference above 60 s is flagged online and, for offline scans, through the heartbeat offset or a capture before registration (tested). Not met for every scan: a station clock set back while offline to a date after registration, with no heartbeat in between, is not flagged (KI-27; needs a per-scan offset in the scan contract, BKL/contract decision).",
-               "clock-offset.evidence.test.ts (TC-RES-015, 7 cases); restart-recovery.evidence.test.ts; KI-27; completion-report s.11 FR-028 decision row"),
-    "BR-ATT-031": (PA, "Same gap as FR-028: the undetected case of KI-27 (clock set back while offline, no heartbeat) is a device/server difference above the tolerance that does not flag the event.",
-                   "clock-offset.evidence.test.ts (TC-RES-015); domain time.test.ts 60/61 s boundary; KI-27"),
-    "FR-009": (IU, "Focus loss is reported as 'Input not ready' and sent in the heartbeat (tested). The other clause, focus returned to the scan input within 1 s, is implemented (500 ms focus guard calling window.focus() in the station controller) but no test asserts it, and REG-002 validates it with TC-HW-010, a hardware-in-the-loop bench case (BLK-03).",
-               "controller.test.ts 'FR-009: lost focus reports \"input not ready\"'; units.test.ts; TC-HW-010 (HIL, BLK-03)"),
     "NFR-097": (IU, "CI runs the suites on every push and pull request (.github/workflows/ci.yml). The validation is CI records, and no CI run of the release tree is recorded (every final result is a local run; go-live G1/REL-01). The traced tests prove the RTM baseline gate tooling, not that merges run the core suite.",
                 "ci.yml (push, pull_request); tools/rtm cli.test.ts (TC-NFR-043, gate tooling only); no CI run record"),
     # ---- Final skeptical review: status unchanged, evidence pointed at the tests that prove the acceptance text
@@ -144,10 +136,61 @@ OVERRIDES = {
                 "auth.test.ts 'deactivation ends the sessions of a deactivated user immediately' and '... rejects an existing session when the account is deactivated by any path'; sessions-csrf.test.ts 'AC-S8 FR-075 a deactivated user is refused on the next request' and the SSE stream close test."),
     "NFR-047": (IT, "15 min idle and 12 h absolute limits tested (the REG-002-linked TC-STF-007 tests listed after this are role and sign-in tests).",
                 "sessions-csrf.test.ts TC-SEC-007 idle and absolute-limit tests; auth.test.ts 'session lifetime' (ends at the absolute limit; sets the absolute expiry from the configured limit)."),
-    "FR-112": (IT, "Outbox row written in the scan / correction transaction with schema attendance.event.v1, never delivered (the REG-002-linked TC-API-003 test listed after this is about external identifiers).",
-               "integration.test.ts 'TC-API-002 every outbox payload validates against attendance.event.v1 and stays undelivered'; scans.test.ts TC-ARR-001 (outbox attendance.session.opened); corrections.test.ts TC-COR-001 'audit + outbox + live in one transaction'."),
     "API-016": (IT, "Same evidence as FR-112 (the REG-002-linked TC-API-003 test listed after this is about external identifiers).",
                 "integration.test.ts 'TC-API-002 ...'; scans.test.ts TC-ARR-001 outbox assertions; corrections.test.ts TC-COR-001 'audit + outbox + live in one transaction'."),
+    # ---- PRD audit wave (2026-12-04): docs/reports/prd-audit.md. Gaps confirmed by the section auditors and
+    # independent verifiers, closed or re-classified with the evidence below (BKL_TEST_NS=prdint run).
+    "FR-028": (IT, "KI-27 closed: the scan envelope carries the station's own clock offset at capture (optional clock_offset_s, stored in raw_scan_event.station_clock_offset_s, migration 0200; not part of the idempotency fingerprint). An offline scan is judged by the largest of the station's estimate, the heartbeat / registration offset and the offset proven by the station's previous scan, so a clock set back while offline with no heartbeat in between is flagged. The station applies only backward wall-clock moves (device sleep is not a clock jump).",
+               "clock-offset.evidence.test.ts (TC-RES-015, KI-27 set-back, no-estimate and control cases); controller.test.ts 'TC-TIM-002 FR-028' (4 cases incl. device sleep); sync.test.ts FR-028 resend cases; docs/reports/prd-audit.md"),
+    "BR-ATT-031": (IT, "Same change as FR-028: the KI-27 case (clock set back while offline, no heartbeat) is now flagged clock_offset and sent to review; 60/61 s boundary unchanged.",
+                   "clock-offset.evidence.test.ts (TC-RES-015); domain time.test.ts 60/61 s boundary; controller.test.ts TC-TIM-002"),
+    "FR-009": (IT, "Both clauses now tested in software: focus loss reports 'Input not ready' (heartbeat), and window.focus() is called again within 1 s while focus is lost (500 ms guard; blur takes it back at once; not in staff mode or Web Serial mode). The physical pop-up / foreground-app case stays a bench check (TC-HW-010, BLK-03).",
+               "controller.test.ts 'FR-009 / TC-HW-010 focus guard: focus is taken back within 1 s' (5 cases); KI-29"),
+    "FR-112": (IT, "Exactly one closing outbox row (attendance.event.v1) per closed session on every path: live departure, offline replay, staff departure, day close (Incomplete); later changes add .corrected rows only. Mapping documented in docs/integration/events.md.",
+               "outbox-closing.test.ts 'TC-API-003 FR-112 API-015 live, offline replay, staff and day-close closes each emit exactly one closing row'; integration.test.ts TC-API-002"),
+    "TEST-013": (PA, "SAST (CodeQL, Semgrep) and DAST (ZAP baseline against the staging stack) jobs now exist in .github/workflows/ci.yml with the dependency audit, gitleaks, SBOM and trivy, but none has run (no Docker here; no CI run of the release tree, KI-05); pen test external (KI-10).",
+                 "ci.yml jobs sast, dast; .github/zap/baseline-rules.tsv; KI-09, KI-10"),
+    "API-009": (IT, "Versioning policy now has code and tests: every registered route except /health, /ready and /api/docs is under /api/v1; /ops/version reports api_version v1; the Deprecation / Sunset / Link helper (core/http/deprecation.ts) validates its (empty) route list at startup.",
+                "http.test.ts API-009 tests (incl. every registered route); deprecation.test.ts; docs/api/governance.md"),
+    "NFR-007": (BL, "Measured in the lab: staff interactions INP p75 32 ms / p98 64-80 ms at 4x CPU throttling and p75 48 ms at 6x on the production build (65 interactions, Event Timing API). The validation on the slowest supported center PC needs the PC survey / hardware list (BLK-10).",
+                f"{PERF} s.11; e2e/review/staff-inp.review.ts (TC-NFR-003, TC-PERF-003); BLK-10"),
+    "FR-013": (IT, "Duplicates dropped by event ID are now logged: a re-sent scan writes duplicate_dropped to station_status_log in the same transaction on both paths (idempotency replay and already in the ledger), shown in the station's activity log; no second raw_scan_event row.",
+               "scans.test.ts duplicate_dropped cases; corrections.test.tsx 'FR-013 a dropped repeat scan is named in the station activity'"),
+    "FR-055": (IT, "Every still-present child is resolved individually: known departure, departure unknown, or 'leave for review', which is now recorded server side with a reason (audit session.left_for_review, needs_review flag) and survives a reload; system-flagged children stay listed.",
+               "sessions.test.ts 'TC-STF-005 FR-055 leave for review records the decision with its reason'; corrections.test.tsx and today.test.tsx TC-STF-005 FR-055 cases; e2e/journeys/close-day.spec.ts"),
+    "FR-062": (IT, "s9 gpa item 16 (status_strip.incomplete_records_count) + s9 gpw (Today status strip). PRD audit: a Draft student's scan is now rejected with reason student_record_incomplete (domain and SQL), not 'inactive'.",
+               "today-incomplete.test.ts, today/completeness.test.tsx (TC-STU-004); interpret.test.ts and scan-e2e.test.ts FR-062 draft cases"),
+    "FR-068": (IT, "Opaque card values: uniqueness, >= 64 bits per value, chi-square per character position, no personal data, all three schemes (incl. digits with check digit) tested.",
+               "values.test.ts (5 tests); credentials.test.ts TC-CRD-002"),
+    "FR-069": (IT, "Settings change in one center leaves other centers' value and origin untouched; the audit row holds the before and after values.",
+               "settings-isolation.test.ts TC-CFG-001; authorization.test.ts"),
+    "FR-071": (IT, "Generic logins (admin, center1, hq.admin ...) are refused at creation: API 422 generic_login with a field error, and the bootstrap-admin CLI exits 1. The account audit still flags existing ones.",
+               "authorization.test.ts 'FR-071 account creation requires a named person'; account-audit.test.ts; cli/bootstrap-admin.ts (no harness)"),
+    "FR-079": (IT, "Built and tested: heartbeat contents, configurable interval and stale threshold, read-time 'Not connected'. PRD text ('within 1 minute of a missed heartbeat') is met by the defaults (60 s / 120 s); the acceptance case ('within 60 s of unplugging') needs heartbeat_interval_s 30 and station_stale_after_s 60. Which reading applies is a BKL decision (decision-log section D, AR-04).",
+               "connection-boundary.test.ts (both settings pairs); devices.test.ts; AR-04"),
+    "FR-085": (IT, "The review queue, the Attention list and the Unresolved Visits report now share one definition (UNRESOLVED_SQL / isUnresolvedRow); 'confirm' on an Incomplete visit without departure_unknown is refused (409 departure_required), so the counts agree.",
+               "unresolved-parity.test.ts (2 tests); reports.test.ts TC-RPT-002"),
+    "FR-090": (IT, "Changed-after-reporting report lists corrections to locked months with the student name and exports as changed_after_reporting (the earlier limitation note is stale).",
+               "gaps.test.ts 'TC-COR-006 FR-089 FR-090 the report exports as changed_after_reporting'; exports.ts; reports.test.tsx FR-090 print view"),
+    "FR-098": (IT, "A code revoked while the station was offline: the late-synced scan is refused and shows in Attention on the day it reached the server (recorded_at window), with provisional_outcome / provisional_overturned (migration 0201).",
+               "sync.test.ts (API) revoked-offline case; attention tests; station and domain replay tests"),
+    "FR-099": (IT, "Sync oldest first in batches of <= 100 with backoff and server-side duplicate removal, now also at the acceptance scale: 1,440 queued scans (2-hour outage) through a failed reconnect and a dropped batch, no loss, no duplicate.",
+               "sync.test.ts (station) 'TC-INT-007 TC-RES-016 TC-RES-017 FR-099 two hours of queued scans ...'; TC-INT-007, TC-RES-016/017"),
+    "FR-115": (IT, "Monthly summary revisions; exports of a month now carry latest_revision and changed_after_export, and the export log shows 'Changed after export (now revision n)'.",
+               "export-revision.test.ts TC-INT-006; reports.test.tsx 'TC-INT-006 FR-115 the export log says when the month changed after the file was made'; monthly.test.ts"),
+    "BR-ATT-006": (IT, "Closing-time clause now applied: center setting closing_time_local (default not set, provisional) marks a child still checked in after that time 'Presence not certain' in the session view, present list, Attention and sweep (migration 0202).",
+                   "closing-time.test.ts TC-DAY-003; domain session tests"),
+    "BR-ATT-014": (IT, "Same closing_time_local setting as BR-ATT-006; day close still turns open visits Incomplete + Needs review with no invented departure.",
+                   "closing-time.test.ts TC-DAY-003; sessions.test.ts TC-DAY-001"),
+    "BR-ATT-004": (IT, "Other-center scans rejected (default). New default-off center setting visiting_allowed (OQ-019): when on, staff can add a guest visit for an active student of another center through the API (note required; flagged guest, manual, needs_review). A staff-web picker over other centers' students waits for the BKL privacy decision.",
+                   "guest-visit.test.ts (3 tests); TC-UNK-005 tests; decision-log OQ-019"),
+    "UX-002": (IT, "Station pictograms are now literal pictures (door with tick / door with waving hand / tick with clock badge / teacher figure) per DOC-010 s.5; educator and child review pending (BLK-08, decision-log section C).",
+               "ui.test.tsx 'TC-CHD-002 UX-002 UX-003 UX-030 DOC-010 s.5'"),
+    "UX-003": (IT, "Same pictogram change as UX-002 (departure: door with waving hand).", "ui.test.tsx 'TC-CHD-002 UX-002 UX-003 UX-030 DOC-010 s.5'"),
+    "UX-008": (MA, "Printable artwork now exists (A4 SVG scan target, floor marker and staff caption in docs/station/print, linked from placement.md and the commissioning record); placement at 510-915 mm and child testing need sites and children (BLK-08).",
+               "docs/station/print/*.svg, README.md; docs/station/placement.md; commissioning-record.md A5/B6/B7"),
+    "UX-030": (MA, "Reading-free journey: literal pictograms built and tested (ui.test.tsx TC-CHD-002 UX-030); validation is child usability round 1 (BLK-08).",
+               "ui.test.tsx 'TC-CHD-002 UX-002 UX-003 UX-030 DOC-010 s.5'; BLK-08"),
     # ---- Implemented, untested -> Partial
     "NFR-046": (PA, "s9 gpa item 33 built the account audit (GET /users/account-audit, TC-NFR-014, tested), but the target is MFA on 100 % of HQ, admin and support accounts and the hq_viewer role does not require MFA (reported as a 'privileged_without_mfa' finding, not enforced). Requirement is 'Proposed'; BKL decision pending.",
                 "account-audit.test.ts; KI-16"),
@@ -182,6 +225,11 @@ UNTRACED_EVIDENCE = {
 }
 
 DEFERRED_NOTE = "Phase {phase} in REG-002: not built in this delivery (MASTER_REQUIREMENTS.md 'Deferred requirements'; IMP-019, DOC-031 s.3/s.5)."
+BIZ_EVIDENCE = {
+    "BIZ-003": "Day close leaves no open visit: e2e/journeys/close-day.spec.ts (title carries BIZ-003), sessions.test.ts day close (TC-DAY-001), resilience TC-RES-005/006 (no confirmed scan lost); pilot measurement is UAT",
+    "BIZ-007": "Product support: four-family station, literal pictograms, assisted path (ui.test.tsx TC-CHD-002, UX-024 tests); child usability and the BKL thresholds are BLK-08 (KI-21)",
+    "BIZ-012": "docs/qa/performance-report.md s.12: 50 centers x 6 months loaded in the lab, 1,000-scan instant burst with 1-3 API processes (0 errors, p95 5.2-5.9 s on a shared 4-vCPU host, NFR-003 not met in the lab); 50 centers x 3 years needs staging (BLK-01)",
+}
 BIZ_NOTE = "Business objective (phase '-'): accepted through UAT/pilot evidence, not counted in the 437."
 
 # ------------------------------------------------------------------------------------ tracing
@@ -341,6 +389,8 @@ def build():
                "basis": r.basis, "passing": len(passing), "final_pass": len(final_pass)}
         if r.type == "BIZ":
             row.update(status=BZ, base=None, area="business-level (BIZ)", reason=BIZ_NOTE)
+            if r.id in BIZ_EVIDENCE:
+                row["override_ev"] = BIZ_EVIDENCE[r.id]
         elif r.phase not in ("P1", "P1P"):
             row.update(status=DE, base=None, area="deferred (P2/P3)", reason=DEFERRED_NOTE.format(phase=r.phase))
         else:
@@ -452,7 +502,7 @@ def render_appendix(rows, meta, head):
         "",
         "# Requirements status appendix (deliverable 15)",
         "",
-        f"Final status of every requirement in BKL-REG-002 on the release tree: HEAD `{head}` (plus the uncommitted journeys `--list` report guard in `e2e/journeys/playwright.config.ts`, harness only). Recount date {RECOUNT_DATE}.",
+        f"Final status of every requirement in BKL-REG-002 on the release tree: HEAD `{head}` plus the uncommitted changes of the PRD audit wave (`docs/reports/prd-audit.md`). Recount date {RECOUNT_DATE}.",
         "",
         "How each status was reached:",
         "",
@@ -460,7 +510,7 @@ def render_appendix(rows, meta, head):
         "2. Apply the section 9 gap closures and the later evidence (commits after `c1f3dfe`, the regenerated `project-memory/RTM_EVIDENCE.md`, `docs/qa/*` reports) through the explicit overrides table in `project-memory/tools/final_status.py`. Every override has a reason and evidence.",
         "3. A requirement moves to **Implemented and tested** only when a test whose name carries its ID, or a REG-002 test case linked to it, passed in a report of the final verification run (a report counts when its run started after the HEAD commit). The script refuses to write the file otherwise.",
         "",
-        f"Test reports read: {reports}. Journeys (21/21), accessibility (24/24) and resilience (10/10) were re-run on HEAD. Only the shared Playwright report (16:06, `e2e/tests`) predates the HEAD commit and was not re-run, so it never upgrades a status on its own; where it is the only evidence the row says 'earlier run'.",
+        f"Test reports read: {reports}. Journeys (21/21), accessibility (24/24), resilience (10/10) and the review suite (2/2: E-23 station display, NFR-007 INP) were re-run on the PRD audit tree on 2026-12-04. Only the shared Playwright report (2026-12-03 16:06, `e2e/tests`) predates the HEAD commit and was not re-run, so it never upgrades a status on its own; where it is the only evidence the row says 'earlier run'. User stories US-01..US-14 are traced to their requirements and tests in `docs/qa/requirements-coverage.md` ('User stories').",
         "",
         "Status values: **Implemented and tested**; **Implemented, untested** (built, no automated test proves the acceptance text, often a CI-only or host-only check); **Partial** (some acceptance clauses met, at least one not); **Missing**; **Blocked (external)** (completion needs an outside decision or resource, blocker ID given); **Manual only** (needs hardware, site, usability, UAT, pilot or BKL process work); **Deferred (approved scope)** (P2/P3); **Business-level (UAT/pilot)** (BIZ objectives, phase '-').",
         "",
@@ -523,9 +573,9 @@ def render_section10(rows, meta, head):
         "",
         f"## 10. Final recount on the release tree ({RECOUNT_DATE})",
         "",
-        f"Generated by `python3 project-memory/tools/final_status.py` (do not edit between the markers). Tree: HEAD `{head}` plus the uncommitted journeys `--list` report guard (harness only) (BKL_TEST_NS=fin2: contracts 9/9, domain 227/227, api 945/945, web 520/520, tools 107/107, journeys 21/21, resilience 10/10, a11y 24/24, RTM gate rc=0 with baseline 342). Re-checked in this recount: `infra/backup/tests/test-retention.sh` 20/20, `test-job-status.sh` 16/16, `validate_monitoring.py` 0 problems. Per-requirement rows: `docs/reports/requirements-status-appendix.md`.",
+        f"Generated by `python3 project-memory/tools/final_status.py` (do not edit between the markers). Tree: HEAD `{head}` plus the uncommitted PRD audit wave (`docs/reports/prd-audit.md`; BKL_TEST_NS=prdint / prdrtm: contracts 9/9, domain 230/230, api 985/985, web 539/539, tools 110/110, journeys 21/21, resilience 10/10, a11y 24/24, review 2/2, RTM gate rc=0 with baseline 343). Re-checked in this recount: `infra/backup/tests/test-retention.sh` 20/20, `test-job-status.sh` 16/16, `validate_monitoring.py` 0 problems. Per-requirement rows: `docs/reports/requirements-status-appendix.md`.",
         "",
-        "Rule applied: a requirement moves to Implemented and tested only when a test carrying its ID (or a linked REG-002 test case) passed in a report of the final verification run. Journeys, accessibility and resilience were re-run on HEAD; only the shared Playwright report (16:06, `e2e/tests`) predates HEAD and was not re-run, so it upgrades nothing.",
+        "Rule applied: a requirement moves to Implemented and tested only when a test carrying its ID (or a linked REG-002 test case) passed in a report of the final verification run. Journeys, accessibility, resilience and the review suite were re-run on the PRD audit tree; only the shared Playwright report (2026-12-03 16:06, `e2e/tests`) predates HEAD and was not re-run, so it upgrades nothing. The PRD audit wave overrides (FR-028, BR-ATT-031, FR-009 back to Implemented and tested; API-009 untested -> tested; NFR-007 untested -> Blocked (external) after the lab INP measurement) are listed with their evidence in `project-memory/tools/final_status.py`.",
         "",
         "### Headline counts",
         "",

@@ -2,10 +2,12 @@
 # Every push and pull request: lint, format, typecheck, unit tests, API integration tests on a real
 # PostgreSQL 16, OpenAPI drift, documentation checks, build, Playwright E2E, the accessibility gate
 # (TEST-010, NFR-080: zero axe WCAG 2.2 AA violations), the end-to-end journeys and the resilience
-# suite against the real stack, RTM evidence with the
-# NFR-097 regression gate, dependency audit, secret scan, SBOM, container
-# image build + vulnerability scan, and the ops checks (shell, Dockerfiles, workflows, Prometheus
-# rules, Alertmanager, compose, backup retention tests, restore drill on synthetic data).
+# suite against the real stack, the station display review (S0-S12 screenshots, NFR-056), RTM
+# evidence with the NFR-097 regression gate, dependency audit, secret scan, SBOM, static application
+# security testing (CodeQL and Semgrep, TEST-013 / DOC-040), a ZAP baseline DAST scan of the
+# staging stack, container image build + vulnerability scan, and the ops checks (shell, Dockerfiles,
+# workflows, Prometheus rules, Alertmanager, compose, backup retention tests, restore drill on
+# synthetic data).
 #
 # Action references use major-version tags. Pin them to full commit SHAs (Dependabot keeps both
 # current, .github/dependabot.yml) - the SHAs could not be confirmed from the build environment.
@@ -299,6 +301,51 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # Station display review (E-23 in docs/privacy/evidence-pack.md; NFR-056, FR-032, SEC-003,
+  # TC-CHD-002, RISK-017): every child screen state S0-S12 on the real stack is screenshotted and
+  # checked to show only catalogue words and the approved short name. The screenshots (synthetic
+  # data only) are kept for the per-release human review in docs/station/verification-tests.md.
+  station-display-review:
+    name: Station display review (S0-S12 screenshots)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
+          --health-retries 20
+    env:
+      CI: 'true'
+      JRN_DATABASE_URL: postgres://postgres:postgres@localhost:5432/bkl_review_scratch
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Review every child screen state (production build of the web app)
+        env:
+          REVIEW_WEB: build
+        run: npx playwright test -c e2e/review/playwright.config.ts station-display --trace off
+      - name: Upload screenshots and the review record
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: station-display-review
+          path: |
+            e2e/test-results/review/station-display
+            e2e/test-results/review/results.json
+          if-no-files-found: ignore
+          retention-days: 90
+
   # Resilience (WP-G4, DOC-044; TEST-006, NFR-013, NFR-014, NFR-024, API-002): each spec starts its
   # own stack (scratch database, the BUILT API behind a TCP link it can cut or black-hole, an edge
   # serving the web build of the committed sources) and breaks it on purpose: API restart, database
@@ -475,6 +522,142 @@ jobs:
         with:
           name: sbom-source
           path: sbom-source.cdx.json
+          retention-days: 90
+
+  # TEST-013 (security test plan DOC-040, SEC-002..SEC-015 verification): static application security
+  # testing. CodeQL (security-extended queries, JavaScript/TypeScript) and Semgrep (OWASP Top 10,
+  # Node.js, TypeScript, secrets rule packs). Findings go to code scanning as SARIF; the job fails on
+  # any CodeQL error-level alert and any Semgrep ERROR finding. Accepted false positives are dismissed
+  # in code scanning with a reason, never silenced in the workflow.
+  sast:
+    name: SAST (CodeQL, Semgrep)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: CodeQL init (javascript-typescript, security-extended)
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-extended
+          config: |
+            paths-ignore:
+              - '**/node_modules/**'
+              - '**/dist/**'
+              - 'e2e/test-results/**'
+              - 'docs/source/**'
+      - name: CodeQL analyze
+        id: codeql
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: '/language:javascript-typescript'
+          output: codeql-sarif
+      - name: CodeQL gate (no error-level alert)
+        run: |
+          # A result's level is its own "level" or, when absent, the rule's default level.
+          filter='.runs[] | ([.tool.driver.rules[]?, .tool.extensions[]?.rules[]?]
+            | map({(.id): (.defaultConfiguration.level // "warning")}) | add // {}) as $lv
+            | .results[] | select((.level // $lv[.ruleId] // "warning") == "error")'
+          jq -r "$filter"' | "\(.ruleId) \(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine)"' \
+            codeql-sarif/*.sarif
+          errors=$(jq "[$filter] | length" codeql-sarif/*.sarif | awk '{n += $1} END {print n + 0}')
+          echo "CodeQL error-level results: $errors"
+          test "$errors" -eq 0
+      - name: Semgrep (OWASP Top 10, Node.js, TypeScript, secrets)
+        run: >-
+          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.97.0
+          semgrep scan --metrics off --config p/owasp-top-ten --config p/nodejsscan
+          --config p/typescript --config p/secrets
+          --exclude node_modules --exclude dist --exclude 'e2e/test-results' --exclude 'docs/source'
+          --exclude '*.test.ts' --exclude '*.test.tsx'
+          --sarif --output semgrep.sarif --severity ERROR --error
+      - name: Upload Semgrep results to code scanning
+        if: always() && hashFiles('semgrep.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sast-sarif
+          path: |
+            codeql-sarif
+            semgrep.sarif
+          if-no-files-found: ignore
+          retention-days: 90
+
+  # TEST-013 / DOC-040 dynamic testing: OWASP ZAP baseline (passive) scan of the real staging stack
+  # (edge proxy, API, web app; synthetic secrets, empty database) started from docker-compose.staging.yml.
+  # Rules are tuned in .github/zap/baseline-rules.tsv: header, cookie and information-leak rules FAIL
+  # the job; everything else is reported. Authenticated and active scanning, and the external
+  # penetration test (KI-10), stay with the security test plan.
+  dast:
+    name: DAST (ZAP baseline against the staging stack)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    needs: [static]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image (not pushed)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: bkl-attendance:dast
+          build-args: |
+            APP_VERSION=ci-${{ github.sha }}
+            GIT_COMMIT=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start the staging stack (db, migrate, api, web assets, edge)
+        env:
+          BKL_IMAGE: bkl-attendance:dast
+        run: |
+          bash infra/compose/generate-secrets.sh staging --domain localhost --acme-email ops@localhost
+          docker compose -f docker-compose.staging.yml up -d db migrate api web-assets edge
+          for _ in $(seq 1 90); do
+            code=$(curl -sk --noproxy '*' -m 10 -o /dev/null -w '%{http_code}' https://localhost/ready || true)
+            [ "$code" = "200" ] && exit 0
+            sleep 2
+          done
+          docker compose -f docker-compose.staging.yml logs --no-color api edge | tail -n 200
+          exit 1
+      - name: ZAP baseline scan (station, staff app, API)
+        run: |
+          mkdir -p zap && chmod 0777 zap
+          cp .github/zap/baseline-rules.tsv zap/rules.tsv
+          status=0
+          for target in station staff api; do
+            case "$target" in
+              station) url=https://localhost/station/ ;;
+              staff) url=https://localhost/staff/ ;;
+              api) url=https://localhost/api/v1/ ;;
+            esac
+            docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:2.15.0 \
+              zap-baseline.py -t "$url" -c rules.tsv -I -j -m 3 \
+              -r "zap-$target.html" -J "zap-$target.json" -w "zap-$target.md" || status=$?
+            # zap-baseline exit codes: 0 pass, 1 at least one FAIL rule, 2 warnings only (-I ignores
+            # them), 3 scan error.
+            if [ "$status" -ne 0 ]; then echo "ZAP baseline failed for $target (exit $status)"; exit "$status"; fi
+          done
+      - name: Stop the stack
+        if: always()
+        env:
+          BKL_IMAGE: bkl-attendance:dast
+        run: docker compose -f docker-compose.staging.yml down --volumes --remove-orphans || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dast-zap-baseline
+          path: zap/zap-*
+          if-no-files-found: ignore
           retention-days: 90
 
   image:

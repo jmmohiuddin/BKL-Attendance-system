@@ -30,6 +30,8 @@ Center: ______________________ Support phone: ______________________
   departure".
 - Never guess a time. If nobody saw the child leave, leave the visit open and resolve it at
   closing.
+- New child: show the target, practice with the test card, remind them to scan out at the end
+  (`child-onboarding.md`).
 
 ## 4. At closing: every child out or explained
 

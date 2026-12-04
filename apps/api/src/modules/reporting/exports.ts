@@ -494,6 +494,35 @@ function toResource(r: ExportLogRow, now: Date): ExportResource {
   };
 }
 
+/**
+ * FR-115 / DOC-051 export ledger: for monthly_summary exports, the month's current revision and
+ * whether it is newer than the exported one ("Changed after export"). One query for the whole page.
+ */
+async function withRevisionStatus(tx: Tx, resources: ExportResource[]): Promise<ExportResource[]> {
+  const monthly = resources.filter(
+    (r) => r.report === 'monthly_summary' && typeof r.filters.month === 'string',
+  );
+  if (monthly.length === 0) return resources;
+  const { rows } = await tx.query<{ center_id: string; month: string; latest: number }>(
+    `SELECT k.center_id, k.month, max(m.revision)::int AS latest
+       FROM unnest($1::uuid[], $2::text[]) AS k (center_id, month)
+       JOIN monthly_summary_run m ON m.center_id = k.center_id AND m.month = k.month
+      GROUP BY k.center_id, k.month`,
+    [monthly.map((r) => r.center_id), monthly.map((r) => r.filters.month as string)],
+  );
+  const latest = new Map(rows.map((r) => [`${r.center_id}|${r.month}`, r.latest]));
+  return resources.map((r) => {
+    if (r.report !== 'monthly_summary' || typeof r.filters.month !== 'string') return r;
+    const current = latest.get(`${r.center_id}|${r.filters.month}`) ?? null;
+    const exported = typeof r.filters.revision === 'number' ? r.filters.revision : null;
+    return {
+      ...r,
+      latest_revision: current,
+      changed_after_export: current !== null && exported !== null && current > exported,
+    };
+  });
+}
+
 /** POST /exports: build, store (encrypted), log and audit one export in one transaction. */
 export async function createExport(
   tx: Tx,
@@ -608,7 +637,7 @@ export async function getExport(
 ): Promise<ExportResource> {
   const r = await ownExport(tx, user, exportId);
   authorize(r.center_id);
-  return toResource(r, new Date());
+  return (await withRevisionStatus(tx, [toResource(r, new Date())]))[0]!;
 }
 
 export async function listExports(
@@ -634,7 +663,13 @@ export async function listExports(
   );
   const now = new Date();
   const p = page(rows, q.limit, (r) => ({ k: r.created_at.toISOString(), id: r.export_id }));
-  return { items: p.items.map((r) => toResource(r, now)), next_cursor: p.next_cursor };
+  return {
+    items: await withRevisionStatus(
+      tx,
+      p.items.map((r) => toResource(r, now)),
+    ),
+    next_cursor: p.next_cursor,
+  };
 }
 
 export interface DownloadedFile {

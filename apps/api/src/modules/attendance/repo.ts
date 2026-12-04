@@ -38,9 +38,13 @@ export interface CenterAttendanceConfig {
   timeZone: string;
   rule: RuleConfig;
   dayCloseLocal: string;
+  /** BR-ATT-006: center closing time HH:MM (presence uncertain after it); null = not set. */
+  closingTimeLocal: string | null;
   confirmationMode: ConfirmationMode;
   /** FR-114 / PRV-002 global consent gate: a student without a consent reference cannot scan. */
   consentGate: boolean;
+  /** BR-ATT-004 / OQ-019: staff may record guest visits of other centers' students (default off). */
+  visitingAllowed: boolean;
   validateValue: ScanValueValidator;
   configVersion: number;
 }
@@ -83,8 +87,10 @@ export async function loadCenterConfig(
     timeZone: center.rows[0].time_zone,
     rule,
     dayCloseLocal: v.day_close_local,
+    closingTimeLocal: v.closing_time_local,
     confirmationMode: v.confirmation_mode,
     consentGate: v.consent_gate,
+    visitingAllowed: v.visiting_allowed,
     validateValue,
     configVersion: resolved.configVersion,
   };
@@ -372,6 +378,11 @@ export interface NewRawScan {
   offline: boolean;
   provisionalOutcome: ScanOutcome | null;
   clockOffsetS: number | null;
+  /**
+   * FR-028 / KI-27: the offset the station itself sent with the scan (evidence only; clockOffsetS
+   * is the offset the scan was judged by). Absent/null = not sent.
+   */
+  stationClockOffsetS?: number | null;
   flags: readonly string[];
   reason: string | null;
   rule: string | null;
@@ -384,9 +395,10 @@ export async function insertRawScan(tx: Tx, r: NewRawScan): Promise<{ recordedAt
   const { rows } = await tx.query<{ recorded_at: Date }>(
     `INSERT INTO raw_scan_event (scan_id, device_id, center_id, credential_id, student_id, value_masked,
             value_hash, occurred_at, sequence, outcome, rule_config_version, attendance_event_id, offline,
-            provisional_outcome, clock_offset_s, flags, reason, rule, session_id, received_at)
+            provisional_outcome, clock_offset_s, flags, reason, rule, session_id, received_at,
+            station_clock_offset_s)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19,
-             coalesce($20, now()))
+             coalesce($20, now()), $21)
      RETURNING recorded_at`,
     [
       r.scanId,
@@ -409,6 +421,7 @@ export async function insertRawScan(tx: Tx, r: NewRawScan): Promise<{ recordedAt
       r.rule,
       r.sessionId,
       r.receivedAt ?? null,
+      r.stationClockOffsetS ?? null,
     ],
   );
   return { recordedAt: rows[0]!.recorded_at };
@@ -441,3 +454,22 @@ export interface ChangeActor {
 }
 
 export const SYSTEM_ACTOR: ChangeActor = { actorType: 'system', actorId: null };
+
+/**
+ * A visit still needs staff attention (Unresolved Visits, FR-085, M08): Needs review, or Incomplete
+ * without a staff "departure unknown" resolution (FR-056). Voided visits never count. The ONE
+ * definition shared by the review queue (GET .../sessions/unresolved), the Unresolved Visits report
+ * and the monthly summary count, so the report always matches the queue (FR-085 acceptance).
+ */
+export function isUnresolvedRow(r: {
+  state: string;
+  flags: readonly string[];
+  departure_unknown: boolean;
+}): boolean {
+  if (r.state === 'voided') return false;
+  if (r.flags.includes('needs_review')) return true;
+  return r.state === 'incomplete' && !r.departure_unknown;
+}
+
+/** SQL twin of isUnresolvedRow over alias `s`. */
+export const UNRESOLVED_SQL = `(s.state <> 'voided' AND ('needs_review' = ANY (s.flags) OR (s.state = 'incomplete' AND NOT s.departure_unknown)))`;

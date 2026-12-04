@@ -229,6 +229,7 @@ export const bn: Record<MessageKey, string> = {
   'stf.flag.re_entry_merged': 'আবার ঢুকেছে, আগের উপস্থিতির সাথে যুক্ত',
   'stf.flag.sync_conflict': 'স্টেশন সিঙ্কের পরে পরিবর্তিত',
   'stf.flag.out_of_order': 'ক্রমের বাইরে স্ক্যান',
+  'stf.flag.guest': 'অতিথি উপস্থিতি',
 
   // Sources
   'stf.source.scan': 'স্ক্যান করা',
@@ -244,6 +245,7 @@ export const bn: Record<MessageKey, string> = {
   'stf.outcome.revoked': 'কোডটি আর বৈধ নয়',
   'stf.outcome.inactive': 'শিক্ষার্থী সক্রিয় নয়',
   'stf.outcome.other_center': 'শিক্ষার্থী অন্য সেন্টারের',
+  'stf.reason.student_record_incomplete': 'রেকর্ড অসম্পূর্ণ',
   'stf.outcome.checked_out_today': 'আজ আগেই চেক-আউট হয়েছে',
   'stf.outcome.suppressed': 'খুব তাড়াতাড়ি স্ক্যান, গণনা হয়নি',
   'stf.outcome.error': 'প্রক্রিয়া করা যায়নি',

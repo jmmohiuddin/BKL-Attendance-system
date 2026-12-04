@@ -297,6 +297,44 @@ describe('authorization matrix (access + centers)', () => {
   });
 
   describe('users and roles', () => {
+    it('FR-071 account creation requires a named person: generic logins are 422, a named login is 201', async () => {
+      const admin = actors.hq_admin.session;
+      for (const login of ['admin', 'center1', 'hq-staff', 'it.support', 'Reception_2']) {
+        const r = await admin.request({
+          method: 'POST',
+          url: '/api/v1/users',
+          payload: {
+            login,
+            display_name: 'Shared desk',
+            initial_password: 'Monsoon ferry lantern 88',
+            roles: [{ role: 'center_staff', center_id: centerA }],
+          },
+        });
+        expect(r.statusCode, login).toBe(422);
+        const body = r.json<{ code: string; errors: Array<{ path: string; code?: string }> }>();
+        expect(body.code).toBe('generic_login');
+        expect(body.errors).toEqual([
+          expect.objectContaining({ path: 'login', code: 'generic_login' }),
+        ]);
+      }
+      const none = await ctx.ownerDb.query(
+        `SELECT 1 FROM staff_user WHERE login = ANY($1::text[])`,
+        [['admin', 'center1', 'hq-staff', 'it.support', 'Reception_2']],
+      );
+      expect(none.rows).toHaveLength(0);
+      const named = await admin.request({
+        method: 'POST',
+        url: '/api/v1/users',
+        payload: {
+          login: 'tanvir.support',
+          display_name: 'Tanvir Hasan',
+          initial_password: 'Monsoon ferry lantern 88',
+          roles: [{ role: 'center_staff', center_id: centerA }],
+        },
+      });
+      expect(named.statusCode, named.body).toBe(201);
+    });
+
     it('creates, edits, grants and end-dates roles with audit and session effects', async () => {
       const admin = actors.hq_admin.session;
       const created = await admin.request({

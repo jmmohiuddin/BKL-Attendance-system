@@ -18,6 +18,7 @@ import { badRequest, conflict, notFound } from '../../core/errors/problem.ts';
 import { decodeCursor, encodeCursor } from '../../core/http/pagination.ts';
 import { publishLive } from '../../core/live/feed.ts';
 import type { SettingsService } from '../../core/settings/service.ts';
+import { UNRESOLVED_SQL } from '../attendance/repo.ts';
 import { itemKey } from './attention-store.ts';
 import { centerDay, type CenterDay } from './day.ts';
 
@@ -81,15 +82,24 @@ const QUEUE_SQL = `
   UNION ALL
   SELECT k.kind, r.scan_id, coalesce(li.status, 'open'), r.occurred_at, r.device_id, r.session_id,
          r.scan_id, r.student_id, r.value_masked, r.outcome,
-         jsonb_strip_nulls(jsonb_build_object('reason', r.reason, 'offline', r.offline,
-                                              'recorded_at', r.recorded_at)),
+         jsonb_strip_nulls(jsonb_build_object(
+           'reason', r.reason, 'offline', r.offline, 'recorded_at', r.recorded_at,
+           'provisional_outcome', r.provisional_outcome,
+           -- FR-098: the station accepted it provisionally offline; the server refused it on sync.
+           'provisional_overturned',
+             CASE WHEN r.provisional_outcome IN ('arrival', 'departure')
+                   AND r.outcome NOT IN ('arrival', 'departure') THEN true END)),
          li.acknowledged_at, li.acknowledged_by, li.resolved_at
     FROM raw_scan_event r
     CROSS JOIN LATERAL (SELECT CASE r.outcome WHEN 'unknown' THEN 'unknown_code'
                                               WHEN 'ignored_repeat' THEN 'ignored_repeat'
                                               ELSE 'rejected_scan' END AS kind) k
     ${LEDGER_JOIN('k.kind', 'r.scan_id')}
-   WHERE r.center_id = $1 AND r.occurred_at >= $2 AND r.occurred_at < $3
+   WHERE r.center_id = $1
+     -- A scan synced late (FR-098, BR-ATT-032) is shown on the day it reached the server too, so an
+     -- offline scan captured yesterday and refused on today's sync is not missed.
+     AND ((r.occurred_at >= $2 AND r.occurred_at < $3)
+          OR (r.offline AND r.recorded_at >= $2 AND r.recorded_at < $3))
      AND r.outcome IN ('unknown', 'revoked', 'inactive', 'other_center', 'checked_out_today',
                        'ignored_repeat')
   UNION ALL
@@ -124,7 +134,7 @@ const QUEUE_SQL = `
          li.acknowledged_at, li.acknowledged_by, li.resolved_at
     FROM attendance_session s
     ${LEDGER_JOIN("'unresolved_visit'", 's.session_id')}
-   WHERE s.center_id = $1 AND s.state <> 'voided' AND 'needs_review' = ANY (s.flags)
+   WHERE s.center_id = $1 AND ${UNRESOLVED_SQL}
      AND NOT (s.state = 'open' AND s.business_date = $6::date
               AND s.arrival_time <= $4::timestamptz - make_interval(secs => $5))
   UNION ALL
@@ -192,8 +202,14 @@ function toItem(r: QueueRow): AttentionItem {
   };
 }
 
+/**
+ * $5 is the presence threshold in seconds: the long-stay threshold, or 0 once the center's closing
+ * time has passed (BR-ATT-006: every Open visit of the day is then 'Presence uncertain', matching
+ * the session view and the day-close sweep).
+ */
 function baseParams(day: CenterDay, now: Date): unknown[] {
-  return [day.centerId, day.start, day.end, now, day.longStayMin * 60, day.date];
+  const closed = day.closingAt !== null && now.getTime() > day.closingAt.getTime();
+  return [day.centerId, day.start, day.end, now, closed ? 0 : day.longStayMin * 60, day.date];
 }
 
 function parseCursor(

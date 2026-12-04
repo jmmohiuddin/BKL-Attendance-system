@@ -42,6 +42,7 @@ import {
   lockStudent,
   newId,
   SESSION_COLUMNS,
+  UNRESOLVED_SQL,
   sessionLiveData,
   setEventStatus,
   toSnapshot,
@@ -120,6 +121,7 @@ export function toSessionDto(r: SessionViewRow, cfg: CenterAttendanceConfig, now
     departure_unknown: r.departure_unknown,
     presence_uncertain: isPresenceUncertain(snap, now, {
       longStayS: cfg.rule.longStayS,
+      closingTimeLocal: cfg.closingTimeLocal,
       timeZone: cfg.timeZone,
     }),
     gaps: r.gaps,
@@ -156,6 +158,7 @@ export async function presentList(
       flags: r.flags,
       presence_uncertain: isPresenceUncertain(snap, now, {
         longStayS: cfg.rule.longStayS,
+        closingTimeLocal: cfg.closingTimeLocal,
         timeZone: cfg.timeZone,
       }),
       version: r.version,
@@ -277,7 +280,7 @@ export async function unresolvedVisits(
   params.push(q.limit + 1);
   const { rows } = await tx.query<SessionViewRow>(
     `${VIEW_SELECT}
-      WHERE s.center_id = $1 AND s.state <> 'voided' AND 'needs_review' = ANY (s.flags) ${after}
+      WHERE s.center_id = $1 AND ${UNRESOLVED_SQL} ${after}
       ORDER BY s.arrival_time, s.session_id LIMIT $${params.length}`,
     params,
   );
@@ -396,6 +399,9 @@ export async function resolveSession(
   const cfg = await loadCenterConfig(tx, settings, centerId);
   const snap = toSnapshot(row);
   if (row.state === 'voided') throw conflict('The visit is voided', 'session_voided');
+  if (body.resolution === 'leave_for_review') {
+    return { row: await leaveForReview(tx, user, audit, row, snap, body), cfg };
+  }
   // FR-055 close-the-day review: a child still in the center (Open visit) is resolved individually
   // by recording the known departure or marking it unknown, even before anything flagged it.
   const closeTheDay =
@@ -555,6 +561,16 @@ export async function resolveSession(
       if (snap.state === 'Open') {
         throw conflict('An open visit is resolved by recording its departure', 'session_open');
       }
+      // FR-056 / FR-085: confirming cannot settle a missing departure; the visit would leave the
+      // queue but stay Unresolved in the report. Record the departure or mark it unknown instead.
+      // An Incomplete visit whose departure is already marked unknown (re-flagged later, e.g. by a
+      // sync conflict) may be confirmed: it then counts as resolved in the queue and the report.
+      if (snap.state === 'Incomplete' && !row.departure_unknown) {
+        throw conflict(
+          'An incomplete visit is resolved by recording its departure or marking it unknown',
+          'departure_required',
+        );
+      }
       const t = transitionSession(snap, { type: 'resolve_review' }, options);
       if (!t.ok) throw conflict(`The visit cannot be resolved (${t.error})`, t.error);
       updated = await writeSnapshot(tx, t.session, { departureEventId: row.departure_event_id });
@@ -592,6 +608,57 @@ export async function resolveSession(
     reason: body.note ? `${body.reason_code}: ${body.note}` : body.reason_code,
   });
   return { row: updated, cfg };
+}
+
+/**
+ * FR-055 close the day: staff deliberately leave a child who is still in the center for the review
+ * queue. The decision and its reason are recorded (audit `session.left_for_review`) and the visit is
+ * flagged Needs review now, so it is listed in the unresolved-visits queue and survives a reload.
+ * The visit stays Open with no time invented (BR-ATT-015): a later scan still checks the child out,
+ * and the day close makes it Incomplete as for any open visit (FR-054). This changes no attendance
+ * fact, so no correction row and no outbox event are written; it is refused for a visit that is not
+ * open or is already in the review queue.
+ */
+async function leaveForReview(
+  tx: Tx,
+  user: UserPrincipal,
+  audit: Pick<AuditEntry, 'actorType' | 'actorId' | 'ipOrDevice' | 'requestId'>,
+  row: SessionRow,
+  snap: SessionSnapshot,
+  body: SessionResolutionBody,
+): Promise<SessionRow> {
+  const centerId = row.center_id;
+  if (!actingRole(user, centerId)) throw forbidden(undefined, 'role_cannot_correct');
+  if (snap.state !== 'Open') {
+    throw conflict('Only a visit still in the center can be left for review', 'session_not_open');
+  }
+  if (snap.flags.includes('needs_review')) {
+    throw conflict('The visit is already in the review queue', 'already_in_review');
+  }
+  const updated = await writeSnapshot(
+    tx,
+    { ...snap, flags: [...snap.flags, 'needs_review'] },
+    { departureEventId: row.departure_event_id },
+  );
+  await publishLive(tx, centerId, 'session.updated', {
+    ...sessionLiveData(updated),
+    change: body.resolution,
+  });
+  await publishLive(tx, centerId, 'attention.changed', {
+    session_id: updated.session_id,
+    reason: 'left_for_review',
+  });
+  await writeAudit(tx, {
+    ...audit,
+    action: 'session.left_for_review',
+    objectType: 'attendance_session',
+    objectId: row.session_id,
+    centerId,
+    before: summary(row),
+    after: { ...summary(updated), resolution: body.resolution },
+    reason: body.note ? `${body.reason_code}: ${body.note}` : body.reason_code,
+  });
+  return updated;
 }
 
 // ---------------------------------------------------------------------------------------------

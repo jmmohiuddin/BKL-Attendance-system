@@ -150,12 +150,17 @@ describe('WP-C5/C6 register to station (end to end)', () => {
     expect(await sessions(s.student_id)).toEqual([{ state: 'open', center_id: c1 }]);
   });
 
-  it('TC-STU-004 FR-062 a draft record cannot scan even with a linked code', async () => {
+  it('TC-STU-004 FR-062 a draft record cannot scan even with a linked code; staff reason is record incomplete', async () => {
     const draft = await addStudent(lead, { draft: true, programs: [] });
     expect(draft.status).toBe('draft');
     await linkCode(lead, draft.student_id, 'E2E-DRAFT-1');
     expect(await outcome(st1, 'E2E-DRAFT-1')).toBe('inactive');
     expect(await sessions(draft.student_id)).toEqual([]);
+    const { rows } = await ctx.ownerDb.query<{ reason: string; rule: string }>(
+      `SELECT reason, rule FROM raw_scan_event WHERE student_id = $1`,
+      [draft.student_id],
+    );
+    expect(rows).toEqual([{ reason: 'student_record_incomplete', rule: 'FR-062' }]);
   });
 
   it('TC-UNK-004 FR-059 Inactive and Withdrawn students create no attendance', async () => {

@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { defaultDatabaseUrl, loadRun, runDir, startApi, type ApiProcess } from './run-env.ts';
+import { defaultDatabaseUrl, loadRun, runDir, startApi, startApiCluster } from './run-env.ts';
 import { dropDatabase, enrolStations, setupRun } from './setup.ts';
 import { SCENARIO_NAMES, runScenario, type ScenarioName } from './scenarios.ts';
 import { CommitProfiler } from './commit-profile.ts';
@@ -15,10 +15,14 @@ Usage: node tools/perf/src/cli.ts <command> [options]
 Commands
   setup      drop + create the scratch database, migrate, generate the scenario
              --scenario <large|...> (default large)  --seed <text>
+             --history-months <n>  override the scenario's months of history (for example h5 with
+             36: 50 centers x 3 years, NFR-063 / BIZ-012)
   enrol      start the built API and enrol one station per center through the API
   run        start the built API (apps/api/dist/server.js) and run scenarios
              --only <${SCENARIO_NAMES.join(',')}>  (default: all, in that order)
              --soak-min <n> (default 15)  --rate <scans/s> (default 30)  --dashboards <n> (default 630)
+             --api-processes <n> (default 1)  run n API processes behind a round-robin balancer on
+             PERF_API_PORT (horizontal scaling, NFR-010 / BIZ-012); results record the connection split
              --rounds <n> (history: rounds over every center, default 10; lookup: lookups per
              center, sequential and concurrent, default 20)
              --commit-profile  NFR-004: log every statement of the API's sessions on the scratch
@@ -38,6 +42,8 @@ async function main(argv: string[]): Promise<number> {
     options: {
       scenario: { type: 'string', default: 'large' },
       seed: { type: 'string', default: 'perf-2026' },
+      'history-months': { type: 'string' },
+      'api-processes': { type: 'string', default: '1' },
       only: { type: 'string' },
       'soak-min': { type: 'string', default: '15' },
       rate: { type: 'string', default: '30' },
@@ -61,6 +67,7 @@ async function main(argv: string[]): Promise<number> {
         apiPort: Number(process.env.PERF_API_PORT ?? '3410'),
         scenario: values.scenario,
         seed: values.seed,
+        ...(values['history-months'] ? { historyMonths: Number(values['history-months']) } : {}),
         log,
       });
       log(`run file written to ${runDir()}`);
@@ -90,7 +97,9 @@ async function main(argv: string[]): Promise<number> {
         ? await CommitProfiler.start(run.databaseUrl, Number(values['commit-threshold'] ?? '0'))
         : null;
       try {
-        const api: ApiProcess = await startApi(run, { jobs: true });
+        const processes = Number(values['api-processes']);
+        const api = await startApiCluster(run, processes, { jobs: true });
+        if (processes > 1) log(`${processes} API processes behind the balancer on ${api.url}`);
         try {
           for (const name of names) {
             log(`scenario ${name} ...`);
@@ -104,7 +113,14 @@ async function main(argv: string[]): Promise<number> {
               dashboards: Number(values.dashboards),
               ...(values.rounds ? { rounds: Number(values.rounds) } : {}),
             });
-            await writeFile(join(outDir, `${name}.json`), JSON.stringify(result, null, 2));
+            const topology = {
+              apiProcesses: processes,
+              balancerConnections: api.balancer?.counts() ?? null,
+            };
+            await writeFile(
+              join(outDir, `${name}.json`),
+              JSON.stringify({ ...result, topology }, null, 2),
+            );
             log(`scenario ${name}: ${JSON.stringify(result.summary)}`);
             if (profiler && mark) {
               const commit = await profiler.collect(mark);

@@ -126,7 +126,8 @@ export const enStaffLive = {
   'tdy.close.unknown_codes': 'Unknown codes today',
   'tdy.close.unknown_none': 'No unknown codes today.',
   'tdy.close.leave_hint':
-    'A visit you leave open becomes "Needs review" when the day closes. No departure time is added.',
+    'To leave a child for the review queue, choose Resolve and record why. The visit goes to the review queue now and becomes Incomplete when the day closes. No departure time is added.',
+  'tdy.close.in_review': 'In review queue',
   'tdy.close.back': 'Back to Today',
   'tdy.close.no_permission': 'Your role cannot close the day.',
 
@@ -140,6 +141,9 @@ export const enStaffLive = {
   'res.departure_unknown': 'Nobody knows when the child left',
   'res.void': 'This visit did not happen (void)',
   'res.confirm': 'The visit is correct as recorded',
+  'res.leave_for_review': 'Leave it for the review queue',
+  'res.leave_hint':
+    'The child stays in the center list and the visit goes to the review queue now, with your reason. No departure time is added.',
   'res.unknown_hint': 'The visit is kept without a duration.',
   'res.time': 'Departure time',
   'res.time_hint': 'Time on {date}. Only enter a time you know.',
@@ -165,6 +169,8 @@ export const enStaffLive = {
   'res.approval_required': 'This change needs approval. Propose it in Corrections.',
   'res.not_unresolved': 'This visit no longer needs a resolution.',
   'res.voided': 'This visit is voided.',
+  'res.already_in_review': 'This visit is already in the review queue.',
+  'res.not_open': 'This child is no longer in the center.',
   'res.err.time_in_future': 'The time is in the future.',
   'res.err.departure_not_after_arrival': 'The departure must be after the arrival.',
   'res.err.after_day_close': 'The time is after the end of the attendance day.',
@@ -320,6 +326,7 @@ export const enStaffLive = {
   'dev.log.event.revoked': 'Station revoked',
   'dev.log.event.self_test': 'Test card scanned',
   'dev.log.event.station_event': 'Station event',
+  'dev.log.event.duplicate_dropped': 'Repeated scan dropped',
   'dev.log.readiness': 'Readiness: {value}',
   'dev.log.queue': 'Waiting: {n}',
   'dev.log.version': 'Version {value}',

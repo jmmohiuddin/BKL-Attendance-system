@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { createServer, connect, type Server, type Socket } from 'node:net';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -17,6 +18,10 @@ import { isScratchDatabase } from '../../testdata/src/safety.ts';
  *   PERF_API_ENTRY     built server entry, relative to the repository (default apps/api/dist/server.js);
  *                      lets two builds (before/after a change) be measured without touching the shared
  *                      dist directory. It must stay inside apps/api so the API's dependencies resolve.
+ *
+ * Horizontal scaling (NFR-010, NFR-063, BIZ-012; docs/ops/environments/README.md "Horizontal scaling"):
+ * `startApiCluster` runs N API processes on PERF_API_PORT+1..+N behind a round-robin TCP balancer on
+ * PERF_API_PORT, standing in for the edge proxy in front of several API instances.
  */
 
 export const REPO_ROOT = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
@@ -83,6 +88,8 @@ export interface ApiProcess {
   child: ChildProcess;
   pid: number;
   url: string;
+  /** Every API process behind `url` (one entry unless started with startApiCluster). */
+  pids?: number[];
   stop(): Promise<void>;
 }
 
@@ -92,8 +99,16 @@ export interface ApiProcess {
  */
 export async function startApi(
   run: PerfRun,
-  opts: { jobs?: boolean; logLevel?: string; poolMax?: number; databaseUrl?: string } = {},
+  opts: {
+    jobs?: boolean;
+    logLevel?: string;
+    poolMax?: number;
+    databaseUrl?: string;
+    /** Listen on this port instead of run.apiPort (cluster members). */
+    port?: number;
+  } = {},
 ): Promise<ApiProcess> {
+  const port = opts.port ?? run.apiPort;
   const entry = process.env.PERF_API_ENTRY ?? 'apps/api/dist/server.js';
   if (!/^apps\/api\/[\w.-]+(\/[\w.-]+)*\.js$/.test(entry)) {
     throw new Error('PERF_API_ENTRY must be a .js file under apps/api/');
@@ -104,7 +119,7 @@ export async function startApi(
     env: {
       PATH: process.env.PATH,
       NODE_ENV: 'test',
-      PORT: String(run.apiPort),
+      PORT: String(port),
       HOST: '127.0.0.1',
       BASE_URL: `http://127.0.0.1:${run.apiPort}`,
       LOG_LEVEL: opts.logLevel ?? 'warn',
@@ -122,7 +137,7 @@ export async function startApi(
   child.stderr?.on('data', (d: Buffer) => {
     stderr = (stderr + d.toString('utf8')).slice(-4000);
   });
-  const url = apiBase(run);
+  const url = `http://127.0.0.1:${port}`;
   const deadline = Date.now() + 60_000;
   for (;;) {
     if (child.exitCode !== null) {
@@ -151,6 +166,103 @@ export async function startApi(
         child.kill('SIGTERM');
         setTimeout(() => child.kill('SIGKILL'), 10_000).unref();
       }),
+  };
+}
+
+/**
+ * A round-robin TCP balancer: each new client connection goes to the next backend port. Connections
+ * are piped byte for byte (HTTP keep-alive and server-sent events pass through unchanged), like an
+ * L4 edge in front of several API instances.
+ */
+export interface Balancer {
+  port: number;
+  /** Connections handed to each backend so far, in backend order. */
+  counts(): number[];
+  close(): Promise<void>;
+}
+
+export async function startBalancer(listenPort: number, backendPorts: number[]): Promise<Balancer> {
+  if (backendPorts.length === 0) throw new Error('the balancer needs at least one backend');
+  const counts = backendPorts.map(() => 0);
+  const open = new Set<Socket>();
+  let next = 0;
+  const server: Server = createServer((client) => {
+    const i = next;
+    next = (next + 1) % backendPorts.length;
+    counts[i]! += 1;
+    const upstream = connect({ host: '127.0.0.1', port: backendPorts[i]! });
+    open.add(client);
+    open.add(upstream);
+    const end = () => {
+      client.destroy();
+      upstream.destroy();
+      open.delete(client);
+      open.delete(upstream);
+    };
+    client.on('error', end).on('close', end);
+    upstream.on('error', end).on('close', end);
+    client.pipe(upstream);
+    upstream.pipe(client);
+  });
+  await new Promise<void>((resolveListen, reject) => {
+    server.once('error', reject);
+    server.listen(listenPort, '127.0.0.1', () => resolveListen());
+  });
+  return {
+    port: listenPort,
+    counts: () => [...counts],
+    close: () =>
+      new Promise<void>((done) => {
+        for (const s of open) s.destroy();
+        server.close(() => done());
+      }),
+  };
+}
+
+/**
+ * Start `processes` API processes (ports run.apiPort+1..+n) behind a balancer on run.apiPort. Only the
+ * first process runs background jobs, as in a deployment with one job runner. With one process this is
+ * startApi.
+ */
+export async function startApiCluster(
+  run: PerfRun,
+  processes: number,
+  opts: { jobs?: boolean; logLevel?: string; poolMax?: number } = {},
+): Promise<ApiProcess & { balancer: Balancer | null }> {
+  if (!Number.isInteger(processes) || processes < 1 || processes > 8) {
+    throw new Error('--api-processes must be an integer from 1 to 8');
+  }
+  if (processes === 1) return { ...(await startApi(run, opts)), balancer: null };
+  const members: ApiProcess[] = [];
+  try {
+    for (let i = 0; i < processes; i++) {
+      members.push(
+        await startApi(run, {
+          ...opts,
+          jobs: i === 0 && opts.jobs === true,
+          port: run.apiPort + 1 + i,
+        }),
+      );
+    }
+  } catch (err) {
+    await Promise.all(members.map((m) => m.stop()));
+    throw err;
+  }
+  const balancer = await startBalancer(
+    run.apiPort,
+    members.map((_, i) => run.apiPort + 1 + i),
+  );
+  const first = members[0]!;
+  return {
+    child: first.child,
+    pid: first.pid,
+    pids: members.map((m) => m.pid),
+    url: apiBase(run),
+    balancer,
+    stop: async () => {
+      await balancer.close();
+      await Promise.all(members.map((m) => m.stop()));
+    },
   };
 }
 

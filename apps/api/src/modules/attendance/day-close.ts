@@ -160,6 +160,7 @@ export async function sweepCenter(
       if (!opts.flagLongStays) return;
       const refreshed: SessionSnapshot = refreshOpenSessionFlags(snap, now, {
         longStayS: cfg.rule.longStayS,
+        closingTimeLocal: cfg.closingTimeLocal,
         timeZone: cfg.timeZone,
       });
       if (refreshed === snap) return;

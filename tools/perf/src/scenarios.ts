@@ -605,7 +605,13 @@ async function soak(ctx: ScenarioContext, secrets: RunSecrets) {
   const monitor: Array<{ tS: number; rssMb: number; fds: number; dbConnections: number }> = [];
   let monitoring = true;
   const sample = async () => {
-    const p = await processStats(ctx.api.pid);
+    // Every API process behind the balancer (startApiCluster), summed: the soak watches the whole
+    // API tier for leaks, not only the first process.
+    const all = await Promise.all((ctx.api.pids ?? [ctx.api.pid]).map((pid) => processStats(pid)));
+    const p = all.reduce((a, b) => ({
+      rssMb: Math.round((a.rssMb + b.rssMb) * 10) / 10,
+      fds: a.fds + b.fds,
+    }));
     const c = await db.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = $1`,
       [dbName],

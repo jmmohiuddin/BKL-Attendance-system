@@ -193,6 +193,7 @@ const DEVICE_EVENTS = [
   'enrolled',
   'revoked',
   'self_test',
+  'duplicate_dropped',
   'station_event',
 ] as const;
 

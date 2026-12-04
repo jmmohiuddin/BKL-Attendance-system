@@ -60,6 +60,7 @@ export function toEnvelope(r: OutboxRecord): ScanEnvelope {
   };
   if (r.provisional_outcome) envelope.provisional_outcome = r.provisional_outcome;
   if (r.assisted === true) envelope.assisted = true;
+  if (r.clock_offset_s !== undefined) envelope.clock_offset_s = r.clock_offset_s;
   return envelope;
 }
 

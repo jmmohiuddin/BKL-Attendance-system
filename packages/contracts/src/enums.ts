@@ -170,6 +170,8 @@ export const SESSION_FLAGS = values([
   're_entry_merged',
   'sync_conflict',
   'out_of_order',
+  // BR-ATT-004 / FR-017: guest visit recorded by staff when visiting_allowed is on (OQ-019).
+  'guest',
 ] as const);
 export type SessionFlag = (typeof SESSION_FLAGS)[number];
 

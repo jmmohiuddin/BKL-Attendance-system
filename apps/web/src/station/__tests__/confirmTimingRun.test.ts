@@ -128,8 +128,13 @@ async function advance(ms: number, step = 100) {
   }
 }
 
-/** Yield real event-loop turns (no fake time passes) until `done()` or the real deadline. */
-async function until(done: () => boolean, realMs = 2000) {
+/**
+ * Yield real event-loop turns (no fake time passes) until `done()` or the real deadline. The
+ * deadline is generous on purpose: on a loaded CI machine (parallel workers) the roster hashing and
+ * the IndexedDB outbox writes can take seconds of wall time. It only bounds how long the harness
+ * waits; the confirmation time itself is the controller's own measure, asserted against the budget.
+ */
+async function until(done: () => boolean, realMs = 30_000) {
   const deadline = performance.now() + realMs;
   while (!done() && performance.now() < deadline) {
     await new Promise<void>((r) => setImmediate(r));

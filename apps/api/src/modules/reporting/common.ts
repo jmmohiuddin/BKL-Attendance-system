@@ -240,19 +240,5 @@ export class CenterConfigCache {
   }
 }
 
-/**
- * A visit still needs staff attention (Unresolved Visits, FR-085, M08): Needs review, or Incomplete
- * without a staff "departure unknown" resolution (FR-056). Voided visits never count.
- */
-export function isUnresolvedRow(r: {
-  state: string;
-  flags: readonly string[];
-  departure_unknown: boolean;
-}): boolean {
-  if (r.state === 'voided') return false;
-  if (r.flags.includes('needs_review')) return true;
-  return r.state === 'incomplete' && !r.departure_unknown;
-}
-
-/** SQL twin of isUnresolvedRow over alias `s`. */
-export const UNRESOLVED_SQL = `(s.state <> 'voided' AND ('needs_review' = ANY (s.flags) OR (s.state = 'incomplete' AND NOT s.departure_unknown)))`;
+/** FR-085: one definition of 'unresolved' for the review queue, the report and the monthly count. */
+export { isUnresolvedRow, UNRESOLVED_SQL } from '../attendance/repo.ts';

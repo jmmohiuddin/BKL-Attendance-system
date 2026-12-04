@@ -117,7 +117,8 @@ export const bnStaffLive: Record<keyof typeof enStaffLive, string> = {
   'tdy.close.unknown_codes': 'আজকের অজানা কোড',
   'tdy.close.unknown_none': 'আজ কোনো অজানা কোড নেই।',
   'tdy.close.leave_hint':
-    'যে উপস্থিতি খোলা রাখবেন, দিন শেষ হলে সেটি "পর্যালোচনা দরকার" হবে। কোনো প্রস্থানের সময় যোগ করা হয় না।',
+    'কোনো শিশুকে পর্যালোচনার তালিকায় রাখতে "সমাধান" বেছে নিয়ে কারণ লিখুন। উপস্থিতিটি এখনই পর্যালোচনার তালিকায় যাবে এবং দিন শেষ হলে অসম্পূর্ণ হবে। কোনো প্রস্থানের সময় যোগ করা হয় না।',
+  'tdy.close.in_review': 'পর্যালোচনার তালিকায়',
   'tdy.close.back': 'আজকের পাতায় ফিরুন',
   'tdy.close.no_permission': 'আপনার ভূমিকায় দিন শেষ করা যায় না।',
 
@@ -130,6 +131,9 @@ export const bnStaffLive: Record<keyof typeof enStaffLive, string> = {
   'res.departure_unknown': 'শিশুটি কখন গেছে কেউ জানে না',
   'res.void': 'এই উপস্থিতি ঘটেনি (বাতিল)',
   'res.confirm': 'রেকর্ড করা উপস্থিতি সঠিক',
+  'res.leave_for_review': 'পর্যালোচনার তালিকায় রেখে দিন',
+  'res.leave_hint':
+    'শিশুটি কেন্দ্রের তালিকায় থাকবে এবং উপস্থিতিটি আপনার কারণসহ এখনই পর্যালোচনার তালিকায় যাবে। কোনো প্রস্থানের সময় যোগ করা হয় না।',
   'res.unknown_hint': 'উপস্থিতি সময়কাল ছাড়া রাখা হবে।',
   'res.time': 'প্রস্থানের সময়',
   'res.time_hint': '{date} তারিখের সময়। শুধু জানা সময় লিখুন।',
@@ -154,6 +158,8 @@ export const bnStaffLive: Record<keyof typeof enStaffLive, string> = {
   'res.approval_required': 'এই পরিবর্তনের জন্য অনুমোদন দরকার। সংশোধন পাতায় প্রস্তাব দিন।',
   'res.not_unresolved': 'এই উপস্থিতির আর সমাধান দরকার নেই।',
   'res.voided': 'এই উপস্থিতি বাতিল করা হয়েছে।',
+  'res.already_in_review': 'এই উপস্থিতি আগে থেকেই পর্যালোচনার তালিকায় আছে।',
+  'res.not_open': 'শিশুটি আর কেন্দ্রে নেই।',
   'res.err.time_in_future': 'সময়টি ভবিষ্যতের।',
   'res.err.departure_not_after_arrival': 'প্রস্থান আগমনের পরে হতে হবে।',
   'res.err.after_day_close': 'সময়টি উপস্থিতির দিন শেষ হওয়ার পরে।',
@@ -301,6 +307,7 @@ export const bnStaffLive: Record<keyof typeof enStaffLive, string> = {
   'dev.log.event.revoked': 'স্টেশন বাতিল হয়েছে',
   'dev.log.event.self_test': 'টেস্ট কার্ড স্ক্যান হয়েছে',
   'dev.log.event.station_event': 'স্টেশনের ঘটনা',
+  'dev.log.event.duplicate_dropped': 'আবার পাঠানো স্ক্যান বাদ',
   'dev.log.readiness': 'প্রস্তুতি: {value}',
   'dev.log.queue': 'অপেক্ষায়: {n}',
   'dev.log.version': 'সংস্করণ {value}',

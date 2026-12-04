@@ -422,6 +422,47 @@ describe('POST /api/v1/scans', () => {
       );
       expect(n.rows[0]!.n).toBe(1);
     });
+    it('FR-013 BR-ATT-017 a dropped duplicate is logged as an attempt that a center lead can see, without a second ledger row', async () => {
+      const s = await newStudent(centerId);
+      const eventId = newId();
+      const at = minutesAgo(2);
+      const first = await scan(station, s.value, { eventId, at, seq: 9301 });
+      expect(first.statusCode).toBe(200);
+      // 1. Retry caught by the idempotency store; 2. retry after the key expired (ledger check).
+      const replay = await scan(station, s.value, { eventId, at, seq: 9301 });
+      expect(replay.json()).toEqual(first.json());
+      await ctx.ownerDb.query(`DELETE FROM idempotency_key WHERE key = $1`, [eventId]);
+      const late = await scan(station, s.value, { eventId, at, seq: 9301 });
+      expect(late.json<ScanResult>().recorded_at).toBe(first.json<ScanResult>().recorded_at);
+
+      const raw = await ctx.ownerDb.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM raw_scan_event WHERE scan_id = $1`,
+        [eventId],
+      );
+      expect(raw.rows[0]!.n).toBe(1);
+      const log = await ctx.ownerDb.query<{ center_id: string; detail: Record<string, unknown> }>(
+        `SELECT center_id, detail FROM station_status_log
+          WHERE event = 'duplicate_dropped' AND detail ->> 'scan_id' = $1 ORDER BY id`,
+        [eventId],
+      );
+      expect(log.rows.map((r) => r.detail.detected_by)).toEqual(['idempotency_replay', 'ledger']);
+      for (const r of log.rows) {
+        expect(r.center_id).toBe(centerId);
+        expect(r.detail).toMatchObject({ sequence: 9301, received_at: expect.any(String) });
+        expect(JSON.stringify(r.detail)).not.toContain(s.value);
+      }
+      // Visible to the center lead in the station activity (history), as device events.
+      const day = new Intl.DateTimeFormat('en-CA', { timeZone: noonZone() }).format(new Date());
+      const activity = await lead.request({
+        method: 'GET',
+        url: `/api/v1/history/activity?center_id=${centerId}&from=${day}&to=${day}&kind=device_event`,
+      });
+      expect(activity.statusCode, activity.body).toBe(200);
+      const events = activity
+        .json<{ items: Array<{ event: string }> }>()
+        .items.filter((i) => i.event === 'duplicate_dropped');
+      expect(events.length).toBeGreaterThanOrEqual(2);
+    });
   });
 
   describe('rejections are logged with a masked value and create no attendance (FR-013..FR-017)', () => {

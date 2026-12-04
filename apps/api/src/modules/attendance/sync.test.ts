@@ -517,4 +517,60 @@ describe('offline sync and integrity (WP-C4)', () => {
       status: 'mismatch',
     });
   });
+  it('FR-098 NFR-013 a code revoked while the station was offline: accepted provisionally, refused on sync and surfaced for review even after midnight', async () => {
+    const c = await newCenter();
+    const { studentId } = await createStudent(ctx.ownerDb, {
+      centerId: c.centerId,
+      createdBy: admin.userId,
+    });
+    const { value, credentialId } = await createCredential(ctx.ownerDb, ctx.config, {
+      studentId,
+      centerId: c.centerId,
+      createdBy: admin.userId,
+    });
+    await ctx.ownerDb.query(
+      `UPDATE scan_credential SET status = 'revoked' WHERE credential_id = $1`,
+      [credentialId],
+    );
+    // Captured yesterday while offline (the station's roster still had the code); synced today.
+    const e = offline(c, value, new Date(Date.now() - DAY), 'arrival');
+    const r = await send(c, e);
+    expect(r.statusCode, r.body).toBe(200);
+    expect(r.json<ScanResult>()).toMatchObject({
+      outcome: 'revoked',
+      display: { family: 'ask_teacher' },
+    });
+    const raw = await ctx.ownerDb.query(
+      `SELECT outcome, provisional_outcome, offline, reason, attendance_event_id
+         FROM raw_scan_event WHERE scan_id = $1`,
+      [e.event_id],
+    );
+    expect(raw.rows[0]).toEqual({
+      outcome: 'revoked',
+      provisional_outcome: 'arrival',
+      offline: true,
+      reason: 'credential_revoked',
+      attendance_event_id: null,
+    });
+    expect(await sessionsOf(studentId)).toEqual([]);
+
+    const attention = await hq.request({
+      method: 'GET',
+      url: `/api/v1/centers/${c.centerId}/attention`,
+    });
+    expect(attention.statusCode, attention.body).toBe(200);
+    const item = attention
+      .json<{
+        items: Array<{ kind: string; scan_id: string | null; detail: Record<string, unknown> }>;
+      }>()
+      .items.find((i) => i.scan_id === e.event_id);
+    expect(item).toBeDefined();
+    expect(item!.kind).toBe('rejected_scan');
+    expect(item!.detail).toMatchObject({
+      offline: true,
+      reason: 'credential_revoked',
+      provisional_outcome: 'arrival',
+      provisional_overturned: true,
+    });
+  });
 });

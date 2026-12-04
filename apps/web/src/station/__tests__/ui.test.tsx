@@ -6,6 +6,7 @@ import { DEFAULT_STATION_CONFIG } from '../core/config.ts';
 import { ChildScreen, FAMILY_COLOURS } from '../ui/ChildScreen.tsx';
 import { EnrolmentScreen } from '../ui/EnrolmentScreen.tsx';
 import { StaffPanel } from '../ui/StaffPanel.tsx';
+import { FAMILY_ICON } from '../ui/icons.tsx';
 
 describe('Child screen (FR-031..FR-035, UX-001..UX-009)', () => {
   it('TC-CHD-001 / FR-107: Ready shows Bangla first, then English, with lang attributes', () => {
@@ -49,6 +50,45 @@ describe('Child screen (FR-031..FR-035, UX-001..UX-009)', () => {
       expect(within(main).getByText(translate('en', key))).toBeInTheDocument();
       unmount();
     }
+  });
+
+  it('TC-CHD-002 UX-002 UX-003 UX-030 DOC-010 s.5: each result family shows its own literal picture', () => {
+    const cases = [
+      ['S3', 'door-with-tick'],
+      ['S4', 'door-with-waving-hand'],
+      ['S5', 'tick-with-clock-badge'],
+      ['S6', 'teacher-figure'],
+      ['S7', 'teacher-figure'],
+      ['S10', 'teacher-figure'],
+      ['S9', 'information-mark'],
+    ] as const;
+    const drawings = new Map<string, string>();
+    for (const [id, icon] of cases) {
+      const { container, unmount } = render(
+        <ChildScreen
+          screen={id}
+          seq={1}
+          shortName={null}
+          languageOrder="bn,en"
+          savedOnStation={false}
+        />,
+      );
+      const svg = container.querySelector('svg.stn-icon')!;
+      expect(svg).toHaveAttribute('data-icon', icon);
+      // Single colour, hidden from assistive technology (the words carry the meaning).
+      expect(svg).toHaveAttribute('aria-hidden', 'true');
+      expect(svg).toHaveAttribute('focusable', 'false');
+      const colours = [...svg.querySelectorAll('[stroke],[fill]')]
+        .flatMap((el) => [el.getAttribute('stroke'), el.getAttribute('fill')])
+        .filter((c): c is string => c !== null && c !== 'none');
+      expect(new Set(colours)).toEqual(new Set(['currentColor']));
+      drawings.set(icon, svg.innerHTML);
+      unmount();
+    }
+    // Arrival and departure differ in picture, not only colour (UX-002); every picture is distinct.
+    expect(drawings.get('door-with-tick')).not.toBe(drawings.get('door-with-waving-hand'));
+    expect(new Set(drawings.values()).size).toBe(drawings.size);
+    expect(new Set(Object.values(FAMILY_ICON)).size).toBe(Object.keys(FAMILY_ICON).length);
   });
 
   it('TC-CHD-008 / UX-009: attention families use amber tokens, never the danger red', () => {

@@ -40,6 +40,8 @@ import type { SessionTarget } from './CorrectionPanel.tsx';
  *    paper register + its reference); no time is ever invented;
  *  - "Nobody knows when the child left": the visit is kept without a duration;
  *  - "The visit is correct as recorded": clears Needs review on a checked visit;
+ *  - "Leave it for the review queue" (FR-055, open visit not yet queued): the decision and its
+ *    reason are recorded; the visit stays open and is flagged Needs review;
  *  - "This visit did not happen": void, confirmed first. When the role may not void directly the
  *    server answers approval_required and the visit goes to the correction workflow instead.
  */
@@ -103,6 +105,11 @@ function ResolveForm({
   }, [initial]);
 
   const canConfirm = session.state !== 'open';
+  const queued = session.flags?.includes('needs_review') ?? false;
+  const canLeave = session.state === 'open' && !queued;
+  // The server voids an open visit here only once it is unresolved (in the review queue); an open
+  // visit not yet queued is voided through the correction workflow instead.
+  const canVoid = session.state !== 'open' || queued;
 
   const build = (): { errors: Record<string, string> } | { body: SessionResolutionBody } => {
     const e: Record<string, string> = {};
@@ -174,7 +181,8 @@ function ResolveForm({
     { value: 'departure_known', label: t('cday.choice.departure_known') },
     { value: 'departure_unknown', label: t('cday.choice.departure_unknown') },
     ...(canConfirm ? [{ value: 'confirm', label: t('cday.choice.confirm') }] : []),
-    { value: 'void', label: t('cday.choice.void') },
+    ...(canVoid ? [{ value: 'void', label: t('cday.choice.void') }] : []),
+    ...(canLeave ? [{ value: 'leave_for_review', label: t('cday.choice.leave_for_review') }] : []),
   ];
 
   return (
@@ -287,6 +295,9 @@ function ResolveForm({
           {choice === 'departure_unknown' ? (
             <p className="cor-muted">{t('cday.unknown_hint')}</p>
           ) : null}
+          {choice === 'leave_for_review' ? (
+            <p className="cor-muted">{t('cday.leave_review_hint')}</p>
+          ) : null}
           <Select
             ref={firstRef}
             label={t('cor.field.reason')}
@@ -370,6 +381,7 @@ export function presentTarget(
     display_name: string;
     arrived_at: string;
     version: number;
+    flags?: readonly string[];
   },
   centerId: string,
   timeZone: string,
@@ -384,5 +396,6 @@ export function presentTarget(
     arrival: { time: p.arrived_at },
     departure: null,
     version: p.version,
+    ...(p.flags ? { flags: p.flags } : {}),
   };
 }

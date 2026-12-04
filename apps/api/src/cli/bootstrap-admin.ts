@@ -15,6 +15,7 @@ import { loginSchema } from '@bkl/contracts';
 import { writeAudit } from '../core/audit/writer.ts';
 import { Db } from '../core/db/pool.ts';
 import { SYSTEM_SCOPE, withTransaction } from '../core/db/tx.ts';
+import { isGenericLogin } from '../modules/access/account-audit.ts';
 import { hashPassword } from '../modules/access/password-hash.ts';
 import { checkPassword } from '../modules/access/password-policy.ts';
 
@@ -51,6 +52,11 @@ async function main(): Promise<number> {
   const login = loginSchema.safeParse(loginRaw ?? '');
   if (!login.success) {
     console.error('A valid login is required (--login or BOOTSTRAP_ADMIN_LOGIN)');
+    return 1;
+  }
+  // FR-071: the first administrator is a named person too; "admin" or "hq-admin" is refused.
+  if (isGenericLogin(login.data)) {
+    console.error('The login must name the person; a generic login such as admin is not allowed');
     return 1;
   }
   if (displayName.length < 1 || displayName.length > 120) {

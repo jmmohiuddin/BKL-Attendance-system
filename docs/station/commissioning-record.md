@@ -34,7 +34,7 @@ Stations commissioned (name and PC asset tag): _________________________________
 | B4  | UPS self-test passed; PC and router on battery outlets                                                                |                |
 | B5  | Scanner test in station settings passes for the test card and sample codes                                            |                |
 | B6  | Position: scan point height ______ mm (inside 510-915); counter ______ cm; screen faces away from entrance            |                |
-| B7  | Labels on PC and scanner; poster at child eye level; target and floor marker in place                                 |                |
+| B7  | Labels on PC and scanner; poster at child eye level; target and floor (or desk) marker from `print/` in place         |                |
 | B8  | Staff screen placed away from the entrance; sign-out and screen lock shown to staff                                   |                |
 | B9  | Station enrolled (`enrolment.md`); "Permanent storage: granted"                                                       |                |
 

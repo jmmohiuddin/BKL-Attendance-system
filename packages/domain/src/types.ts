@@ -78,6 +78,8 @@ export const SCAN_REASONS = [
   'student_inactive',
   'student_withdrawn',
   'student_merged',
+  // FR-062: a Draft (incomplete) record is never scannable; staff see 'Record incomplete'.
+  'student_record_incomplete',
   'student_not_found',
   'other_center',
   'no_active_enrollment',
@@ -130,6 +132,8 @@ export const SESSION_FLAGS = [
   're_entry_merged',
   'sync_conflict',
   'out_of_order',
+  // BR-ATT-004 / FR-017: a guest visit of another center's student, recorded by staff (visiting_allowed).
+  'guest',
 ] as const;
 export type SessionFlag = (typeof SESSION_FLAGS)[number];
 

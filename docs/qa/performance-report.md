@@ -138,14 +138,14 @@ the 10-hour PERF-09 run is still required.
 
 ## 6. Not done, and why
 
-| Item                        | Reason                                                                                                                                                                                                               |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| H-5 50 centers, D-6 3 years | The generator's `large` scenario is 25 centers x 12 months (about 8 min to generate on this machine). 50 centers x 3 years would be about 6x the data and the default 128 MB `shared_buffers`; it belongs on staging |
-| NFR-007 INP (TC-PERF-003)   | No browser-side INP measurement was run for staff screens; needs Playwright/Lighthouse traces on representative hardware                                                                                             |
-| PERF-10 slow network        | Not run (needs network shaping at the station; the local-first path is covered by TC-PERF-001 from the queue)                                                                                                        |
-| PERF-09 10 hours            | Shortened to 15 minutes in this run                                                                                                                                                                                  |
-| NFR-004 commit time         | See section 3 (no `pg_stat_statements`, server histogram empty)                                                                                                                                                      |
-| TC-PIL-003                  | Pilot measurement; only the method (scan-to-screen from UUIDv7 time) is prepared                                                                                                                                     |
+| Item                        | Reason                                                                                                                                                                                       |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| H-5 50 centers, D-6 3 years | 50 centers measured on 2026-12-04 with 6 months of history (section 12). 50 centers x 3 years needs about 39 GB of database and did not fit this shared disk; it belongs on staging (BLK-01) |
+| NFR-007 INP (TC-PERF-003)   | Measured in the lab on 2026-12-04 with CPU throttling, see section 11 (p75 32 ms at 4x, 48 ms at 6x). Still open: the same spec on the slowest real center PC                                |
+| PERF-10 slow network        | Not run (needs network shaping at the station; the local-first path is covered by TC-PERF-001 from the queue)                                                                                |
+| PERF-09 10 hours            | Shortened to 15 minutes in this run                                                                                                                                                          |
+| NFR-004 commit time         | See section 3 (no `pg_stat_statements`, server histogram empty)                                                                                                                              |
+| TC-PIL-003                  | Pilot measurement; only the method (scan-to-screen from UUIDv7 time) is prepared                                                                                                             |
 
 ## 7. Caveats
 
@@ -678,3 +678,146 @@ PERF_DATABASE_URL=... node tools/perf/src/cli.ts run --only burst,stress --commi
 Results: `history.json`, `lookup.json`, `commit-burst.json` and `commit-stress.json` in
 `<run dir>/results/`. The run directories hold generated secrets, and both scratch databases were
 dropped after the run.
+
+## 11. NFR-007 staff interaction INP (TC-NFR-003, TC-PERF-003; 2026-12-04, 16:01-16:02 UTC)
+
+Lab measurement in Chromium (Playwright 1.63.0, headless), not on a BKL center PC. The slowest
+supported center PC is not known (hardware list open), so the CPU was slowed through the Chrome
+DevTools Protocol (`Emulation.setCPUThrottlingRate`) at 4x and 6x. During the run one of the 4 vCPUs
+was busy with the 50-center data generation of section 12, so the numbers are slightly pessimistic.
+
+Method (`e2e/review/staff-inp.review.ts`): Event Timing API (`PerformanceObserver`, type `event`,
+`durationThreshold` 16 ms), entries grouped by `interactionId`, the longest entry of each interaction
+is its latency (the same source web-vitals uses for INP). Signed in as a Center Lead with password and
+TOTP against the real API and a seeded scratch database (synthetic data), 13 interactions repeated in
+5 rounds = 65 interactions: navigation to Today, Students, History, Corrections and Reports; typing
+in and clearing the student search; opening and closing (Escape) the Add student panel; opening a
+student; the three History tabs. An interaction with no Event Timing entry (faster than 16 ms) is
+counted as 16 ms. Web app: production build (`vite build`, served by `vite preview` with the same
+`/api` proxy).
+
+| CPU throttling | Interactions (with an entry) | p75 ms | p98 ms | Max ms | NFR-007 (p75 <= 200 ms) |
+| -------------- | ---------------------------- | ------ | ------ | ------ | ----------------------- |
+| 4x             | 65 (60)                      | 32     | 80     | 96     | Yes in lab              |
+| 6x             | 65 (65)                      | 48     | 96     | 120    | Yes in lab              |
+
+Reproduced by the independent review pass (2026-12-04 16:37 UTC, 4x, production build, no other
+load): 65 interactions, p75 32 ms, p98 64 ms, max 80 ms; slowest kinds clear the search (p75 56 /
+max 80) and open the Add student panel (56 / 64).
+
+Slowest interactions in the first run (p75 / max, ms): open the Add student panel 80 / 96 at 4x and 88 / 120 at 6x;
+open a student 48 / 64 and 88 / 96; clear the search 48 / 80 and 48 / 56; close the panel with Escape
+48 / 56 and 56 / 88. Every other interaction was at or below 48 ms.
+
+The development server (React development build, unminified) gave p75 208 ms at 4x in an earlier
+2-round run on the same machine under heavier load (Add student panel 624 ms); that number is not
+the product and is recorded only to explain why the measurement must use the production build.
+
+Not covered: a real low-end PC (run the same spec on the slowest PC BKL buys, with
+`INP_CPU_RATE=1`), field INP from real staff sessions (no client telemetry in this release), and
+screens with large result sets (the seeded center has 160 students).
+
+How to repeat:
+
+```sh
+REVIEW_WEB=build npx playwright test -c e2e/review/playwright.config.ts staff-inp
+INP_CPU_RATE=6 INP_ROUNDS=5 REVIEW_WEB=build npx playwright test -c e2e/review/playwright.config.ts staff-inp
+```
+
+Result: `e2e/test-results/review/inp.json` (every interaction, p75 per kind and overall). The run
+uses its own scratch database (`bkl_review_scratch`) and ports 3337 / 5337.
+
+## 12. BIZ-012 / H-5: 50 centers, instant burst with 1, 2 and 3 API processes (2026-12-04, 16:02-16:29 UTC)
+
+Requirements: BIZ-012 (50 centers on one installation), NFR-003, NFR-010, NFR-063, PERF-08
+(TC-PERF-008), PERF-03, PERF-05 (TC-PERF-005). Lab only, same caveats as section 7.
+
+### Run facts
+
+| Item      | Value                                                                                                                                                                                                                                 |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build     | git `6894897` working tree; API `apps/api/dist` built 2026-12-03 22:01 UTC, `node dist/server.js`, jobs enabled in the first process only                                                                                             |
+| Machine   | 4 vCPU Intel Xeon 2.30 GHz, shared with other agents (load average 0.8-1.4 before each run); PostgreSQL 16 default memory settings, API pool max 20 per process                                                                       |
+| Data      | `h5` scenario with `--history-months 6`, scratch DB: 50 centers, 15,000 students, 20,978 enrolments, 15,050 credentials, 157 business days, 2,985,228 raw scans, 1,156,143 sessions; 6.3 GB. Generation 8.5 min                       |
+| Stations  | 50 (one per center), enrolled through the real API                                                                                                                                                                                    |
+| Isolation | after enrolment the database was copied (`CREATE DATABASE ... TEMPLATE`), and each stress run started from a fresh copy, so every run scanned the same codes as first arrivals                                                        |
+| Topology  | `--api-processes n`: n API processes on their own ports behind the harness's round-robin TCP balancer (`tools/perf/src/run-env.ts`, `startApiCluster`) on `PERF_API_PORT`; the balancer splits connections, and the split is recorded |
+
+The 50 centers x 3 years data set (D-6, NFR-063) was started first (`--history-months 36`) and
+stopped after 10 centers: 10 centers x 36 months took 7.8 GB, so 50 centers would need about 39 GB
+of database on a disk that had 28 GB free and is shared with other work. The 3-year size is
+therefore **not** loaded here; the history statements are bounded by page size (section 10), and
+the full D-6 run stays on staging (BLK-01).
+
+### PERF-08: 1,000 scans at the same instant (50 centers x 20) and the ramp
+
+| API processes | Connections per process | Instant p50 / p95 / p99 ms | Errors   | Waiting DB backends (`Client:ClientRead`, mean) | Ramp p95 / p99 ms at 30, 60, 120, 200 scans/s | Knee          |
+| ------------- | ----------------------- | -------------------------- | -------- | ----------------------------------------------- | --------------------------------------------- | ------------- |
+| 1             | all                     | 3,301 / 5,198 / 5,356      | 0 / 1000 | 15.5                                            | 62 / 433; 25 / 121; 26 / 94; 33 / 117         | none to 200/s |
+| 2             | 545 / 545               | 3,682 / 5,395 / 5,551      | 0 / 1000 | 30.1                                            | 28 / 61; 25 / 45; 39 / 78; 97 / 204           | none to 200/s |
+| 3             | 389 / 389 / 389         | 3,804 / 5,946 / 6,106      | 0 / 1000 | 46.3                                            | 36 / 157; 25 / 28; 37 / 62; 570 / 763         | none to 200/s |
+
+All 1,000 instant scans were recorded as arrivals in every run; no ramp step had errors. The
+achieved ramp rate equalled the target at every step.
+
+What this shows:
+
+- **Sustained load is met at 50 centers.** Up to 200 scans/s (for comparison, all 15,000 H-5 students arriving within 10 minutes is 25 scans/s) p95 stays at or under 100 ms with one or two processes. NFR-003 and NFR-010 hold in
+  the lab for sustained arrival rates.
+- **The single-instant burst is a throughput limit of this host, not a lock or pool limit.** 1,000
+  requests at once drain at about 185-200 scans/s, so the last ones wait about 5 s (NFR-003 p95
+  500 ms **not met** for this model). More API processes did not help on these 4 shared vCPUs: each
+  extra process adds a pool of 20 whose connections mostly sit in `Client:ClientRead` (the database
+  waits for Node), and the extra Node processes compete with PostgreSQL and the load generator for
+  the same CPUs, so the burst got slightly slower (p95 5.2 s, 5.4 s, 5.9 s) and the 200/s step
+  degraded with 3 processes. No advisory-lock waits were seen (F-3 fixed, section 9).
+- **Limits of the multi-process measurement (reviewer note).** The harness balancer is a TCP pipe
+  inside the load-generator process (one Node.js thread that also sends the 1,000 requests), so with
+  2 and 3 processes every byte crosses one more single-threaded hop on the same 4 vCPUs. The 2 and 3
+  process rows are therefore an upper bound on latency, not a measurement of the production edge
+  (Caddy, `infra/compose/caddy/Caddyfile`, on its own CPU). This does not change the conclusion
+  below: the burst is CPU-bound on this host. (The soak monitor now sums memory and descriptors over
+  every API process of a cluster; the runs in this section did not use the soak.)
+- **What would meet it:** throughput of roughly 2,000 scans/s for a 1,000-scan instant burst, i.e.
+  API processes on separate cores or instances from the database. That can only be measured on
+  production-sized hardware (BLK-01). The instant model is also harsher than reality (children queue
+  at one scanner per center: 50 stations can submit at most 50 scans at the same moment); a burst of
+  50 simultaneous scans is well inside the measured sustained capacity.
+
+### Staff reads at 50 centers (1 API process, 3 rounds x 50 centers = 150 sequential requests each)
+
+| Read                                     | p50 ms | p95 ms | p99 ms | Errors |
+| ---------------------------------------- | ------ | ------ | ------ | ------ |
+| Today                                    | 27.0   | 51.8   | 60.3   | 0      |
+| Present now                              | 6.6    | 10.7   | 15.1   | 0      |
+| Daily register                           | 8.5    | 12.6   | 17.6   | 0      |
+| History, 12-month window (6 months held) | 29.6   | 45.4   | 54.0   | 0      |
+| History, next page                       | 33.1   | 45.5   | 50.1   | 0      |
+| History search by code                   | 21.4   | 32.5   | 44.2   | 0      |
+| History search by name                   | 40.1   | 55.5   | 65.7   | 0      |
+| Credential lookup                        | 7.8    | 12.7   | 18.5   | 0      |
+| Monthly summary                          | 15.9   | 26.4   | 29.1   | 0      |
+| PERF-03: 150 Today + 150 present at once | 886    | 1,415  | 1,462  | 0      |
+
+Day close across 50 centers: 50 centers in 0.6 s (p95 14 ms per center); there were no open sessions
+on the run day (fresh copy), so this times the per-center pass only, not session closing.
+
+### How to repeat
+
+```sh
+export PERF_RUN_DIR=/some/private/dir PERF_DATABASE_URL=postgres://postgres@localhost:5432/bkl_prf_perf_scratch
+node tools/perf/src/cli.ts setup --scenario h5 --history-months 6   # 36 for D-6 where the disk allows (~40 GB)
+node tools/perf/src/cli.ts enrol
+psql -c "CREATE DATABASE bkl_prf_perf_tpl_scratch TEMPLATE bkl_prf_perf_scratch"   # optional: same start for each run
+for n in 1 2 3; do
+  # optional: drop bkl_prf_perf_scratch and recreate it from the template here
+  node tools/perf/src/cli.ts run --only stress --api-processes $n
+done
+node tools/perf/src/cli.ts run --only reads,history,dayclose --rounds 3
+node tools/perf/src/cli.ts teardown
+```
+
+Results: `stress.json` (with `topology.apiProcesses` and `topology.balancerConnections`),
+`reads.json`, `history.json`, `dayclose.json` in `<run dir>/results/`. The run directory held
+generated secrets; the numbers above are copied from it, and both scratch databases were dropped
+after the run.

@@ -20,11 +20,11 @@ import {
  * review - never inventing a departure. Before leaving, the Center Lead opens "Close the day":
  *   - resolves yesterday's visit as "left, time not known" (FR-056),
  *   - adds a known check-out for one child and marks another "departure unknown" (FR-055),
- *   - leaves everyone else (children of other journeys) for review, until the page says
- *     everyone is checked out.
+ *   - leaves everyone else (children of other journeys) for the review queue with a reason, until
+ *     the page says everyone is checked out or every remaining child is in the queue.
  */
 
-test('TC-E2E-004 TC-STF-005 FR-054 FR-055 FR-056 BIZ-005 lead resolves an unresolved visit and closes the day', async ({
+test('TC-E2E-004 TC-STF-005 FR-054 FR-055 FR-056 BIZ-003 BIZ-005 lead resolves an unresolved visit and closes the day', async ({
   page,
   hq,
 }) => {
@@ -114,13 +114,36 @@ test('TC-E2E-004 TC-STF-005 FR-054 FR-055 FR-056 BIZ-005 lead resolves an unreso
   await expect(mark).toBeHidden();
   await expect(hereTable.getByRole('rowheader', { name: unknownName })).toHaveCount(0);
 
-  // 4. Everyone else (other journeys' children) is left for review; the count is always shown.
-  const allDone = page.getByText(en['cday.all_done']);
-  for (let i = 0; i < 60 && !(await allDone.isVisible()); i++) {
-    const leave = hereTable.getByRole('button', { name: en['cday.leave'] }).first();
-    if (await leave.isVisible()) await leave.click();
+  // 4. Everyone else (other journeys' children) is left for the review queue, each with a reason
+  //    recorded on the server (FR-055). Children already in the queue stay listed but are decided,
+  //    so the page ends with "everyone checked out" or "every remaining child is in the queue".
+  const finished = page
+    .getByText(en['cday.all_done'], { exact: true })
+    .or(page.getByText(en['cday.all_decided'], { exact: true }));
+  const leaveButtons = hereTable.getByRole('button', { name: en['cday.leave'] });
+  for (let i = 0; i < 60 && (await leaveButtons.count()) > 0; i++) {
+    const row = hereTable
+      .getByRole('row')
+      .filter({ has: page.getByRole('button', { name: en['cday.leave'] }) })
+      .first();
+    const name = (await row.getByRole('rowheader').innerText()).trim();
+    await row.getByRole('button', { name: en['cday.leave'] }).click();
+    const panel = page.getByRole('dialog', { name: `Resolve the visit of ${name}` });
+    await expect(
+      panel.getByRole('radio', { name: en['cday.choice.leave_for_review'] }),
+    ).toBeChecked();
+    await panel.getByLabel(new RegExp(`^${en['cor.field.reason']}`)).selectOption('missed_scan');
+    await panel.getByRole('button', { name: en['common.save'] }).click();
+    await expect(panel).toBeHidden();
+    // The child stays listed (in the review queue) but has no Leave button any more.
+    const left = hereTable.getByRole('row').filter({
+      has: page.getByRole('rowheader', { name, exact: true }),
+    });
+    await expect(left.getByRole('button', { name: en['cday.leave'] })).toHaveCount(0);
   }
-  await expect(allDone).toBeVisible();
+  await expect(finished).toBeVisible();
+  // No child still checked in is waiting for a decision: no "Leave for review" button is left.
+  await expect(hereTable.getByRole('button', { name: en['cday.leave'] })).toHaveCount(0);
 
   // --- The server agrees: no invented times, the resolutions are recorded ----------------------
   const sessions = await hq.get<{

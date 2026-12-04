@@ -55,6 +55,8 @@ export const bnStaffAdmin: Record<keyof typeof enStaffAdmin, string> = {
   'adm.code.invalid_range': 'সর্বনিম্ন মান সর্বোচ্চ মানের চেয়ে বেশি হতে পারবে না।',
   'adm.code.invalid_settings': 'কিছু সেটিং বৈধ নয়। চিহ্নিত ঘরগুলো দেখুন।',
   'adm.code.login_taken': 'এই সাইন-ইন নাম আগেই ব্যবহৃত হচ্ছে।',
+  'adm.code.generic_login':
+    'এই ব্যক্তির জন্য একটি সাইন-ইন নাম দিন (যেমন rina.akter)। admin বা center1-এর মতো যৌথ নাম চলবে না।',
   'adm.code.password_policy': 'পাসওয়ার্ডটি নিয়ম মানে না।',
   'adm.code.cannot_deactivate_self': 'আপনি নিজের অ্যাকাউন্ট নিষ্ক্রিয় করতে পারবেন না।',
   'adm.code.cannot_remove_own_admin': 'আপনি নিজের প্রশাসক ভূমিকা সরাতে পারবেন না।',
@@ -502,6 +504,7 @@ export const bnStaffAdmin: Record<keyof typeof enStaffAdmin, string> = {
   'set.key.reentry_gap_s': 'এই সময়ের মধ্যে ছোট বিরতি একই ভিজিটে যুক্ত হয়',
   'set.key.day_close_local': 'দিন বন্ধ হয় (স্থানীয় সময়)',
   'set.key.long_stay_min': 'দীর্ঘ অবস্থানের সতর্কতা এর পরে',
+  'set.key.closing_time_local': 'সেন্টার বন্ধের সময় (এর পরে উপস্থিতি অনিশ্চিত)',
   'set.key.max_stay_min': 'সবচেয়ে লম্বা সম্ভাব্য ভিজিট',
   'set.key.silence_min': 'নীরব স্টেশনের সতর্কতা এর পরে',
   'set.key.clock_tolerance_s': 'স্টেশনের ঘড়ির অনুমোদিত পার্থক্য',
@@ -546,6 +549,7 @@ export const bnStaffAdmin: Record<keyof typeof enStaffAdmin, string> = {
   'set.key.dsr_response_days': 'গোপনীয়তার অনুরোধের উত্তর দেওয়ার সময়সীমা',
   // Draft wording (LOC-04 native review): staff_default_locale and allowed_student_symbols labels.
   'set.key.staff_default_locale': 'ব্যবহারকারী ভাষা বেছে না নেওয়া পর্যন্ত কর্মীদের অ্যাপের ভাষা',
+  'set.key.visiting_allowed': 'কর্মীরা অন্য সেন্টারের শিক্ষার্থীর অতিথি উপস্থিতি লিখতে পারবেন',
   'set.opt.staff_default_locale.bn': 'বাংলা',
   'set.opt.staff_default_locale.en': 'ইংরেজি',
   'set.key.allowed_student_symbols': 'কর্মীরা শিক্ষার্থীকে যে নিজস্ব প্রতীক দিতে পারেন',

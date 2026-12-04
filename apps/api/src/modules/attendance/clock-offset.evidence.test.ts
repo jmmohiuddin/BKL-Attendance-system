@@ -82,7 +82,13 @@ describe('TC-RES-015 FR-028 BR-ATT-031 a wrong station clock is flagged, never r
     return { studentId, value };
   }
 
-  function envelope(st: Station, value: string, at: Date, offline = false) {
+  function envelope(
+    st: Station,
+    value: string,
+    at: Date,
+    offline = false,
+    clockOffsetS?: number | null,
+  ) {
     return {
       event_id: newId(),
       station_id: st.deviceId,
@@ -90,6 +96,7 @@ describe('TC-RES-015 FR-028 BR-ATT-031 a wrong station clock is flagged, never r
       sequence: st.seq++,
       value,
       ...(offline ? { offline: true, provisional_outcome: 'arrival' } : {}),
+      ...(clockOffsetS !== undefined ? { clock_offset_s: clockOffsetS } : {}),
     };
   }
 
@@ -286,5 +293,115 @@ describe('TC-RES-015 FR-028 BR-ATT-031 a wrong station clock is flagged, never r
     expect(event.flags).not.toContain('clock_offset');
     expect(session.flags).not.toContain('clock_offset');
     expect(Math.abs(raw.clock_offset_s ?? 0)).toBeLessThanOrEqual(TOLERANCE_S);
+  });
+  // KI-27: a station clock set back while offline, to a date AFTER the station was registered, with
+  // no heartbeat in between. Neither the last heartbeat (about 0) nor the registration time can show
+  // it; the station's own per-scan estimate (heartbeat offset corrected by its monotonic clock) does.
+  async function registeredLongAgo(st: Station) {
+    await heartbeat(st, new Date());
+    await ctx.ownerDb.query(
+      `UPDATE device SET registered_at = now() - interval '60 days' WHERE device_id = $1`,
+      [st.deviceId],
+    );
+  }
+
+  it('TC-RES-015 FR-028 BR-ATT-031 KI-27 offline, clock set back 10 days after a good heartbeat: the per-scan station offset flags the scan', async () => {
+    const st = await newStation();
+    const s = await longStandingStudent(st);
+    await registeredLongAgo(st);
+    const backS = 10 * 86_400;
+    const capturedAt = new Date(Date.now() - backS * 1000);
+    const e = envelope(st, s.value, capturedAt, true, -backS);
+    expect((await syncOffline(st, e)).outcome).toBe('arrival');
+    const { raw, event, session } = await ledgerOf(e.event_id);
+    expect(raw.occurred_at.toISOString()).toBe(e.occurred_at);
+    expect(raw.clock_offset_s).toBe(-backS);
+    expect(raw.flags).toEqual(expect.arrayContaining(['clock_offset', 'late_sync']));
+    expect(event.flags).toEqual(expect.arrayContaining(['clock_offset', 'late_sync']));
+    expect(event.effective_time.toISOString()).toBe(e.occurred_at);
+    expect(session.flags).toEqual(expect.arrayContaining(['clock_offset', 'needs_review']));
+    const stored = await ctx.ownerDb.query<{ station_clock_offset_s: number | null }>(
+      'SELECT station_clock_offset_s FROM raw_scan_event WHERE scan_id = $1',
+      [e.event_id],
+    );
+    expect(stored.rows[0]!.station_clock_offset_s).toBe(-backS);
+  });
+
+  it('TC-RES-015 FR-028 BR-ATT-031 KI-27 offline, clock set back with no estimate (station restarted): a capture earlier than the previous scan of the station flags it', async () => {
+    const st = await newStation();
+    const s = await longStandingStudent(st);
+    const other = await longStandingStudent(st);
+    await registeredLongAgo(st);
+    // A live scan with a good clock, then the clock goes back 2 hours and the station restarts
+    // offline (no monotonic baseline: it sends null).
+    const first = envelope(st, other.value, new Date());
+    const live = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/scans',
+      headers: { authorization: `Bearer ${st.token}`, 'idempotency-key': first.event_id },
+      payload: first,
+    });
+    expect(live.statusCode, live.body).toBe(200);
+    const e = envelope(st, s.value, new Date(Date.now() - 2 * 3_600_000), true, null);
+    expect((await syncOffline(st, e)).outcome).toBe('arrival');
+    const { raw, session } = await ledgerOf(e.event_id);
+    expect(raw.occurred_at.toISOString()).toBe(e.occurred_at);
+    expect(raw.clock_offset_s).toBeLessThanOrEqual(-2 * 3600 + 5);
+    expect(raw.flags).toEqual(expect.arrayContaining(['clock_offset', 'late_sync']));
+    expect(session.flags).toEqual(expect.arrayContaining(['clock_offset', 'needs_review']));
+  });
+
+  it('TC-RES-015 FR-028 BR-ATT-031 KI-27 control: a small per-scan offset is not flagged, and a re-send with another estimate is the same scan', async () => {
+    const st = await newStation();
+    const s = await longStandingStudent(st);
+    await registeredLongAgo(st);
+    const e = envelope(st, s.value, new Date(Date.now() - 3_600_000), true, 4);
+    expect((await syncOffline(st, e)).outcome).toBe('arrival');
+    const { raw } = await ledgerOf(e.event_id);
+    expect(raw.flags).toContain('late_sync');
+    expect(raw.flags).not.toContain('clock_offset');
+    // clock_offset_s is not part of the scan identity (no 422 idempotency-key mismatch).
+    const again = await syncOffline(st, { ...e, clock_offset_s: 7 });
+    expect(again.outcome).toBe('arrival');
+    const count = await ctx.ownerDb.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM raw_scan_event WHERE scan_id = $1',
+      [e.event_id],
+    );
+    expect(count.rows[0]!.n).toBe(1);
+  });
+
+  it('TC-RES-015 FR-028 BR-ATT-031 KI-27 control: a previous scan taken with a clock running ahead (flagged) proves nothing about a later good-clock offline scan', async () => {
+    const st = await newStation();
+    const ahead = await longStandingStudent(st);
+    const s = await longStandingStudent(st);
+    await registeredLongAgo(st);
+    // The clock ran 10 minutes ahead for one live scan (flagged), then a heartbeat corrected it.
+    const first = envelope(st, ahead.value, new Date(Date.now() + 10 * 60_000));
+    const live = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/scans',
+      headers: { authorization: `Bearer ${st.token}`, 'idempotency-key': first.event_id },
+      payload: first,
+    });
+    expect(live.statusCode, live.body).toBe(200);
+    expect((await ledgerOf(first.event_id)).raw.flags).toContain('clock_offset');
+    await heartbeat(st, new Date());
+    const e = envelope(st, s.value, new Date(Date.now() - 60_000), true, 0);
+    expect((await syncOffline(st, e)).outcome).toBe('arrival');
+    const { raw } = await ledgerOf(e.event_id);
+    expect(raw.flags).not.toContain('clock_offset');
+  });
+
+  it('FR-028 an out-of-range per-scan offset is a validation error', async () => {
+    const st = await newStation();
+    const s = await longStandingStudent(st);
+    const e = envelope(st, s.value, new Date(), true, 2 ** 40);
+    const r = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/scans',
+      headers: { authorization: `Bearer ${st.token}`, 'idempotency-key': e.event_id },
+      payload: e,
+    });
+    expect(r.statusCode).toBe(400);
   });
 });

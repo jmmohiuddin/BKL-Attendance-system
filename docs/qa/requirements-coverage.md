@@ -59,6 +59,33 @@ All 36 attendance business rules (BR-ATT) are built and tested. The core functio
 
 Hardware, placement, usability, UAT and pilot items (55) need the scanner bench, real worksheets, center visits, child and staff usability rounds and the pilot; procedure documents for them are in `docs/station`, `docs/user`, `docs/ops` and `docs/privacy`.
 
+## User stories (PRD s.9, US-01 to US-14)
+
+The PRD user stories have no tests of their own: each is met through the requirements it maps to,
+and those requirements are traced in the RTM. This table links each story to the end-to-end journey
+(real stack) or, where no journey covers it, to the integration and component tests that do. Test
+titles are not renamed; the story ID is traced here only.
+
+| Story | As a / I want to                                           | Requirements           | Journey (e2e/journeys)                                                                | Other automated evidence                                                                                                                       |
+| ----- | ---------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| US-01 | student: scan my worksheet code once on arrival            | FR-001, FR-018, FR-031 | `station-day.spec.ts` TC-E2E-001; `student-onboarding.spec.ts` TC-E2E-009             | `apps/web/src/station/__tests__/ui.test.tsx`, `controller.test.ts` (FR-031)                                                                    |
+| US-02 | student: see and hear a different result when I leave      | FR-020, FR-031         | `station-day.spec.ts` TC-E2E-001 (departure); `two-codes.spec.ts` TC-DEP-002          | `apps/web/src/station/__tests__/ui.test.tsx`, `soundOff.test.tsx` (FR-031)                                                                     |
+| US-03 | student: get a calm message if my code does not work       | FR-014, UX-003         | `station-unknown.spec.ts` TC-E2E-003                                                  | `apps/api/src/modules/attendance/scans.test.ts` (FR-014); `e2e/review/station-display.review.ts` (S6/S7/S10)                                   |
+| US-04 | instructor: see who is in the center now                   | FR-036, FR-037         | `station-day.spec.ts` TC-E2E-001; `scripted-day.spec.ts` TC-E2E-001                   | `apps/web/src/staff/features/today/today.test.tsx` (FR-036)                                                                                    |
+| US-05 | instructor: fix a missed check-out with a reason           | FR-046, FR-048         | `correction.spec.ts` TC-E2E-005; `staff-departure.spec.ts` (D-1, Center Staff, today) | `apps/api/src/modules/corrections/corrections.test.ts`; `apps/web/src/staff/features/history/history.test.tsx` (FR-048)                        |
+| US-06 | instructor: close the day                                  | FR-055                 | `close-day.spec.ts` TC-E2E-004                                                        | `apps/api/src/modules/attendance/sessions.test.ts`; `apps/web/src/staff/features/corrections/corrections.test.tsx` (FR-055)                    |
+| US-07 | instructor: export the monthly summary                     | FR-088                 | `reports.spec.ts` TC-E2E-008                                                          | `apps/api/src/modules/reporting/monthly.test.ts`, `exports.test.ts` (FR-088)                                                                   |
+| US-08 | center manager: add a student and link a code              | FR-057, FR-064         | `student-onboarding.spec.ts` TC-E2E-009                                               | `apps/web/src/staff/features/students/students.test.tsx`                                                                                       |
+| US-09 | center manager: replace a lost code                        | FR-066                 | -                                                                                     | `apps/api/src/modules/credentials/credentials.test.ts`, `apps/api/src/modules/students/scan-e2e.test.ts`; `students.test.tsx` (FR-066)         |
+| US-10 | HQ administrator: create users and assign centers          | FR-071, FR-072         | `staff-turnover.spec.ts` TC-E2E-010; `center-isolation.spec.ts` TC-SEC-002            | `apps/api/src/modules/access/authorization.test.ts`; `apps/web/src/staff/features/users/users.test.tsx` (FR-071, FR-072)                       |
+| US-11 | HQ administrator: open the audit trail                     | FR-102, FR-104         | -                                                                                     | `apps/api/src/modules/audit/audit.test.ts` (FR-104); `apps/web/src/staff/features/audit/audit.test.tsx` (FR-102, FR-104)                       |
+| US-12 | technical administrator: see station health and queues     | FR-079, FR-083         | `smoke.spec.ts` SMK-03 (FR-079)                                                       | `apps/api/src/modules/devices/devices.test.ts`, `apps/api/src/modules/ops/ops.test.ts`; `apps/web/src/staff/features/devices/devices.test.tsx` |
+| US-13 | assistant: check a child in by hand when the scanner fails | FR-045                 | `staff-departure.spec.ts` (same correction path, departure side)                      | `apps/api/src/modules/corrections/corrections.test.ts`, `gaps.test.ts`; `apps/web/src/staff/features/history/history.test.tsx` (FR-045)        |
+| US-14 | head-office administrator: import a center's students      | FR-092, FR-093         | `student-onboarding.spec.ts` TC-IMP-001 (dry run)                                     | `apps/api/src/modules/students/import.test.ts` (TC-IMP-003 commit and reversal); `apps/web/src/staff/features/imports/imports.test.tsx`        |
+
+The final status appendix (`docs/reports/requirements-status-appendix.md`) and
+`project-memory/RTM_EVIDENCE.md` are generated or kept by their owners; they should link this table.
+
 ## How to reproduce
 
 ```

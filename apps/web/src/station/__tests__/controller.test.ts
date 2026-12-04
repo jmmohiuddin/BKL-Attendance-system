@@ -132,12 +132,25 @@ async function flush(ms = 50, step = 10) {
   }
 }
 
+/**
+ * Advance fake time in small steps until `done()` holds (or `maxMs` of fake time pass). Robust under
+ * machine load: real async work (WebCrypto hashing, IndexedDB-like stores) gets real time between
+ * steps however long it takes, instead of a fixed fake-time budget racing it.
+ */
+async function flushUntil(done: () => boolean, maxMs = 2000, step = 10) {
+  for (let t = 0; t < maxMs && !done(); t += step) {
+    await vi.advanceTimersByTimeAsync(step);
+    await new Promise<void>((r) => realSetTimeout(r, 4));
+  }
+}
+
 const sound = { play: vi.fn(), unlock: vi.fn() };
 
 function makeController(
   store: MemoryStationStore,
   server: ReturnType<typeof makeServer>,
   fetchImpl: typeof fetch = server.fetch,
+  mono: () => number = () => Date.now(),
 ) {
   return new StationController({
     openStore: async () => store,
@@ -150,7 +163,7 @@ function makeController(
       estimate: async () => ({ usage: 1_000_000, quota: 2_000_000_000 }),
     },
     isOnline: () => server.online,
-    mono: () => Date.now(),
+    mono,
     userAgent: 'test-agent',
   });
 }
@@ -235,7 +248,10 @@ describe('Station controller (WP-D1/D2/D3)', () => {
     await controller.boot();
     await flush(200);
     controller.handleFrame('BKL-0042');
-    await flush(100);
+    // Wait for the confirmation itself (the S3 screen with the server answer), not a fixed 100 ms.
+    await flushUntil(
+      () => controller!.getSnapshot().screen.id === 'S3' && server.scans.length === 1,
+    );
     expect(controller.getSnapshot().screen).toMatchObject({ id: 'S3', shortName: 'Rafi' });
   });
 
@@ -657,6 +673,109 @@ describe('Station controller (WP-D1/D2/D3)', () => {
     );
   });
 
+  describe('FR-009 / TC-HW-010 focus guard: focus is taken back within 1 s', () => {
+    it('FR-009 TC-HW-010 focus lost without any event: window.focus() is called within 1000 ms and readiness recovers', async () => {
+      const store = await enrolledStore();
+      const server = makeServer();
+      const hasFocus = vi.spyOn(document, 'hasFocus');
+      const focus = vi.spyOn(window, 'focus').mockImplementation(() => undefined);
+      controller = makeController(store, server);
+      await controller.boot();
+      await flush(200);
+      expect(controller.getSnapshot().readiness.level).not.toBe('input_not_ready');
+      focus.mockClear();
+      // A pop-up stole focus and no 'blur' reached the page: only the periodic guard notices.
+      hasFocus.mockReturnValue(false);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(focus).toHaveBeenCalled();
+      expect(controller.getSnapshot().readiness.level).toBe('input_not_ready');
+      // The guard keeps trying while focus is still lost (every focusGuardMs, at least once a second).
+      const before = focus.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(focus.mock.calls.length).toBeGreaterThan(before);
+      // Focus comes back: readiness recovers and the next heartbeat reports the input as focused.
+      hasFocus.mockReturnValue(true);
+      window.dispatchEvent(new Event('focus'));
+      await flush(50);
+      expect(controller.getSnapshot().readiness.level).not.toBe('input_not_ready');
+      await controller.heartbeat();
+      const hb = server.heartbeats.at(-1)!;
+      expect(hb.readiness).not.toBe('not_ready');
+      // No more attempts once focus is back.
+      focus.mockClear();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(focus).not.toHaveBeenCalled();
+    });
+
+    it('FR-009 TC-HW-010 a blur takes focus back at once, well inside 1 s', async () => {
+      const store = await enrolledStore();
+      const server = makeServer();
+      const hasFocus = vi.spyOn(document, 'hasFocus');
+      const focus = vi.spyOn(window, 'focus').mockImplementation(() => undefined);
+      controller = makeController(store, server);
+      await controller.boot();
+      await flush(200);
+      focus.mockClear();
+      hasFocus.mockReturnValue(false);
+      window.dispatchEvent(new Event('blur'));
+      expect(focus).toHaveBeenCalledTimes(1);
+    });
+
+    it('FR-009 a hidden page counts as focus lost and is taken back', async () => {
+      const store = await enrolledStore();
+      const server = makeServer();
+      const focus = vi.spyOn(window, 'focus').mockImplementation(() => undefined);
+      const visibility = vi.spyOn(document, 'visibilityState', 'get');
+      controller = makeController(store, server);
+      await controller.boot();
+      await flush(200);
+      focus.mockClear();
+      visibility.mockReturnValue('hidden');
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(focus).toHaveBeenCalled();
+      expect(controller.getSnapshot().readiness.level).toBe('input_not_ready');
+      visibility.mockRestore();
+    });
+
+    it('FR-009 FR-012 staff mode open (not assisting): the guard does not pull focus from the staff form', async () => {
+      const store = await enrolledStore();
+      const server = makeServer();
+      const hasFocus = vi.spyOn(document, 'hasFocus');
+      const focus = vi.spyOn(window, 'focus').mockImplementation(() => undefined);
+      controller = makeController(store, server);
+      await controller.boot();
+      await flush(200);
+      expect(await signInStaff(controller, server)).toEqual({ kind: 'ok' });
+      expect(controller.getSnapshot().staffMode).toBe(true);
+      focus.mockClear();
+      hasFocus.mockReturnValue(false);
+      window.dispatchEvent(new Event('blur'));
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(focus).not.toHaveBeenCalled();
+      // UX-024: while staff help a student scan, the child screen is back and the guard is active.
+      controller.startAssisting();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(focus).toHaveBeenCalled();
+    });
+
+    it('FR-009 IMP-020 Web Serial scanner: no focus is needed, so the guard never calls window.focus()', async () => {
+      const store = await enrolledStore();
+      store.meta.scanner = { mode: 'web_serial', baudRate: 9600 };
+      const server = makeServer();
+      const hasFocus = vi.spyOn(document, 'hasFocus');
+      const focus = vi.spyOn(window, 'focus').mockImplementation(() => undefined);
+      controller = makeController(store, server);
+      await controller.boot();
+      await flush(200);
+      focus.mockClear();
+      hasFocus.mockReturnValue(false);
+      window.dispatchEvent(new Event('blur'));
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(focus).not.toHaveBeenCalled();
+      expect(controller.getSnapshot().readiness.level).not.toBe('input_not_ready');
+    });
+  });
+
   it('UX-001 S12: Ready dims after 5 minutes without a scan and a scan still works', async () => {
     const store = await enrolledStore();
     const server = makeServer();
@@ -668,6 +787,83 @@ describe('Station controller (WP-D1/D2/D3)', () => {
     controller.handleFrame('BKL-0042');
     await flush(100);
     expect(controller.getSnapshot().screen.id).toBe('S3');
+  });
+});
+
+describe('FR-028 / BR-ATT-031 per-scan clock offset (KI-27)', () => {
+  it('TC-TIM-002 FR-028 an online scan carries the last heartbeat offset (station minus server, s)', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(200);
+    expect(server.heartbeats.length).toBeGreaterThan(0);
+    controller.handleFrame('BKL-0042');
+    await flushUntil(() => server.scans.length === 1);
+    expect(server.scans[0]!.clock_offset_s).toBe(2);
+    expect([...store.events.values()][0]!.clock_offset_s).toBe(2);
+  });
+
+  it('TC-TIM-002 TC-RES-015 FR-028 BR-ATT-031 a clock set back while offline shows in the offset; occurred_at is never corrected', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    // Monotonic clock independent of the wall clock: it keeps running when the wall clock is set back.
+    let wallJumpMs = 0;
+    controller = makeController(store, server, server.fetch, () => Date.now() - wallJumpMs);
+    await controller.boot();
+    await flush(200);
+    server.online = false;
+    window.dispatchEvent(new Event('offline'));
+    // Someone sets the station clock back one hour (or the CMOS battery resets it).
+    const HOUR = 3_600_000;
+    wallJumpMs = -HOUR;
+    vi.setSystemTime(Date.now() - HOUR);
+    const capturedAt = Date.now();
+    controller.handleFrame('BKL-0042');
+    await flushUntil(() => store.events.size === 1);
+    const rec = [...store.events.values()][0]!;
+    expect(rec.occurred_at).toBe(new Date(capturedAt).toISOString());
+    expect(rec.clock_offset_s).toBe(2 - 3600);
+    // Back online: the queued scan is sent with the offset estimated at capture, not recomputed.
+    server.online = true;
+    window.dispatchEvent(new Event('online'));
+    await flushUntil(() => server.scans.some((e) => e.event_id === rec.event_id), 3000);
+    const sent = server.scans.find((e) => e.event_id === rec.event_id)!;
+    expect(sent).toMatchObject({
+      offline: true,
+      occurred_at: rec.occurred_at,
+      clock_offset_s: 2 - 3600,
+    });
+  });
+
+  it('TC-TIM-002 FR-028 device sleep (monotonic clock paused) is not reported as a clock jump', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    // The monotonic clock stops while the device sleeps; the wall clock keeps the real time.
+    let sleptMs = 0;
+    controller = makeController(store, server, server.fetch, () => Date.now() - sleptMs);
+    await controller.boot();
+    await flush(200);
+    server.online = false;
+    window.dispatchEvent(new Event('offline'));
+    const EIGHT_HOURS = 8 * 3_600_000;
+    sleptMs = EIGHT_HOURS;
+    vi.setSystemTime(Date.now() + EIGHT_HOURS);
+    controller.handleFrame('BKL-0042');
+    await flushUntil(() => store.events.size === 1);
+    expect([...store.events.values()][0]!.clock_offset_s).toBe(2);
+  });
+
+  it('TC-TIM-002 FR-028 no heartbeat since the station started: the offset is sent as null (unknown)', async () => {
+    const store = await enrolledStore();
+    const server = makeServer();
+    server.heartbeatAnswer = () => problem(503, 'unavailable');
+    controller = makeController(store, server);
+    await controller.boot();
+    await flush(200);
+    controller.handleFrame('BKL-0042');
+    await flushUntil(() => server.scans.length === 1);
+    expect(server.scans[0]!.clock_offset_s).toBeNull();
   });
 });
 
@@ -1249,7 +1445,9 @@ describe('FR-034 personal symbol confirmation (TC-CHD-012)', () => {
       await controller.boot();
       await flush(300);
       controller.handleFrame('BKL-0042');
-      await flush(100);
+      await flushUntil(
+        () => controller!.getSnapshot().screen.id === 'S3' && server.scans.length === 1,
+      );
       expect(controller.getSnapshot().screen).toMatchObject({ id: 'S3', symbol: expected });
     },
   );

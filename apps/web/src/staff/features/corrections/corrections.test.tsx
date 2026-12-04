@@ -1,7 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { translate } from '@bkl/contracts';
 import { jsonResponse, problemResponse } from '../../../test/helpers.tsx';
+import { deviceEventLabel } from './common.tsx';
 import {
   callsTo,
   meFor,
@@ -198,18 +200,124 @@ describe('Close the day (FR-055, UX-022)', () => {
     expect(await screen.findByText('Visit of Ayesha Rahman resolved')).toBeInTheDocument();
   });
 
-  it('TC-STF-005 / FR-055: staff may leave a visit for review; the count updates without a request', async () => {
+  it('TC-STF-005 / FR-055: leave for review posts the decision with a reason; it survives a reload', async () => {
     const user = userEvent.setup();
     const api = signIn(staff(), {
-      [`GET /api/v1/centers/${C1}/present`]: () => jsonResponse(present([presentItem()])),
+      [`GET /api/v1/centers/${C1}/present`]: [
+        () => jsonResponse(present([presentItem()])),
+        // After the save (and on any later reload) the server reports the visit as queued.
+        () => jsonResponse(present([presentItem({ flags: ['needs_review'], version: 3 })])),
+      ],
+      [`GET /api/v1/centers/${C1}/unresolved-visits`]: [
+        () => jsonResponse(page([])),
+        () =>
+          jsonResponse(
+            page([historySession({ state: 'open', flags: ['needs_review'], version: 3 })]),
+          ),
+      ],
+      [`GET /api/v1/centers/${C1}/scans`]: () => jsonResponse(page([])),
+      [`POST /api/v1/sessions/${SESSION}/resolution`]: () =>
+        jsonResponse({ ...historySession(), state: 'open', flags: ['needs_review'], version: 3 }),
+    });
+    renderAt('/staff/corrections/close-day');
+    await user.click(await screen.findByRole('button', { name: 'Leave for review' }));
+    const panel = await screen.findByRole('dialog', { name: /Resolve the visit of Ayesha/ });
+    expect(
+      within(panel).getByRole('radio', { name: 'Leave it for the review queue' }),
+    ).toBeChecked();
+    expect(within(panel).getByText(/goes to the review queue now/)).toBeInTheDocument();
+    // A reason is required: nothing is sent without one.
+    await user.click(within(panel).getByRole('button', { name: 'Save' }));
+    expect(await within(panel).findByText(/Choose a reason/)).toBeInTheDocument();
+    expect(callsTo(api.calls, 'POST', `/sessions/${SESSION}/resolution`)).toHaveLength(0);
+    await user.selectOptions(within(panel).getByLabelText(/^Reason/), 'other');
+    await user.type(
+      within(panel).getByRole('textbox', { name: /^Note/ }),
+      'Parent will confirm the pick-up time tomorrow',
+    );
+    await user.click(within(panel).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(callsTo(api.calls, 'POST', `/sessions/${SESSION}/resolution`)).toHaveLength(1),
+    );
+    expect(callsTo(api.calls, 'POST', `/sessions/${SESSION}/resolution`)[0]!.body).toEqual({
+      resolution: 'leave_for_review',
+      reason_code: 'other',
+      note: 'Parent will confirm the pick-up time tomorrow',
+      version: 2,
+    });
+    expect(await screen.findByText('Ayesha Rahman left for the review queue')).toBeInTheDocument();
+    // The list comes from the server: the queued child is decided (not counted as remaining) but
+    // stays listed as still checked in, and it cannot be left for review a second time.
+    expect(
+      await screen.findByText('Every student still checked in is in the review queue.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Everyone is checked out.')).not.toBeInTheDocument();
+    expect(screen.getByText('In the review queue: 1')).toBeInTheDocument();
+    expect(screen.getByText(/1 already in the review queue/)).toBeInTheDocument();
+    const here = screen.getByRole('table', { name: 'Still checked in' });
+    expect(within(here).getByText('Ayesha Rahman')).toBeInTheDocument();
+    expect(within(here).queryByRole('button', { name: 'Leave for review' })).toBeNull();
+    expect((await screen.findAllByText('Unresolved visits: 1')).length).toBeGreaterThan(0);
+  });
+
+  it('TC-STF-005 / FR-055: a child flagged by the system stays listed; only undecided children count', async () => {
+    const user = userEvent.setup();
+    signIn(staff(), {
+      [`GET /api/v1/centers/${C1}/present`]: () =>
+        jsonResponse(
+          present([
+            presentItem({
+              flags: ['presence_uncertain', 'needs_review'],
+              presence_uncertain: true,
+            }),
+            presentItem({
+              session_id: '0190a000-0000-7000-8000-000000000803',
+              student_id: '0190a000-0000-7000-8000-000000000903',
+              display_name: 'Rafi Hasan',
+              short_display_name: 'Rafi',
+            }),
+          ]),
+        ),
       [`GET /api/v1/centers/${C1}/unresolved-visits`]: () => jsonResponse(page([])),
       [`GET /api/v1/centers/${C1}/scans`]: () => jsonResponse(page([])),
     });
     renderAt('/staff/corrections/close-day');
+    // Rafi is still to decide; Ayesha is in the review queue but is never hidden.
+    expect(await screen.findByText('Still checked in: 1')).toBeInTheDocument();
+    const here = screen.getByRole('table', { name: 'Still checked in' });
+    const rows = within(here).getAllByRole('row');
+    const ayesha = rows.find((r) => within(r).queryByText('Ayesha Rahman'))!;
+    const rafi = rows.find((r) => within(r).queryByText('Rafi Hasan'))!;
+    expect(within(ayesha).queryByRole('button', { name: 'Leave for review' })).toBeNull();
+    expect(within(ayesha).getByRole('button', { name: 'Departure unknown' })).toBeInTheDocument();
+    expect(screen.getByText(/1 already in the review queue/)).toBeInTheDocument();
+    // An open visit not yet in the queue offers leave for review, and no direct void (the server
+    // only voids an unresolved visit here).
+    await user.click(within(rafi).getByRole('button', { name: 'Leave for review' }));
+    const panel = await screen.findByRole('dialog', { name: /Resolve the visit of Rafi/ });
+    expect(
+      within(panel).getByRole('radio', { name: 'Leave it for the review queue' }),
+    ).toBeChecked();
+    expect(within(panel).queryByRole('radio', { name: /did not happen/ })).toBeNull();
+  });
+
+  it('TC-STF-005 / FR-055: a visit already in the review queue cannot be left for review again', async () => {
+    const user = userEvent.setup();
+    signIn(staff(), {
+      [`GET /api/v1/centers/${C1}/present`]: () => jsonResponse(present([presentItem()])),
+      [`GET /api/v1/centers/${C1}/unresolved-visits`]: () => jsonResponse(page([])),
+      [`GET /api/v1/centers/${C1}/scans`]: () => jsonResponse(page([])),
+      [`POST /api/v1/sessions/${SESSION}/resolution`]: () =>
+        problemResponse('conflict', 409, { code: 'already_in_review' }),
+    });
+    renderAt('/staff/corrections/close-day');
     await user.click(await screen.findByRole('button', { name: 'Leave for review' }));
-    expect(await screen.findByText('Everyone is checked out.')).toBeInTheDocument();
-    expect(screen.getByText('Left for review: 1')).toBeInTheDocument();
-    expect(callsTo(api.calls, 'POST', `/sessions/${SESSION}/resolution`)).toHaveLength(0);
+    const panel = await screen.findByRole('dialog', { name: /Resolve the visit of Ayesha/ });
+    await user.selectOptions(within(panel).getByLabelText(/^Reason/), 'missed_scan');
+    await user.click(within(panel).getByRole('button', { name: 'Save' }));
+    expect(
+      await within(panel).findByText('This visit is already in the review queue.'),
+    ).toBeInTheDocument();
   });
 });
 
@@ -485,5 +593,17 @@ describe('Reviewer fixes (WP-D5 review)', () => {
     });
     expect(await screen.findByText('1 of 1 rows saved')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Save rows/ })).toBeDisabled();
+  });
+});
+
+describe('device activity labels', () => {
+  it('FR-013 a dropped repeat scan is named in the station activity (en and bn)', () => {
+    const en = (k: Parameters<typeof translate>[1]) => translate('en', k);
+    const bn = (k: Parameters<typeof translate>[1]) => translate('bn', k);
+    expect(deviceEventLabel(en, 'duplicate_dropped')).toBe('Repeated scan dropped (already saved)');
+    expect(deviceEventLabel(bn, 'duplicate_dropped')).toBe(
+      translate('bn', 'hist.device.duplicate_dropped'),
+    );
+    expect(deviceEventLabel(en, 'something_new')).toBe('Station event');
   });
 });

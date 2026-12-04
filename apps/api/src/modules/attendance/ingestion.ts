@@ -2,6 +2,7 @@ import {
   businessDate as toBusinessDate,
   gapSecondsOf,
   interpretScan,
+  largestClockOffset,
   openSession,
   startOfBusinessDate,
   addDays,
@@ -78,8 +79,8 @@ export interface ScanCaller {
 }
 
 /**
- * The fields that identify a scan; transport flags (offline, provisional outcome, assisted) are
- * excluded.
+ * The fields that identify a scan; transport flags (offline, provisional outcome, assisted) and the
+ * station's per-scan clock estimate (clock_offset_s) are excluded.
  */
 function fingerprintOf(e: ScanEnvelope): Record<string, unknown> {
   return {
@@ -134,6 +135,7 @@ interface StudentRow {
   assigned_to_center: boolean;
   enrollment_ids: string[];
   consent_referenced: boolean;
+  record_incomplete: boolean;
 }
 
 async function shortNameOf(tx: Tx, studentId: string): Promise<string | null> {
@@ -200,7 +202,11 @@ export async function submitScan(
         payload: fingerprintOf(envelope),
         ttlHours,
       });
-      if (claim.kind === 'replay') return claim.result as ScanResult;
+      if (claim.kind === 'replay') {
+        // FR-013: the dropped duplicate is an attempt, not a new scan (BR-ATT-017): logged per station.
+        await logDuplicateDropped(tx, caller, envelope, 'idempotency_replay');
+        return claim.result as ScanResult;
+      }
       // The live path's `scan.recorded` entry is appended LAST, right before COMMIT: the append locks
       // this center's audit chain head until the transaction ends, so nothing else may run inside
       // that window (F-3, NFR-003/NFR-004).
@@ -299,7 +305,10 @@ async function processScan(
 
   // BR-ATT-017: duplicate event IDs are dropped for all time (also after the idempotency key expired).
   const duplicate = await existingResult(tx, cfg, envelope, value);
-  if (duplicate) return duplicate;
+  if (duplicate) {
+    await logDuplicateDropped(tx, caller, envelope, 'ledger');
+    return duplicate;
+  }
 
   // BR-ATT-016 / FR-013: a read the station suppressed by its capture-side debounce is logged as such
   // and is never interpreted (it can never create attendance).
@@ -358,7 +367,8 @@ async function processScan(
     await lockStudent(tx, studentId);
     const s = (
       await tx.query<StudentRow>(
-        `SELECT student_status, assigned_to_center, enrollment_ids, consent_referenced
+        `SELECT student_status, assigned_to_center, enrollment_ids, consent_referenced,
+                record_incomplete
            FROM bkl_scan_student_facts($1, $2, $3)`,
         [studentId, centerId, bd],
       )
@@ -371,11 +381,18 @@ async function processScan(
         activeEnrollmentAtCenter: s.enrollment_ids.length > 0,
         // FR-114 / TC-FR-015: also blocks students made Active before the gate was switched on.
         consentMissing: cfg.consentGate && !s.consent_referenced,
+        // FR-062: a Draft record is refused as 'record incomplete'.
+        recordIncomplete: s.record_incomplete,
       };
     }
     // Sessions never cross their attendance day: close what is overdue before applying the scan.
     await closeOverdueSessions(tx, cfg, studentId, now, actor);
   }
+
+  // FR-028 / BR-ATT-031: the offset an offline scan is judged by (measured at capture for live scans).
+  const offlineClockOffsetS = offline
+    ? await offlineClockOffset(tx, device.deviceId, envelope, occurredAt)
+    : null;
 
   const eligible =
     credential?.status === 'Active' &&
@@ -408,9 +425,8 @@ async function processScan(
           valueMasked: value.valueMasked,
           valueHash: value.valueHash,
           credentialId: credentialRow?.credential_id ?? null,
-          deviceClockOffsetS: offline
-            ? await deviceClockOffset(tx, device.deviceId, occurredAt)
-            : null,
+          deviceClockOffsetS: offlineClockOffsetS,
+          stationClockOffsetS: envelope.clock_offset_s ?? null,
           receivedAt: caller.receivedAt ?? null,
           assisted,
         },
@@ -491,7 +507,7 @@ async function processScan(
         : null,
     nonVoidedSessionsToday: todayCount,
     offline,
-    deviceClockOffsetS: offline ? await deviceClockOffset(tx, device.deviceId, occurredAt) : null,
+    deviceClockOffsetS: offlineClockOffsetS,
   });
 
   if (interp.staleOpenSessionId !== null && open && open.session_id === interp.staleOpenSessionId) {
@@ -622,6 +638,7 @@ async function applyLive(tx: Tx, x: LiveInput): Promise<LiveApplied> {
       offline: x.offline,
       provisionalOutcome: envelope.provisional_outcome ?? null,
       clockOffsetS: interp.clockOffsetS,
+      stationClockOffsetS: envelope.clock_offset_s ?? null,
       flags: withAssisted(interp.flags, envelope.assisted === true),
       reason: interp.reason,
       rule: interp.rule,
@@ -770,6 +787,70 @@ async function deviceClockOffset(
     Math.ceil((registeredAt.getTime() - occurredAt.getTime()) / 1000),
   );
   return reported === null || reported > proven ? proven : reported;
+}
+
+/**
+ * FR-028 / BR-ATT-031 (KI-27): the offset an offline scan is judged by. Three independent estimates,
+ * the largest magnitude wins (none can invent an offset, each can miss one):
+ *   - the station's own estimate at capture (envelope clock_offset_s: last heartbeat offset corrected
+ *     by the wall-clock jump measured against its monotonic clock), which catches a clock set back
+ *     while offline with no heartbeat in between;
+ *   - the offset of the station's last heartbeat, or the offset proven by its registration time;
+ *   - the offset proven by the station's previous scan: a capture time earlier than that of the
+ *     scan with the next lower sequence number from the same station means the clock went back by
+ *     at least the difference (flagged only beyond clock_tolerance_s, so jitter is never flagged).
+ */
+async function offlineClockOffset(
+  tx: Tx,
+  deviceId: string,
+  envelope: ScanEnvelope,
+  occurredAt: Date,
+): Promise<number | null> {
+  const reported = await deviceClockOffset(tx, deviceId, occurredAt);
+  // The station's previous scan (index raw_scan_event_device_seq_idx: one row, not a range scan).
+  // A previous scan already flagged for its clock is no reference: its capture time was itself wrong
+  // (e.g. a clock running ahead that a heartbeat then corrected), so it proves nothing about this one.
+  const { rows } = await tx.query<{ latest: Date; flagged: boolean }>(
+    `SELECT occurred_at AS latest, 'clock_offset' = ANY (flags) AS flagged FROM raw_scan_event
+      WHERE device_id = $1 AND sequence < $2
+      ORDER BY sequence DESC LIMIT 1`,
+    [deviceId, envelope.sequence],
+  );
+  const latest = rows[0] && !rows[0].flagged ? rows[0].latest : null;
+  const provenBySequence =
+    latest !== null && latest.getTime() > occurredAt.getTime()
+      ? -Math.min(CLOCK_OFFSET_LIMIT_S, Math.ceil((latest.getTime() - occurredAt.getTime()) / 1000))
+      : null;
+  return largestClockOffset([envelope.clock_offset_s, reported, provenBySequence]);
+}
+
+/**
+ * FR-013 / BR-ATT-017: a re-sent scan whose event ID was already processed is dropped (the ledger
+ * row is never written twice), and the attempt is logged for the station so authorised staff see it
+ * in the station activity. Same transaction as the replayed answer; no student data is logged.
+ */
+async function logDuplicateDropped(
+  tx: Tx,
+  caller: ScanCaller,
+  envelope: ScanEnvelope,
+  detectedBy: 'idempotency_replay' | 'ledger',
+): Promise<void> {
+  await tx.query(
+    `INSERT INTO station_status_log (device_id, center_id, event, detail)
+     VALUES ($1, $2, 'duplicate_dropped', $3)`,
+    [
+      caller.device.deviceId,
+      caller.device.centerId,
+      JSON.stringify({
+        scan_id: envelope.event_id,
+        sequence: envelope.sequence,
+        occurred_at: new Date(envelope.occurred_at).toISOString(),
+        received_at: (caller.receivedAt ?? new Date()).toISOString(),
+        offline: envelope.offline === true,
+        detected_by: detectedBy,
+      }),
+    ],
+  );
 }
 
 /** A scan of the same student and attendance day captured later is already recorded. */
@@ -941,6 +1022,7 @@ async function recordSuppressed(
     offline: envelope.offline === true,
     provisionalOutcome: 'suppressed',
     clockOffsetS: null,
+    stationClockOffsetS: envelope.clock_offset_s ?? null,
     flags: withAssisted([], envelope.assisted === true),
     reason: 'debounce_suppressed',
     rule: 'BR-ATT-016',

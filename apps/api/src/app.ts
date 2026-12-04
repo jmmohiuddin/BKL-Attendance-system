@@ -7,6 +7,7 @@ import { registerAcquireBudget } from './core/db/acquire-budget.ts';
 import { Db } from './core/db/pool.ts';
 import { frameworkErrorHandler, registerErrorHandling } from './core/errors/handler.ts';
 import { healthRoutes } from './core/health/routes.ts';
+import { registerDeprecation } from './core/http/deprecation.ts';
 import { registerOpenApi } from './core/http/openapi.ts';
 import {
   DEFAULT_RATE_LIMITS,
@@ -105,6 +106,8 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   registerAuth(app, { db, config, settings });
   // NFR-094: outdated stations cannot submit (after auth, before body validation).
   registerStationVersionGate(app, { db, settings });
+  // API-009: Deprecation / Sunset headers on retired operations (none in phase one).
+  registerDeprecation(app);
   await registerRateLimit(app, services.rateLimits);
   await registerOpenApi(app, config);
 

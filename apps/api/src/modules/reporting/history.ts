@@ -622,8 +622,11 @@ export async function activityLog(
                    ${q.kind === 'rejected_scan' ? `AND r.outcome IN ${REJECTED}` : ''}`);
   }
   if (!q.kind || q.kind === 'device_event') {
-    parts.push(`SELECT 'device:' || l.id::text, 'device_event', l.at, l.device_id, l.event, false,
-                       NULL::text, NULL::text, NULL::uuid, NULL::text, l.readiness, false
+    // Column names are given here too: with kind=device_event this is the only part of the union.
+    parts.push(`SELECT 'device:' || l.id::text AS activity_id, 'device_event' AS kind, l.at AS at,
+                       l.device_id, l.event AS event, false AS rejected, NULL::text AS reason,
+                       NULL::text AS value_masked, NULL::uuid AS student_id,
+                       NULL::text AS short_display_name, l.readiness AS readiness, false AS assisted
                   FROM station_status_log l
                  WHERE l.center_id = $1 AND l.at >= $2 AND l.at < $3 AND l.event <> 'heartbeat'`);
   }

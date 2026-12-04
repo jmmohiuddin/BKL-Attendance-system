@@ -67,6 +67,11 @@ export interface StudentFacts {
    * student cannot be scanned (staff reason `consent_missing`). Absent means not gated.
    */
   readonly consentMissing?: boolean;
+  /**
+   * FR-062: the record is a Draft (incomplete; always held inactive). Such a student is refused with
+   * the staff reason `student_record_incomplete`. Absent means a complete record.
+   */
+  readonly recordIncomplete?: boolean;
 }
 
 /** The student's Open session at the scanning center, if any. */
@@ -298,6 +303,10 @@ export function interpretScan(ctx: InterpretContext): InterpretResult {
   // ---- 4-6. Student eligibility (BR-ATT-003, BR-ATT-004) -----------------------------------
   if (!ctx.student) {
     return reject('unknown', 'student_not_found', 'BR-ATT-001', ['credential_without_student']);
+  }
+  if (ctx.student.recordIncomplete === true) {
+    // FR-062: a Draft is refused whatever its (held) status says; the child sees 'ask a teacher'.
+    return reject('inactive', 'student_record_incomplete', 'FR-062');
   }
   if (ctx.student.status !== 'Active') {
     return reject('inactive', STUDENT_REASON[ctx.student.status], 'BR-ATT-003');

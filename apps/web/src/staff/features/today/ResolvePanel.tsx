@@ -27,8 +27,9 @@ import { dayInstant, dayOf, localHhMm, localTimeToInstant, REASON_KEY } from './
  * Visit resolution side panel (FR-055 close-the-day, FR-056 unresolved visits, W15/W23): add a
  * known departure with its source (staff observation or paper register reference), mark the
  * departure unknown (no duration, BR-ATT-015: no time is ever invented), void with a reason (risky:
- * confirmed), or confirm a flagged visit as correct. Every resolution carries a reason code (and a
- * note for Other) and the session version (FR-053): a stale version reloads the visit and asks the
+ * confirmed), confirm a flagged visit as correct, or leave a child still in the center for the
+ * review queue (FR-055: recorded with its reason; the visit stays open and is flagged Needs
+ * review). Every resolution carries a reason code (and a note for Other) and the session version (FR-053): a stale version reloads the visit and asks the
  * user to check it again. The list behind the panel stays visible (DOC-010 §7).
  */
 
@@ -48,7 +49,7 @@ export function allowedResolutions(s: Session): SessionResolution[] {
     case 'open':
       return flagged
         ? ['departure_known', 'departure_unknown', 'void']
-        : ['departure_known', 'departure_unknown'];
+        : ['departure_known', 'departure_unknown', 'leave_for_review'];
     case 'incomplete':
       return s.departure_unknown
         ? ['departure_known', 'void', 'confirm']
@@ -65,6 +66,7 @@ const RESOLUTION_KEY: Record<SessionResolution, MessageKey> = {
   departure_unknown: 'res.departure_unknown',
   void: 'res.void',
   confirm: 'res.confirm',
+  leave_for_review: 'res.leave_for_review',
 };
 
 const TIME_ERROR_CODES = new Set([
@@ -192,6 +194,8 @@ export function ResolvePanel({ sessionId, preset, timeZone, onClose, onSaved }: 
       if (p.code === 'approval_required') return setFormError(t('res.approval_required'));
       if (p.code === 'not_unresolved') return setFormError(t('res.not_unresolved'));
       if (p.code === 'session_voided') return setFormError(t('res.voided'));
+      if (p.code === 'already_in_review') return setFormError(t('res.already_in_review'));
+      if (p.code === 'session_not_open') return setFormError(t('res.not_open'));
     }
     if (p.slug === 'validation-error' && p.code && TIME_ERROR_CODES.has(p.code)) {
       setErrors({ time: t(`res.err.${p.code}` as MessageKey) });
@@ -313,6 +317,9 @@ export function ResolvePanel({ sessionId, preset, timeZone, onClose, onSaved }: 
               ) : null}
               {resolution === 'departure_unknown' ? (
                 <p className="tdy-muted">{t('res.unknown_hint')}</p>
+              ) : null}
+              {resolution === 'leave_for_review' ? (
+                <p className="tdy-muted">{t('res.leave_hint')}</p>
               ) : null}
               <Select
                 label={t('res.reason')}

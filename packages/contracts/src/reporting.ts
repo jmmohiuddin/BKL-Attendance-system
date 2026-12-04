@@ -525,6 +525,13 @@ export const exportSchema = z.object({
   download_count: z.number().int().min(0),
   /** Relative download path while the file is available; null once expired or purged. */
   download_url: z.string().nullable(),
+  /**
+   * FR-115 / DOC-051, monthly_summary exports only (absent for other reports): the month's current
+   * revision, and true when it is newer than the revision this file was exported from (a late
+   * correction regenerated the month after the export: "Changed after export").
+   */
+  latest_revision: z.number().int().min(1).nullable().optional(),
+  changed_after_export: z.boolean().optional(),
 });
 export type ExportResource = z.infer<typeof exportSchema>;
 

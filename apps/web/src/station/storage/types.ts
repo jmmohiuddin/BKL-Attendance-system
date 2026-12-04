@@ -92,6 +92,12 @@ export interface OutboxRecord {
    * `assisted: true`. Absent on records saved before this field existed (= not assisted).
    */
   readonly assisted?: boolean;
+  /**
+   * FR-028 / BR-ATT-031: station-minus-server clock offset estimated at capture (whole seconds),
+   * sent with every (re)send; null = unknown (no heartbeat since the station started). Absent on
+   * records saved before this field existed (then not sent).
+   */
+  readonly clock_offset_s?: number | null;
 }
 
 /** One line of the diagnostics ring (OPS-020: last 20 outcomes, no names, no values). */

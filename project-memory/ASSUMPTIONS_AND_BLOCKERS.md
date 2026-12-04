@@ -144,12 +144,13 @@ Source: DOC-030 workbook (`docs/source/v2/csv/BKL-DOC-030_...__Risks.csv`). 48 r
 | RISK-045 | Legal section numbers unverified. | High | Medium | High | BKL | Mark 'to verify'; counsel review. | OQ-010 | Open |
 <!-- END GENERATED:risk -->
 
-## 6. Final verification pass: what is still open (2026-12-03, HEAD `d7df087`)
+## 6. Final verification pass: what is still open (2026-12-03, HEAD `d7df087`; updated 2026-12-04 after the PRD audit wave)
 
 Recorded after the final verification pass (local run 22:00-22:20 UTC on `78c29b2`, every suite
-re-run 22:45-23:10 UTC on HEAD `d7df087`, all passing including journeys 21/21; final recount in
-COMPLETENESS_AUDIT.md section 10: 310 of 437 implemented and tested, 24 untested, 10 partial, 38
-Blocked (external), 55 Manual only). Nothing below can be closed by engineering alone.
+re-run 22:45-23:10 UTC on HEAD `d7df087`) and updated after the PRD audit integration pass
+(2026-12-04 16:41-17:35 UTC, HEAD `6894897` plus the uncommitted PRD audit wave, every suite passing
+including journeys 21/21; recount in COMPLETENESS_AUDIT.md section 10: 314 of 437 implemented and
+tested, 21 untested, 8 partial, 39 Blocked (external), 55 Manual only; was 310/24/10/38/55). Nothing below can be closed by engineering alone.
 
 - **External blockers still open: BLK-01 to BLK-10, all of them.** BLK-01 (hosting region) is named
   by 26 of the 38 blocked requirements; it now also holds the staging load and soak runs (NFR-005,
@@ -162,12 +163,15 @@ Blocked (external), 55 Manual only). Nothing below can be closed by engineering 
   decision log.
 - **Decisions awaiting BKL:** B1-B10 and the Nimikh proposals OQ-005, OQ-021, OQ-033, OQ-055;
   offline duration (OQ-004, NFR-030); FR-012 offline staff mode with a PIN fallback (KI-15);
-  NFR-046 MFA for HQ Viewer (KI-16); `corrections.create` for HQ Administrator (AR-09); wording or
-  behaviour of "Send for approval" for Center Staff (KI-07); FR-028 per-scan clock offset, a contract
-  change (KI-27); destination for the off-system audit digest (KI-08); commissioning an independent
-  penetration test and approving SAST/DAST tooling (KI-09, KI-10); acceptance of AR-01..AR-10; gate
-  signatories (OQ-043).
+  NFR-046 MFA for HQ Viewer (KI-16); `corrections.create` for HQ Administrator (AR-09); which
+  reading of FR-079 applies (PRD text, met by the 60 s / 120 s defaults, or the 60 s-after-unplug
+  acceptance case, met by 30 s / 60 s; decision-log section D, AR-04); the OQ-019 staff picker over
+  other centers' students for guest visits (`visiting_allowed` is built, default off); the
+  `closing_time_local` value per center (BR-ATT-006); destination for the off-system audit digest
+  (KI-08); commissioning an independent penetration test (KI-10); acceptance of AR-01..AR-10; gate
+  signatories (OQ-043). KI-07 (fixed in code, confirmed by the PRD audit) and KI-27 (per-scan clock
+  offset built in the PRD audit wave) are closed.
 - **Engineering items (not external), for the record:** green CI run on the tagged commit (KI-05),
-  package versions and station manifest at `1.0.0-rc1` (KI-19), rewrite of the load-sensitive
-  station tests (KI-25), horizontal scaling for the
-  500-scan instant burst (KI-01, KI-03). Register: `docs/reports/known-issues-and-accepted-risks.md`.
+  package versions and station manifest at `1.0.0-rc1` (KI-19), first run and triage of the new
+  SAST/DAST CI jobs (KI-09), horizontal scaling for the instant burst on production-sized hardware
+  (KI-01, KI-03). KI-25 (load-sensitive station tests) was fixed in the PRD audit wave. Register: `docs/reports/known-issues-and-accepted-risks.md`.

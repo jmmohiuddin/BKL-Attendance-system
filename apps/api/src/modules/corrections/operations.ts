@@ -143,6 +143,8 @@ function humanise(code: string): string {
     nothing_to_reverse: 'There is nothing to reverse',
     confirmation_required: 'This change needs an explicit confirmation',
     student_not_at_center: 'The student does not belong to this center on that day',
+    student_inactive: 'The student is not active',
+    guest_note_required: 'A guest visit needs a note explaining the visit',
     student_merged: 'The student record was merged into another record',
     overlaps_existing_session: 'The times overlap another visit of the student',
     existing_record: 'The student already has a visit on that day',
@@ -183,6 +185,8 @@ async function studentFacts(
   centerId: string,
   date: string,
   path: string,
+  /** BR-ATT-004: the center allows guest visits; an unassigned active student is then a guest. */
+  guestAllowed = false,
 ): Promise<StudentFactsRow> {
   const { rows } = await tx.query<StudentFactsRow>(
     `SELECT student_status, assigned_to_center, enrollment_ids
@@ -192,7 +196,11 @@ async function studentFacts(
   const f = rows[0];
   if (!f) throw notFound();
   if (f.student_status === 'merged') throw refused('student_merged', path);
-  if (!f.assigned_to_center) throw refused('student_not_at_center', path);
+  if (!f.assigned_to_center) {
+    if (!guestAllowed) throw refused('student_not_at_center', path);
+    // A guest must be an active student (of another center); never a draft, inactive or withdrawn one.
+    if (f.student_status !== 'active') throw refused('student_inactive', path);
+  }
   return f;
 }
 
@@ -386,7 +394,19 @@ async function planAddArrival(ctx: PlanContext, req: Req<'add_arrival'>): Promis
   const tz = cfg.timeZone;
   const arrivalAt = new Date(req.arrival_time);
   const bd = toBusinessDate(arrivalAt, tz);
-  const facts = await studentFacts(tx, req.student_id, req.center_id, bd, 'body.student_id');
+  const facts = await studentFacts(
+    tx,
+    req.student_id,
+    req.center_id,
+    bd,
+    'body.student_id',
+    cfg.visitingAllowed,
+  );
+  // BR-ATT-004 / FR-017 (OQ-019): with visiting allowed, a student of another center may be recorded
+  // as a guest by staff only (scans stay rejected); the reason must be written down and the visit is
+  // flagged 'guest' and Needs review.
+  const guest = !facts.assigned_to_center;
+  if (guest && !req.note) throw refused('guest_note_required', 'body.note');
   const dayClosed = isDayCloseDue(bd, now, tz, cfg.dayCloseLocal);
   const departureAt = req.departure_time ? new Date(req.departure_time) : null;
   const willBeOpen = departureAt === null && !dayClosed;
@@ -435,6 +455,7 @@ async function planAddArrival(ctx: PlanContext, req: Req<'add_arrival'>): Promis
       arrival_time: arrivalAt.toISOString(),
       departure_time: departureAt ? departureAt.toISOString() : null,
       ...(req.assisted ? { assisted: true } : {}),
+      ...(guest ? { guest: true } : {}),
     },
     source,
     sourceRef,
@@ -461,7 +482,11 @@ async function planAddArrival(ctx: PlanContext, req: Req<'add_arrival'>): Promis
         id: newId(),
         arrivalAt,
         timeZone: tz,
-        flags: ['manual', ...(periodLocked ? (['changed_after_reporting'] as const) : [])],
+        flags: [
+          'manual',
+          ...(guest ? (['guest', 'needs_review'] as const) : []),
+          ...(periodLocked ? (['changed_after_reporting'] as const) : []),
+        ],
       });
       let departureId: string | null = null;
       if (departureAt) {

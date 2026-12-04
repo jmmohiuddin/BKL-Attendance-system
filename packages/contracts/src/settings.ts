@@ -112,6 +112,19 @@ export const SETTINGS = {
     source: 'BR-ATT-015: day close at local midnight Asia/Dhaka',
     provisional: true,
   }),
+  closing_time_local: def({
+    // BR-ATT-006 / BR-ATT-014 / FR-026: past the center's closing time on the visit's day an Open
+    // visit shows 'Presence uncertain' (as after the long-stay threshold). Null = no closing time
+    // (only the long-stay threshold applies) until BKL sets center hours (OQ-017).
+    schema: hhmm.nullable(),
+    default: null,
+    scope: 'center',
+    editableBy: 'center_lead',
+    station: false,
+    source:
+      "BR-ATT-006 / BR-ATT-014: 'Presence uncertain' past the long-stay threshold or the center closing time; closing time is a BKL input (OQ-017)",
+    provisional: true,
+  }),
   long_stay_min: def({
     schema: z.number().int().min(30).max(720),
     default: 180,
@@ -632,6 +645,20 @@ export const SETTINGS = {
     editableBy: 'system',
     station: true,
     source: 'OPS-015: end of the station update window (local time; may span midnight)',
+    provisional: true,
+  }),
+
+  // --- Visiting (seeded by migration 0202) -----------------------------------------------------
+  visiting_allowed: def({
+    // BR-ATT-004 / FR-017 / OQ-019: when on, staff may record a guest visit (manual arrival and
+    // departure) for an active student of another center, with a mandatory reason; the visit is
+    // flagged 'guest' and needs review. Scans of other-center students stay rejected either way.
+    schema: z.boolean(),
+    default: false,
+    scope: 'center',
+    editableBy: 'hq_admin',
+    station: false,
+    source: 'BR-ATT-004 / FR-017: Visiting allowed: No (default) until BKL decides (OQ-019)',
     provisional: true,
   }),
 

@@ -129,6 +129,40 @@ describe('interpretScan — identifier, credential and student checks in Track 9
     },
   );
 
+  it('FR-062 a Draft (incomplete) record is rejected with the staff reason record incomplete', () => {
+    const r = interpretScan(
+      baseCtx(ARRIVAL, {
+        student: {
+          status: 'Inactive',
+          assignedToCenter: true,
+          activeEnrollmentAtCenter: true,
+          recordIncomplete: true,
+        },
+      }),
+    );
+    expect(r).toMatchObject({
+      outcome: 'inactive',
+      action: 'none',
+      reason: 'student_record_incomplete',
+      rule: 'FR-062',
+      sessionFlags: [],
+    });
+    expect(r.display).toEqual({ family: 'ask_teacher', showName: false });
+    // A complete record with the same (held) status keeps the ordinary inactive reason.
+    expect(
+      interpretScan(
+        baseCtx(ARRIVAL, {
+          student: {
+            status: 'Inactive',
+            assignedToCenter: true,
+            activeEnrollmentAtCenter: true,
+            recordIncomplete: false,
+          },
+        }),
+      ).reason,
+    ).toBe('student_inactive');
+  });
+
   it('BR-ATT-003 an Active student without an active enrollment at the scanning center is rejected', () => {
     const r = interpretScan(
       baseCtx(ARRIVAL, {

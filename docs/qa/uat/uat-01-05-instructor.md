@@ -99,5 +99,6 @@ Result: [ ] Pass [ ] Fail - Time taken: ____ - Difficulty (1-5): ____ - Comments
 | 4   | For each mismatch, find the cause and write it in the `explanation` column; correct the system when it was wrong (UAT-02, UAT-03), never edit the export | Every mismatch has an explanation                                                                     |       |       |
 | 5   | Run the tool again with `--explained mismatches.csv`                                                                                                     | **Zero unexplained mismatches** (exit code 0)                                                         |       |       |
 | 6   | Compare each child's attended days in the monthly summary with the paper book                                                                            | Same number of attended days per child; unresolved visits listed separately                           |       |       |
+| 7   | Open the CSV from step 1 in Microsoft Excel (double-click, no import wizard); check three Bangla names; save it as CSV UTF-8, close and open it again    | The Bangla names read correctly before and after saving; no garbled characters (FR-088 acceptance)    |       |       |
 
 Result: [ ] Pass [ ] Fail - Time taken: ____ - Difficulty (1-5): ____ - Comments:

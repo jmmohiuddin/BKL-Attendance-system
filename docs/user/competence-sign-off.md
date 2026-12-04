@@ -28,6 +28,7 @@ Trainer: ______________________ Training date: ______________ Language used: [ ]
 | C9  | Do the closing checks CLS-01..05, including **Close the day** until "Every child is checked out or explained." using "Nobody knows when the child left" where appropriate                            | [ ]   |                  |       |
 | C10 | Say what never to do: clear browser data, use a private window, share a password, invent a time, leave printed lists on the counter                                                                  | [ ]   |                  |       |
 | C11 | Report a problem to support with center name, screen message, start time and copied diagnostics                                                                                                      | [ ]   |                  |       |
+| C12 | Introduce a new child to the station (`child-onboarding.md`): demonstration at the target, practice scan with the test card, departure reminder, and note the independence check on the paper sheet  | [ ]   |                  |       |
 
 ## Center Lead only
 

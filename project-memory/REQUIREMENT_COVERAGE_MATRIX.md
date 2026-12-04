@@ -14,15 +14,15 @@ Roll-up of REQUIREMENTS_TRACEABILITY.md: how the 454 REG-002 requirements are co
 | Requirements with >= 1 documented test case | 454 |
 | Requirements without a documented test case | 0 (none) |
 | Test cases in catalogue | 355 |
-| Test cases referenced by an automated test file (grep) | 201 |
-| Requirements referenced by an automated test file (grep, ID or its TCs) | 343 |
+| Test cases referenced by an automated test file (grep) | 202 |
+| Requirements referenced by an automated test file (grep, ID or its TCs) | 344 |
 | Requirements with recorded acceptance evidence | 0 |
 
 ## By requirement type
 
 | Type | Requirements | In scope | Deferred | With TCs | TC links | Automated refs (grep) | Accepted |
 |---|---|---|---|---|---|---|---|
-| BIZ | 12 | 0 | 0 | 12 | 19 | 8 | 0 |
+| BIZ | 12 | 0 | 0 | 12 | 19 | 9 | 0 |
 | FR | 115 | 114 | 1 | 115 | 162 | 114 | 0 |
 | BR-ATT | 36 | 36 | 0 | 36 | 40 | 36 | 0 |
 | NFR | 109 | 109 | 0 | 109 | 148 | 70 | 0 |
@@ -39,7 +39,7 @@ Roll-up of REQUIREMENTS_TRACEABILITY.md: how the 454 REG-002 requirements are co
 | WP | Group | Title | Primary reqs | Types | Supporting reqs | Distinct TCs | Automated refs (grep) | Status |
 |---|---|---|---|---|---|---|---|---|
 | WP-K1 | Product and Requirements | Knowledge base and requirements registers | 0 | - | 13 | 0 | 0 | Done (this delivery) |
-| WP-A1 | Product and Requirements | Product acceptance, BKL decision log and change control | 12 | BIZ 12 | 0 | 16 | 8 | Partial (wave 8): docs/product/ done; BIZ-001..012 acceptance needs UAT (OQ-043), pilot (OQ-009), thresholds (OQ-044) and load tests (WP-G3); no open question answered yet |
+| WP-A1 | Product and Requirements | Product acceptance, BKL decision log and change control | 12 | BIZ 12 | 0 | 16 | 9 | Partial (wave 8): docs/product/ done; BIZ-001..012 acceptance needs UAT (OQ-043), pilot (OQ-009), thresholds (OQ-044) and load tests (WP-G3); no open question answered yet |
 | WP-A2 | Product and Requirements | Bangla/English content catalogue and formats | 9 | FR 3, NFR 1, UX 5 | 3 | 9 | 9 | Partial (wave 10): glossary, style guide, i18n audit (0 blocking) and TC-UX-003/004/009 conformance tests done; most Bangla strings are drafts awaiting native review (LOC-04); export ISO 8601 test belongs to reporting |
 | WP-F1 | Architecture | API core, database foundation, access and centers | 41 | FR 10, NFR 8, DATA 7, API 8, SEC 8 | 3 | 36 | 37 | Partial (wave 13): foundation done; wave 13 added DATA-013/SEC-020 RLS, view and definer-function guards, NFR-065 center_id, DATA-002 immutable UUIDv7 keys, DATA-020 version/updated_at, NFR-025 synchronous commit, FR-076 breached-password list, FR-106 per-center staff default language and the NFR-046 account audit; NFR-046 MFA for hq_viewer not enforced (requirement Proposed, awaits BKL); schema guard fails until migration 0160 (W9) classifies its two audit chain tables |
 | WP-F2 | Architecture | Domain rules engine (packages/domain) | 24 | FR 4, BR-ATT 20 | 11 | 25 | 24 | Done (foundation wave) |
@@ -150,7 +150,7 @@ A requirement appears under every module of its primary work package.
 |---|---|---|---|---|---|---|---|---|---|
 | BIZ-001 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-G2, WP-G7 | 2 | yes | pending |
 | BIZ-002 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-G2, WP-G7 | 1 | yes | pending |
-| BIZ-003 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-G2, WP-G7 | 1 | no | pending |
+| BIZ-003 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-G2, WP-G7 | 1 | yes | pending |
 | BIZ-004 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-B2, WP-G7 | 1 | yes | pending |
 | BIZ-005 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-G7 | 2 | yes | pending |
 | BIZ-006 | BIZ | - | Business-level (BIZ) | DOC-002 | WP-A1 | WP-K1, WP-B2, WP-G7 | 2 | yes | pending |

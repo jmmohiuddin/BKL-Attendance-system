@@ -156,6 +156,7 @@ export const bnStaffReports: Record<keyof typeof enStaffReports, string> = {
 
   'rpt.export.title': 'এক্সপোর্ট: {report}',
   'rpt.export.format': 'ফাইলের ধরন',
+  'rpt.export.changed_after_export': 'রপ্তানির পরে পরিবর্তিত (এখন সংস্করণ {revision})',
   'rpt.export.csv': 'CSV (UTF-8, Excel-এ খোলে)',
   'rpt.export.xlsx': 'Excel ওয়ার্কবুক (.xlsx)',
   'rpt.export.filename': 'ফাইলের নাম',

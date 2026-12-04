@@ -18,6 +18,7 @@ import { writeAudit } from '../../core/audit/writer.ts';
 import type { Tx } from '../../core/db/tx.ts';
 import { assertVersion, conflict, notFound, unprocessable } from '../../core/errors/problem.ts';
 import { decodeCursor, page } from '../../core/http/pagination.ts';
+import { isGenericLogin } from './account-audit.ts';
 import { hashPassword } from './password-hash.ts';
 import { checkPassword, passwordFieldErrors } from './password-policy.ts';
 
@@ -322,6 +323,21 @@ export async function createUser(
   actor: UserPrincipal | null,
   body: CreateUserBody,
 ): Promise<StaffUser> {
+  // FR-071: every account belongs to one named person; a generic login ("admin", "center1",
+  // "hq-staff") is refused at creation. Logins cannot be renamed, so this is the only entry point.
+  if (isGenericLogin(body.login)) {
+    throw unprocessable(
+      'The login must name the person (individual accounts only)',
+      [
+        {
+          path: 'login',
+          message: 'A generic login such as admin or center1 is not allowed',
+          code: 'generic_login',
+        },
+      ],
+      'generic_login',
+    );
+  }
   const violations = checkPassword(body.initial_password, {
     login: body.login,
     displayName: body.display_name,

@@ -500,6 +500,138 @@ describe('attendance sessions, day close and unresolved visits', () => {
       expect((await rebuildOk(c)).ok).toBe(true);
     });
 
+    it('TC-STF-005 FR-055 leave for review records the decision with its reason and keeps the visit open', async () => {
+      const c = await newCenter();
+      const child = await newStudent(c);
+      const other = await newStudent(c);
+      await scan(c, child.value, minutesAgo(40));
+      await scan(c, other.value, minutesAgo(38));
+      const present = async () =>
+        (
+          await c.staff.request({ method: 'GET', url: `/api/v1/centers/${c.centerId}/present` })
+        ).json<PresentListResponse>();
+      const item = (await present()).items.find((i) => i.student_id === child.studentId)!;
+
+      // A reason is required, like every close-the-day action.
+      const noReason = await resolve(c.staff, item.session_id, {
+        resolution: 'leave_for_review',
+        version: item.version,
+      });
+      expect(noReason.statusCode).toBe(400);
+      // Note is required for Other.
+      const otherNoNote = await resolve(c.staff, item.session_id, {
+        resolution: 'leave_for_review',
+        reason_code: 'other',
+        version: item.version,
+      });
+      expect(otherNoNote.statusCode).toBe(400);
+
+      const left = await resolve(c.staff, item.session_id, {
+        resolution: 'leave_for_review',
+        reason_code: 'other',
+        note: 'Parent is on the way, will confirm tomorrow',
+        version: item.version,
+      });
+      expect(left.statusCode).toBe(200);
+      const body = left.json<Session>();
+      expect(body).toMatchObject({
+        state: 'open',
+        departure: null,
+        departure_unknown: false,
+        version: item.version + 1,
+      });
+      expect(body.flags).toContain('needs_review');
+
+      // The decision survives a reload: still present, now in the review queue too.
+      const again = (await present()).items.find((i) => i.session_id === item.session_id)!;
+      expect(again.flags).toContain('needs_review');
+      const queue = await c.staff.request({
+        method: 'GET',
+        url: `/api/v1/centers/${c.centerId}/unresolved-visits`,
+      });
+      expect(queue.json<{ items: Session[] }>().items.map((i) => i.session_id)).toEqual([
+        item.session_id,
+      ]);
+
+      const audit = await ctx.ownerDb.query<{
+        actor_id: string;
+        reason: string;
+        center_id: string;
+        after_summary: { state: string; resolution: string };
+      }>(
+        `SELECT actor_id, reason, center_id, after_summary FROM audit_event
+          WHERE action = 'session.left_for_review' AND object_id = $1`,
+        [item.session_id],
+      );
+      expect(audit.rows).toHaveLength(1);
+      expect(audit.rows[0]).toMatchObject({
+        actor_id: c.staff.me!.user_id,
+        reason: 'other: Parent is on the way, will confirm tomorrow',
+        center_id: c.centerId,
+        after_summary: { state: 'open', resolution: 'leave_for_review' },
+      });
+      // No attendance fact changed: no correction row, no outbox event beyond the arrival.
+      const corrections = await ctx.ownerDb.query(
+        'SELECT 1 FROM correction WHERE session_id = $1',
+        [item.session_id],
+      );
+      expect(corrections.rowCount).toBe(0);
+      const outbox = await ctx.ownerDb.query<{ event_type: string }>(
+        `SELECT event_type FROM outbox WHERE aggregate_id = $1 ORDER BY created_at`,
+        [item.session_id],
+      );
+      expect(outbox.rows.map((x) => x.event_type)).toEqual(['attendance.session.opened']);
+
+      // Already in the queue: a second leave is refused; stale versions are refused (FR-053).
+      const twice = await resolve(c.staff, item.session_id, {
+        resolution: 'leave_for_review',
+        reason_code: 'missed_scan',
+        version: body.version,
+      });
+      expect(twice.statusCode).toBe(409);
+      expect(twice.json().code).toBe('already_in_review');
+      const stale = await resolve(c.staff, item.session_id, {
+        resolution: 'leave_for_review',
+        reason_code: 'missed_scan',
+        version: item.version,
+      });
+      expect(stale.statusCode).toBe(409);
+
+      // A read-only role cannot leave a visit for review; another center sees 404.
+      const viewerTry = await resolve(viewer, item.session_id, {
+        resolution: 'leave_for_review',
+        reason_code: 'missed_scan',
+        version: body.version,
+      });
+      expect(viewerTry.statusCode).toBe(403);
+      const elsewhere = await newCenter();
+      const foreign = await resolve(elsewhere.lead, item.session_id, {
+        resolution: 'leave_for_review',
+        reason_code: 'missed_scan',
+        version: body.version,
+      });
+      expect(foreign.statusCode).toBe(404);
+
+      // The day close still makes it Incomplete + Needs review (FR-054), with no time invented.
+      await closeDayNow(c);
+      await sweepCenter(ctx.appDb, ctx.app.services.settings, c.centerId, new Date(), {
+        flagLongStays: false,
+      });
+      const [closed] = await sessionsOf(child.studentId);
+      expect(closed).toMatchObject({ state: 'incomplete', departure_time: null });
+      expect(closed!.flags).toContain('needs_review');
+
+      // A visit that is no longer open cannot be left for review.
+      const notOpen = await resolve(c.staff, item.session_id, {
+        resolution: 'leave_for_review',
+        reason_code: 'missed_scan',
+        version: closed!.version,
+      });
+      expect(notOpen.statusCode).toBe(409);
+      expect(notOpen.json().code).toBe('session_not_open');
+      expect((await rebuildOk(c)).ok).toBe(true);
+    });
+
     it('TC-DAY-001 FR-056 FR-085 the unresolved queue lists visits oldest first', async () => {
       const c = await newCenter();
       const [a, b] = await closedDay(c);

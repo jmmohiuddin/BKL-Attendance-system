@@ -171,6 +171,7 @@ export const enStaffReports = {
   // --- Export dialog ----------------------------------------------------------------------------
   'rpt.export.title': 'Export: {report}',
   'rpt.export.format': 'File type',
+  'rpt.export.changed_after_export': 'Changed after export (now revision {revision})',
   'rpt.export.csv': 'CSV (UTF-8, opens in Excel)',
   'rpt.export.xlsx': 'Excel workbook (.xlsx)',
   'rpt.export.filename': 'File name',

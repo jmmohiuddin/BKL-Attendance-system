@@ -37,6 +37,22 @@ after 15 minutes without activity and after 12 hours in any case _(setting)_.
 Sign out (top right) when you leave the computer. Staff screens should face away from the door
 and from guardians (SEC-043).
 
+### 2.1 Working with more than one center (FR-070)
+
+The header always shows which center you are working in: the center name and code, for example
+"Dhanmondi (C-01)" (a screen reader announces it as "Center: Dhanmondi (C-01)").
+
+- If your account has roles at several centers, **Center** is a list. Choose the center before you
+  start; the choice is remembered on this computer for your account.
+- Everything you see and do follows the selected center: **Today**, students, history,
+  corrections, close the day, stations, reports, prints and exported files. A report or export
+  never mixes centers.
+- Before you add a correction, close the day or export a report, check the center in the header.
+  Exported file names start with the center code.
+- A center you have no role at is not offered, and its records cannot be opened (they answer "not
+  found").
+- If the header says "No center assigned", ask HQ to give your account a role at your center.
+
 ## 3. The station (what children use)
 
 The station is a computer with a scanner, in full-screen mode. Children show their code to the
@@ -64,6 +80,10 @@ scanner. They do not touch the screen.
   returns. Keep scanning.
 
 What staff do for each case is on the station card (`station-card.md`).
+
+New children learn the routine in seven steps (guardian notice, code check, demonstration,
+practice scan with the test card, departure reminder, reinforcement over 2-4 visits, independence
+check): see `child-onboarding.md`.
 
 ### 3.1 Station settings (staff only)
 
@@ -121,17 +141,92 @@ A departure record is not a safe-handover or pick-up record (OQ-040).
 
 ## 5. Students
 
-- Center Staff can view students. Center Leads and HQ add, edit and change status.
+- Center Staff can view students. Center Leads and HQ add, edit and change status. Moving a student
+  to another center and merging duplicate records are HQ tasks (`docs/admin/README.md`, "Moving a
+  student to another center" and "Merging duplicate records").
 - **Add student** keeps only the details on the form: full name, name in the other script, short
   name (shown on the station, up to 20 characters), home center, programs, student number (only if
   BKL already uses one) and consent reference. Nothing else about the child is recorded.
-- **Codes**: link a worksheet code or make a new code for a student card (**Make a new code for a
-  card**; the full code is shown once, **Print** it then). Codes are shown masked afterwards.
-- A lost card: block (revoke) the old code and make a new one.
-- **Change status**: only Active students can scan. Inactive and Withdrawn students get "Please
-  ask your teacher".
 - After changes, the station picks up the new student list within 15 minutes _(setting)_, or at
   once with **Update student list** in station settings.
+
+### 5.1 "Is this a student who is already registered?" (FR-058)
+
+While you type the name (or the student number), the form checks for students with a similar name
+or the same student number. If it finds any, the panel shows "Is this a student who is already
+registered?" with each match marked "similar name" or "same student number", and "at this center"
+or "at {center}" (other centers are shown only to roles that may see them).
+
+1. Open each match (it opens in a new tab) and compare it with the child in front of you.
+2. If the child is already registered, do **not** save. Close the form and use the existing record
+   (for example add a program or link a new code to it).
+3. If it really is a different child (for example two children with the same name), tick
+   **I checked: this is a different child**, then save. Without the tick the form says "Confirm
+   that this is a different child, or open the existing record." and nothing is saved.
+4. If you find two records for the same child afterwards, do not delete or edit one to look like
+   the other. Ask HQ to merge them. Records are never merged automatically.
+
+### 5.2 Drafts and incomplete records (FR-062)
+
+If some details are missing (for example the program is not decided yet), press **Save as draft**.
+"A draft is saved without checks and cannot be scanned until completed." A draft is shown with the
+status **Draft**; its scans get "Please ask your teacher".
+
+- **Today** shows "{n} incomplete student records" in the status strip while drafts exist, with
+  **Complete them**, which opens the student list filtered to drafts. Center Staff can open the
+  list; completing a draft is for Center Leads and HQ.
+- To complete a draft: open it, **Edit details** to add what is missing, then **Change status** to
+  **Active**. If something is still missing the screen says "The record is not complete yet: add
+  the missing details before making it active."
+- A draft that was entered by mistake can be set to **Left** instead; its history is kept.
+
+### 5.3 Programs and status (FR-059, FR-061)
+
+- **Programs** lists each enrollment with its **Start** and **End** date. **Add program** starts a
+  program from a date; **End** ends it on a date ("Earlier attendance stays."). A student needs at
+  least one current program to be scanned ("The student is not enrolled in a program.").
+- **Change status**: only Active students can scan. Inactive and Left (withdrawn) students get
+  "Please ask your teacher". Inactive needs **Why inactive** (for example a long break). Setting a
+  student to Left pauses their codes; their history is kept.
+- The detail page shows **Ready to scan** or **Not ready to scan yet** with the reason, for example
+  "No active code is linked." Check it after every change.
+
+### 5.4 Codes: several per student, and code states (FR-064 to FR-067)
+
+- **Link a code**: scan or type an existing worksheet code, or **Make a new code for a card** (the
+  full code is shown once; **Print** it then). Codes are shown masked afterwards.
+- A student may have **several Active codes at the same time**, for example one worksheet code per
+  program and a backup card. Any Active code checks the child in and out; the visit is the same
+  whichever code is used.
+- A code is never given to another child, even after it stops being used.
+
+| Code status (screen word) | What it means                                          | How to get there                                                              |
+| ------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| Not active yet            | Linked but not handed out                              | Link with **Make it active now** unticked                                     |
+| Active                    | Accepted at the station                                | **Make active**                                                               |
+| Paused                    | Refused at the station until made active again         | **Pause** (for example a card kept back for a while); **Make active** to undo |
+| No longer used            | Not used any more; history kept; cannot be reactivated | **Stop using** (for example a program has ended)                              |
+| Blocked                   | Refused at every station, for good                     | **Block** with a reason (Lost, Damaged, ...) or **Replace**                   |
+
+- A lost card: **Replace** blocks the old code and links a new one in one step (or **Block** the
+  old code and link a new one).
+- If a code you link "is already linked to another student", do not force it; check that student
+  first or ask HQ.
+
+### 5.5 "Someone else changed this" (FR-053)
+
+Two people can open the same record at the same time. When you save, the system checks that
+nobody else saved a change in between. If someone did, nothing of yours is saved and you see
+"Someone else changed this" ("Another person saved a change while you were working. Reload to see
+the latest version, then make your change again.").
+
+1. Press **Reload latest** and read what the other person changed.
+2. Make your change again only if it is still needed.
+3. **Keep editing** keeps your form open (for example to copy what you typed), but it cannot be
+   saved until you reload.
+
+The same protection applies to visits ("Someone else changed this visit. The latest version is now
+shown: check it and save again.") and stations. No change ever silently overwrites another.
 
 ## 6. History
 

@@ -198,6 +198,10 @@ export function exportScope(
   if (typeof revision === 'number' && Number.isInteger(revision)) {
     lines.push(t('rpt.filter.revision_n', { n: f.number(revision) }));
   }
+  // FR-115: the month was regenerated after this file was made (server-computed flag).
+  if (x.changed_after_export === true && typeof x.latest_revision === 'number') {
+    lines.push(t('rpt.export.changed_after_export', { revision: f.number(x.latest_revision) }));
+  }
   if (outcome && (REJECTED_SCAN_OUTCOMES as readonly string[]).includes(outcome)) {
     lines.push(
       t('rpt.exports.outcome', { reason: t(OUTCOME_KEY[outcome as RejectedScanOutcome]) }),

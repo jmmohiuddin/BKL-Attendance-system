@@ -25,9 +25,10 @@ import './today.css';
 /**
  * Close the day (S-03, W23; FR-055, FR-056, BR-ATT-015, TC-STF-005): before staff leave, every
  * child still in the center is checked out or explained. Each child is resolved individually -
- * known departure (with its source), departure unknown, or left for the review queue (it becomes
- * Incomplete / Needs review at the day close; no time is invented). Visits already waiting for
- * review and today's unknown codes are listed too, with a clear count of what remains.
+ * known departure (with its source), departure unknown, or left for the review queue with a reason
+ * (recorded by the server and flagged Needs review now; it becomes Incomplete at the day close; no
+ * time is invented). Visits already waiting for review and today's unknown codes are listed too,
+ * with a clear count of what remains.
  */
 
 interface CloseDayData {
@@ -138,7 +139,12 @@ export function CloseDayPage() {
     );
   }
 
-  const remaining = data ? data.present.length + data.review.length : 0;
+  // FR-055: a child still in the center counts as resolved once it is checked out, marked
+  // departure unknown or in the review queue (left for review with a reason, or flagged Needs
+  // review); it stays listed with an "In review queue" badge.
+  const remaining = data
+    ? data.present.filter((p) => !p.flags.includes('needs_review')).length + data.review.length
+    : 0;
 
   const presentColumns: TableColumn<PresentItem>[] = [
     { key: 'name', header: t('tdy.col.name'), isRowHeader: true, cell: (p) => p.display_name },
@@ -151,10 +157,18 @@ export function CloseDayPage() {
     {
       key: 'flags',
       header: t('tdy.col.flags'),
-      cell: (p) =>
-        p.presence_uncertain ? (
-          <Badge tone="attention">{t('stf.flag.presence_uncertain')}</Badge>
-        ) : null,
+      cell: (p) => (
+        <span className="tdy-flags">
+          {p.presence_uncertain ? (
+            <Badge tone="attention">{t('stf.flag.presence_uncertain')}</Badge>
+          ) : null}
+          {p.flags.includes('needs_review') ? (
+            <Badge tone="neutral" icon={null}>
+              {t('tdy.close.in_review')}
+            </Badge>
+          ) : null}
+        </span>
+      ),
     },
     {
       key: 'actions',

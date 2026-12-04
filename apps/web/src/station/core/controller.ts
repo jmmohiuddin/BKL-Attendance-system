@@ -1,5 +1,6 @@
 import {
   OUTCOME_FAMILY,
+  SCAN_CLOCK_OFFSET_LIMIT_S,
   STATION_EVENTS_MAX,
   stationVersionStatus,
   type DeviceMode,
@@ -196,6 +197,8 @@ interface CapturedFrame {
   readonly valueKey: string;
   /** UX-024: captured while staff were helping the student (staff mode, assisted scanning). */
   readonly assisted: boolean;
+  /** FR-028: estimated station-minus-server clock offset at capture (s); null when unknown. */
+  readonly clockOffsetS: number | null;
 }
 
 export type EnrolResult =
@@ -320,6 +323,12 @@ export class StationController {
   private resultShownMono: number | null = null;
   private readonly inFlight = new Set<string>();
   private sequence = 0;
+  /**
+   * FR-028 / BR-ATT-031: the last heartbeat's clock offset with the wall and monotonic clocks at
+   * the moment it was received. In memory only: after a restart the monotonic clock starts again,
+   * so until the next heartbeat the station cannot tell whether its wall clock moved (null offset).
+   */
+  private clockAnchor: { offsetS: number; wall: number; mono: number } | null = null;
 
   private screenTimer: ReturnType<typeof setTimeout> | null = null;
   private processingTimer: ReturnType<typeof setTimeout> | null = null;
@@ -685,7 +694,7 @@ export class StationController {
     );
     this.debounceState = d.state;
     if (d.suppressed) {
-      void this.recordSuppressed(raw, capturedAt);
+      void this.recordSuppressed(raw, capturedAt, this.clockOffsetAt(capturedAt, capturedMono));
       this.emit();
       return;
     }
@@ -697,8 +706,33 @@ export class StationController {
       validation,
       valueKey,
       assisted: this.staffMode && this.assisting,
+      clockOffsetS: this.clockOffsetAt(capturedAt, capturedMono),
     });
     this.pump();
+  }
+
+  /**
+   * FR-028 / BR-ATT-031 (KI-27): the station's estimate, at capture, of its own clock minus server
+   * time in whole seconds. It starts from the last heartbeat's `clock_offset_s` and adds how far the
+   * wall clock moved compared with the monotonic clock since then, so a clock changed while the
+   * station was offline (set back, dead CMOS battery, time-zone change) shows in the scan itself.
+   * Null when there was no heartbeat since this start (the server then relies on its own checks).
+   * Diagnostic only: the capture time sent as `occurred_at` is never corrected on the station.
+   *
+   * Only a backward jump of the wall clock is added. On several platforms the monotonic clock
+   * (performance.now) stops while the device sleeps, so after an overnight suspend the wall clock
+   * looks as if it jumped forward by the sleep time; adding that would flag every offline scan of
+   * the morning as a clock problem. A clock that runs ahead is caught by the server instead
+   * (a capture time later than the server clock is always a clock problem, packages/domain
+   * interpret.ts), and by the next heartbeat.
+   */
+  private clockOffsetAt(capturedAt: number, capturedMono: number): number | null {
+    const a = this.clockAnchor;
+    if (!a) return null;
+    const driftMs = Math.min(0, capturedAt - a.wall - (capturedMono - a.mono));
+    const offset = Math.round(a.offsetS + driftMs / 1000);
+    if (!Number.isFinite(offset)) return null;
+    return Math.max(-SCAN_CLOCK_OFFSET_LIMIT_S, Math.min(SCAN_CLOCK_OFFSET_LIMIT_S, offset));
   }
 
   private validate(raw: string): ScanValueResult {
@@ -772,6 +806,7 @@ export class StationController {
       sequence,
       value: frame.raw,
       ...(frame.assisted ? { assisted: true } : {}),
+      clock_offset_s: frame.clockOffsetS,
     };
 
     // Local resolution for the provisional result and for presence after a restart (FR-097/098).
@@ -974,7 +1009,11 @@ export class StationController {
     this.emit();
   }
 
-  private async recordSuppressed(raw: string, capturedAt: number): Promise<void> {
+  private async recordSuppressed(
+    raw: string,
+    capturedAt: number,
+    clockOffsetS: number | null,
+  ): Promise<void> {
     const identity = this.meta.identity;
     if (!identity || !this.store || !this.wireSafe(raw)) return;
     const sequence = this.sequence + 1;
@@ -997,6 +1036,7 @@ export class StationController {
       attempts: 0,
       last_error: null,
       readiness_check: false,
+      clock_offset_s: clockOffsetS,
     };
     try {
       await this.store.addEvent(record);
@@ -1322,6 +1362,7 @@ export class StationController {
         const okAt = new Date(this.now()).toISOString();
         this.meta.lastHeartbeatOkAt = okAt;
         this.meta.clockOffsetS = res.clock_offset_s;
+        this.clockAnchor = { offsetS: res.clock_offset_s, wall: this.now(), mono: this.mono() };
         const settingsChanged = JSON.stringify(res.settings) !== JSON.stringify(this.meta.settings);
         // NFR-094: the heartbeat carries the current minimum; it replaces an earlier 426 verdict
         // (the minimum may have been lowered in a rollback).

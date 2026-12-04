@@ -241,6 +241,7 @@ export const en = {
   'stf.flag.re_entry_merged': 'Came back in, joined to visit',
   'stf.flag.sync_conflict': 'Changed when late scans arrived',
   'stf.flag.out_of_order': 'Scan out of order',
+  'stf.flag.guest': 'Guest visit',
 
   // Sources of attendance events (FR-039)
   'stf.source.scan': 'Scanned',
@@ -256,6 +257,7 @@ export const en = {
   'stf.outcome.revoked': 'Code no longer valid',
   'stf.outcome.inactive': 'Student not active',
   'stf.outcome.other_center': 'Student belongs to another center',
+  'stf.reason.student_record_incomplete': 'Record incomplete',
   'stf.outcome.checked_out_today': 'Already checked out today',
   'stf.outcome.suppressed': 'Scan too soon, ignored',
   'stf.outcome.error': 'Could not be processed',

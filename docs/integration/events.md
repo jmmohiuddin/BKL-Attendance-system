@@ -7,6 +7,17 @@ Work package WP-B2 (FR-110, FR-111, FR-112, API-013 .. API-016, DATA-014, NFR-01
 - **Outbox.** The attendance module writes one `outbox` row in the same transaction as every
   attendance session change. The event types are `attendance.session.opened`, `.closed` and
   `.corrected`. The payload follows `attendance.event.v1`, described below.
+- **One closing event per session (FR-112).** Every session that leaves the Open state gets exactly
+  one closing row, whatever path closed it. Later changes add `.corrected` rows, never a second
+  closing row (test `apps/api/src/modules/integration/outbox-closing.test.ts`, TC-API-003):
+
+  | Path that closes the visit             | Closing `event_type`           | Payload `state` | Payload `source` |
+  | -------------------------------------- | ------------------------------ | --------------- | ---------------- |
+  | Live departure scan                    | `attendance.session.closed`    | `closed`        | `scan`           |
+  | Offline replay (departure in a batch)  | `attendance.session.closed`    | `closed`        | `scan`           |
+  | Staff adds the departure on open visit | `attendance.session.closed`    | `closed`        | `staff`          |
+  | Day close (no departure: Incomplete)   | `attendance.session.corrected` | `incomplete`    | `system`         |
+
 - **No delivery.** Phase one has no delivery worker, queue consumer, webhook, change feed or sync
   job (FR-111, API-016, DOC-013 21.22). `outbox.delivered_at` stays null. The backlog is shown
   as information only:

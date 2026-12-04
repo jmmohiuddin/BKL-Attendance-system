@@ -94,12 +94,16 @@ export const unresolvedQuerySchema = z.strictObject({
 /**
  * FR-056 resolutions of an unresolved visit. `confirm` clears Needs review on a Closed or Incomplete
  * visit that staff checked and found correct (e.g. a long stay or a sync conflict).
+ * `leave_for_review` (FR-055 close the day) is staff's recorded decision to leave a child who is
+ * still in the center for the review queue: the visit stays Open, is flagged Needs review now, and
+ * the day close later makes it Incomplete; nothing about its times changes.
  */
 export const SESSION_RESOLUTIONS = [
   'departure_known',
   'departure_unknown',
   'void',
   'confirm',
+  'leave_for_review',
 ] as const;
 export type SessionResolution = (typeof SESSION_RESOLUTIONS)[number];
 

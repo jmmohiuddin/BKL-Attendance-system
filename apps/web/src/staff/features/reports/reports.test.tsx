@@ -953,6 +953,38 @@ describe('review fixes (WP-D7 reviewer)', () => {
     expect(within(rejected).getByText(/ to /)).toBeInTheDocument();
   });
 
+  it('TC-INT-006 FR-115 the export log says when the month changed after the file was made', async () => {
+    signIn(lead(), {
+      'GET /api/v1/exports': () =>
+        jsonResponse({
+          items: [
+            exportResource({
+              filters: { month: '2026-11', revision: 2 },
+              latest_revision: 4,
+              changed_after_export: true,
+            }),
+            exportResource({
+              export_id: ID(5004),
+              filters: { month: '2026-10', revision: 1 },
+              file_name: 'DHK-01_monthly-summary_2026-10.csv',
+              latest_revision: 1,
+              changed_after_export: false,
+            }),
+          ],
+          next_cursor: null,
+        }),
+    });
+    renderAt('/staff/reports/exports');
+    const table = await screen.findByRole('table', { name: 'Files you exported' });
+    const changed = (
+      await within(table).findByText('DHK-01_monthly-summary_2026-11_provisional.csv')
+    ).closest('tr')!;
+    expect(within(changed).getByText('Revision 2')).toBeInTheDocument();
+    expect(within(changed).getByText('Changed after export (now revision 4)')).toBeInTheDocument();
+    const current = within(table).getByText('DHK-01_monthly-summary_2026-10.csv').closest('tr')!;
+    expect(within(current).queryByText(/Changed after export/)).not.toBeInTheDocument();
+  });
+
   it('FR-090 the print view of changes names the student without the on-screen link', async () => {
     signIn(lead(), {
       'GET /api/v1/reporting-periods/changes': () =>

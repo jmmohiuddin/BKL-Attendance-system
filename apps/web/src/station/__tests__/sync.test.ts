@@ -1,7 +1,7 @@
 import type { ScanBatch } from '@bkl/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { StationApi } from '../api/stationApi.ts';
-import { SyncEngine, type SyncHooks } from '../core/sync.ts';
+import { SyncEngine, toEnvelope, type SyncHooks } from '../core/sync.ts';
 import { createUuidV7Generator } from '../core/uuid.ts';
 import { MemoryStationStore } from '../testing/memoryStore.ts';
 import { json, outboxRecord, problem, scanResult } from '../testing/fixtures.ts';
@@ -198,5 +198,62 @@ describe('Offline queue sync (FR-099, BR-ATT-032, TC-INT-007)', () => {
     const others = [...store.events.values()].filter((r) => r.event_id !== answered);
     expect(others.every((r) => r.state === 'pending' && r.last_error === 'no-result')).toBe(true);
     expect(others.every((r) => r.attempts === 1)).toBe(true);
+  });
+});
+
+describe('FR-099 acceptance scale: a 2-hour outage', () => {
+  it('TC-INT-007 TC-RES-016 TC-RES-017 FR-099 two hours of queued scans sync oldest first in batches, through a failed reconnect and a dropped batch, with no loss and no duplicate', async () => {
+    // One scan every 5 s for 2 hours: 1,440 queued records (a busy center, PRD 10.15 acceptance).
+    const store = new MemoryStationStore();
+    await seed(store, 1440);
+    const ledger = new Map<string, number>(); // server: event_id -> sequence (idempotent by event ID)
+    const firstSent: number[] = [];
+    let duplicates = 0;
+    let requests = 0;
+    let mode: 'down' | 'drop-4th' | 'up' = 'down';
+    const fetchImpl = vi.fn<typeof fetch>(async (_u, init) => {
+      if (mode === 'down') throw new TypeError('Failed to fetch');
+      requests += 1;
+      const b = bodyOf(init);
+      expect(b.batch.length).toBeLessThanOrEqual(100);
+      const results = b.batch.map((x) => {
+        if (ledger.has(x.event_id)) {
+          duplicates += 1;
+          return scanResult(x.event_id, 'ignored_repeat');
+        }
+        ledger.set(x.event_id, x.sequence);
+        firstSent.push(x.sequence);
+        return scanResult(x.event_id);
+      });
+      // The connection drops after the server stored the 4th batch: the station never sees the answer.
+      if (mode === 'drop-4th' && requests === 4) throw new TypeError('network connection was lost');
+      return json({ results });
+    });
+    const { e } = engine(store, fetchImpl);
+
+    expect((await e.run()).kind).toBe('backoff'); // still offline
+    expect((await store.queueStats()).pending).toBe(1440);
+    mode = 'drop-4th';
+    expect((await e.run()).kind).toBe('backoff'); // reconnect, then the link drops mid-sync
+    expect((await store.queueStats()).pending).toBe(1440 - 300);
+    mode = 'up';
+    expect((await e.run()).kind).toBe('drained');
+
+    expect((await store.queueStats()).pending).toBe(0);
+    expect([...store.events.values()].every((r) => r.state === 'sent')).toBe(true);
+    expect(ledger.size).toBe(1440); // nothing lost
+    expect(duplicates).toBe(100); // the dropped batch was resent and recognised by event ID
+    expect(firstSent).toEqual([...firstSent].sort((a, b) => a - b)); // oldest first
+  });
+});
+
+describe('FR-028 / BR-ATT-031 per-scan clock offset on resend', () => {
+  it('TC-TIM-002 FR-028 the offset estimated at capture is resent unchanged; null stays null', () => {
+    expect(toEnvelope(outboxRecord({ clock_offset_s: -3598 })).clock_offset_s).toBe(-3598);
+    expect(toEnvelope(outboxRecord({ clock_offset_s: null })).clock_offset_s).toBeNull();
+  });
+
+  it('TC-TIM-002 FR-028 a record queued before the field existed is resent without it', () => {
+    expect('clock_offset_s' in toEnvelope(outboxRecord())).toBe(false);
   });
 });

@@ -1066,7 +1066,7 @@ Effective settings of a center (with origin, version and editability).
 | `center_id`                 | string (uuid)                                                                                                                              | yes      |                     |
 | `config_version`            | integer                                                                                                                                    | yes      | ≥ -9007199254740991 |
 | `settings`                  | object[]                                                                                                                                   | yes      |                     |
-| `settings[].key`            | `arrival_guard_s` \| `departure_guard_s` \| `debounce_ms` \| `multi_visit_policy` \| `reentry_gap_s` \| `day_close_local` \| … (54 values) | yes      |                     |
+| `settings[].key`            | `arrival_guard_s` \| `departure_guard_s` \| `debounce_ms` \| `multi_visit_policy` \| `reentry_gap_s` \| `day_close_local` \| … (56 values) | yes      |                     |
 | `settings[].value`          | any                                                                                                                                        | yes      |                     |
 | `settings[].origin`         | `center` \| `global` \| `default`                                                                                                          | yes      |                     |
 | `settings[].version`        | integer                                                                                                                                    | yes      | ≥ -9007199254740991 |
@@ -1091,7 +1091,7 @@ Change center settings (versioned; Center Lead within HQ limits).
 | Field                     | Type                                                                                                                                         | Required | Constraints                  |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------- |
 | `values`                  | object (map)                                                                                                                                 |          | default `{}`                 |
-| `reset`                   | `arrival_guard_s` \| `departure_guard_s` \| `debounce_ms` \| `multi_visit_policy` \| `reentry_gap_s` \| `day_close_local` \| … (54 values)[] |          | max items 64, default `[]`   |
+| `reset`                   | `arrival_guard_s` \| `departure_guard_s` \| `debounce_ms` \| `multi_visit_policy` \| `reentry_gap_s` \| `day_close_local` \| … (56 values)[] |          | max items 64, default `[]`   |
 | `expected_config_version` | integer                                                                                                                                      |          | ≥ 0                          |
 | `reason`                  | string                                                                                                                                       | yes      | min length 3, max length 200 |
 | `effective_from`          | string (date-time)                                                                                                                           |          |                              |
@@ -1103,7 +1103,7 @@ Change center settings (versioned; Center Lead within HQ limits).
 | `center_id`                 | string (uuid)                                                                                                                              | yes      |                     |
 | `config_version`            | integer                                                                                                                                    | yes      | ≥ -9007199254740991 |
 | `settings`                  | object[]                                                                                                                                   | yes      |                     |
-| `settings[].key`            | `arrival_guard_s` \| `departure_guard_s` \| `debounce_ms` \| `multi_visit_policy` \| `reentry_gap_s` \| `day_close_local` \| … (54 values) | yes      |                     |
+| `settings[].key`            | `arrival_guard_s` \| `departure_guard_s` \| `debounce_ms` \| `multi_visit_policy` \| `reentry_gap_s` \| `day_close_local` \| … (56 values) | yes      |                     |
 | `settings[].value`          | any                                                                                                                                        | yes      |                     |
 | `settings[].origin`         | `center` \| `global` \| `default`                                                                                                          | yes      |                     |
 | `settings[].version`        | integer                                                                                                                                    | yes      | ≥ -9007199254740991 |
@@ -1123,7 +1123,7 @@ Global setting defaults.
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ------------------- |
 | `config_version`            | integer                                                                                                                                    | yes      | ≥ -9007199254740991 |
 | `settings`                  | object[]                                                                                                                                   | yes      |                     |
-| `settings[].key`            | `arrival_guard_s` \| `departure_guard_s` \| `debounce_ms` \| `multi_visit_policy` \| `reentry_gap_s` \| `day_close_local` \| … (54 values) | yes      |                     |
+| `settings[].key`            | `arrival_guard_s` \| `departure_guard_s` \| `debounce_ms` \| `multi_visit_policy` \| `reentry_gap_s` \| `day_close_local` \| … (56 values) | yes      |                     |
 | `settings[].value`          | any                                                                                                                                        | yes      |                     |
 | `settings[].origin`         | `center` \| `global` \| `default`                                                                                                          | yes      |                     |
 | `settings[].version`        | integer                                                                                                                                    | yes      | ≥ -9007199254740991 |
@@ -1151,7 +1151,7 @@ Change global setting defaults (HQ administrator; system keys: technical adminis
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ------------------- |
 | `config_version`            | integer                                                                                                                                    | yes      | ≥ -9007199254740991 |
 | `settings`                  | object[]                                                                                                                                   | yes      |                     |
-| `settings[].key`            | `arrival_guard_s` \| `departure_guard_s` \| `debounce_ms` \| `multi_visit_policy` \| `reentry_gap_s` \| `day_close_local` \| … (54 values) | yes      |                     |
+| `settings[].key`            | `arrival_guard_s` \| `departure_guard_s` \| `debounce_ms` \| `multi_visit_policy` \| `reentry_gap_s` \| `day_close_local` \| … (56 values) | yes      |                     |
 | `settings[].value`          | any                                                                                                                                        | yes      |                     |
 | `settings[].origin`         | `center` \| `global` \| `default`                                                                                                          | yes      |                     |
 | `settings[].version`        | integer                                                                                                                                    | yes      | ≥ -9007199254740991 |
@@ -2625,7 +2625,7 @@ Station status history (heartbeats, readiness changes, outages; no student data)
 
 | Name     | In    | Type                                                                                                    | Required | Constraints                  |
 | -------- | ----- | ------------------------------------------------------------------------------------------------------- | -------- | ---------------------------- |
-| `event`  | query | `heartbeat` \| `readiness_changed` \| `stale` \| `recovered` \| `enrolled` \| `revoked` \| … (8 values) |          |                              |
+| `event`  | query | `heartbeat` \| `readiness_changed` \| `stale` \| `recovered` \| `enrolled` \| `revoked` \| … (9 values) |          |                              |
 | `limit`  | query | integer                                                                                                 |          | ≥ 1, ≤ 200, default `50`     |
 | `cursor` | query | string                                                                                                  |          | min length 1, max length 512 |
 | `id`     | path  | string (uuid)                                                                                           | yes      |                              |
@@ -2637,7 +2637,7 @@ Station status history (heartbeats, readiness changes, outages; no student data)
 | `items`                       | object[]                                                                                                | yes      |                     |
 | `items[].id`                  | integer                                                                                                 | yes      | ≥ -9007199254740991 |
 | `items[].device_id`           | string (uuid)                                                                                           | yes      |                     |
-| `items[].event`               | `heartbeat` \| `readiness_changed` \| `stale` \| `recovered` \| `enrolled` \| `revoked` \| … (8 values) | yes      |                     |
+| `items[].event`               | `heartbeat` \| `readiness_changed` \| `stale` \| `recovered` \| `enrolled` \| `revoked` \| … (9 values) | yes      |                     |
 | `items[].readiness`           | string \| null                                                                                          | yes      |                     |
 | `items[].queue_depth`         | integer \| null                                                                                         | yes      |                     |
 | `items[].persistence_granted` | boolean \| null                                                                                         | yes      |                     |
@@ -2791,6 +2791,7 @@ _variant 1_
 | `offline`             | boolean                                                                                               |          |                             |
 | `provisional_outcome` | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values) |          |                             |
 | `assisted`            | boolean                                                                                               |          |                             |
+| `clock_offset_s`      | integer \| null                                                                                       |          |                             |
 
 _batch of envelopes_
 
@@ -2805,6 +2806,7 @@ _batch of envelopes_
 | `batch[].offline`             | boolean                                                                                               |          |                             |
 | `batch[].provisional_outcome` | `arrival` \| `departure` \| `ignored_repeat` \| `unknown` \| `revoked` \| `inactive` \| … (10 values) |          |                             |
 | `batch[].assisted`            | boolean                                                                                               |          |                             |
+| `batch[].clock_offset_s`      | integer \| null                                                                                       |          |                             |
 
 **Response 200 (application/json)**
 
@@ -2854,7 +2856,7 @@ Who is present now at a center (Open sessions of today).
 | `items[].arrived_at`         | string (date-time)                                                                                                               | yes      |             |
 | `items[].so_far_min`         | integer                                                                                                                          | yes      | ≥ 0         |
 | `items[].source`             | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
-| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values)[] | yes      |             |
+| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (15 values)[] | yes      |             |
 | `items[].presence_uncertain` | boolean                                                                                                                          | yes      |             |
 | `items[].version`            | integer                                                                                                                          | yes      | ≥ 1         |
 | `updated_at`                 | string (date-time)                                                                                                               | yes      |             |
@@ -2895,7 +2897,7 @@ Sessions of a center on one attendance day.
 | `items[].departure.time`     | string (date-time)                                                                                                               | yes      |             |
 | `items[].departure.source`   | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
 | `items[].state`              | `open` \| `closed` \| `incomplete` \| `voided`                                                                                   | yes      |             |
-| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values)[] | yes      |             |
+| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (15 values)[] | yes      |             |
 | `items[].duration_minutes`   | integer \| null                                                                                                                  | yes      |             |
 | `items[].so_far_min`         | integer \| null                                                                                                                  | yes      |             |
 | `items[].departure_unknown`  | boolean                                                                                                                          | yes      |             |
@@ -2936,7 +2938,7 @@ One session.
 | `departure.time`     | string (date-time)                                                                                                               | yes      |             |
 | `departure.source`   | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
 | `state`              | `open` \| `closed` \| `incomplete` \| `voided`                                                                                   | yes      |             |
-| `flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values)[] | yes      |             |
+| `flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (15 values)[] | yes      |             |
 | `duration_minutes`   | integer \| null                                                                                                                  | yes      |             |
 | `so_far_min`         | integer \| null                                                                                                                  | yes      |             |
 | `departure_unknown`  | boolean                                                                                                                          | yes      |             |
@@ -2979,7 +2981,7 @@ Visits that need staff review, oldest first.
 | `items[].departure.time`     | string (date-time)                                                                                                               | yes      |             |
 | `items[].departure.source`   | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
 | `items[].state`              | `open` \| `closed` \| `incomplete` \| `voided`                                                                                   | yes      |             |
-| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values)[] | yes      |             |
+| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (15 values)[] | yes      |             |
 | `items[].duration_minutes`   | integer \| null                                                                                                                  | yes      |             |
 | `items[].so_far_min`         | integer \| null                                                                                                                  | yes      |             |
 | `items[].departure_unknown`  | boolean                                                                                                                          | yes      |             |
@@ -3005,7 +3007,7 @@ Resolve an unresolved visit (known departure, departure unknown, void, confirm).
 
 | Field            | Type                                                                                                                         | Required | Constraints                   |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------- |
-| `resolution`     | `departure_known` \| `departure_unknown` \| `void` \| `confirm`                                                              | yes      |                               |
+| `resolution`     | `departure_known` \| `departure_unknown` \| `void` \| `confirm` \| `leave_for_review`                                        | yes      |                               |
 | `departure_time` | string (date-time)                                                                                                           |          |                               |
 | `source`         | `staff` \| `paper`                                                                                                           |          |                               |
 | `source_ref`     | string                                                                                                                       |          | min length 1, max length 40   |
@@ -3032,7 +3034,7 @@ Resolve an unresolved visit (known departure, departure unknown, void, confirm).
 | `departure.time`     | string (date-time)                                                                                                               | yes      |             |
 | `departure.source`   | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
 | `state`              | `open` \| `closed` \| `incomplete` \| `voided`                                                                                   | yes      |             |
-| `flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values)[] | yes      |             |
+| `flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (15 values)[] | yes      |             |
 | `duration_minutes`   | integer \| null                                                                                                                  | yes      |             |
 | `so_far_min`         | integer \| null                                                                                                                  | yes      |             |
 | `departure_unknown`  | boolean                                                                                                                          | yes      |             |
@@ -3251,7 +3253,7 @@ Today screen: status strip, needs attention, in the center now, recent activity.
 | `in_center_now.items[].arrived_at`              | string (date-time)                                                                                                               | yes      |             |
 | `in_center_now.items[].so_far_min`              | integer                                                                                                                          | yes      | ≥ 0         |
 | `in_center_now.items[].source`                  | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
-| `in_center_now.items[].flags`                   | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values)[] | yes      |             |
+| `in_center_now.items[].flags`                   | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (15 values)[] | yes      |             |
 | `in_center_now.items[].presence_uncertain`      | boolean                                                                                                                          | yes      |             |
 | `in_center_now.items[].version`                 | integer                                                                                                                          | yes      | ≥ 1         |
 | `recent_activity`                               | object                                                                                                                           | yes      |             |
@@ -4317,7 +4319,7 @@ Sessions of one center (or every center in scope) between `from` and `to` (inclu
 | `to`         | query | string (date)                                                                                                                  |          |                              |
 | `state`      | query | `open` \| `closed` \| `incomplete` \| `voided`                                                                                 |          |                              |
 | `source`     | query | `scanned` \| `manual` \| `corrected` \| `synced_late`                                                                          |          |                              |
-| `flag`       | query | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values) |          |                              |
+| `flag`       | query | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (15 values) |          |                              |
 | `program_id` | query | string (uuid)                                                                                                                  |          |                              |
 | `limit`      | query | integer                                                                                                                        |          | ≥ 1, ≤ 200, default `50`     |
 | `cursor`     | query | string                                                                                                                         |          | min length 1, max length 512 |
@@ -4344,7 +4346,7 @@ Sessions of one center (or every center in scope) between `from` and `to` (inclu
 | `items[].departure.time`     | string (date-time)                                                                                                               | yes      |             |
 | `items[].departure.source`   | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
 | `items[].state`              | `open` \| `closed` \| `incomplete` \| `voided`                                                                                   | yes      |             |
-| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values)[] | yes      |             |
+| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (15 values)[] | yes      |             |
 | `items[].duration_minutes`   | integer \| null                                                                                                                  | yes      |             |
 | `items[].so_far_min`         | integer \| null                                                                                                                  | yes      |             |
 | `items[].departure_unknown`  | boolean                                                                                                                          | yes      |             |
@@ -4391,7 +4393,7 @@ Session detail with its original scans and events beside every correction.
 | `session.departure.time`                | string (date-time)                                                                                                               | yes      |             |
 | `session.departure.source`              | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
 | `session.state`                         | `open` \| `closed` \| `incomplete` \| `voided`                                                                                   | yes      |             |
-| `session.flags`                         | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values)[] | yes      |             |
+| `session.flags`                         | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (15 values)[] | yes      |             |
 | `session.duration_minutes`              | integer \| null                                                                                                                  | yes      |             |
 | `session.so_far_min`                    | integer \| null                                                                                                                  | yes      |             |
 | `session.departure_unknown`             | boolean                                                                                                                          | yes      |             |
@@ -4616,7 +4618,7 @@ R2 Daily Register: visits of a day with status and source; unique students apart
 | `items[].departure.time`     | string (date-time)                                                                                                               | yes      |             |
 | `items[].departure.source`   | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
 | `items[].state`              | `open` \| `closed` \| `incomplete` \| `voided`                                                                                   | yes      |             |
-| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values)[] | yes      |             |
+| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (15 values)[] | yes      |             |
 | `items[].duration_minutes`   | integer \| null                                                                                                                  | yes      |             |
 | `items[].so_far_min`         | integer \| null                                                                                                                  | yes      |             |
 | `items[].departure_unknown`  | boolean                                                                                                                          | yes      |             |
@@ -4669,7 +4671,7 @@ R3 Unresolved Visits: Incomplete and Needs-review visits, oldest first.
 | `items[].departure.time`     | string (date-time)                                                                                                               | yes      |             |
 | `items[].departure.source`   | `scan` \| `staff` \| `paper` \| `system`                                                                                         | yes      |             |
 | `items[].state`              | `open` \| `closed` \| `incomplete` \| `voided`                                                                                   | yes      |             |
-| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (14 values)[] | yes      |             |
+| `items[].flags`              | `corrected` \| `manual` \| `late_sync` \| `presence_uncertain` \| `changed_after_reporting` \| `needs_review` \| … (15 values)[] | yes      |             |
 | `items[].duration_minutes`   | integer \| null                                                                                                                  | yes      |             |
 | `items[].so_far_min`         | integer \| null                                                                                                                  | yes      |             |
 | `items[].departure_unknown`  | boolean                                                                                                                          | yes      |             |
@@ -4923,22 +4925,24 @@ _`report` = `changed_after_reporting`_
 
 **Response 201 (application/json)**
 
-| Field            | Type                                                                                                                               | Required | Constraints |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `export_id`      | string (uuid)                                                                                                                      | yes      |             |
-| `report`         | `daily_register` \| `unresolved_visits` \| `corrections_log` \| `rejected_scans` \| `monthly_summary` \| `changed_after_reporting` | yes      |             |
-| `center_id`      | string (uuid)                                                                                                                      | yes      |             |
-| `format`         | `csv` \| `xlsx`                                                                                                                    | yes      |             |
-| `schema_version` | string                                                                                                                             | yes      |             |
-| `filters`        | object (map)                                                                                                                       | yes      |             |
-| `file_name`      | string                                                                                                                             | yes      |             |
-| `row_count`      | integer                                                                                                                            | yes      | ≥ 0         |
-| `provisional`    | boolean                                                                                                                            | yes      |             |
-| `created_at`     | string (date-time)                                                                                                                 | yes      |             |
-| `expires_at`     | string (date-time)                                                                                                                 | yes      |             |
-| `expired`        | boolean                                                                                                                            | yes      |             |
-| `download_count` | integer                                                                                                                            | yes      | ≥ 0         |
-| `download_url`   | string \| null                                                                                                                     | yes      |             |
+| Field                  | Type                                                                                                                               | Required | Constraints |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `export_id`            | string (uuid)                                                                                                                      | yes      |             |
+| `report`               | `daily_register` \| `unresolved_visits` \| `corrections_log` \| `rejected_scans` \| `monthly_summary` \| `changed_after_reporting` | yes      |             |
+| `center_id`            | string (uuid)                                                                                                                      | yes      |             |
+| `format`               | `csv` \| `xlsx`                                                                                                                    | yes      |             |
+| `schema_version`       | string                                                                                                                             | yes      |             |
+| `filters`              | object (map)                                                                                                                       | yes      |             |
+| `file_name`            | string                                                                                                                             | yes      |             |
+| `row_count`            | integer                                                                                                                            | yes      | ≥ 0         |
+| `provisional`          | boolean                                                                                                                            | yes      |             |
+| `created_at`           | string (date-time)                                                                                                                 | yes      |             |
+| `expires_at`           | string (date-time)                                                                                                                 | yes      |             |
+| `expired`              | boolean                                                                                                                            | yes      |             |
+| `download_count`       | integer                                                                                                                            | yes      | ≥ 0         |
+| `download_url`         | string \| null                                                                                                                     | yes      |             |
+| `latest_revision`      | integer \| null                                                                                                                    |          |             |
+| `changed_after_export` | boolean                                                                                                                            |          |             |
 
 ### GET /api/v1/exports
 
@@ -4954,24 +4958,26 @@ My exports (newest first; expired ones on request).
 
 **Response 200 (application/json)**
 
-| Field                    | Type                                                                                                                               | Required | Constraints |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `items`                  | object[]                                                                                                                           | yes      |             |
-| `items[].export_id`      | string (uuid)                                                                                                                      | yes      |             |
-| `items[].report`         | `daily_register` \| `unresolved_visits` \| `corrections_log` \| `rejected_scans` \| `monthly_summary` \| `changed_after_reporting` | yes      |             |
-| `items[].center_id`      | string (uuid)                                                                                                                      | yes      |             |
-| `items[].format`         | `csv` \| `xlsx`                                                                                                                    | yes      |             |
-| `items[].schema_version` | string                                                                                                                             | yes      |             |
-| `items[].filters`        | object (map)                                                                                                                       | yes      |             |
-| `items[].file_name`      | string                                                                                                                             | yes      |             |
-| `items[].row_count`      | integer                                                                                                                            | yes      | ≥ 0         |
-| `items[].provisional`    | boolean                                                                                                                            | yes      |             |
-| `items[].created_at`     | string (date-time)                                                                                                                 | yes      |             |
-| `items[].expires_at`     | string (date-time)                                                                                                                 | yes      |             |
-| `items[].expired`        | boolean                                                                                                                            | yes      |             |
-| `items[].download_count` | integer                                                                                                                            | yes      | ≥ 0         |
-| `items[].download_url`   | string \| null                                                                                                                     | yes      |             |
-| `next_cursor`            | string \| null                                                                                                                     | yes      |             |
+| Field                          | Type                                                                                                                               | Required | Constraints |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `items`                        | object[]                                                                                                                           | yes      |             |
+| `items[].export_id`            | string (uuid)                                                                                                                      | yes      |             |
+| `items[].report`               | `daily_register` \| `unresolved_visits` \| `corrections_log` \| `rejected_scans` \| `monthly_summary` \| `changed_after_reporting` | yes      |             |
+| `items[].center_id`            | string (uuid)                                                                                                                      | yes      |             |
+| `items[].format`               | `csv` \| `xlsx`                                                                                                                    | yes      |             |
+| `items[].schema_version`       | string                                                                                                                             | yes      |             |
+| `items[].filters`              | object (map)                                                                                                                       | yes      |             |
+| `items[].file_name`            | string                                                                                                                             | yes      |             |
+| `items[].row_count`            | integer                                                                                                                            | yes      | ≥ 0         |
+| `items[].provisional`          | boolean                                                                                                                            | yes      |             |
+| `items[].created_at`           | string (date-time)                                                                                                                 | yes      |             |
+| `items[].expires_at`           | string (date-time)                                                                                                                 | yes      |             |
+| `items[].expired`              | boolean                                                                                                                            | yes      |             |
+| `items[].download_count`       | integer                                                                                                                            | yes      | ≥ 0         |
+| `items[].download_url`         | string \| null                                                                                                                     | yes      |             |
+| `items[].latest_revision`      | integer \| null                                                                                                                    |          |             |
+| `items[].changed_after_export` | boolean                                                                                                                            |          |             |
+| `next_cursor`                  | string \| null                                                                                                                     | yes      |             |
 
 ### GET /api/v1/exports/{id}
 
@@ -4985,22 +4991,24 @@ One of my exports (metadata, expiry and download link).
 
 **Response 200 (application/json)**
 
-| Field            | Type                                                                                                                               | Required | Constraints |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
-| `export_id`      | string (uuid)                                                                                                                      | yes      |             |
-| `report`         | `daily_register` \| `unresolved_visits` \| `corrections_log` \| `rejected_scans` \| `monthly_summary` \| `changed_after_reporting` | yes      |             |
-| `center_id`      | string (uuid)                                                                                                                      | yes      |             |
-| `format`         | `csv` \| `xlsx`                                                                                                                    | yes      |             |
-| `schema_version` | string                                                                                                                             | yes      |             |
-| `filters`        | object (map)                                                                                                                       | yes      |             |
-| `file_name`      | string                                                                                                                             | yes      |             |
-| `row_count`      | integer                                                                                                                            | yes      | ≥ 0         |
-| `provisional`    | boolean                                                                                                                            | yes      |             |
-| `created_at`     | string (date-time)                                                                                                                 | yes      |             |
-| `expires_at`     | string (date-time)                                                                                                                 | yes      |             |
-| `expired`        | boolean                                                                                                                            | yes      |             |
-| `download_count` | integer                                                                                                                            | yes      | ≥ 0         |
-| `download_url`   | string \| null                                                                                                                     | yes      |             |
+| Field                  | Type                                                                                                                               | Required | Constraints |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- |
+| `export_id`            | string (uuid)                                                                                                                      | yes      |             |
+| `report`               | `daily_register` \| `unresolved_visits` \| `corrections_log` \| `rejected_scans` \| `monthly_summary` \| `changed_after_reporting` | yes      |             |
+| `center_id`            | string (uuid)                                                                                                                      | yes      |             |
+| `format`               | `csv` \| `xlsx`                                                                                                                    | yes      |             |
+| `schema_version`       | string                                                                                                                             | yes      |             |
+| `filters`              | object (map)                                                                                                                       | yes      |             |
+| `file_name`            | string                                                                                                                             | yes      |             |
+| `row_count`            | integer                                                                                                                            | yes      | ≥ 0         |
+| `provisional`          | boolean                                                                                                                            | yes      |             |
+| `created_at`           | string (date-time)                                                                                                                 | yes      |             |
+| `expires_at`           | string (date-time)                                                                                                                 | yes      |             |
+| `expired`              | boolean                                                                                                                            | yes      |             |
+| `download_count`       | integer                                                                                                                            | yes      | ≥ 0         |
+| `download_url`         | string \| null                                                                                                                     | yes      |             |
+| `latest_revision`      | integer \| null                                                                                                                    |          |             |
+| `changed_after_export` | boolean                                                                                                                            |          |             |
 
 ### GET /api/v1/exports/{id}/file
 

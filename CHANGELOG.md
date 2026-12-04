@@ -18,6 +18,34 @@ named is the one that contains the change.
 
 ## [Unreleased]
 
+### PRD audit wave (2026-12-04, on `6894897`, not yet committed)
+
+- Audit of the PRD and its companion documents against the code (`docs/reports/prd-audit.md`):
+  487 statements checked, 91 gaps reported, 10 refuted, 81 confirmed (39 buildable, 40 blocked by
+  an external dependency, 2 deferred scope). Of the 39 buildable gaps 34 are done, 4 remain
+  partial (BIZ-012, BR-ATT-004, TEST-013, PRD s.26) and 1 is now blocked on a BKL decision (FR-079).
+- Station: a per-scan clock offset detects a clock set back while offline (FR-028, BR-ATT-031,
+  KI-27); re-sent duplicates are logged per station (FR-013); the focus-return clause of FR-009 is
+  tested; literal pictograms (UX-002, UX-003, UX-030); a 2-hour outage (1,440 scans) drains in
+  order across a dropped connection (FR-099).
+- API and data: migrations `0200` (scan ledger completeness), `0201` (offline-recorded index) and
+  `0202` (center closing time and `visiting_allowed`, default off); "Presence not certain" after the
+  closing time (BR-ATT-006, BR-ATT-014); guest visits when allowed (BR-ATT-004, API only, OQ-019);
+  Draft students' scans say "record incomplete" (FR-062); generic logins refused (FR-071); review
+  queue and Unresolved Visits report share one definition (FR-085); export revisions flag months
+  changed after export (FR-115); closing events in the outbox (FR-112); deprecation headers helper
+  (API-009).
+- Staff web: "Leave for review" records a reason (FR-055); the export log shows "changed after
+  export"; station activity names dropped repeats.
+- CI and tools: CodeQL, Semgrep and a ZAP baseline job (TEST-013; not yet run); the perf tool runs
+  several API processes behind a balancer (NFR-003 burst 1,000 scans p95 5.2-5.9 s, KI-01);
+  station unit tests KI-25 rewritten on fake timers; `e2e/review` suite (E-23, NFR-007 INP lab
+  measurement).
+- Integration: every suite re-run (`BKL_TEST_NS=prdint`, RTM `prdrtm`): contracts 9/9, domain
+  230/230, api 985/985, web 539/539, tools 110/110, journeys 21/21, accessibility 24/24, resilience
+  10/10, review 2/2. RTM 1,932 tests, 343/437 requirements with passing evidence, gate rc=0,
+  baseline 342 -> 343 (NFR-007). Recount 310/24/10/0/38/55 -> 314/21/8/0/39/55.
+
 ### Final verification re-run on HEAD (2026-12-03, on `d7df087`, not yet committed)
 
 - Every suite re-run on HEAD `d7df087` (`BKL_TEST_NS=fin2`): contracts 9/9, domain 227/227, api

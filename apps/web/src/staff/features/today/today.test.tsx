@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Session } from '@bkl/contracts';
 import { FakeEventSource, jsonResponse, problemResponse } from '../../../test/helpers.tsx';
 import { allowedResolutions } from './ResolvePanel.tsx';
 import { stripStateOf } from './StationsStatusOnly.tsx';
@@ -430,6 +431,113 @@ describe('Close the day (FR-055, FR-056, W15)', () => {
     ).toBeInTheDocument();
   });
 
+  it('TC-STF-005 FR-055 leave for review posts the decision with a reason; the child shows as in the review queue', async () => {
+    const user = userEvent.setup();
+    let left = false;
+    const openVisit = (flags: Session['flags'], version: number) =>
+      session({
+        session_id: SES1,
+        business_date: '2026-12-01',
+        arrival: {
+          event_id: '0190a000-0000-7000-8000-000000000702',
+          time: '2026-12-01T03:30:00.000Z',
+          source: 'scan',
+        },
+        state: 'open',
+        flags,
+        version,
+      });
+    const handlers = closeDayHandlers([]);
+    const m = signIn(meFor(['center_staff']), {
+      ...handlers,
+      // Only the child still in the center is open; no other visit waits for review.
+      [`GET /api/v1/centers/${C1}/unresolved-visits`]: () =>
+        jsonResponse({ items: left ? [openVisit(['needs_review'], 2)] : [], next_cursor: null }),
+      [`GET /api/v1/centers/${C1}/present`]: () =>
+        jsonResponse({
+          center_id: C1,
+          business_date: '2026-12-01',
+          count: 1,
+          items: [present(left ? { flags: ['needs_review'], version: 2 } : {})],
+          updated_at: '2026-12-01T04:00:00.000Z',
+        }),
+      [`GET /api/v1/sessions/${SES1}`]: () => jsonResponse(openVisit([], 1)),
+      [`POST /api/v1/sessions/${SES1}/resolution`]: () => {
+        left = true;
+        return jsonResponse(openVisit(['needs_review'], 2));
+      },
+    });
+    renderAt('/staff/today/close-day');
+    const buttons = await screen.findAllByRole('button', { name: 'Resolve: Ayesha Rahman' });
+    await user.click(buttons[0]!);
+    const panel = await screen.findByRole('dialog', { name: 'Resolve visit: Ayesha Rahman' });
+    await user.click(
+      await within(panel).findByRole('radio', { name: 'Leave it for the review queue' }),
+    );
+    expect(within(panel).getByText(/goes to the review queue now/)).toBeInTheDocument();
+    await user.click(within(panel).getByRole('button', { name: 'Save' }));
+    // A reason is required before anything is sent.
+    expect(await within(panel).findByText('Choose a reason.')).toBeInTheDocument();
+    expect(callsTo(m.calls, 'POST', `/sessions/${SES1}/resolution`)).toHaveLength(0);
+    await user.selectOptions(
+      within(panel).getByRole('combobox', { name: /^Reason/ }),
+      'missed_scan',
+    );
+    await user.click(within(panel).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(callsTo(m.calls, 'POST', `/sessions/${SES1}/resolution`)).toHaveLength(1),
+    );
+    const body = callsTo(m.calls, 'POST', `/sessions/${SES1}/resolution`)[0]!.body as Record<
+      string,
+      unknown
+    >;
+    expect(body).toEqual({
+      resolution: 'leave_for_review',
+      reason_code: 'missed_scan',
+      version: 1,
+    });
+    // After the reload the decision is visible (it comes from the server, not browser state).
+    expect(await screen.findByText('In review queue')).toBeInTheDocument();
+    // The child is decided for FR-055: the count of what remains reaches zero, the row stays listed
+    // (the queued open visit is not counted twice under Visits to review).
+    expect(await screen.findByText('Every child is checked out or explained.')).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Still in the center' })).toHaveTextContent(
+      'Ayesha Rahman',
+    );
+  });
+
+  it('TC-STF-005 FR-055 leave for review explains a refusal from the server', async () => {
+    const user = userEvent.setup();
+    const openVisit = session({
+      session_id: SES1,
+      business_date: '2026-12-01',
+      state: 'open',
+      flags: [],
+      version: 1,
+    });
+    signIn(meFor(['center_staff']), {
+      ...closeDayHandlers([]),
+      [`GET /api/v1/sessions/${SES1}`]: () => jsonResponse(openVisit),
+      [`POST /api/v1/sessions/${SES1}/resolution`]: () =>
+        problemResponse('conflict', 409, { code: 'already_in_review' }),
+    });
+    renderAt('/staff/today/close-day');
+    const buttons = await screen.findAllByRole('button', { name: 'Resolve: Ayesha Rahman' });
+    await user.click(buttons[0]!);
+    const panel = await screen.findByRole('dialog', { name: 'Resolve visit: Ayesha Rahman' });
+    await user.click(
+      await within(panel).findByRole('radio', { name: 'Leave it for the review queue' }),
+    );
+    await user.selectOptions(
+      within(panel).getByRole('combobox', { name: /^Reason/ }),
+      'missed_scan',
+    );
+    await user.click(within(panel).getByRole('button', { name: 'Save' }));
+    expect(
+      await within(panel).findByText('This visit is already in the review queue.'),
+    ).toBeInTheDocument();
+  });
+
   it('RBAC: a role without attendance.day_close cannot close the day', async () => {
     const m = signIn(meFor(['technical_admin']), {});
     renderAt('/staff/today/close-day');
@@ -470,6 +578,13 @@ describe('Today model rules', () => {
     expect(allowedResolutions(session({ state: 'open', flags: [] }))).toEqual([
       'departure_known',
       'departure_unknown',
+      'leave_for_review',
+    ]);
+    // Already in the review queue: it cannot be left for review again.
+    expect(allowedResolutions(session({ state: 'open', flags: ['needs_review'] }))).toEqual([
+      'departure_known',
+      'departure_unknown',
+      'void',
     ]);
     expect(allowedResolutions(session({ state: 'incomplete', departure_unknown: true }))).toEqual([
       'departure_known',
