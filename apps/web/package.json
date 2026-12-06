@@ -14,7 +14,7 @@
     "@bkl/contracts": "workspace:*",
     "@bkl/domain": "workspace:*",
     "idb": "8.0.4",
-    "react": "19.2.0",
+    "react": "19.3.1",
     "react-dom": "19.2.0",
     "react-router": "7.18.7",
     "workbox-window": "7.4.1",
